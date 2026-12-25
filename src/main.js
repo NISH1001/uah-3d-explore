@@ -12,6 +12,7 @@ import { GarbageTruck } from './garbage.js';
 import { buildBridge } from './bridge.js';
 import { People, MAX_PEOPLE } from './people.js';
 import { Commuter } from './commute.js';
+import { Bubble } from './bubble.js';
 import { buildYard, buildBushes, buildRailing, buildGate, buildChargers, buildDumpsters, YardGate, RAIL, NORTH_FENCE, GATE_HEDGES } from './site.js';
 import { Player } from './player.js';
 import { Character, outlineRes } from './character.js';
@@ -61,7 +62,7 @@ scene.add(nsstc, others, buildTrees(world.trees, terrain, U, touch));
 const bushes = buildBushes(terrain, GATE_HEDGES), yard = buildYard(terrain), railing = buildRailing(terrain, RAIL), fence = buildRailing(terrain, NORTH_FENCE), gate = buildGate(terrain), bridge = buildBridge(terrain.deck, terrain), bins = buildDumpsters(terrain), chargers = buildChargers(terrain, [0, 1, 2].map(evBay)); scene.add(bridge, chargers, bins, yard, railing, fence, gate, bushes);
 const lakes = world.water.map(w => new Lake(w, terrain, U, touch ? 512 : 1024)); lakes.forEach(l => scene.add(l.mesh));
 const duck = lakes[world.water.findIndex(w => w.name === 'Duck Pond')];
-const fountains = [[74.4, 114.4], [79.3, 252.9]].map(([x, z]) => new Fountain(duck, x, z, U)); fountains.forEach(f => scene.add(f.mesh));
+const fountains = [[74.4, 114.4], [79.3, 252.9]].map(([x, z]) => new Fountain(duck, x, z, U)); fountains.push(new Fountain(lakes.find(l => l !== duck), 93, -228, U)); fountains.forEach(f => scene.add(f.mesh));
 const grass = buildGrass(terrain, U, touch ? 26000 : 70000), shore = buildShore(world.water, terrain); scene.add(grass, shore, buildBeds(terrain));
 const ducks = new Ducks(duck, scene), turtles = new Turtles(duck, scene, terrain);
 const apron = new THREE.Mesh(new THREE.RingGeometry(380, 3000, 64), new THREE.MeshStandardMaterial({ color: 0x4c5a31, roughness: 1 })); apron.rotation.x = -Math.PI / 2; apron.position.set(-20, -9, 5); scene.add(apron);
@@ -71,7 +72,6 @@ const yardGate = new YardGate(yard, physics), traffic = new Traffic(world, terra
 const near = touch ? [new Near(traffic.lots.flatMap(l => [...Object.values(l.sets).flat(), ...l.wheels]), 70), new Near([shore], 50), new Near(bushes.children, 80)] : [];
 if (touch) { shore.castShadow = false; for (const f of [traffic.fleet, ...traffic.lots]) { f.wheels.forEach(m => m.castShadow = false); Object.values(f.sets).flat().forEach(m => m.castShadow &&= !!m.material.clearcoat); } }   // only car bodies cast shadows
 const ballAt = (x, z, y = -99) => { const m = soccerBall(); m.position.set(x, terrain.floorAt(x, z, y) + .5, z); return physics.add(m, .13, { density: 45, bounce: .62, buoy: 3, kick: true }); };
-[[23, 57], [-101, -115.5], [60, -40]].forEach(p => ballAt(...p));
 player.setCharacter(await Character.load('figure'));
 const spawn = (...a) => player.place(...a);
 let playing = false;
@@ -97,10 +97,7 @@ let saved = null; try { saved = localStorage.getItem('people'); } catch {}
 const sliders = [...document.querySelectorAll('.people')], crowd = n => { people.setCount(n); for (const s of sliders) { s.querySelector('input').value = n; s.querySelector('output').textContent = n ? `${n} + friends` : 'Nobody'; } try { localStorage.setItem('people', n); } catch {} };
 sliders.forEach(s => { const i = s.querySelector('input'); i.max = MAX_PEOPLE; i.oninput = () => { crowd(+i.value); if (paused) tick(0); }; });
 
-people.onTalk = T => {
-  document.body.classList.toggle('talking', !!T); $('talk').hidden = !T; if (!T) { canvas.focus(); return; } thumbs?.reset(); if (touch) player.keys.clear();
-  $('who').textContent = [T.p.name, T.p.talkAs.is].filter(Boolean).join(', '); $('said').textContent = T.line; $('replies').replaceChildren(...T.replies.map((t, i) => { const b = document.createElement('button'), n = document.createElement('b'); n.textContent = i + 1; b.append(n, t); b.onclick = () => people.choose(i); return b; }));
-};
+const bubble = new Bubble($('talk'));
 const stoneG = new THREE.IcosahedronGeometry(.07, 1), stoneM = new THREE.MeshStandardMaterial({ color: 0x77736b, roughness: .9 });
 function throwStone() {
   const m = new THREE.Mesh(stoneG, stoneM), d = camera.getWorldDirection(new THREE.Vector3()); m.castShadow = true; m.position.copy(player.pos).addScaledVector(d, .5).y += 1.5;
@@ -114,10 +111,11 @@ const label = b => b.id === 87457193 ? 'NSSTC (Cramer Hall)' : b.id === 41621449
 const mid = b => [b.pts.reduce((s, p) => s + p[0], 0) / b.pts.length, b.pts.reduce((s, p) => s + p[1], 0) / b.pts.length];
 for (const b of [...world.buildings, ...world.water]) if (b.name) { const [x, y] = toMap(...mid(b)); bq.strokeText(label(b), x, y); bq.fillText(label(b), x, y); }
 const mc = $('map').getContext('2d');
+let names = false; try { names = localStorage.getItem('names') === '1'; } catch {} const nameBox = $('names'); nameBox.checked = names; nameBox.onchange = () => { names = nameBox.checked; try { localStorage.setItem('names', names ? 1 : 0); } catch {} canvas.focus(); };   // off to begin with, so you find people by exploring
 function drawMap() {
   const big = $('map').classList.contains('big'), S = $('map').width = $('map').height = big ? 1080 : 360, [x, y] = toMap(player.pos.x, player.pos.z);
   if (!big) mc.translate(S / 2 - x, S / 2 - y); mc.drawImage(base, 0, 0);
-  mc.font = `700 ${big ? 17 : 24}px system-ui`; mc.textAlign = 'left'; mc.textBaseline = 'middle'; mc.lineJoin = 'round'; const put = []; for (const p of people.cast) if (p.name && p.on && !p.hidden) { const [a, b] = toMap(p.pos.x, p.pos.z); let t = b; while (put.some(q => Math.abs(q[0] - a) < 90 && Math.abs(q[1] - t) < 19)) t += 19; put.push([a, t]); mc.lineWidth = 4; mc.strokeStyle = '#000c'; mc.fillStyle = '#7fd4ff'; mc.beginPath(); mc.arc(a, b, big ? 5 : 7, 0, 7); mc.stroke(); mc.fill(); mc.strokeText(p.name, a + 11, t); mc.fillText(p.name, a + 11, t); }   // where the regulars are
+  mc.font = `700 ${big ? 17 : 24}px system-ui`; mc.textAlign = 'left'; mc.textBaseline = 'middle'; mc.lineJoin = 'round'; const put = []; if (names) for (const p of people.cast) if (p.name && p.on && !p.hidden) { const [a, b] = toMap(p.pos.x, p.pos.z); let t = b; while (put.some(q => Math.abs(q[0] - a) < 90 && Math.abs(q[1] - t) < 19)) t += 19; put.push([a, t]); mc.lineWidth = 4; mc.strokeStyle = '#000c'; mc.fillStyle = '#7fd4ff'; mc.beginPath(); mc.arc(a, b, big ? 5 : 7, 0, 7); mc.stroke(); mc.fill(); mc.strokeText(p.name, a + 11, t); mc.fillText(p.name, a + 11, t); }   // where the regulars are
   mc.translate(x, y); mc.rotate(-player.yaw);
   mc.fillStyle = '#ffd23e'; mc.strokeStyle = '#000'; mc.lineWidth = 2; mc.beginPath(); mc.moveTo(0, -15); mc.lineTo(10, 11); mc.lineTo(0, 5); mc.lineTo(-10, 11); mc.closePath(); mc.fill(); mc.stroke();
   let best = '', d = 60; const mark = [['UAH main entrance', 24, -92, 32], ['Holmes Avenue', 149, -360, 26]].find(([, x, z, r]) => Math.hypot(x - player.pos.x, z - player.pos.z) < r); if (mark) best = mark[0]; else for (const b of [...world.buildings, ...world.water]) if (b.name) for (const [px, pz] of b.pts) { const e = Math.hypot(px - player.pos.x, pz - player.pos.z); if (e < d) { d = e; best = label(b); } } $('place').textContent = best;
@@ -140,19 +138,21 @@ $('go').onclick = () => { playing = true; player.intro = false; player.heading =
 canvas.onclick = () => { if (!playing || touch) return; if (document.pointerLockElement) crosswalk.push(player.pos); else lock(); };
 let drag = false; canvas.onpointerdown = () => drag = !touch; addEventListener('pointerup', () => drag = false);
 addEventListener('pointermove', e => { if (playing && (document.pointerLockElement || drag)) { player.yaw -= e.movementX * .0024; player.pitch = Math.min(1.2, Math.max(-1.2, player.pitch - e.movementY * .0022)); } });
-const dropBall = () => { const d = camera.getWorldDirection(new THREE.Vector3()); d.y = 0; d.normalize(); if (physics.items.filter(i => i.kick).length < 12) ballAt(player.pos.x + d.x * 1.6, player.pos.z + d.z * 1.6, player.pos.y); };
+// stones only where there is water to skip them on
+const shoreline = p => [5, 10, 16].some(r => { for (let a = 0; a < 6.28; a += .52) if (physics.lakeAt(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r)) return true; return false; }) || !!physics.lakeAt(p.x, p.z); let ashore = false;
+const options = () => { const s = shoreline(player.pos); if (s !== ashore) { ashore = s; $('toss').hidden = $('kstone').hidden = !s; } };
 if (touch) {
-  document.body.classList.add('touch'); thumbs = new Touch(canvas, player, () => playing && !paused && !mapOpen() && !people.talk);
+  document.body.classList.add('touch'); thumbs = new Touch(canvas, player, () => playing && !paused && !mapOpen());
   const tap = (id, f) => $(id).onclick = f, names = () => { $('ptime').textContent = `Time: ${TIMES[time].name}`; $('pview').textContent = `View: ${player.third ? 'behind' : 'own eyes'}`; }; names();
-  tap('menu', () => pause(true)); tap('closemap', () => showMap(false)); tap('toss', throwStone); tap('ball', dropBall); tap('act', () => crosswalk.push(player.pos) || people.start(player));
+  tap('menu', () => pause(true)); tap('closemap', () => showMap(false)); tap('toss', () => ashore && throwStone()); tap('act', () => people.talk ? people.next() : crosswalk.push(player.pos) || people.start(player));
   tap('ptime', () => { setTime(time + 1); names(); tick(0); }); tap('pview', () => { player.third = !player.third; names(); tick(0); });
   document.addEventListener('visibilitychange', () => document.hidden && pause(true));
 }
 addEventListener('keydown', e => { if (!playing || e.repeat) return;
   if (e.code === 'Escape') { if (mapOpen()) showMap(false); else if (!paused) pause(true); else if (performance.now() - pausedAt > 250) pause(false); return; }
-  if (paused) return; if (people.talk) { const n = +e.code.match(/^(?:Digit|Numpad)([1-4])$/)?.[1]; if (n) { people.choose(n - 1); return; } if (e.code === 'KeyO') { people.choose(people.talk.asks.length); return; } }
+  if (paused) return;
   player.keys.add(e.code);
-  const M = { Digit1: 'walk', Digit2: 'bike', Digit3: 'skate', KeyE: { walk: 'bike', bike: 'skate', skate: 'walk' }[player.mode] }[e.code]; if (M) player.setMode(M); if (e.code === 'KeyV') player.third = !player.third; if (e.code === 'KeyT') setTime(time + 1); if (e.code === 'KeyF') throwStone(); if (e.code === 'KeyO') people.start(player); if (e.code === 'KeyG') crosswalk.push(player.pos); if (e.code === 'KeyM') showMap(!$('map').classList.contains('big')); if (e.code === 'KeyB') dropBall(); if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); });
+  const M = { Digit1: 'walk', Digit2: 'bike', Digit3: 'skate', KeyE: { walk: 'bike', bike: 'skate', skate: 'walk' }[player.mode] }[e.code]; if (M) player.setMode(M); if (e.code === 'KeyV') player.third = !player.third; if (e.code === 'KeyT') setTime(time + 1); if (e.code === 'KeyF' && ashore) throwStone(); if (e.code === 'KeyO' && !e.repeat) people.talk ? people.next() : people.start(player); if (e.code === 'KeyG') crosswalk.push(player.pos); if (e.code === 'KeyM') showMap(!$('map').classList.contains('big')); if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); });
 addEventListener('keyup', e => player.keys.delete(e.code)); addEventListener('blur', () => player.keys.clear());
 function resize() { renderer.setSize(innerWidth, innerHeight, false); outlineRes.value.set(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; player.fov = Math.max(62, Math.min(80, 114.6 * Math.atan(.43 / camera.aspect))); camera.updateProjectionMatrix(); if (paused) renderer.render(scene, camera); } addEventListener('resize', resize); resize();
 
@@ -161,8 +161,8 @@ lakes.forEach(l => { l.sphere = new THREE.Box3().setFromObject(l.mesh); });
 function tick(dt) {
   U.uTime.value += dt; acc += dt; while (acc >= STEP) { acc -= STEP; traffic.step(STEP, player); yardGate.step(STEP, player); truck.step(STEP, player); commuter.step(STEP, player); player.step(STEP); physics.step(player); } physics.render(acc / STEP); traffic.render(acc / STEP, time); truck.render(acc / STEP); commuter.render(acc / STEP, time);
   if (!free) player.update(dt, camera, acc / STEP); else player.animate(0);
-  people.hour = time; people.update(dt, player, camera, U.uTime.value); { const t = playing ? crosswalk.update(player.pos) || people.hint(player) : '', e = $('cross'); if (shown !== t) { shown = t; const [a, b] = touch ? Touch.hint(t) : [t, '']; e.textContent = a; e.hidden = !a; $('act').textContent = b; $('act').hidden = !b; } }
-  camera.updateMatrixWorld(); fountains.forEach(f => f.update()); ducks.update(dt, U.uTime.value, player.pos); turtles.update(dt, U.uTime.value, player.pos); grass.userData.update(free ? camera.position : player.pos);
+  people.hour = time; people.update(dt, player, camera, U.uTime.value); if (!(frame % 12)) options(); { const t = playing ? (crossing => people.talk ? people.hint(player) : crossing || people.hint(player))(crosswalk.update(player.pos)) : '', e = $('cross'); if (shown !== t) { shown = t; const [a, b] = touch ? Touch.hint(t) : [t, '']; e.textContent = a; e.hidden = !a; $('act').textContent = b; $('act').hidden = !b; } }
+  camera.updateMatrixWorld(); bubble.update(people.talk, player, camera); fountains.forEach(f => f.update()); ducks.update(dt, U.uTime.value, player.pos); turtles.update(dt, U.uTime.value, player.pos); grass.userData.update(free ? camera.position : player.pos);
   const c = free ? camera.position : player.pos, s = 2 * REACH / SHADOW; near.forEach(n => n.update(c)); sun.target.position.set(Math.round(c.x / s) * s, c.y, Math.round(c.z / s) * s); sun.position.copy(sun.target.position).addScaledVector(U.sun.value, 300);
   sky.position.copy(camera.position); frustum.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   for (const l of lakes) { l.step(renderer, dt); if ((!touch || drawn % 2 === 0) && frustum.intersectsBox(l.sphere)) l.reflect(renderer, scene, camera, hide); }
@@ -175,4 +175,4 @@ renderer.setAnimationLoop(t => {
   if (d > 1 / (touch ? 27 : 48)) { slow++; quick = 0; } else { quick++; slow = Math.max(0, slow - .5); }
   const next = slow > 40 ? Math.max(touch ? .85 : .6, ratio * .85) : quick > 900 ? Math.min(best, ratio * 1.1) : ratio; if (next !== ratio) { ratio = next; renderer.setPixelRatio(ratio); slow = quick = 0; }
 });
-if (import.meta.env.DEV) window.game = { touch, near, commuter, truck, yardGate, crosswalk, traffic, people, crowd, travel, startAt, turtles, physics, tick, ballAt, player, camera, spawn, setTime, lakes, world, terrain, renderer, scene, throwStone, look(px, py, pz, tx, ty, tz) { free = true; camera.position.set(px, py, pz); camera.up.set(0, 1, 0); camera.lookAt(tx, ty, tz); }, walk() { free = false; } };
+if (import.meta.env.DEV) window.game = { touch, fountains, near, commuter, truck, yardGate, crosswalk, traffic, people, crowd, travel, startAt, turtles, physics, tick, ballAt, player, camera, spawn, setTime, lakes, world, terrain, renderer, scene, throwStone, look(px, py, pz, tx, ty, tz) { free = true; camera.position.set(px, py, pz); camera.up.set(0, 1, 0); camera.lookAt(tx, ty, tz); }, walk() { free = false; } };

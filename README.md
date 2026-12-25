@@ -9,7 +9,7 @@ Walk, bike or skate around a 3D model of the University of Alabama in Huntsville
 - NSSTC / Cramer Research Hall, the campus lakes with moving water, Holmes Avenue bridge, the main entrance and the parking lots
 - Traffic on Sparkman Drive that obeys its signals, a push-button crosswalk with a countdown, and a garbage truck that comes by now and then
 - People with their own routines: they walk, chat, cross the road, go in and out of the building and visit the skull table
-- A generator yard with a gate you can push open, ducks, turtles, stones to throw and a ball to kick
+- A generator yard with a gate you can push open, ducks, turtles, stones to skip on the lakes
 
 ## Controls
 
@@ -19,9 +19,10 @@ Walk, bike or skate around a 3D model of the University of Alabama in Huntsville
 | Shift, Space | faster, jump |
 | 1 2 3 | walk, bicycle, skateboard |
 | G or click | push the walk button at the crossing |
-| M | map and travel |
+| O | talk to someone, and again to keep talking |
+| M | map and travel, with an option to show where people are |
 | T, V | time of day, camera view |
-| F, B | throw a stone, drop a ball |
+| F | skip a stone, when you are by the water |
 | Esc | pause |
 
 On a phone or tablet, touch controls appear by themselves: the left thumb walks (push further to run), dragging anywhere else looks around, and a button shows up to talk to someone nearby or to push the walk button at the crossing. Tap the small map to travel. Time of day and camera view are in the pause menu. To try this on a computer, add `?touch` to the address.

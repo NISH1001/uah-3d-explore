@@ -34,6 +34,7 @@ export class Player {
     this.cur.set(x, this.terrain.floorAt(x, z) + .05, z); this.prev.copy(this.cur); this.pos.copy(this.cur); this.vel.set(0, 0, 0); this.eyeY = undefined; this.yaw = this.heading = yaw; this.pitch = pitch; this.speed = this.steer = this.sub = this.swim = this.crawl = this.tilt = this.lean = 0;
   }
   input() {
+    if (this.frozen) return { f: 0, s: 0, fast: 0, jump: 0 };
     const k = (...c) => c.some(x => this.keys.has(x)) ? 1 : 0;
     return { f: k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') + (this.stick?.f || 0), s: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft') + (this.stick?.s || 0), fast: k('ShiftLeft', 'ShiftRight') || this.stick?.fast || 0, jump: k('Space') };
   }
@@ -135,7 +136,7 @@ export class Player {
     camera.rotation.set(this.pitch, this.yaw, this.roll, 'YXZ');
     if (this.third) {
       const back = new THREE.Vector3(0, 0, 1).applyEuler(camera.rotation), side = new THREE.Vector3(this.intro ? -1.15 : .35, .15, 0).applyEuler(camera.rotation);
-      let d = this.physics.clear(eye, back, this.bike ? 5 : 3.6);
+      let d = this.physics.clear(eye, back, this.bike ? 5 : 3.6); if (this.indoors) { const lim = this.indoors.boom(eye, back, side, d); if (lim < d) { d = lim; if (d < .9) side.multiplyScalar(d / .9); } }
       this.boom = this.boom === undefined || d < this.boom ? d : this.boom + (d - this.boom) * (1 - Math.exp(-4 * dt)); d = this.boom;
       eye.addScaledVector(back, d).add(side); eye.y = Math.max(eye.y, this.terrain.heightAt(eye.x, eye.z) + .3, ...this.lakes.map(l => eye.x > l.x0 && eye.x < l.x0 + l.w && eye.z > l.z0 && eye.z < l.z0 + l.d ? l.level + .25 : -99));
     }

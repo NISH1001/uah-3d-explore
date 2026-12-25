@@ -158,14 +158,26 @@ for (ax, az), (bx, bz) in zip(RW, RW[1:]):
     a, b = V(ax, az), V(bx, bz); L = (b-a).length; t_ = (b-a).normalized(); k = max(1, round(L/3)); nn = Vector((t_.y, -t_.x))
     for j in range(k):
         c = a+t_*L*(j+.5)/k; hs = [hgt(c.x+nn.x*q, -(c.y+nn.y*q)) for q in (-2, -1, 0, 1, 2)]; zt = max(hs)+.85; box('Stone', c, t_, L/k+.16, .42, min(hs)-.6, zt); box('Precast', c, t_, L/k+.2, .54, zt, zt+.12)
-# West side: stairs down the bank from the upper lot to a badge door
-WZ, WX = -224.0, -106.15; ew, ns = Vector((1, 0)), Vector((0, 1)); LO, HI, NW = 1.42, 4.40, 18
-box('Landing', V(-113.8, WZ), ew, 1.7, 2.7, LO-.6, HI); box('Landing', V(-107.0, WZ), ew, 2.1, 2.7, LO-.6, LO)
-for i in range(NW-1): box('Landing', V(-113.0+.28*(i+.5), WZ), ew, .30, 2.7, LO-.5, HI-(HI-LO)*(i+1)/NW)
-for q in (-1, 1): rubble(V(-114.2, WZ+q*1.68), V(-108.7, WZ+q*1.68), HI+.55, LO+.75, .62, .08)
-box('Brick', V(WX+.72, WZ), ns, 3.5, 1.4, 0, 4.9)
-def wk(mat, along, out, w, d, z0, z1): box(mat, V(WX-out, WZ+along), ns, w, d, z0, z1)
-wk('Metal', 0, .02, 1.24, .1, LO, LO+2.28); wk('SignDark', 0, .075, 1.04, .04, LO+.02, LO+2.16); wk('GlassDoor', 0, .10, .6, .02, LO+1.0, LO+1.95); wk('Steel', -.40, .13, .04, .05, LO+.85, LO+1.35); wk('Metal', 1.0, .03, .17, .05, LO+.95, LO+1.36); wk('SignDark', 1.0, .06, .11, .03, LO+1.08, LO+1.26); wk('Lamp', 1.0, .08, .05, .01, LO+1.29, LO+1.31); wk('Lamp', 0, .10, .5, .16, LO+2.5, LO+2.6)
+# West side: stairs from the upper lot up to a badge door on the second floor, and a badge door below at the foot of the slope
+WZ, WX = -224.0, -106.15; ew, ns = Vector((1, 0)), Vector((0, 1)); HI, UP, NW = 4.40, 6.10, 10
+for i in range(NW): box('Landing', V(-113.0+.30*(i+.5), WZ), ew, .32, 2.3, .2, HI+(UP-HI)*(i+1)/NW)
+box('Landing', V((-110.0+WX)/2, WZ), ew, WX+110.0+.1, 2.3, .2, UP); box('Landing', V(-113.5, WZ), ew, 1.1, 2.7, HI-1, HI+.02)
+for q in (-1, 1):
+    for i in range(NW): box('Precast', V(-113.0+.30*(i+.5), WZ+q*1.24), ew, .32, .2, .2, HI+(UP-HI)*(i+1)/NW+.1)
+    box('Precast', V((-110.0+WX)/2, WZ+q*1.24), ew, WX+110.0+.1, .2, .2, UP+.1)
+box('Brick', V(WX+.55, WZ), ns, 3.5, 1.4, 0, 9.2); box('Metal', V(WX-.75, WZ), ns, 2.7, 1.3, UP+2.62, UP+2.76); box('Lamp', V(WX-.8, WZ), ns, .8, .2, UP+2.6, UP+2.625)
+def badge(x, z, lo):
+    def k(mat, along, out, w, d, z0, z1): box(mat, V(x-out, z+along), ns, w, d, z0, z1)
+    k('Metal', 0, .02, 1.24, .1, lo, lo+2.28); k('SignDark', 0, .075, 1.04, .04, lo+.02, lo+2.16); k('GlassDoor', 0, .10, .6, .02, lo+1.0, lo+1.95); k('Steel', -.40, .13, .04, .05, lo+.85, lo+1.35); k('Metal', 1.0, .03, .17, .05, lo+.95, lo+1.36); k('SignDark', 1.0, .06, .11, .03, lo+1.08, lo+1.26); k('Lamp', 1.0, .08, .05, .01, lo+1.29, lo+1.31); k('Lamp', 0, .10, .5, .16, lo+2.4, lo+2.5)
+badge(WX-.15, WZ, UP)
+LX, LZ, LO = -106.91, -198.0, 1.15
+box('Brick', V(LX+.72, LZ), ns, 3.5, 1.4, -.6, 4.9); box('Landing', V(LX-.65, LZ), ew, 1.5, 2.2, -.6, LO)
+for i in range(3): box('Landing', V(LX-1.4-.3*(i+.5), LZ), ew, .32, 2.2, -.6, LO-.19*(i+1))
+badge(LX, LZ, LO)
+for q in (-1, 1):
+    y = -WZ+q*1.24; tube([(-113.0, y, HI+.17), (-113.0, y, HI+1.05), (-110.0, y, UP+1.05), (WX-.3, y, UP+1.05), (WX-.3, y, UP)], .026); tube([(-113.0, y, HI+.6), (-110.0, y, UP+.6), (WX-.3, y, UP+.6)], .018)
+    for x in (-111.5, -110.0, -108.3): t0 = min(1, (x+113.0)/3.0); tube([(x, y, HI+(UP-HI)*t0), (x, y, HI+(UP-HI)*t0+1.05)], .02)
+    y = -LZ+q*1.04; tube([(LX-2.25, y, .3), (LX-2.25, y, LO+.35), (LX-1.4, y, LO+.92), (LX-.1, y, LO+.92), (LX-.1, y, LO)], .024)
 # A plain exit-only door in the brick to the right of the back entrance: no canopy, no path
 ex, ez = -76.4, -191.3; tx = Vector((1, 0))
 def xk(mat, x, out, w, d, z0, z1): box(mat, V(ex+x, ez+out), tx, w, d, z0, z1)
@@ -185,7 +197,7 @@ for name, (V, F) in geo.items():
 
 # open the plinth in front of the doors
 me = bpy.data.meshes.new('cut'); q = [P(-121.5, 5), P(-101.6, 5), P(-101.6, -7), P(-121.5, -7)]
-q2 = [Vector((x, -z)) for x, z in ((-85.6, -187.9), (-65, -187.9), (-65, -193.4), (-85.6, -193.4))]; q4 = [Vector((x, -z)) for x, z in ((-111, -222.3), (-104.6, -222.3), (-104.6, -225.7), (-111, -225.7))]; q3 = [Vector((x, -z)) for x, z in ((-82.4, -180.3), (-68.2, -180.3), (-68.2, -185.4), (-82.4, -185.4))]; box8 =[(0, 3, 2, 1), (4, 5, 6, 7)]+[(i, (i+1) % 4, 4+(i+1) % 4, 4+i) for i in range(4)]
+q2 = [Vector((x, -z)) for x, z in ((-85.6, -187.9), (-65, -187.9), (-65, -193.4), (-85.6, -193.4))]; q4 = [Vector((x, -z)) for x, z in ((-111, -196.3), (-104.6, -196.3), (-104.6, -199.7), (-111, -199.7))]; q3 = [Vector((x, -z)) for x, z in ((-82.4, -180.3), (-68.2, -180.3), (-68.2, -185.4), (-82.4, -185.4))]; box8 =[(0, 3, 2, 1), (4, 5, 6, 7)]+[(i, (i+1) % 4, 4+(i+1) % 4, 4+i) for i in range(4)]
 me.from_pydata([(*v, z) for r, lo in ((q, .2), (q2, -2), (q3, -2), (q4, -2)) for z in (lo, 4.8) for v in r], [], [tuple(i+8*k for i in f) for k in range(4) for f in box8]); cut = bpy.data.objects.new('cut', me); bpy.context.collection.objects.link(cut)
 bpy.context.view_layer.objects.active = cut; bpy.ops.object.select_all(action='DESELECT'); cut.select_set(True); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
 pv = objs['Paver']; before = len(pv.data.polygons); m = pv.modifiers.new('b', 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.solver = 'EXACT'; m.object = cut; bpy.context.view_layer.objects.active = pv; bpy.ops.object.modifier_apply(modifier='b'); print('PLINTH faces', before, '->', len(pv.data.polygons)); bpy.data.objects.remove(cut)

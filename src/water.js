@@ -109,7 +109,7 @@ export class Fountain {
     this.mesh = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: uniforms.uTime, amb: uniforms.amb, sunC: uniforms.sunC },
       vertexShader: `attribute vec4 s;uniform float uTime;varying float vA;void main(){float ring=step(.35,s.w);float up=mix(9.2,6.6,ring)*(.9+.12*s.y),out_=mix(.35+.5*s.z,2.4+1.1*s.z,ring);
 float T=2.*up/9.81;float t=fract(uTime/T+s.x)*T;float a=s.y*61.+s.z*17.;vec3 p=vec3(cos(a)*out_*t,up*t-4.905*t*t,sin(a)*out_*t);p.x+=.22*t*t;
-vec4 m=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;gl_PointSize=clamp((26.+45.*t/T)/-m.z*(.6+s.w),1.,22.);vA=.55*(1.-.55*t/T);}`,
+vec4 m=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;gl_PointSize=clamp((85.+150.*t/T)/-m.z*(.6+s.w),1.7,24.);vA=.55*(1.-.55*t/T);}`,
       fragmentShader: `varying float vA;uniform vec3 amb,sunC;void main(){vec2 p=gl_PointCoord-.5;float a=smoothstep(.5,.05,length(p))*vA;gl_FragColor=vec4(amb*.65+sunC*.18,a);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>

@@ -19,17 +19,19 @@ export class Commuter {
   }
   at(s) { const L = this.leg; let i = this.seg || 0; while (i < L.length - 2 && L[i + 1].s < s) i++; while (i > 0 && L[i].s > s) i--; this.seg = i; const a = L[i], b = L[i + 1], f = Math.min(1, Math.max(0, (s - a.s) / (b.s - a.s || 1))); return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, h: a.h + angle(b.h - a.h) * f }; }
   take(k, s = 0) { this.leg = this.legs[k]; this.dir = k; this.seg = 0; this.s = s; this.v = 0; this.end = this.leg.at(-1).s; this.state = 'drive'; this.put(); this.old = null; }
-  put() { const p = this.at(this.s), f = this.traffic.pose(p.x, p.z, p.h, this.kind); Object.assign(this, p, f); }
+  put() { const p = this.at(this.s); if (this.off) { p.x += Math.cos(p.h) * this.off; p.z -= Math.sin(p.h) * this.off; p.h -= Math.atan(this.lean || 0); } const f = this.traffic.pose(p.x, p.z, p.h, this.kind); Object.assign(this, p, f); }
   leave() { this.take('back'); }
   step(h, player) {
     const P = player.cur, d = p => Math.hypot(P.x - p.x, P.z - p.z);
-    if (this.state === 'away') { if ((this.wait -= h) > 0) return; if (d(this.legs.in[0]) < FAR) return; this.on = true; this.take('in'); }
+    if (this.state === 'away') { if ((this.wait -= h) > 0) return; if (d(this.legs.in[0]) < FAR) return; const near = this.first || this.legs.in.findIndex(p => p.x > -212); this.first = 0; this.on = true; this.off = 0; this.take('in', d(this.legs.in[near]) > FAR ? this.legs.in[near].s : 0); }
     this.old = { x: this.x, y: this.y, z: this.z, h: this.h, pitch: this.pitch, spin: this.spin }; if (this.state === 'drive') {
       const rev = this.dir === 'back', q = rev ? -1 : 1, fx = -Math.sin(this.h) * q, fz = -Math.cos(this.h) * q; let gap = 1e3; const see = (x, z, r) => { const rx = x - this.x, rz = z - this.z, f = rx * fx + rz * fz; if (f > 0 && f < 24 && Math.abs(rx * fz - rz * fx) < r) gap = Math.min(gap, f - NOSE - 1.2); };
-      if (Math.abs(P.y - this.y) < 2.5) see(P.x, P.z, 1.5); for (const o of this.traffic.people?.list || []) if (o.on && !o.hidden) see(o.pos.x, o.pos.z, 1.4); for (const c of this.traffic.loop.cars) if (c.on) see(c.x, c.z, 2.1); const t = this.traffic.truck; if (t?.on) for (const k of [-3, 0, 3]) see(t.x + Math.sin(t.h) * k, t.z + Math.cos(t.h) * k, 2.4); if (t?.room) see(t.room.x, t.room.z, 2.6);
+      if (Math.abs(P.y - this.y) < 2.5) see(P.x, P.z, 1.5);
+      // somebody standing in the lane: go round them if there is room
+      { const rx = P.x - this.x, rz = P.z - this.z, f = rx * fx + rz * fz, c = this.at(this.s + Math.max(0, f)), side = (P.x - c.x) * Math.cos(c.h) - (P.z - c.z) * Math.sin(c.h), clear = o => { const x = c.x + Math.cos(c.h) * o, z = c.z - Math.sin(c.h) * o; return this.traffic.parked.every(q => Math.hypot(q.x - x, q.z - z) > 3.4); }; let to = 0; if (!rev && f > -5 && f < 22 && Math.abs(side) < 2.1 && player.speed < 1.5) { const a = side > 0 ? side - 2.4 : side + 2.4, b = side > 0 ? side + 2.4 : side - 2.4; to = clear(a) ? a : clear(b) ? b : 0; } const k = Math.max(-.32, Math.min(.32, (to - (this.off || 0)) * .5)), move = k * this.v * h; this.lean = this.v > .2 ? k : 0; this.off = (this.off || 0) + move; if (!to && Math.abs(this.off) < .01) this.off = 0; } for (const o of this.traffic.people?.list || []) if (o.on && !o.hidden) see(o.pos.x, o.pos.z, 1.4); for (const c of this.traffic.loop.cars) if (c.on) see(c.x, c.z, 2.1); const t = this.traffic.truck; if (t?.on) for (const k of [-3, 0, 3]) see(t.x + Math.sin(t.h) * k, t.z + Math.cos(t.h) * k, 2.4); if (t?.room) see(t.room.x, t.room.z, 2.6);
       const a = this.at(Math.min(this.end, this.s + 4)), bend = Math.abs(angle(a.h - this.h)), left = this.dir === 'out' ? 1e3 : this.end - this.s, v0 = Math.min(rev ? 1.3 : SPEED / (1 + bend * 3), Math.sqrt(Math.max(0, 1.5 * left)) + .1, Math.sqrt(Math.max(0, 3 * gap)));
       this.v += Math.max(-5 * h, Math.min(1.6 * h, v0 - this.v)); this.s = Math.min(this.end, this.s + this.v * h); this.spin += this.v * q * h; this.put();
-      if (this.s >= this.end - .03) { if (this.dir === 'in') { this.state = 'parked'; this.v = 0; this.person.getOut(); } else if (rev) this.take('out'); else if (d(this) > FAR) { this.state = 'away'; this.on = false; this.wait = 35 + Math.random() * 40; this.y = -60; } }
+      if (this.s >= this.end - .03) { if (this.dir === 'in') { this.state = 'parked'; this.v = 0; this.person.getOut(); } else if (rev) this.take('out'); else if (d(this) > FAR) { this.state = 'away'; this.on = false; this.wait = 10 + Math.random() * 14; this.y = -60; } }
     }
     this.body.setNextKinematicTranslation({ x: this.x, y: this.y, z: this.z }); this.body.setNextKinematicRotation({ x: 0, y: Math.sin(this.h / 2), z: 0, w: Math.cos(this.h / 2) });
   }

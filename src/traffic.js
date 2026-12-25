@@ -45,15 +45,17 @@ export const ROWS = [
   // the big north-west lot
   { x: -160.4, z: -272, dx: 0, dz: 1, n: 16, h: Math.PI / 2, fill: 1 }, { x: -147.6, z: -261.5, dx: 0, dz: 1, n: 14, h: -Math.PI / 2, fill: 1 }, { x: -142.4, z: -261.5, dx: 0, dz: 1, n: 14, h: Math.PI / 2, fill: 1 }, { x: -130, z: -261.5, dx: 0, dz: 1, n: 15, h: -Math.PI / 2, fill: 1 }, { x: -124.8, z: -261.5, dx: 0, dz: 1, n: 15, h: Math.PI / 2, fill: 1 },
   { x: -152.5, z: -278.5, dx: 1, dz: 0, n: 12, h: 0, fill: 1 }, { x: -143, z: -207.6, dx: 1, dz: 0, n: 8, h: Math.PI, fill: 1 }, { x: -111.5, z: -262, dx: 0, dz: 1, n: 6, h: -Math.PI / 2, fill: 1 }, { x: -176.5, z: -211.5, dx: 0, dz: 1, n: 6, h: Math.PI / 2, fill: 1 },
+  // north of the building, between the lanes, and nose to the trees along the edge
+  { x: -101.2, z: -262.5, dx: 0, dz: 1, n: 5, h: Math.PI / 2, fill: 1 }, { x: -88.8, z: -262.5, dx: 0, dz: 1, n: 5, h: -Math.PI / 2, fill: 1 }, { x: -83.4, z: -262.5, dx: 0, dz: 1, n: 5, h: Math.PI / 2, fill: 1 }, { x: -70.6, z: -262.5, dx: 0, dz: 1, n: 5, h: -Math.PI / 2, fill: 1 }, { x: -92.6, z: -278.2, dx: 1, dz: 0, n: 10, h: 0, fill: 1 },
   // across the lane from the front entrance: a double row in the middle, and one along the Knowledge Drive hedge
   { x: -86, z: -110.2, dx: 1, dz: 0, n: 10, h: Math.PI, fill: 1 }, { x: -82, z: -104.6, dx: 1, dz: 0, n: 6, h: 0, fill: 1 }, { x: -88, z: -92, dx: 1, dz: 0, n: 11, h: Math.PI, fill: 1 },
   // the small lot between the two wings, nose to the slope (a full turn, so the first bay is used too)
   { x: -155.2, z: -189.6, dx: 1, dz: 0, n: 5, h: Math.PI * 2, fill: 1, keep: [3, 4] },
   // above the front stairs
   { x: -157.5, z: -125.6, dx: 1, dz: 0, n: 9, h: 0, fill: 1 }, { x: -128.3, z: -120, dx: 0, dz: 1, n: 6, h: -Math.PI / 2, fill: 1 }];
-export const BAY = 2.75, ISLANDS = [{ pts: [[233.91, -161.94], [274.99, -196.2], [271.08, -200.7], [236.01, -171.25]] }, { pts: [[233.84, -142.71], [273.35, -107.82], [269.22, -103.37], [234.72, -133.94]] }, { pts: [[-157, -270], [-121.5, -270], [-121.5, -264], [-157, -264]] }, { pts: [[-156, -210.5], [-145.6, -210.5], [-145.6, -205], [-156, -205]] }, { pts: [[-115.6, -243], [-104, -243], [-104, -208.5], [-115.6, -208.5]] }, { pts: [[-115.6, -240], [-99, -240], [-99, -246.6], [-115.6, -246.6]] }];
+export const BAY = 2.75, ISLANDS = [{ pts: [[-91.6, -269.6], [-80.4, -269.6], [-80.4, -264.4], [-91.6, -264.4]] }, { pts: [[-74, -269.6], [-65, -269.6], [-65, -264.4], [-74, -264.4]] }, { pts: [[-104, -249.4], [-66, -249.4], [-66, -243.8], [-104, -243.8]] }, { pts: [[233.91, -161.94], [274.99, -196.2], [271.08, -200.7], [236.01, -171.25]] }, { pts: [[233.84, -142.71], [273.35, -107.82], [269.22, -103.37], [234.72, -133.94]] }, { pts: [[-157, -270], [-121.5, -270], [-121.5, -264], [-157, -264]] }, { pts: [[-156, -210.5], [-145.6, -210.5], [-145.6, -205], [-156, -205]] }, { pts: [[-115.6, -243], [-104, -243], [-104, -208.5], [-115.6, -208.5]] }, { pts: [[-115.6, -240], [-99, -240], [-99, -246.6], [-115.6, -246.6]] }];
 export const KEEP = { x: -155.2 + BAY * 4, z: -189.6, h: 0 };   // kept free, with the bay beside it, for someone who drives in
-export const STAIR_WALK = [[-118, -224], [-113.6, -224]];   // to the stairs down to the west badge door
+export const STAIR_WALK = [[-118, -224], [-113.6, -224]];   // to the stairs up to the west badge door
 // the cement walkway between the parked cars and the building, from the back entrance round to the north-west lot
 export const WALK = [[-70, -187.2], [-67.6, -189.6], [-64.6, -193], [-64.6, -232], [-63.1, -235.2], [-63.1, -242.6], [-105, -242.4], [-117.8, -242.4], [-118.3, -200]];
 export const LOT = { pts: [[-163, -274.5], [-118.5, -274.5], [-118.5, -198], [-163, -212]] };

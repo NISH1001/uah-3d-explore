@@ -45,9 +45,10 @@ small{margin-top:22px;opacity:.85}
 .touch #modes button:hover{background:#07182bb0}.touch #modes button[aria-pressed=true]:hover{background:#060405}.touch #travel button:hover{background:#0077c866}.touch #travel #closemap:hover{background:#0077c8}
 
 /* Talking */
-#talk{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);width:min(620px,calc(100vw - 28px));padding:16px 20px 14px;border-radius:14px;background:#07182be6;pointer-events:auto;text-shadow:none;z-index:2}#talk[hidden]{display:none}
-#who{font-size:14px;font-weight:700;color:#ffe6cc}#who:empty{display:none}#said{margin:2px 0 12px;font-size:18px;line-height:1.4}
-#replies{display:flex;flex-direction:column;gap:6px;align-items:stretch}#replies button{font:500 15px/1.3 system-ui;text-align:left;padding:9px 12px;border-radius:8px;background:#ffffff1f}#replies button:hover{background:#0077c8}#replies b{display:inline-block;min-width:1.4em;color:#ffe6cc}
-.talking #keys,.talking #modes,.talking #cross,.talking #touch{display:none}
-.touch #talk{bottom:var(--b)}.touch #replies button{min-height:44px;font-size:16px}.touch #replies button:hover{background:#ffffff1f}.touch #replies button:active{background:#0077c8}.touch #replies b{display:none}
-@media(orientation:landscape) and (max-height:480px){.touch #talk{width:min(720px,calc(100vw - 28px));padding:10px 14px}.touch #said{font-size:16px;margin-bottom:8px}.touch #replies{display:grid;grid-template-columns:1fr 1fr}.touch #replies button{min-height:40px;padding:7px 11px;font-size:14px}}
+#talk{--x:50%;position:absolute;left:0;top:0;width:max-content;max-width:min(400px,calc(100vw - 24px));padding:11px 17px 12px;border-radius:16px;background:#fffdf8;color:#14181d;text-shadow:none;box-shadow:0 3px 14px #0005;z-index:2;animation:say .16s ease-out}#talk[hidden]{display:none}
+#talk:after{content:'';position:absolute;left:var(--x);bottom:-9px;margin-left:-10px;border:10px solid transparent;border-top-color:#fffdf8;border-bottom:0}#talk.flat:after{display:none}
+#who{font-size:13px;font-weight:700;color:#0068b0}#who:empty{display:none}#said{margin:0;font-size:17px;line-height:1.35;text-wrap:pretty}#talk.mine{background:#0077c8;color:#fff}#talk.mine:after{border-top-color:#0077c8}
+@keyframes say{from{opacity:0}}
+#show{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size:15px;cursor:pointer}#show input{width:18px;height:18px;margin:0;accent-color:#0077c8}.touch #show{min-height:42px}
+@media(orientation:landscape) and (max-height:480px){.touch #said{font-size:15px}.touch #talk{padding:8px 14px}}
+#keys span[hidden],#touch #ball[hidden],#touch #toss[hidden]{display:none}

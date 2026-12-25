@@ -92,8 +92,12 @@ export const CAST_TALK = {
     ['Did we come from chimps?', { say: 'No, and I get this one a lot. We share an ancestor, maybe six or seven million years back. Chimps kept evolving too.', hold: 'sahelanthropus', ask: [['So, cousins.', 'Exactly. The kind you only see at weddings.'], ['What did that ancestor look like?', 'We don’t have it. That’s the honest answer. This one, from Chad, is about the right age, and people still argue about it.']] }],
     ['How did you get into skulls?', { say: 'I just think it’s wild that there used to be several kinds of humans at the same time, and now there’s one.', hold: 'kabwe', ask: [['Does that make you sad?', 'A bit. Mostly it makes me want to look after the one that’s left.'], ['Which is your favourite?', 'This one, from Kabwe in Zambia. Look at those brows. Imagine that face coming round a corner.']] }],
     ['Is this your actual job?', { say: 'Sadly no. I help people find science data. Thousands of websites, and what you need is on page nine of one of them.', ask: [['Like a search engine?', 'Like one, but somebody has to decide what’s worth finding. Machines sort the pile, and people check the machines.'], ['Skulls are easier?', 'Skulls have better labels, and they stay where you put them.']] }]] },
-  volt: { is: 'Researcher', hi: ['Hey! Perfect timing, I’ve got twenty minutes till it’s charged.', 'Hey, what’s up?'], again: ['Hey again! Still charging. Slowly.', 'Back already? Coffee this time?'], topics: [
+  volt: { is: 'Graduate research assistant', hi: ['Hey! Perfect timing, I’ve got twenty minutes till it’s charged.', 'Hey, what’s up?'], again: ['Hey again! Still charging. Slowly.', 'Back already? Coffee this time?'], topics: [
     ['How is the car?', { say: 'I love it. I’ve become the person who tells everyone about their charging speed. I’m sorry in advance.', ask: [['Go on then, how fast?', 'Fast enough for a coffee, too slow for a nap. I’ve tested both.'], ['Do you ever run low?', 'Once. Four percent, on the highway, no radio, no air conditioning. I aged a year.']] }],
+    ['What do you do here?', { say: 'I’m a GRA. Master’s in computer science, so half the week I do research, and the other half I do homework about research.', ask: [
+      ['People say you know all the tech.', { say: 'I just read the release notes. Nobody else reads the release notes.', ask: [['All of them?', 'New chips, new models, new phones, new cars. I have forty tabs open and I respect every one of them.'], ['So what should I buy?', 'Nothing yet. The next one’s always three months away. That’s how I’ve saved so much money. Except for the car.']] }],
+      ['Do they ask you for help?', 'All day. “Volt, why is it slow?” It’s nearly always the browser. Close some tabs. Not mine, mine are important.']] }],
+    ['What’s new in tech?', { say: 'How long do you have? No, really, the car needs twenty more minutes.', ask: [['Give me the short one.', 'Models got cheaper, chips got hotter, and everyone renamed their product.'], ['Is any of it useful?', 'About a tenth. The fun’s in guessing which tenth. I’ve been wrong with great confidence.']] }],
     ['How is the thesis?', { say: 'It has a title.', ask: [['And the rest?', { say: 'The rest has a folder.', ask: [['That’s progress.', 'Right? Tell my advisor.'], ['What is stopping you?', 'I keep running one more experiment. It’s easier than writing about the last one.']] }], ['What is it about?', 'Gaussian processes, mostly. Predicting things and being honest about how unsure you are. I should use it on my graduation date.']] }],
     ['Coffee?', { say: 'Always. There’s a place I like, but the parking is terrible.', ask: [['We could walk.', 'With this car sitting right here? … Okay, yes, we could walk.'], ['Your treat?', 'Sure. I’ll put it on the thesis budget.']] }]] },
   pixel: { is: 'Software engineer', hi: ['Hi! How’s it going?', 'Hey, good to see you! Want to talk to a map?'], again: ['Hey, there you are again!', 'Back again! The map asked about you.'], topics: [
@@ -110,6 +114,9 @@ export const CAST_TALK = {
     ['Do you two talk about work at home?', { say: 'We have a rule. No servers at dinner.', ask: [['Does it hold?', 'Helm’s phone buzzes, Helm looks at me, I look at the phone. So, no.'], ['Who breaks it?', 'Me. I say “quick question” and it’s never quick.']] }],
     ['Whose whiteboard is that upstairs?', { say: 'Mine! And someone erased the corner with the arrows.', ask: [['Was it important?', 'I have no idea. That’s the worst part. It looked very important.'], ['Not me.', 'That’s what Helm said, too fast.']] }]] },
   helm: { is: 'DevOps engineer', hi: ['Hey, how’s it going? Everything’s green, so I’m allowed outside.', 'Hey! Good to see you.'], again: ['Hey again. Still green. I checked.', 'Hey, welcome back.'], topics: [
+    ['Were you at city hall again?', { say: 'I was! Flock cameras. They photograph every car that goes by, and I’d like the city to stop.', ask: [
+      ['Doesn’t my phone track me too?', { say: 'You can leave the phone at home, or say no when it asks. You can’t say no to these, and you’re paying for them.', ask: [['Don’t they help the police?', 'Sometimes, sure. So show us. Publish the search logs, and let people see how they’re used.'], ['How long do they keep it?', 'Weeks. Shorter would be better. Not collecting it on everybody would be best.']] }],
+      ['Would another company be better?', { say: 'It’s not the name on the camera. It’s keeping a record of where everybody goes, just in case.', ask: [['So what can I do?', 'Go to a council meeting. Really! A few minutes at the microphone, and it adds up.'], ['Do they listen?', 'Slowly. Some of them hope we’ll get bored. I’m not going to get bored.']] }]] }],
     ['What do you do here?', { say: 'I keep things running. Cloud accounts, deployments, permissions. If I do it right, nobody knows I did anything.', ask: [
       ['And if it goes wrong?', { say: 'Then everybody knows my name.', ask: [['When was the last time?', 'A certificate expired. It’s always a certificate. Or DNS.'], ['Do you get called at night?', 'Less than I used to. I started fixing the thing instead of restarting it.']] }],
       ['Sounds stressful.', 'It’s mostly paperwork with a terminal. Government cloud, so for every server there’s a form, and the form has a form.']] }],
@@ -230,18 +237,15 @@ export const MODELS = [
 export const passing = (p, hour) => pick(p.jog ? ['Morning run!', 'On your left!', 'Hey!'] : Math.random() < .4 ? HOUR[hour] : p.talkAs.hi.concat(['Hey.', 'Hi there!', 'Hey, how’s it going?']));
 export const role = (kind, n, jog, staff) => CAST_TALK[kind] || (jog ? JOGGERS[n % JOGGERS.length] : staff ? STAFF[n % STAFF.length] : STUDENTS[n % STUDENTS.length]);
 
-// One conversation with the player: a line, and up to four replies.
+// One conversation with the player. Each press of O carries it on: you ask, they answer.
 export class Talk {
   constructor(p, hour) {
-    const T = p.talkAs, met = p.met || 0; this.p = p; p.met = met + 1; p.asked ??= new Set(); if (p.asked.size >= T.topics.length) p.asked.clear();
+    const T = p.talkAs, met = p.met || 0; this.p = p; this.idle = 0; p.met = met + 1; p.asked ??= new Set(); if (p.asked.size >= T.topics.length) p.asked.clear();
     this.line = met ? pick(T.again || AGAIN) : Math.random() < .5 && !p.name && NOW[p.act?.k] ? pick(NOW[p.act.k]) : pick(T.hi); if (!met && !p.name && !p.jog && Math.random() < .35) this.line = pick(HOUR[hour]) + ' ' + this.line; this.menu();
   }
-  menu() { const { p } = this; this.asks = p.talkAs.topics.filter(t => !p.asked.has(t[0])).slice(0, 3); this.top = true; if (!this.asks.length && this.said) this.line += ' ' + pick(DONE); }
-  get replies() { return [...this.asks.map(a => a[0]), this.top ? 'See you!' : 'I should go.']; }
-  // Returns false once the conversation is over.
-  choose(i) {
-    const a = this.asks[i]; if (!a) { this.line = pick(BYE); this.asks = []; return false; }
-    if (this.top) this.p.asked.add(a[0]); const n = typeof a[1] === 'string' ? { say: a[1] } : a[1]; this.said = a[0]; this.line = n.say; this.hold = n.hold; this.top = false; if (n.ask) this.asks = n.ask; else this.menu(); return true;
-  }
+  menu() { const { p } = this; this.asks = p.talkAs.topics.filter(t => !p.asked.has(t[0])); this.top = true; if (!this.asks.length && this.said) this.line += ' ' + pick(DONE); }
+  // Your side of it. False when there is nothing left to say.
+  ask() { this.idle = 0; if (!this.asks.length) { this.line = pick(BYE); return false; } this.q = this.top ? this.asks[0] : pick(this.asks); this.wait = Math.min(2.4, .8 + this.q[0].length * .03); return true; }
+  answer() { const a = this.q, n = typeof a[1] === 'string' ? { say: a[1] } : a[1]; this.q = null; this.idle = 0; if (this.top) this.p.asked.add(a[0]); this.said = a[0]; this.line = n.say; this.hold = n.hold; this.top = false; if (n.ask) this.asks = n.ask; else this.menu(); }
   walkOff() { return pick(LEFT); }
 }
