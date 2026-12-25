@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UAH 3D Explore</title>
+<link rel="icon" href="data:,">
+  <script type="module" crossorigin src="./assets/index-KuKG1GqH.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-7DQX3yBT.css">
+</head>
+<body>
+<canvas id="view" tabindex="0"></canvas>
+<div id="hud" hidden>
+  <div id="place"></div>
+  <div id="modes" role="group" aria-label="How to move"><button data-mode="walk"><b>1</b> Walk</button><button data-mode="bike"><b>2</b> Bicycle</button><button data-mode="skate"><b>3</b> Skateboard</button></div>
+  <div id="travel" hidden><p>Click anywhere on the map to go there</p><div class="places"></div></div>
+  <canvas id="map" width="360" height="360"></canvas>
+  <div id="cross" role="status" hidden></div>
+  <div id="keys"><b>WASD</b> move <b>Shift</b> faster <b>Space</b> jump <b>1 2 3</b> walk, bicycle, skateboard <b>V</b> view <b>F</b> throw stone <b>B</b> ball <b>G</b> walk button <b>T</b> time <b>M</b> map and travel <b>Esc</b> pause</div>
+</div>
+<div id="pause" role="dialog" aria-modal="true" aria-labelledby="paused" hidden>
+  <h2 id="paused">Paused</h2>
+  <button id="resume">Resume</button>
+  <button id="pausemap">Map and travel</button>
+  <label class="people">People around campus <input type="range" min="0" step="4"><output></output></label>
+</div>
+<div id="start">
+  <h1>UAH 3D Explore</h1>
+  <p>NSSTC and the campus lakes, Huntsville, Alabama</p>
+  <label id="at">Start at <select></select></label>
+  <label class="people">People around campus <input type="range" min="0" step="4"><output></output></label>
+  <button id="go" disabled>Loading campus…</button>
+  <small>Click the scene to look with the mouse, Esc to pause.<br><b id="version"></b> Unofficial. Map © OpenStreetMap contributors (ODbL). Terrain and aerial imagery: USGS, USDA NAIP.</small>
+</div>
+</body>
+</html>
