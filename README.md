@@ -20,6 +20,7 @@ Walk, bike or skate around a 3D model of the University of Alabama in Huntsville
 | --- | --- |
 | W A S D, mouse | move, look |
 | Shift, Space | faster, jump |
+| Shift+Control (Mac), or tap Shift twice and hold | sprint |
 | 1 2 3 | walk, bicycle, skateboard |
 | G or click | push the walk button at the crossing |
 | O | talk to someone, and again to keep talking; open a door; pet Nessa |
@@ -29,7 +30,7 @@ Walk, bike or skate around a 3D model of the University of Alabama in Huntsville
 | F | skip a stone, when you are by the water |
 | Esc | pause |
 
-On a phone or tablet, touch controls appear by themselves: the left thumb walks (push further to run), dragging anywhere else looks around, and a button shows up to talk to someone nearby or to push the walk button at the crossing. Tap the small map to travel. Time of day and camera view are in the pause menu. To try this on a computer, add `?touch` to the address.
+On a phone or tablet, touch controls appear by themselves: the left thumb walks (push further to run, all the way out to sprint), dragging anywhere else looks around, and a button shows up to talk to someone nearby or to push the walk button at the crossing. Tap the small map to travel. Time of day and camera view are in the pause menu. To try this on a computer, add `?touch` to the address.
 
 ## Run it
 

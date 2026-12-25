@@ -14,7 +14,7 @@ const LOOPS = [[[233, 850], [512, 850], [512, 1031], [234, 1033]], [[318, 112], 
 
 // Whoever has a fixed desk: name, clothes, colours, and which conversation they are good for.
 // name, which conversation they are good for, and the pattern on the shirt
-const MATES = { orbit: ['Orbit', 1, { top: 0xefece8 }, 3, 0x1b1c20], lambda: ['Lambda', 4], cipher: ['Cipher', 6, { top: 0xe8e2d8 }, 3, 0xb4c4da], kernel: ['Kernel', 3], raster: ['Raster', 7], tensor: ['Tensor', 9, { top: 0x8d1f33 }, 2, 0x2a0d15], quasar: ['Quasar', 8] };
+const MATES = { orbit: ['Orbit', 1, { top: 0xefece8 }, 3, 0x1b1c20], lambda: ['Lambda', 4], cipher: ['Cipher', 6, { top: 0xe8e2d8 }, 3, 0xb4c4da], kernel: ['Kernel', 3], raster: ['Raster', 7], tensor: ['Tensor', 9, { top: 0x8d1f33 }, 2, 0x2a0d15], quasar: ['Quasar', 8], vertex: ['Vertex', 2] };
 
 class Worker {
   constructor(o, scene) { Object.assign(this, { on: true, indoor: true, pos: new THREE.Vector3(), h: 0, v: 0, phase: rnd(0, 6), seed: rnd(0, 100), talk: 0, cool: 9, rest: 0, chat: 0, lookX: 0, lookY: 0, glance: 0, ...o }); this.g = new THREE.Group(); this.g.add(this.root); this.rig = new Rig(this.root); this.g.visible = false; scene.add(this.g); this.root.traverse(m => { if (m.isSkinnedMesh) { m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .9, 0), 1.5); } }); }

@@ -19,7 +19,7 @@ import { Bubble } from './bubble.js';
 import { Office } from './office.js';
 import { Nessa } from './nessa.js';
 import { buildYard, buildBushes, buildRailing, buildGate, buildChargers, buildDumpsters, YardGate, RAIL, NORTH_FENCE, GATE_HEDGES } from './site.js';
-import { Player } from './player.js';
+import { Player, MAC } from './player.js';
 import { Character, outlineRes } from './character.js';
 import { loadNSSTC } from './nsstc.js';
 import { Inside } from './inside.js';
@@ -164,13 +164,17 @@ if (touch) {
   tap('ptime', () => { setTime(time + 1); names(); tick(0); }); tap('pview', () => { player.third = !player.third; names(); tick(0); });
   document.addEventListener('visibilitychange', () => document.hidden && pause(true));
 }
+let shiftAt = -1e4, comboAt = -1e4;
 addEventListener('keydown', e => { if (!playing || e.repeat) return;
   if (e.code === 'Escape') { if (mapOpen()) showMap(false); else if (!paused) pause(true); else if (performance.now() - pausedAt > 250) pause(false); return; }
   if (paused) return;
+  if (e.code.startsWith('Shift')) { const t = performance.now(); player.burst = t - shiftAt < 350; shiftAt = t; }      // tap Shift twice and hold it to sprint
   player.keys.add(e.code); if (e.code === 'KeyC' && !people.talk && nessa.be(player)) return;
   if (nessa.driven) { if (e.code === 'KeyO') nessa.meow(); if (e.code === 'KeyB') nessa.play(); if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); return; }
   const M = { Digit1: 'walk', Digit2: 'bike', Digit3: 'skate', KeyE: { walk: 'bike', bike: 'skate', skate: 'walk' }[player.mode] }[e.code]; if (M) player.setMode(M); if (e.code === 'KeyV') player.third = !player.third; if (e.code === 'KeyT') setTime(time + 1); if (e.code === 'KeyF' && ashore) throwStone(); if (e.code === 'KeyO' && !e.repeat) people.talk ? people.next() : nessa.use(player.pos) || indoors.use(player.pos) || people.start(player); if (e.code === 'KeyG') crosswalk.push(player.pos); if (e.code === 'KeyM') showMap(!$('map').classList.contains('big')); if (e.code === 'KeyB') nessa.play(player.pos, player.yaw); if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); });
-addEventListener('keyup', e => player.keys.delete(e.code)); addEventListener('blur', () => player.keys.clear());
+addEventListener('keyup', e => { if (e.key === 'Meta') return player.keys.clear(); player.keys.delete(e.code); if (e.code.startsWith('Shift')) player.burst = false; });      // while Command is down a Mac never says that the other keys were let go
+addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey) comboAt = performance.now(); }); addEventListener('beforeunload', e => { if (playing && !paused && player.keys.has('KeyW') && performance.now() - comboAt < 1500) e.preventDefault(); });      // Command+Shift+W closes the window: ask first when it was meant as running
+renderer.domElement.addEventListener('contextmenu', e => e.preventDefault()); document.getElementById('sprint').textContent = MAC ? 'Shift+Control' : 'Shift twice'; addEventListener('blur', () => player.keys.clear());
 function resize() { renderer.setSize(innerWidth, innerHeight, false); outlineRes.value.set(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; player.fov = Math.max(62, Math.min(80, 114.6 * Math.atan(.43 / camera.aspect))); camera.updateProjectionMatrix(); if (paused) renderer.render(scene, camera); } addEventListener('resize', resize); resize();
 
 const hide = [...lakes.map(l => l.mesh), grass, indoors.group], frustum = new THREE.Frustum(), pm = new THREE.Matrix4(); let frame = 0, drawn = 0, shown = '', free = false, acc = 0;

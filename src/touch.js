@@ -12,7 +12,7 @@ export class Touch {
       if (this.look?.id === e.pointerId) { const q = 2.9 / Math.max(500, Math.min(900, Math.max(innerWidth, innerHeight))); player.yaw -= (e.clientX - this.look.x) * q; player.pitch = Math.min(1.2, Math.max(-1.2, player.pitch - (e.clientY - this.look.y) * q * .8)); this.look.x = e.clientX; this.look.y = e.clientY; }
       if (this.move?.id === e.pointerId) {
         let x = (e.clientX - this.move.x) / R, y = (e.clientY - this.move.y) / R; const d = Math.hypot(x, y), k = d > 1 ? 1 / d : 1; x *= k; y *= k; this.knob.style.transform = `translate(${x * R}px,${y * R}px)`;
-        const cut = v => Math.abs(v) < DEAD ? 0 : v, fast = d > 1.15 || player.stick.fast && d > .95; Object.assign(player.stick, { f: cut(-y), s: cut(x), fast: fast ? 1 : 0 }); this.base.classList.toggle('run', fast);
+        const cut = v => Math.abs(v) < DEAD ? 0 : v, fast = d > 1.15 || player.stick.fast && d > .95; Object.assign(player.stick, { f: cut(-y), s: cut(x), fast: fast ? d > 1.8 ? 2 : 1 : 0 }); this.base.classList.toggle('run', fast);
       }
     });
     const up = e => { if (this.look?.id === e.pointerId) this.look = null; if (this.move?.id === e.pointerId) this.release(); };

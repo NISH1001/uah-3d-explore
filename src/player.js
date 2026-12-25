@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 const mat = (c, r = .8) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+export const MAC = /Mac/.test(navigator.platform) && !navigator.maxTouchPoints;
 export class Player {
   constructor(scene, terrain, physics, lakes) {
     Object.assign(this, { terrain, physics, lakes, vel: new THREE.Vector3(), cur: new THREE.Vector3(), prev: new THREE.Vector3(), grounded: true, air: 0, steer: 0, sub: 0, lookX: 0, lookY: 0, pos: new THREE.Vector3(), yaw: 0, pitch: -.08, speed: 0, heading: 0, bike: false, third: true, phase: 0, keys: new Set(), splash: 0 });
@@ -37,7 +38,7 @@ export class Player {
     if (this.frozen) return { f: 0, s: 0, fast: 0, jump: 0 };
     const k = (...c) => c.some(x => this.keys.has(x)) ? 1 : 0;
     if (this.auto) { const { x, z } = this.auto, S = Math.sin(this.yaw), C = Math.cos(this.yaw); return { f: -S * x - C * z, s: C * x - S * z, fast: k('ShiftLeft', 'ShiftRight'), jump: 0 }; }   // being walked somewhere
-    return { f: k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') + (this.stick?.f || 0), s: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft') + (this.stick?.s || 0), fast: k('ShiftLeft', 'ShiftRight') || this.stick?.fast || 0, jump: k('Space') };
+    return { f: k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') + (this.stick?.f || 0), s: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft') + (this.stick?.s || 0), fast: k('ShiftLeft', 'ShiftRight') ? (this.burst || MAC && k('ControlLeft', 'ControlRight') ? 2 : 1) : this.stick?.fast || 0, jump: k('Space') };
   }
   // Fixed 60 Hz simulation. Drawing interpolates between the last two states.
   step(h) {
@@ -56,7 +57,7 @@ export class Player {
       u -= 9.81 * Math.sin(this.tilt || 0) * h * (Math.abs(u) > .05 || i.f ? 1 : 0); u -= (Math.sign(u) * (paved ? .06 : .2) + .0038 * u * Math.abs(u)) * h; u *= 1 - Math.min(1, sub * 6 * h); if (!i.f && Math.abs(u) < .06) u = 0;
       this.speed = u; v.x = -Math.sin(this.heading) * u; v.z = -Math.cos(this.heading) * u;
     } else {
-      const n = Math.hypot(i.f, i.s) || 1, top = (i.fast ? 5.4 : 1.9) * (1 - .55 * wet), S = Math.sin(this.yaw), C = Math.cos(this.yaw), tx = (-S * i.f + C * i.s) / n * top, tz = (-C * i.f - S * i.s) / n * top;
+      const n = Math.hypot(i.f, i.s) || 1, top = (i.fast > 1 && i.f > 0 ? 8.2 : i.fast ? 5.4 : 1.9) * (1 - .55 * wet), S = Math.sin(this.yaw), C = Math.cos(this.yaw), tx = (-S * i.f + C * i.s) / n * top, tz = (-C * i.f - S * i.s) / n * top;
       const g = 1 - Math.exp(-h * (this.grounded ? (i.f || i.s ? 9 : 13) : sub > .8 ? 4 : 1.6)); v.x += (tx - v.x) * g; v.z += (tz - v.z) * g;
     }
     this.air = this.grounded ? 0 : this.air + h; let jumped = false;
@@ -86,7 +87,8 @@ export class Player {
     this.lean = (this.lean || 0) + ((this.wantLean || 0) - (this.lean || 0)) * (1 - Math.exp(-8 * dt));
     const fx = -Math.sin(this.heading), fz = -Math.cos(this.heading), T = this.terrain, slope = this.bike || this.skate ? Math.atan2(T.floorAt(this.pos.x + fx * .52, this.pos.z + fz * .52, this.pos.y) - T.floorAt(this.pos.x - fx * .52, this.pos.z - fz * .52, this.pos.y), 1.04) : 0;
     this.tilt = (this.tilt || 0) + (slope - (this.tilt || 0)) * (1 - Math.exp(-10 * dt)); this.body.rotation.order = 'YXZ'; this.body.rotation.x = this.tilt; this.body.rotation.z = this.lean;
-    this.phase += this.speed * dt * (this.bike ? 1.5 : this.speed > 3 ? 2.3 : 3.4); const p = this.phase;
+    const dash = this.bike || this.skate ? 0 : Math.min(1, Math.max(0, (this.speed - 5.7) / 2.2));      // flat out
+    this.phase += this.speed * dt * (this.bike ? 1.5 : this.speed > 3 ? 2.3 - .45 * dash : 3.4); const p = this.phase;
     const R = this.rig; if (!R) return; const sides = ['L', 'R'], ease = 1 - Math.exp(-10 * dt);
     this.person.rotation.y = 0; if (this.skate) return this.skatePose(dt, R, sides);
     const swimTo = !this.bike && this.sub > 1.05 ? 1 : 0; this.swim = (this.swim || 0) + (swimTo - (this.swim || 0)) * (1 - Math.exp(-5 * dt));
@@ -96,12 +98,12 @@ export class Player {
       R.pose('hips', -.18); const [lx, ly] = this.look(dt, -.6); R.pose('spine', -.42 + lx * .4, 0, ly);
       sides.forEach((s, i) => { const a = p + i * Math.PI, d = i ? 1 : -1; R.pose('thigh' + s, 1.2 + .36 * Math.sin(a)); R.pose('shin' + s, -1.25 + .42 * Math.cos(a)); R.pose('arm' + s, 1.67, -d * .22); R.pose('fore' + s, .12, 0); });
     } else {
-      const run = Math.min(1, Math.max(0, (this.speed - 2) / 2.5)), A = Math.min(1, Math.abs(this.speed) / 1.7) * (.46 + .46 * run), breathe = Math.sin(performance.now() * .0016) * .012;
-      this.person.position.set(0, (Math.abs(Math.cos(p)) - 1) * .05 * A, 0); this.person.rotation.x = -.13 * run;
+      const run = Math.min(1, Math.max(0, (this.speed - 2) / 2.5)), A = Math.min(1, Math.abs(this.speed) / 1.7) * (.46 + .46 * run + .14 * dash), breathe = Math.sin(performance.now() * .0016) * .012;
+      this.person.position.set(0, (Math.abs(Math.cos(p)) - 1) * .05 * A, 0); this.person.rotation.x = -.13 * run - .12 * dash;
       this.land = (this.land || 0) * Math.exp(-7 * dt); this.fly = (this.fly || 0) + ((!this.grounded && this.sub < .3 && this.air > .06 ? 1 : 0) - (this.fly || 0)) * (1 - Math.exp(-12 * dt)); const J = this.fly, L = this.land; this.person.position.y -= L * .16;
       const [lx, ly] = this.look(dt, -.18 * run - L * .3);
       R.pose('hips', 0, Math.sin(p) * .035 * A); R.pose('spine', breathe - .05 * run + lx - L * .3, -Math.sin(p) * .05 * A, ly);
-      sides.forEach((s, i) => { const a = p + i * Math.PI, d = i ? 1 : -1; R.pose('thigh' + s, Math.sin(a) * A * (1 - J * .6) + J * (i ? .55 : .15) + L * .6); R.pose('shin' + s, -Math.max(0, Math.cos(a)) * A * 1.35 * (1 - J) - .03 - J * (i ? .9 : .5) - L * 1.15); R.pose('arm' + s, -Math.sin(a) * A * .85, -d * (.27 - J * .5)); R.pose('fore' + s, .08 + A * .35 + run * .8, -d * .05); });
+      sides.forEach((s, i) => { const a = p + i * Math.PI, d = i ? 1 : -1; R.pose('thigh' + s, Math.sin(a) * A * (1 - J * .6) + J * (i ? .55 : .15) + L * .6); R.pose('shin' + s, -Math.max(0, Math.cos(a)) * A * 1.35 * (1 - J) - .03 - J * (i ? .9 : .5) - L * 1.15); R.pose('arm' + s, -Math.sin(a) * A * .85, -d * (.27 - J * .5)); R.pose('fore' + s, .08 + A * .35 + run * .8 + dash * .35, -d * .05); });
     }
   }
   // Side-on stance, front foot planted; the back foot steps off to push and the hips open towards the front.
