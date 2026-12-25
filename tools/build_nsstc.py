@@ -103,7 +103,6 @@ for x in (-.975, .975):
     for q in (-1, 1): bar(x+q*.48, .9, EF+.07, EF+.27, .06); bar(x+q*.1, .07, EF, HD, .08); box('Steel', P(mid+x+q*.16, -REC+.09), t, .03, .03, EF+.75, EF+1.45)
 box('Mat', P(mid, -REC+1.0), t, 4.0, 1.5, EF, EF+.015)
 box('Tan', P(T1+.03, -1.55), t, .06, 1.0, EF, EF+2.15); box('Metal', P(T1+.8-.77, -.55), t, .05, .5, EF+1.4, EF+1.9)      # side door and plaque
-box('Lobby', P(mid, -REC-6), t, W, .1, EF-.1, TOP); box('Landing', P(mid, -REC-3), t, W, 6, EF-.2, EF); box('Tan', P(mid, -REC-4.6), t, 3.4, .8, EF, EF+1.1)
 for x in (-3.4, 0, 3.4):
     box('Lamp', P(mid+x, -1.5), t, .8, .18, TOP-.13, TOP-.1); box('Lamp', P(mid+x, -REC-2.5), t, 1.2, .3, TOP-.13, TOP-.1)
 # Hill stairs between battered fieldstone walls (visitor photo). They sit on the mapped footpath; 16 risers match the scanned 2.7 m climb.
@@ -141,7 +140,7 @@ LP = V(-104.2, -126.9); tube([(*LP, 1), (*LP, 9)], .07, 'Steel'); box('SignBlue'
 # Back entrance in the east corner between the wings: glazed vestibule on the brick core (style assumed)
 BF = 1.15; X0, X1, Z0, Z1, BT = -84.7, -82.5, -187.6, -184.7, 4.3; e = Vector((0, 1)); bm = (Z0+Z1)/2
 def bk(mat, x, z, wz, dx, z0, z1): box(mat, V(x, z), e, wz, dx, z0, z1)
-bk('Lobby', X0+.12, bm, Z1-Z0-.1, .05, BF, BT-.4); bk('Metal', (X0+X1)/2, bm, Z1-Z0+.1, X1-X0+.1, BT-.42, BT-.3); bk('Precast', (X0+X1)/2+.35, bm, Z1-Z0+.9, X1-X0+1.5, BT-.3, BT); bk('Metal', (X0+X1)/2+.35, bm, Z1-Z0+1.0, X1-X0+1.6, BT, BT+.07)
+bk('Landing', (X0+X1)/2, bm, Z1-Z0, X1-X0, BF-.3, BF); bk('Metal', (X0+X1)/2, bm, Z1-Z0+.1, X1-X0+.1, BT-.42, BT-.3); bk('Precast', (X0+X1)/2+.35, bm, Z1-Z0+.9, X1-X0+1.5, BT-.3, BT); bk('Metal', (X0+X1)/2+.35, bm, Z1-Z0+1.0, X1-X0+1.6, BT, BT+.07)
 bk('GlassDoor', X1, bm, Z1-Z0, .03, BF, BT-.4)
 for z in (Z0, Z1): bk('GlassDoor', (X0+X1)/2, z, .03, X1-X0, BF, BT-.4); bk('Metal', X1, z, .1, .1, BF, BT-.4); bk('Metal', (X0+X1)/2, z, .06, X1-X0, BF, BF+.12)
 bk('Metal', X1, bm, Z1-Z0, .1, BF+2.13, BF+2.23)
@@ -187,6 +186,37 @@ M = P(-107.2, 5.6); G0 = 2.0
 def slab(mat, x, w, z0, z1, d, out=0): box(mat, M+t*x+n*out, t, w, d, z0, z1)
 slab('Letters', 0, 1.35, G0-.3, G0+.42, .42); slab('Letters', -.28, .95, G0+.4, G0+2.45, .2); slab('SignBlue', -.8, .12, G0-.3, G0+2.62, .34); slab('SignBlue', .16, 1.72, G0+1.92, G0+2.2, .3); slab('SignDark', .16, 1.72, G0+.55, G0+1.92, .28)
 
+# Hollow out the shell where the inside is (tools/build_interior.py), and open the doors. The doors themselves are drawn by the game.
+IN = json.loads((R/'public/data/nsstc_inside.json').read_text()); ox, oz, th = IN['origin']; ik = IN['k']; ipx, ipy = IN['px']
+def plan(x, y): a, b = (x-ipx)*ik, (ipy-y)*ik; return Vector((ox+a*math.cos(th)+b*math.sin(th), -(oz+a*math.sin(th)-b*math.cos(th))))
+def carve(q, z0, z1, only=None, keep=()):
+    """remove everything inside the upright prism over the convex outline q"""
+    s = sum(a.x*b.y-b.x*a.y for a, b in zip(q, q[1:]+q[:1])); q = q if s > 0 else q[::-1]; planes = [((b-a).y, -(b-a).x, 0, (b-a).y*a.x-(b-a).x*a.y) for a, b in zip(q, q[1:]+q[:1])]+[(0, 0, 1, z1), (0, 0, -1, -z0)]
+    lo = [min(v[i] for v in q) for i in (0, 1)]+[z0]; hi = [max(v[i] for v in q) for i in (0, 1)]+[z1]
+    for mat, (V_, F_) in geo.items():
+        if only and mat not in only or mat in keep: continue
+        out = []
+        for f in F_:
+            p = [V_[i] for i in f]
+            if any(max(v[i] for v in p) <= lo[i]+1e-4 or min(v[i] for v in p) >= hi[i]-1e-4 for i in range(3)): out.append(f); continue
+            parts = []; rest = p
+            for a, b, c, d in planes:
+                e = [a*v[0]+b*v[1]+c*v[2]-d for v in rest]
+                if max(e) <= 1e-6: continue
+                if min(e) >= -1e-6: parts.append(rest); rest = None; break
+                o_, i_ = [], []
+                for k in range(len(rest)):
+                    v, w, ev, ew_ = rest[k], rest[(k+1) % len(rest)], e[k], e[(k+1) % len(rest)]
+                    (o_ if ev > 0 else i_).append(v)
+                    if (ev > 0) != (ew_ > 0): m = tuple(v[j]+(w[j]-v[j])*ev/(ev-ew_) for j in range(3)); o_.append(m); i_.append(m)
+                if len(o_) > 2: parts.append(o_)
+                rest = i_
+                if len(rest) < 3: rest = None; break
+            if rest is not None and not parts: continue
+            if rest is not None or True:
+                for r_ in parts: n0 = len(V_); V_.extend(r_); out.append(tuple(range(n0, n0+len(r_))))
+        F_[:] = out
+
 rgb = dict(Tan=(.5, .42, .3), Lobby=(.62, .45, .25), Stone=(.33, .31, .28), Steps=(.37, .32, .26), SignBlue=(.03, .25, .62), SignDark=(.045, .055, .065), Landing=(.40, .385, .35), Steel=(.5, .51, .52), Lamp=(1, .86, .62), Mat=(.03, .03, .032), GlassDoor=(.05, .08, .1), Precast=(.47, .385, .28), Joint=(.17, .14, .11), Metal=(.035, .038, .042), Glass=(.03, .07, .13), GlassDark=(.012, .025, .07), Brick=(.19, .105, .07), Paver=(.15, .085, .065), Roof=(.6, .59, .56), Letters=(.86, .88, .88))
 objs = {}
 for name, (V, F) in geo.items():
@@ -201,6 +231,25 @@ q2 = [Vector((x, -z)) for x, z in ((-85.6, -187.9), (-65, -187.9), (-65, -193.4)
 me.from_pydata([(*v, z) for r, lo in ((q, .2), (q2, -2), (q3, -2), (q4, -2)) for z in (lo, 4.8) for v in r], [], [tuple(i+8*k for i in f) for k in range(4) for f in box8]); cut = bpy.data.objects.new('cut', me); bpy.context.collection.objects.link(cut)
 bpy.context.view_layer.objects.active = cut; bpy.ops.object.select_all(action='DESELECT'); cut.select_set(True); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
 pv = objs['Paver']; before = len(pv.data.polygons); m = pv.modifiers.new('b', 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.solver = 'EXACT'; m.object = cut; bpy.context.view_layer.objects.active = pv; bpy.ops.object.modifier_apply(modifier='b'); print('PLINTH faces', before, '->', len(pv.data.polygons)); bpy.data.objects.remove(cut)
+V = lambda x, z: Vector((x, -z))
+# now cut the openings: the faces already point the right way, and clipping keeps it so
+geo = {k: ([tuple(v.co) for v in o.data.vertices], [tuple(f.vertices) for f in o.data.polygons]) for k, o in objs.items()}; cnt = {k: len(v[1]) for k, v in geo.items()}
+for x0, y0, x1, y1, f, c, s_ in IN['flat']:
+    m = 2.2      # a little beyond the walls, so nothing of the shell shows through
+    q = [plan(x0-m, y0-m), plan(x1+m, y0-m), plan(x1+m, y1+m), plan(x0-m, y1+m)]
+    if y1 > 1050: q = [plan(x0-m, y0-m), plan(x1+m, y0-m), P(C1, -REC-.06), P(T1, -REC-.06)]
+    if x1 > 440 and 558 < y0 < 561: q = [plan(435, y0), plan(444, y0), plan(444, y1), plan(435, y1)]
+    elif x1 == 436 and y1 > 500: q = [plan(x0-m, y0-m), plan(436.4, y0-m), plan(436.4, y1+m), plan(x0-m, y1+m)]      # leave the outer brick beside the link
+    if x0 == 207: q = [plan(207.4, y0), plan(x1, y0), plan(x1, y1), plan(207.4, y1)]
+    if y1 == 505: q = [plan(x0-m, y0-m), plan(x1+m, y0-m), plan(x1+m, 505.3), plan(x0-m, 505.3)]
+    if y1 > 509 and y1 < 520 and y0 >= 505: q = [plan(x0, y0-2), plan(x1, y0-2), plan(x1, 520), plan(x0, 520)]
+    door = y1 > 1050 or x0 == 207 or x1 > 440 and 558 < y0 < 561 or y1 == 515.5; carve(q, f-.12 if not door else f+.001, c+.15 if not door else c)
+for s_ in (-.975, .975): carve([P(mid+s_+q*.93, -REC+d) for q, d in ((-1, -.2), (1, -.2), (1, .2), (-1, .2))], EF+.071, HD-.001)
+carve([V(X1-.2, bm-.91), V(X1+.2, bm-.91), V(X1+.2, bm+.91), V(X1-.2, bm+.91)], BF+.019, BF+2.129)
+carve([V(ex-.52, ez-.2), V(ex+.52, ez-.2), V(ex+.52, ez+.2), V(ex-.52, ez+.2)], BF+.001, BF+2.16); carve([V(LX-.2, LZ-.52), V(LX+.3, LZ-.52), V(LX+.3, LZ+.52), V(LX-.2, LZ+.52)], LO+.001, LO+2.16)
+for k, (V_, F_) in geo.items():
+    old = objs[k].data; me = bpy.data.meshes.new(k); used = sorted({i for f in F_ for i in f}); ix = {i: j for j, i in enumerate(used)}
+    me.from_pydata([V_[i] for i in used], [], [tuple(ix[i] for i in f) for f in F_]); me.materials.append(old.materials[0]); objs[k].data = me
 lm = bpy.data.materials.new('Letters'); lm.use_nodes = True; lm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*rgb['Letters'], 1)
 font = bpy.data.fonts.load('/System/Library/Fonts/Supplemental/Arial Bold.ttf')
 def sign(txt, p, along, z, size):
@@ -215,7 +264,7 @@ def sign_at(txt, pos, size, t=t, n=n):
     o = bpy.data.objects.new('Sign', c); bpy.context.collection.objects.link(o); o.matrix_world = Matrix(((t.x, 0, n.x, pos.x), (t.y, 0, n.y, pos.y), (0, 1, 0, pos.z), (0, 0, 0, 1))); c.materials.append(lm)
     bpy.context.view_layer.objects.active = o; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.ops.object.convert(target='MESH'); return o
 q = M+t*-.6+n*.145
-signs = [sign_at('LOT\nB50', Vector((*(LP+Vector((-.15, .2))), 4.68)), .19, Vector((0, -1)), Vector((-1, 0))), sign_at('Robert (Bud)\nCramer\nResearch\nHall', Vector((*q, G0+1.6)), .27), sign('320', main, 1.7, 17.5, 1.45), sign('NATIONAL SPACE SCIENCE\n& TECHNOLOGY CENTER', main, 7.4, 18.12, .82), sign('ROBERT "BUD" CRAMER\nRESEARCH HALL', tower, 16.5, 19.1, .72), sign_at('EXIT\nONLY', Vector((ex-.12, -(ez+.115), BF+1.59)), .115, tx, Vector((0, -1)))]
+signs = [sign_at('LOT\nB50', Vector((*(LP+Vector((-.15, .2))), 4.68)), .19, Vector((0, -1)), Vector((-1, 0))), sign_at('Robert (Bud)\nCramer\nResearch\nHall', Vector((*q, G0+1.6)), .27), sign('320', main, 1.7, 17.5, 1.45), sign('NATIONAL SPACE SCIENCE\n& TECHNOLOGY CENTER', main, 7.4, 18.12, .82), sign('ROBERT "BUD" CRAMER\nRESEARCH HALL', tower, 16.5, 19.1, .72)]
 
 # terrain, so the bake sees the hillside
 h = np.fromfile(R/'public/data/height.bin', '<f4').reshape(G['nz'], G['nx']); i0, i1 = [int((x-G['x0'])/G['cell']) for x in (-190, -40)]; j0, j1 = [int((z-G['z0'])/G['cell']) for z in (-270, -105)]

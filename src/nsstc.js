@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { TINT } from './inside.js';
 import noise from './noise.glsl.js';
 
 // Procedural surface detail in world metres; the Blender bake supplies only the occlusion.
@@ -22,7 +23,7 @@ export async function loadNSSTC() {
     if (!o.isMesh) return; const n = o.material.name.replace(/\.\d+$/, ''), m = o.material = new THREE.MeshStandardMaterial({ color: o.material.color, roughness: .9 });
     o.castShadow = o.receiveShadow = true;
     if (['Glass', 'GlassDark'].includes(n)) Object.assign(m, { roughness: .04, metalness: .75, envMapIntensity: 1.9 }), m.color.set(n === 'Glass' ? 0x4f5d6a : 0x202d44);
-    if (n === 'GlassDoor') Object.assign(m, { roughness: .04, metalness: .2, transparent: true, opacity: .38 }); if (n === 'Lobby') Object.assign(m, { emissive: m.color.clone(), emissiveIntensity: .75 }); if (n === 'Tan') Object.assign(m, { emissive: m.color.clone(), emissiveIntensity: .12 }); if (n === 'Steel') Object.assign(m, { roughness: .3, metalness: .8 }); if (n === 'Lamp') Object.assign(m, { emissive: new THREE.Color(0xffd9a0), emissiveIntensity: 2 });
+    if (n === 'GlassDoor') { o.material = TINT; o.castShadow = false; return; } if (n === 'Lobby') Object.assign(m, { emissive: m.color.clone(), emissiveIntensity: .75 }); if (n === 'Tan') Object.assign(m, { emissive: m.color.clone(), emissiveIntensity: .12 }); if (n === 'Steel') Object.assign(m, { roughness: .3, metalness: .8 }); if (n === 'Lamp') Object.assign(m, { emissive: new THREE.Color(0xffd9a0), emissiveIntensity: 2 });
     if (n === 'Precast') m.color.setRGB(.5, .375, .24); if (n === 'Stone') m.color.setRGB(.15, .125, .1);
     if (n === 'Metal') Object.assign(m, { roughness: .45, metalness: .5 }); if (n === 'Letters') Object.assign(m, { roughness: .35 });
     const useAO = ['Precast', 'Brick', 'Paver'].includes(n); if (!DETAIL[n]) return;

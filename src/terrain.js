@@ -77,6 +77,7 @@ function paintMask(world, t, surface) {
   q.strokeStyle = '#f0f'; q.lineWidth = .13; q.lineCap = 'butt';
   q.strokeStyle = '#f00'; q.lineWidth = 5.4; for (const r of ROWS) if (r.fill) { q.beginPath(); q.moveTo(r.x - r.dx * 1.5, r.z - r.dz * 1.5); q.lineTo(r.x + r.dx * (BAY * r.n - 1.2), r.z + r.dz * (BAY * r.n - 1.2)); q.stroke(); } q.strokeStyle = '#f0f'; q.lineWidth = .13;
   for (const r of ROWS) for (let i = 0; i <= r.n; i++) { const x = r.x + r.dx * BAY * (i - .5), z = r.z + r.dz * BAY * (i - .5); q.beginPath(); q.moveTo(x - r.dz * 2.6, z + r.dx * 2.6); q.lineTo(x + r.dz * 2.6, z - r.dx * 2.6); q.stroke(); }
+  fills([world.buildings.find(b => b.id === 87457193), { pts: [[-85, -187.7], [-82.3, -187.7], [-82.3, -184.6], [-85, -184.6]] }], '#0f0');   // no grass under the rooms you can walk into
   strokes([{ pts: WALK }], '#0f0', () => 1.35); strokes([{ pts: STAIR_WALK }], '#0f0', () => 2.3);
   const tex = new THREE.CanvasTexture(c); tex.flipY = false; tex.anisotropy = 8; return tex;
 }

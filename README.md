@@ -2,13 +2,15 @@
 
 Walk, bike or skate around a 3D model of the University of Alabama in Huntsville campus, right in the browser. Unofficial, and built from public map data.
 
-**Play it: https://nishparadox.com/uah-3d-explore/** (works on computers and phones; the first load is about 15 MB)
+**Play it: https://nishparadox.com/uah-3d-explore/** (works on computers and phones; the first load is about 20 MB)
 
 ## What is in it
 
 - NSSTC / Cramer Research Hall, the campus lakes with moving water, Holmes Avenue bridge, the main entrance and the parking lots
 - Traffic on Sparkman Drive that obeys its signals, a push-button crosswalk with a countdown, and a garbage truck that comes by now and then
 - People with their own routines: they walk, chat, cross the road, go in and out of the building and visit the skull table
+- The ground floor of NSSTC: walk in through the doors, past people working at their desks, and down the halls
+- Nessa, the cat who runs the front lobby. Pet her, play ball with her, or be her for a while
 - A generator yard with a gate you can push open, ducks, turtles, stones to skip on the lakes
 
 ## Controls
@@ -19,7 +21,8 @@ Walk, bike or skate around a 3D model of the University of Alabama in Huntsville
 | Shift, Space | faster, jump |
 | 1 2 3 | walk, bicycle, skateboard |
 | G or click | push the walk button at the crossing |
-| O | talk to someone, and again to keep talking |
+| O | talk to someone, and again to keep talking; open a door; pet Nessa |
+| B, C | near Nessa: throw her ball, be Nessa (C again to go back) |
 | M | map and travel, with an option to show where people are |
 | T, V | time of day, camera view |
 | F | skip a stone, when you are by the water |
@@ -50,6 +53,7 @@ The game is a static site: no server code and no database. `npm run build` write
 - `src/`: the game, using Three.js for graphics and Rapier for physics
 - `public/`: models and map data the game loads
 - All people, vehicles and buildings are generated 3D models. There are no photos of people in this repo.
+- The rooms inside NSSTC are a simplified version for the game, not an accurate plan of the building.
 - `tools/`: Blender and Python scripts that generated the models and map data. Some of their source data, such as the lidar scan, is not in this repo; it is only needed to regenerate the map, not to build or run the game.
 
 ## Credits

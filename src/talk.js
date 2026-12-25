@@ -234,6 +234,7 @@ export const MODELS = [
   ['The car found a new way to work.', 'Shorter?', 'No, but it was very sure about it.', 'Sounds like my model.'],
   ['I wrote the spec for two hours.', 'And the code?', 'Four minutes.', 'Then that was the job.'],
 ];
+export const brief = p => pick(p.jog ? ['Hey!', 'On your left!'] : ['Hey.', 'Hi.', 'Hello.', 'Hi there.']);   // to someone they don't know
 export const passing = (p, hour) => pick(p.jog ? ['Morning run!', 'On your left!', 'Hey!'] : Math.random() < .4 ? HOUR[hour] : p.talkAs.hi.concat(['Hey.', 'Hi there!', 'Hey, how’s it going?']));
 export const role = (kind, n, jog, staff) => CAST_TALK[kind] || (jog ? JOGGERS[n % JOGGERS.length] : staff ? STAFF[n % STAFF.length] : STUDENTS[n % STUDENTS.length]);
 

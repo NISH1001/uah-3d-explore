@@ -13,10 +13,13 @@ import { buildBridge } from './bridge.js';
 import { People, MAX_PEOPLE } from './people.js';
 import { Commuter } from './commute.js';
 import { Bubble } from './bubble.js';
+import { Office } from './office.js';
+import { Nessa } from './nessa.js';
 import { buildYard, buildBushes, buildRailing, buildGate, buildChargers, buildDumpsters, YardGate, RAIL, NORTH_FENCE, GATE_HEDGES } from './site.js';
 import { Player } from './player.js';
 import { Character, outlineRes } from './character.js';
 import { loadNSSTC } from './nsstc.js';
+import { Inside } from './inside.js';
 import { touch, Near } from './lite.js';
 import { Touch } from './touch.js';
 import { buildGrass, buildShore, buildBeds, Ducks, Turtles } from './nature.js';
@@ -42,14 +45,14 @@ const TIMES = [
   { name: 'Golden hour', el: 9, az: 252, c: 0xffb469, i: 3.0, amb: [.50, .47, .52], fog: 0xcdb193, env: .347, tur: 5, ray: 2.2, exp: .62 },
   { name: 'Dusk', el: 2.2, az: 262, c: 0xff7d45, i: .9, amb: [.24, .26, .40], fog: 0x66677f, env: 1.5, hemi: 1.1, tur: 6, ray: 3, exp: 1.35 },
 ];
-let time = 0;
+let time = 0, lit = null;
 function setTime(n) {
   time = n % TIMES.length; const t = TIMES[time], el = THREE.MathUtils.degToRad(t.el), az = THREE.MathUtils.degToRad(t.az);
   U.sun.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
   sun.color.set(t.c); sun.intensity = t.i; U.sunC.value.set(t.c).multiplyScalar(t.i); U.amb.value.setRGB(...t.amb);
   hemi.intensity = t.hemi ?? t.i * .12; scene.fog = new THREE.Fog(t.fog, 180, 1500); renderer.toneMappingExposure = t.exp;
   const u = sky.material.uniforms; u.rayleigh.value = t.ray; u.mieCoefficient.value = .004 * t.tur / 2; u.mieDirectionalG.value = .8; u.sunPosition.value.copy(U.sun.value);
-  env?.dispose(); skyScene.add(sky); env = pmrem.fromScene(skyScene, 0, .1, 5000); scene.add(sky); scene.environment = env.texture; scene.environmentIntensity = t.env;
+  env?.dispose(); skyScene.add(sky); env = pmrem.fromScene(skyScene, 0, .1, 5000); scene.add(sky); scene.environment = env.texture; scene.environmentIntensity = t.env; lit?.(t.exp);
 }
 
 const img = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
@@ -68,6 +71,7 @@ const ducks = new Ducks(duck, scene), turtles = new Turtles(duck, scene, terrain
 const apron = new THREE.Mesh(new THREE.RingGeometry(380, 3000, 64), new THREE.MeshStandardMaterial({ color: 0x4c5a31, roughness: 1 })); apron.rotation.x = -Math.PI / 2; apron.position.set(-20, -9, 5); scene.add(apron);
 const physics = await Physics.create(terrain, [nsstc, others, yard, railing, fence, gate, bridge, chargers, bins], world.trees, lakes, scene), player = new Player(scene, terrain, physics, lakes);
 await loadCars();
+const indoors = player.indoors = await Inside.load(scene, physics); lit = e => indoors.light(e); lit(TIMES[time].exp);
 const yardGate = new YardGate(yard, physics), traffic = new Traffic(world, terrain, physics, scene), crosswalk = new Crosswalk(scene, terrain, physics, traffic), truck = traffic.truck = new GarbageTruck(scene, terrain, physics, traffic, bins);
 const near = touch ? [new Near(traffic.lots.flatMap(l => [...Object.values(l.sets).flat(), ...l.wheels]), 70), new Near([shore], 50), new Near(bushes.children, 80)] : [];
 if (touch) { shore.castShadow = false; for (const f of [traffic.fleet, ...traffic.lots]) { f.wheels.forEach(m => m.castShadow = false); Object.values(f.sets).flat().forEach(m => m.castShadow &&= !!m.material.clearcoat); } }   // only car bodies cast shadows
@@ -85,19 +89,19 @@ function travel(x, z, tx, tz) {
   let best = null; for (let r = 0; r < 160 && !best; r += 1.5) for (let i = 0, n = Math.max(1, Math.round(r * 2)); i < n; i++) { const a = i / n * 6.283, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r; if (open(X, Z)) { best = [X, Z]; break; } }
   if (best) spawn(best[0], best[1], tx === undefined ? player.yaw : Math.atan2(best[0] - tx, best[1] - tz)); return best;
 }
-let thumbs = null; const showMap = on => { $('map').classList.toggle('big', on); $('travel').hidden = !on; document.body.classList.toggle('mapping', on); if (on) { document.exitPointerLock?.(); thumbs?.reset(); } };
+let thumbs = null; const showMap = on => { if (on && nessa.driven) nessa.be(player); $('map').classList.toggle('big', on); $('travel').hidden = !on; document.body.classList.toggle('mapping', on); if (on) { document.exitPointerLock?.(); thumbs?.reset(); } };
 const startAt = i => { travel(...PLACES[i].slice(1)); player.intro = !playing; if (!playing) player.heading += 2.7; };
 PLACES.forEach(([name], i) => { document.querySelector('#at select').add(new Option(name, i)); const b = document.createElement('button'); b.textContent = name; b.onclick = () => { startAt(i); showMap(false); canvas.focus(); }; document.querySelector('#travel .places').append(b); });
 document.querySelector('#at select').onchange = e => startAt(+e.target.value);
 $('map').onclick = e => { const r = $('map').getBoundingClientRect(); if (!$('map').classList.contains('big')) { if (touch) showMap(true); return; } travel(terrain.g.x0 + (e.clientX - r.left) / r.width * terrain.w, terrain.g.z0 + (e.clientY - r.top) / r.height * terrain.d); showMap(false); canvas.focus(); };
 const modeButtons = [...document.querySelectorAll('#modes button')]; player.onMode = m => modeButtons.forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m)); player.onMode('walk'); modeButtons.forEach(b => b.onclick = () => { player.setMode(b.dataset.mode); canvas.focus(); });
 startAt(0); setTime(0);
-const people = await People.load(scene, world, terrain, physics, traffic, open); traffic.people = people; const commuter = traffic.guest = new Commuter(scene, world, physics, traffic, people.cast.find(p => p.kind === 'token'));
+const people = await People.load(scene, world, terrain, physics, traffic, open, indoors); traffic.people = people; const commuter = traffic.guest = new Commuter(scene, world, physics, traffic, people.cast.find(p => p.kind === 'token'));
 let saved = null; try { saved = localStorage.getItem('people'); } catch {}
 const sliders = [...document.querySelectorAll('.people')], crowd = n => { people.setCount(n); for (const s of sliders) { s.querySelector('input').value = n; s.querySelector('output').textContent = n ? `${n} + friends` : 'Nobody'; } try { localStorage.setItem('people', n); } catch {} };
 sliders.forEach(s => { const i = s.querySelector('input'); i.max = MAX_PEOPLE; i.oninput = () => { crowd(+i.value); if (paused) tick(0); }; });
 
-const bubble = new Bubble($('talk'));
+const bubble = new Bubble($('talk')), office = new Office(indoors, people, scene, touch), nessa = await Nessa.load(scene, indoors);
 const stoneG = new THREE.IcosahedronGeometry(.07, 1), stoneM = new THREE.MeshStandardMaterial({ color: 0x77736b, roughness: .9 });
 function throwStone() {
   const m = new THREE.Mesh(stoneG, stoneM), d = camera.getWorldDirection(new THREE.Vector3()); m.castShadow = true; m.position.copy(player.pos).addScaledVector(d, .5).y += 1.5;
@@ -139,30 +143,32 @@ canvas.onclick = () => { if (!playing || touch) return; if (document.pointerLock
 let drag = false; canvas.onpointerdown = () => drag = !touch; addEventListener('pointerup', () => drag = false);
 addEventListener('pointermove', e => { if (playing && (document.pointerLockElement || drag)) { player.yaw -= e.movementX * .0024; player.pitch = Math.min(1.2, Math.max(-1.2, player.pitch - e.movementY * .0022)); } });
 // stones only where there is water to skip them on
-const shoreline = p => [5, 10, 16].some(r => { for (let a = 0; a < 6.28; a += .52) if (physics.lakeAt(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r)) return true; return false; }) || !!physics.lakeAt(p.x, p.z); let ashore = false;
-const options = () => { const s = shoreline(player.pos); if (s !== ashore) { ashore = s; $('toss').hidden = $('kstone').hidden = !s; } };
+nessa.folk = () => [...people.list, ...office.list]; nessa.onBe = on => { document.body.classList.toggle('cat', on); $('cat').hidden = !on; $('be').textContent = on ? 'Be yourself' : 'Be Nessa'; $('cat').querySelector('ul').replaceChildren(...(nessa.chores || []).map(([name, n, k]) => { const li = document.createElement('li'), v = document.createElement('span'); li.textContent = name; v.textContent = k >= n ? 'Done' : `${Math.floor(k)} / ${n}`; li.append(v); li.className = k >= n ? 'done' : ''; return li; })); };
+const shoreline = p => [5, 10, 16].some(r => { for (let a = 0; a < 6.28; a += .52) if (physics.lakeAt(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r)) return true; return false; }) || !!physics.lakeAt(p.x, p.z); let ashore = false, playful = false;
+const options = () => { const s = shoreline(player.pos), b = nessa.near(player.pos, 4); if (s !== ashore) { ashore = s; $('toss').hidden = $('kstone').hidden = !s; } if (b !== playful) { playful = b; $('ball').hidden = $('kball').hidden = $('be').hidden = !b && !nessa.driven; } };
 if (touch) {
   document.body.classList.add('touch'); thumbs = new Touch(canvas, player, () => playing && !paused && !mapOpen());
   const tap = (id, f) => $(id).onclick = f, names = () => { $('ptime').textContent = `Time: ${TIMES[time].name}`; $('pview').textContent = `View: ${player.third ? 'behind' : 'own eyes'}`; }; names();
-  tap('menu', () => pause(true)); tap('closemap', () => showMap(false)); tap('toss', () => ashore && throwStone()); tap('act', () => people.talk ? people.next() : crosswalk.push(player.pos) || people.start(player));
+  tap('menu', () => pause(true)); tap('closemap', () => showMap(false)); tap('toss', () => ashore && throwStone()); tap('be', () => nessa.be(player)); tap('ball', () => nessa.play(player.pos, player.yaw)); tap('act', () => people.talk ? people.next() : nessa.use(player.pos) || indoors.use(player.pos) || crosswalk.push(player.pos) || people.start(player));
   tap('ptime', () => { setTime(time + 1); names(); tick(0); }); tap('pview', () => { player.third = !player.third; names(); tick(0); });
   document.addEventListener('visibilitychange', () => document.hidden && pause(true));
 }
 addEventListener('keydown', e => { if (!playing || e.repeat) return;
   if (e.code === 'Escape') { if (mapOpen()) showMap(false); else if (!paused) pause(true); else if (performance.now() - pausedAt > 250) pause(false); return; }
   if (paused) return;
-  player.keys.add(e.code);
-  const M = { Digit1: 'walk', Digit2: 'bike', Digit3: 'skate', KeyE: { walk: 'bike', bike: 'skate', skate: 'walk' }[player.mode] }[e.code]; if (M) player.setMode(M); if (e.code === 'KeyV') player.third = !player.third; if (e.code === 'KeyT') setTime(time + 1); if (e.code === 'KeyF' && ashore) throwStone(); if (e.code === 'KeyO' && !e.repeat) people.talk ? people.next() : people.start(player); if (e.code === 'KeyG') crosswalk.push(player.pos); if (e.code === 'KeyM') showMap(!$('map').classList.contains('big')); if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); });
+  player.keys.add(e.code); if (e.code === 'KeyC' && !people.talk && nessa.be(player)) return;
+  if (nessa.driven) { if (e.code === 'KeyO') nessa.meow(); if (e.code === 'KeyB') nessa.play(); if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); return; }
+  const M = { Digit1: 'walk', Digit2: 'bike', Digit3: 'skate', KeyE: { walk: 'bike', bike: 'skate', skate: 'walk' }[player.mode] }[e.code]; if (M) player.setMode(M); if (e.code === 'KeyV') player.third = !player.third; if (e.code === 'KeyT') setTime(time + 1); if (e.code === 'KeyF' && ashore) throwStone(); if (e.code === 'KeyO' && !e.repeat) people.talk ? people.next() : nessa.use(player.pos) || indoors.use(player.pos) || people.start(player); if (e.code === 'KeyG') crosswalk.push(player.pos); if (e.code === 'KeyM') showMap(!$('map').classList.contains('big')); if (e.code === 'KeyB') nessa.play(player.pos, player.yaw); if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); });
 addEventListener('keyup', e => player.keys.delete(e.code)); addEventListener('blur', () => player.keys.clear());
 function resize() { renderer.setSize(innerWidth, innerHeight, false); outlineRes.value.set(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; player.fov = Math.max(62, Math.min(80, 114.6 * Math.atan(.43 / camera.aspect))); camera.updateProjectionMatrix(); if (paused) renderer.render(scene, camera); } addEventListener('resize', resize); resize();
 
 const hide = [...lakes.map(l => l.mesh), grass], frustum = new THREE.Frustum(), pm = new THREE.Matrix4(); let frame = 0, drawn = 0, shown = '', free = false, acc = 0;
 lakes.forEach(l => { l.sphere = new THREE.Box3().setFromObject(l.mesh); });
 function tick(dt) {
-  U.uTime.value += dt; acc += dt; while (acc >= STEP) { acc -= STEP; traffic.step(STEP, player); yardGate.step(STEP, player); truck.step(STEP, player); commuter.step(STEP, player); player.step(STEP); physics.step(player); } physics.render(acc / STEP); traffic.render(acc / STEP, time); truck.render(acc / STEP); commuter.render(acc / STEP, time);
-  if (!free) player.update(dt, camera, acc / STEP); else player.animate(0);
-  people.hour = time; people.update(dt, player, camera, U.uTime.value); if (!(frame % 12)) options(); { const t = playing ? (crossing => people.talk ? people.hint(player) : crossing || people.hint(player))(crosswalk.update(player.pos)) : '', e = $('cross'); if (shown !== t) { shown = t; const [a, b] = touch ? Touch.hint(t) : [t, '']; e.textContent = a; e.hidden = !a; $('act').textContent = b; $('act').hidden = !b; } }
-  camera.updateMatrixWorld(); bubble.update(people.talk, player, camera); fountains.forEach(f => f.update()); ducks.update(dt, U.uTime.value, player.pos); turtles.update(dt, U.uTime.value, player.pos); grass.userData.update(free ? camera.position : player.pos);
+  U.uTime.value += dt; acc += dt; while (acc >= STEP) { acc -= STEP; traffic.step(STEP, player); yardGate.step(STEP, player); indoors.step(STEP, player); truck.step(STEP, player); commuter.step(STEP, player); player.step(STEP); physics.step(player); } physics.render(acc / STEP); traffic.render(acc / STEP, time); truck.render(acc / STEP); commuter.render(acc / STEP, time);
+  if (!free) player.update(dt, camera, acc / STEP); else player.animate(0); if (nessa.driven && !free) nessa.camera(camera, player);
+  people.hour = time; people.update(dt, player, camera, U.uTime.value); office.update(dt, player, U.uTime.value); nessa.update(dt, player, U.uTime.value); if (!(frame % 12)) options(); { const t = playing ? (crossing => people.talk ? people.hint(player) : nessa.driven ? nessa.hint(player.pos) : crossing || nessa.hint(player.pos) || indoors.hint(player.pos) || people.hint(player))(crosswalk.update(player.pos)) : '', e = $('cross'); if (shown !== t) { shown = t; const [a, b] = touch ? Touch.hint(t) : [t, '']; e.textContent = a; e.hidden = !a; $('act').textContent = b; $('act').hidden = !b; } }
+  indoors.view(camera, dt); camera.updateMatrixWorld(); bubble.update(people.talk, player, camera); fountains.forEach(f => f.update()); ducks.update(dt, U.uTime.value, player.pos); turtles.update(dt, U.uTime.value, player.pos); grass.userData.update(free ? camera.position : player.pos);
   const c = free ? camera.position : player.pos, s = 2 * REACH / SHADOW; near.forEach(n => n.update(c)); sun.target.position.set(Math.round(c.x / s) * s, c.y, Math.round(c.z / s) * s); sun.position.copy(sun.target.position).addScaledVector(U.sun.value, 300);
   sky.position.copy(camera.position); frustum.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   for (const l of lakes) { l.step(renderer, dt); if ((!touch || drawn % 2 === 0) && frustum.intersectsBox(l.sphere)) l.reflect(renderer, scene, camera, hide); }
@@ -175,4 +181,4 @@ renderer.setAnimationLoop(t => {
   if (d > 1 / (touch ? 27 : 48)) { slow++; quick = 0; } else { quick++; slow = Math.max(0, slow - .5); }
   const next = slow > 40 ? Math.max(touch ? .85 : .6, ratio * .85) : quick > 900 ? Math.min(best, ratio * 1.1) : ratio; if (next !== ratio) { ratio = next; renderer.setPixelRatio(ratio); slow = quick = 0; }
 });
-if (import.meta.env.DEV) window.game = { touch, fountains, near, commuter, truck, yardGate, crosswalk, traffic, people, crowd, travel, startAt, turtles, physics, tick, ballAt, player, camera, spawn, setTime, lakes, world, terrain, renderer, scene, throwStone, look(px, py, pz, tx, ty, tz) { free = true; camera.position.set(px, py, pz); camera.up.set(0, 1, 0); camera.lookAt(tx, ty, tz); }, walk() { free = false; } };
+if (import.meta.env.DEV) window.game = { touch, office, nessa, fountains, near, commuter, indoors, truck, yardGate, crosswalk, traffic, people, crowd, travel, startAt, turtles, physics, tick, ballAt, player, camera, spawn, setTime, lakes, world, terrain, renderer, scene, throwStone, look(px, py, pz, tx, ty, tz) { free = true; camera.position.set(px, py, pz); camera.up.set(0, 1, 0); camera.lookAt(tx, ty, tz); }, walk() { free = false; } };

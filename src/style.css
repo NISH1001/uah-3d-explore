@@ -52,3 +52,7 @@ small{margin-top:22px;opacity:.85}
 #show{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size:15px;cursor:pointer}#show input{width:18px;height:18px;margin:0;accent-color:#0077c8}.touch #show{min-height:42px}
 @media(orientation:landscape) and (max-height:480px){.touch #said{font-size:15px}.touch #talk{padding:8px 14px}}
 #keys span[hidden],#touch #ball[hidden],#touch #toss[hidden]{display:none}
+/* Being the cat */
+#cat{position:absolute;left:24px;top:60px;width:270px;padding:14px 18px;border-radius:12px;background:#07182bd0;text-shadow:none}#cat[hidden],#touch #be[hidden]{display:none}#cat h2{margin:0 0 6px;font-size:18px}#cat ul{margin:0;padding:0;list-style:none}#cat li{display:flex;justify-content:space-between;gap:14px}#cat li.done{color:#ffd9a0}#cat p{margin:10px 0 0;font-size:13px;line-height:1.7}#cat p b{margin-left:8px}#cat p b:first-child{margin-left:0}
+.cat #keys,.cat #modes,.cat #place{display:none}
+#touch #be{left:var(--l);top:calc(var(--t) + 58px);min-height:40px;padding:8px 14px;border-radius:20px;font-size:14px;margin-top:48px}.touch.cat #cat{left:var(--l);top:calc(var(--t) + 58px);width:200px;padding:9px 13px;font-size:13px}.touch.cat #touch #be{top:auto;bottom:calc(var(--b) + 200px);left:var(--l);margin:0}.touch #cat h2{font-size:15px}

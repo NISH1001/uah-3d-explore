@@ -6,7 +6,7 @@ import { Rig } from './character.js';
 import { trunkRadius } from './trees.js';
 import { evBay, WALK, KEEP } from './traffic.js';
 import { sit } from './sit.js';
-import { Talk, CAMPUS, WORK, COUPLE, HUB, MODELS, passing, role } from './talk.js';
+import { Talk, CAMPUS, WORK, COUPLE, HUB, MODELS, passing, brief, role } from './talk.js';
 
 const KEY = { top: 0xff00ff, leg: 0x00ffff, hair: 0xffff00, skin: 0x00ff00, shoe: 0x0000ff };
 const SKIN = [0xf0c9ab, 0xe3b28f, 0xd39f78, 0xb98361, 0x94603f, 0x6d452e, 0x4f3324], HAIR = [0x15110f, 0x15110f, 0x2c1d14, 0x4a3222, 0x7a5532, 0xb08a52, 0x6e2f1c],
@@ -128,6 +128,9 @@ class Person {
   }
   goIn(D) { const I = this.crowd.indoors; if (I && this.kind !== 'token') return this.enter(I, D); this.act = { k: 'inside', left: this.para ? rnd(...OUTING) : this.name ? rnd(25, 100) : rnd(50, 220) }; this.hidden = true; this.body.setEnabled(false); this.g.visible = false; if (D) this.crowd.log[D.name + 'In']++; }
   // Through the door and along the hallways to a free desk, or just into the lobby for visitors.
+  get friend() { return !!this.name || this.kind.startsWith('friend'); }
+  // Somebody who doesn't know you: mostly minds their own business, sometimes a glance, now and then a quick hi. Never stops for it.
+  stranger(rel) { if (this.rest > 0 || Math.abs(rel) > 1.4) return; this.rest = rnd(40, 90); const r = Math.random(); if (r < .5) this.peek = rnd(.6, 1.2); if (r < .2) this.say(brief(this), 1.8); }
   enter(I, D) {
     const work = this.staff || this.name, seat = work && pick(I.seats.filter(q => !q.who)), V = [[146, 1037], [66, 936], [160, 838], [240, 900], [512, 760], [423, 520]], to = seat ? seat.at : I.world(...pick(V)); if (seat) seat.who = this; this.goal = null; this.route.length = 0; this.group = null; this.crossing = false;
     this.act = { k: 'inside', left: this.para ? rnd(...OUTING) : this.name ? rnd(60, 180) : work ? rnd(70, 240) : rnd(8, 25) }; this.hidden = true; this.body.setEnabled(this.on); const N = this.inn = { seat, s: 0, path: [], to }; if (!I.visitors.includes(this)) I.visitors.push(this);
@@ -142,8 +145,8 @@ class Person {
     else if (N.seat) { want = N.seat.h; if (Math.abs(turn(this.h, want)) < .25) N.s = Math.min(1, N.s + dt * .9); if (N.s === 1) { p.x += (N.seat.at[0] - p.x) * ease(6, dt); p.z += (N.seat.at[1] - p.z) * ease(6, dt); } if ((this.act.left -= dt) < 0) this.comeOut(player); }
     else if ((this.act.left -= dt) < 0) this.comeOut(player);
     if (this.inn !== N) return; this.h += turn(this.h, want) * ease(6, dt); this.v += (go - this.v) * ease(7, dt); p.x -= Math.sin(this.h) * this.v * dt; p.z -= Math.cos(this.h) * this.v * dt; const f = I.room(p.x, p.z); if (f) N.y = f[4] + I.D.base; p.y += (N.y - p.y) * ease(12, dt); this.phase += this.v * dt * 3.5;
-    this.g.position.copy(p); this.g.rotation.y = this.h; this.body.setTranslation(p, false); this.g.visible = this.on && d < 60; if (!this.g.visible) return; this.mesh.castShadow = false; const see = this.talking || d < 2.2, rel = turn(this.h, to); if ((N.next = (N.next || 0) - dt) < 0) { N.next = rnd(3, 10); N.glance = Math.random() < .5 ? rnd(-.6, .6) : 0; N.typing = Math.random() < .75; }
-    if (!this.talking && d < 2.4 && this.rest < 0 && Math.abs(P.y - p.y) < 1.2 && player.speed < 3) { this.rest = 40; this.say(passing(this, C.hour || 0), 2.6); } this.lookY += ((see && Math.abs(rel) < 1.9 ? Math.max(-1.05, Math.min(1.05, rel)) : N.s ? N.glance || 0 : 0) - this.lookY) * ease(5, dt); this.lookX += ((N.s && !see ? -.1 : 0) - this.lookX) * ease(5, dt); const drop = N.s * .42;
+    this.g.position.copy(p); this.g.rotation.y = this.h; this.body.setTranslation(p, false); this.g.visible = this.on && d < 60; if (!this.g.visible) return; this.mesh.castShadow = false; const rel = turn(this.h, to), see = this.talking || (this.friend ? d < 2.2 : this.peek > 0); this.peek = (this.peek || 0) - dt; if ((N.next = (N.next || 0) - dt) < 0) { N.next = rnd(3, 10); N.glance = Math.random() < .5 ? rnd(-.6, .6) : 0; N.typing = Math.random() < .75; }
+    if (!this.talking && d < 2.4 && this.rest < 0 && Math.abs(P.y - p.y) < 1.2 && player.speed < 3) { if (!this.friend) this.stranger(rel); else { this.rest = 40; this.say(passing(this, C.hour || 0), 2.6); } } this.lookY += ((see && Math.abs(rel) < 1.9 ? Math.max(-1.05, Math.min(1.05, rel)) : N.s ? N.glance || 0 : 0) - this.lookY) * ease(5, dt); this.lookX += ((N.s && !see ? -.1 : 0) - this.lookX) * ease(5, dt); const drop = N.s * .42;
     if (this.bubble) { this.bubble.visible = this.talk > 0 && d < 16 && !this.quiet; this.bubble.position.y = (this.name ? 2.12 : 1.95) - drop; } if (this.tag) { this.tag.visible = d < 14; this.tag.position.y = 1.93 - drop; } this.phone.visible = false; if (this.held) this.held.visible = false; this.ph = 0;
     if (N.s > 0) sit(this.rig, N.s * N.s * (3 - 2 * N.s), time + this.seed, { lookX: this.lookX, lookY: this.lookY, talk: this.talk, typing: N.typing && N.s === 1 && !this.talking }); else this.pose(time);
   }
@@ -165,6 +168,7 @@ class Person {
     const C = this.crowd, P = player.pos, p = this.pos, dx = P.x - p.x, dz = P.z - p.z, d = Math.hypot(dx, dz), to = Math.atan2(-dx, -dz), close = !this.talking && d < 3.4 && Math.abs(P.y - p.y) < 2 && !player.intro && player.speed < 3 && !this.crossing && !this.hidden; this.rest -= dt; this.wave -= dt; this.talk -= dt; this.cool -= dt; if (this.talking) { this.chat = 1; this.rest = 16; }
     if (this.hidden) { this.g.visible = false; if (this.staff) { if ((this.act.left -= dt) < 0) this.comeOut(player); return; } if ((this.act.left -= dt) < 0 && d > 1.2) { this.hidden = false; this.body.setEnabled(this.on); this.h += Math.PI; this.decide(); } return; }
     if (close && this.atlas) { if (!(this.chat > 0) && this.rest < 0) { this.wave = 1.6; this.rest = 10; } this.chat = 3; if (this.talk < -1.1) this.lecture(); }
+    else if (close && !this.friend) this.stranger(turn(this.h, to));
     else if (close && this.rest < 0 && !this.jog) { this.rest = 16; this.chat = 5; this.wave = 2; this.say(passing(this, C.hour || 0)); } else if (close && this.jog && this.rest < 0) { this.rest = 16; this.say(passing(this, C.hour || 0)); }
     this.chat = d < 4.6 ? this.chat - dt : 0; const G = this.group, host = this.act?.k === 'host'; let go = 0, want = this.h, stand = true;
     if (this.chat > 0) want = to;
@@ -185,7 +189,7 @@ class Person {
     p.x += mx; p.z += mz; const y = C.ground(p.x, p.z); p.y = this.fresh ? y : p.y + (y - p.y) * ease(12, dt); this.fresh = false; this.g.position.copy(p); this.g.rotation.y = this.h; this.body.setTranslation(p, false);
     if (this.bubble) this.bubble.visible = this.talk > 0 && d < 22 && !this.quiet; if (this.tag) this.tag.visible = d < 22;
     const far = C.eye.distanceTo(p); this.g.visible = far < 300; this.mesh.castShadow = far < 60; if (far > 170 || !this.g.visible) return;
-    const eyes = this.chat > 0 || (d < 6 && !G && !player.intro), rel = turn(this.h, to), see = eyes && Math.abs(rel) < 1.9, e = ease(6, dt), onPhone = !see && !G && !this.jog && (this.act?.k === 'phone' || (this.scroll && !stand)); this.ph = (this.ph || 0) + ((onPhone ? 1 : 0) - (this.ph || 0)) * ease(5, dt);
+    this.peek = (this.peek || 0) - dt; const eyes = this.chat > 0 || (this.friend ? d < 6 && !G && !player.intro : this.peek > 0), rel = turn(this.h, to), see = eyes && Math.abs(rel) < 1.9, e = ease(6, dt), onPhone = !see && !G && !this.jog && (this.act?.k === 'phone' || (this.scroll && !stand)); this.ph = (this.ph || 0) + ((onPhone ? 1 : 0) - (this.ph || 0)) * ease(5, dt);
     this.show_ = (this.show_ || 0) - dt; this.hd = (this.hd || 0) + ((this.atlas && this.show_ > 0 && this.v < .4 ? 1 : 0) - (this.hd || 0)) * ease(5, dt);
     this.lookY += ((see ? Math.max(-1.05, Math.min(1.05, rel)) : G ? .5 * Math.sin(time * .8 + this.seed) : stand && !onPhone ? .55 * Math.sin(time * .35 + this.seed) : 0) - this.lookY) * e; this.lookX += ((see ? -.02 : onPhone ? -.5 : this.act?.k === 'skulls' || (this.act?.k === 'look' && p.x > 40 && p.x < 62 && p.z > -65 && p.z < -60) ? -.42 : 0) - this.lookX) * e;
     this.phase += this.v * dt * (this.v > 2.2 ? 2.75 : 3.5); this.pose(time);
@@ -230,6 +234,9 @@ export class People {
   }
   // feet follow the ground, and the front stairs where there are some
   ground(x, z) {
+    if (x > -119.2 && x < -112.2 && z > -141.5 && z < -133.8) return Math.max(1.7, this.ground_(x, z)); return this.ground_(x, z);   // the paved porch at the front doors is higher than the land under it
+  }
+  ground_(x, z) {
     const y = this.terrain.heightAt(x, z); if (x < -119 && x > -131.5 && z > -132 && z < -126) { const r = this.stair ||= new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }); r.origin.x = x; r.origin.y = 6; r.origin.z = z; const h = this.physics.world.castRay(r, 9, true, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC | RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC, undefined, undefined, undefined, c => !this.physics.soft.has(c.handle)); if (h) return 6 - h.timeOfImpact + .01; }
     return y + .01;
   }
