@@ -2,6 +2,8 @@
 
 Walk, bike or skate around a 3D model of the University of Alabama in Huntsville campus, right in the browser. Unofficial, and built from public map data.
 
+**Play it: https://nishparadox.com/uah-3d-explore/** (best on a computer with a keyboard and mouse; the first load is about 15 MB)
+
 ## What is in it
 
 - NSSTC / Cramer Research Hall, the campus lakes with moving water, Holmes Avenue bridge, the main entrance and the parking lots
@@ -33,19 +35,18 @@ Needs Node.js 20.19 or newer.
 
 The game is a static site: no server code and no database. `npm run build` writes everything to `dist/`, and any static host can serve that folder, including from a subfolder. Opening `dist/index.html` by double-clicking does not work, because browsers block loading models from `file://`; use `npx vite preview` to try the build locally.
 
-**Cloudflare Pages (free, works with a private repo).** In the Cloudflare dashboard choose Workers & Pages, create a Pages project, connect this repository, and set:
+**GitHub Pages (how the live site is hosted, free for public repos).** The `gh-pages` branch holds the contents of `dist/`. To update the site, run the build and publish the new `dist/` to that branch:
 
-- Build command: `npm run build`
-- Output directory: `dist`
+    npm run build
+    npx gh-pages -d dist --nojekyll
 
-Every push to `main` then updates the site.
-
-**GitHub Pages (free for public repos).** Publish the contents of `dist/` on a `gh-pages` branch and select that branch under Settings > Pages.
+**Cloudflare Pages (free, also works with a private repo).** Create a Pages project, connect the repository, and set the build command to `npm run build` and the output directory to `dist`.
 
 ## How it is built
 
 - `src/`: the game, using Three.js for graphics and Rapier for physics
 - `public/`: models and map data the game loads
+- All people, vehicles and buildings are generated 3D models. There are no photos of people in this repo.
 - `tools/`: Blender and Python scripts that generated the models and map data. Some of their source data, such as the lidar scan, is not in this repo; it is only needed to regenerate the map, not to build or run the game.
 
 ## Credits

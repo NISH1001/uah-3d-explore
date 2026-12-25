@@ -6,3 +6,5 @@ dist
 .netlify
 .env*
 data/reflectance.npy
+*.blend
+*.blend1
