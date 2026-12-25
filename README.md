@@ -10,7 +10,8 @@ Walk, bike or skate around a 3D model of the University of Alabama in Huntsville
 - The new Raymond B. Jones Engineering Building by the Duck Pond, and full parking lots with EV chargers around the Student Services Building
 - Traffic on Sparkman Drive that obeys its signals, a push-button crosswalk with a countdown, and a garbage truck that comes by now and then
 - People with their own routines: they walk, chat, cross the road, go in and out of the building and visit the skull table
-- The ground floor of NSSTC: walk in through the doors, past people working at their desks, and down the halls
+- Two floors of NSSTC: walk in through the doors, past people working at their desks, down the halls, and up by the stairs or an elevator
+- Free chat with everybody, if you bring your own OpenAI-style chat service (see below). They remember you, know each other, notice who is around, and do what you agree on: follow you, lead the way, or go and talk to somebody
 - Nessa, the cat who runs the front lobby. Pet her, play ball with her, or be her for a while
 - A generator yard with a gate you can push open, ducks, turtles, stones to skip on the lakes
 
@@ -23,14 +24,21 @@ Walk, bike or skate around a 3D model of the University of Alabama in Huntsville
 | Shift+Control (Mac), or tap Shift twice and hold | sprint |
 | 1 2 3 | walk, bicycle, skateboard |
 | G or click | push the walk button at the crossing |
-| O | talk to someone, and again to keep talking; open a door; pet Nessa |
-| B, C | near Nessa: throw her ball, be Nessa (C again to go back) |
+| O | talk to someone, and again to keep talking; open a door |
+| Enter | type to the person you are talking with |
+| P, B, C | near Nessa: pet her, throw her ball, be Nessa (C again to go back) |
 | M | map and travel: jump to a room or place, or be walked there, with an option to show where people are |
 | T, V | time of day, camera view |
 | F | skip a stone, when you are by the water |
 | Esc | pause |
 
 On a phone or tablet, touch controls appear by themselves: the left thumb walks (push further to run, all the way out to sprint), dragging anywhere else looks around, and a button shows up to talk to someone nearby or to push the walk button at the crossing. Tap the small map to travel. Time of day and camera view are in the pause menu. To try this on a computer, add `?touch` to the address.
+
+## Chat with people
+
+Open "Chat freely with people" on the start screen and enter the address of an OpenAI-style chat completions service, your key and, if you like, a model. The key and the conversations stay in your browser tab and are forgotten when you close it; they are sent only to the address you entered. There is a limit on requests per visit, which you can change. Without a service, people use their written lines.
+
+The service has to accept requests from web pages. For one that does not, run the game on your own computer with `npm run dev`, which passes the requests on.
 
 ## Run it
 
