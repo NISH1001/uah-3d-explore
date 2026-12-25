@@ -1,0 +1,76 @@
+import * as THREE from 'three';
+import RAPIER from '@dimforge/rapier3d-compat';
+import { trunkRadius } from './trees.js';
+
+export const STEP = 1 / 60;
+const R = RAPIER, FEET = .8;   // capsule centre above the soles
+
+export class Physics {
+  static async create(...a) { await R.init(); return new Physics(...a); }
+  constructor(terrain, solids, trees, lakes, scene) {
+    Object.assign(this, { terrain, lakes, scene, items: [], soft: new Set() });
+    const w = this.world = new R.World({ x: 0, y: -9.81, z: 0 }); w.timestep = STEP;
+    const { nx, nz, cell, x0, z0 } = terrain.g, hs = new Float32Array(nx * nz);
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) hs[i * nz + j] = terrain.h[j * nx + i];
+    w.createCollider(R.ColliderDesc.heightfield(nz - 1, nx - 1, hs, { x: (nx - 1) * cell, y: 1, z: (nz - 1) * cell }).setTranslation(x0 + terrain.w / 2, 0, z0 + terrain.d / 2).setFriction(.9));
+    const v = new THREE.Vector3();
+    for (const s of solids) { s.updateMatrixWorld(true); s.traverse(o => {
+      if (!o.isMesh || o.material.name === 'nocollide') return; const p = o.geometry.attributes.position, V = new Float32Array(p.count * 3);
+      for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).toArray(V, i * 3);
+      if (o.name.startsWith('Steps')) {   // walk stairs as a ramp over the nosings, easing in from the ground
+        const b = new THREE.Box3().setFromArray(V), x = b.max.x + .36, y = terrain.heightAt(x, (b.min.z + b.max.z) / 2) + .01;
+        w.createCollider(R.ColliderDesc.convexHull(Float32Array.from([...V, x, y, b.min.z, x, y, b.max.z])).setFriction(.8)); return;
+      }
+      w.createCollider(R.ColliderDesc.trimesh(V, o.geometry.index ? new Uint32Array(o.geometry.index.array) : Uint32Array.from({ length: p.count }, (_, i) => i)).setFriction(.8));
+    }); }
+    for (const [x, z, h] of trees) { const c = w.createCollider(R.ColliderDesc.cylinder(h * .25, trunkRadius(h)).setTranslation(x, terrain.heightAt(x, z) + h * .25 - .2, z)); this.soft.add(c.handle); }
+    this.body = w.createRigidBody(R.RigidBodyDesc.kinematicPositionBased()); this.capsule = w.createCollider(R.ColliderDesc.capsule(.5, .3), this.body);
+    const c = this.ctl = w.createCharacterController(.02); c.enableAutostep(.32, .2, false); c.setMaxSlopeClimbAngle(.87); c.setMinSlopeSlideAngle(.96); this.ray = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });
+    w.step();
+  }
+  lakeAt(x, z) { return this.lakes.find(l => l.depthAt(x, z) > 0); }
+  // Move the walker's feet; returns the distance really covered after sliding along walls.
+  move(feet, d, snap) {
+    this.body.setTranslation({ x: feet.x, y: feet.y + FEET, z: feet.z }, true); this.world.propagateModifiedBodyPositionsToColliders();
+    if (snap) this.ctl.enableSnapToGround(.35); else this.ctl.disableSnapToGround();
+    this.ctl.computeColliderMovement(this.capsule, d, R.QueryFilterFlags.EXCLUDE_DYNAMIC); const m = this.ctl.computedMovement();
+    feet.x += m.x; feet.y += m.y; feet.z += m.z; let wall = false; for (let i = 0; i < this.ctl.numComputedCollisions(); i++) if (Math.abs(this.ctl.computedCollision(i).normal1.y) < .55) wall = true;
+    return { m, wall, grounded: this.ctl.computedGrounded() };
+  }
+  clear(from, dir, max) {   // camera boom: thin trunks do not count
+    Object.assign(this.ray.origin, { x: from.x, y: from.y, z: from.z }); Object.assign(this.ray.dir, { x: dir.x, y: dir.y, z: dir.z });
+    const h = this.world.castRay(this.ray, max + .25, true, R.QueryFilterFlags.EXCLUDE_DYNAMIC | R.QueryFilterFlags.EXCLUDE_KINEMATIC, undefined, undefined, undefined, c => !this.soft.has(c.handle)); return h ? Math.max(.35, h.timeOfImpact - .25) : max;
+  }
+  add(mesh, r, { density, bounce, buoy, kick = false, life = Infinity, vel, damp = .25 }) {
+    const p = mesh.position, b = this.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(p.x, p.y, p.z).setCcdEnabled(true).setAngularDamping(kick ? 2.2 : .9).setLinearDamping(damp));
+    this.world.createCollider(R.ColliderDesc.ball(r).setDensity(density).setRestitution(bounce).setFriction(.7), b); if (vel) b.setLinvel(vel, true);
+    const it = { mesh, b, r, buoy, kick, life, wet: 0, cool: 0, a: p.clone(), c: p.clone(), qa: new THREE.Quaternion(), qc: new THREE.Quaternion() }; this.items.push(it); this.scene.add(mesh); return it;
+  }
+  step(player) {
+    for (let i = this.items.length; i--;) {
+      const it = this.items[i], b = it.b, p = b.translation(), v = b.linvel(); it.life -= STEP; it.cool -= STEP;
+      if (it.life < 0 || p.y < -40) { this.world.removeRigidBody(b); this.scene.remove(it.mesh); this.items.splice(i, 1); continue; }
+      const l = this.lakeAt(p.x, p.z), sub = l ? Math.min(1, Math.max(0, (l.level - p.y + it.r) / (2 * it.r))) : 0;
+      if (sub > 0) {
+        const flat = Math.hypot(v.x, v.z), hit = it.wet === 0 && v.y < -.4;
+        if (hit) l.drop(p.x, p.z, it.r * 2 + .3, -Math.min(.5, .05 + Math.abs(v.y) * .07));
+        if (hit && !it.kick && flat > 6 && -v.y / flat < .55) { b.setLinvel({ x: v.x * .78, y: -v.y * .5, z: v.z * .78 }, true); b.setTranslation({ x: p.x, y: l.level + it.r * 1.05, z: p.z }, true); continue; }   // a flat, fast stone skips
+        const m = b.mass(), k = Math.min(.5, 3.2 * sub * STEP);
+        b.applyImpulse({ x: -v.x * k * m * .5, y: (9.81 * it.buoy * sub * STEP - v.y * k) * m, z: -v.z * k * m * .5 }, true);
+        if (it.kick && (it.ring = (it.ring || 0) - STEP) < 0 && flat > .15) { it.ring = .12; l.drop(p.x, p.z, .4, -.03); }
+      }
+      it.wet = sub;
+      if (it.kick && it.cool < 0 && player.speed > .4) { const dx = p.x - player.cur.x, dz = p.z - player.cur.z, d = Math.hypot(dx, dz), vx = player.vel.x, vz = player.vel.z, s = Math.hypot(vx, vz);
+        if (d < .62 && Math.abs(p.y - player.cur.y) < .9 && dx * vx + dz * vz > 0) { it.cool = .22; b.setLinvel({ x: vx * 1.35 + dx / d * s * .45, y: .5 + s * .42, z: vz * 1.35 + dz / d * s * .45 }, true); } }
+    }
+    this.world.step();
+    for (const it of this.items) { it.a.copy(it.c); it.qa.copy(it.qc); it.c.copy(it.b.translation()); it.qc.copy(it.b.rotation()); }
+  }
+  render(alpha) { for (const it of this.items) { it.mesh.position.lerpVectors(it.a, it.c, alpha); it.mesh.quaternion.slerpQuaternions(it.qa, it.qc, alpha); } }
+}
+
+export function soccerBall() {
+  const g = new THREE.IcosahedronGeometry(.13, 12), n = g.attributes.position, col = new Float32Array(n.count * 3), ico = new THREE.IcosahedronGeometry(1, 0).attributes.position, v = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let i = 0; i < n.count; i++) { v.fromBufferAttribute(n, i).normalize(); let m = -1; for (let j = 0; j < ico.count; j++) m = Math.max(m, v.dot(c.fromBufferAttribute(ico, j).normalize())); col.fill(m > .935 ? .03 : .85, i * 3, i * 3 + 3); }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45 })); m.castShadow = true; return m;
+}

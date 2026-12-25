@@ -1,0 +1,233 @@
+"""Models NSSTC / Cramer Research Hall and bakes its ambient occlusion.
+  blender -b --factory-startup -P tools/build_nsstc.py
+Footprint: OSM. Roof levels: 2024 USGS lidar. Facade: Wikimedia photo NSSTCBuilding.jpg (used as reference only).
+Coordinates are the game's: x east, y = -z_game, z up. Heights are above the building base."""
+import bpy, json, math
+from pathlib import Path
+import numpy as np
+from mathutils import Matrix, Vector
+R = Path(bpy.data.filepath or __file__).resolve().parent.parent
+W = json.loads((R/'public/data/world.json').read_text()); G = W['grid']
+B = next(b for b in W['buildings'] if b['id'] == 87457193); BASE = B['base']
+bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete()
+geo = {}   # material -> (verts, faces)
+
+def put(mat, vs, fs):
+    V, F = geo.setdefault(mat, ([], [])); o = len(V); V += [tuple(v) for v in vs]; F += [tuple(i+o for i in f) for f in fs]
+def ccw(p):
+    p = [Vector((a, -b)) for a, b in p]
+    s = sum(a.x*b.y-b.x*a.y for a, b in zip(p, p[1:]+p[:1])); return p if s > 0 else p[::-1]
+def off(p, d):
+    out = []
+    for i in range(len(p)):
+        a = (p[i]-p[i-1]).normalized(); b = (p[(i+1) % len(p)]-p[i]).normalized()
+        n1, n2 = Vector((a.y, -a.x)), Vector((b.y, -b.x)); m = (n1+n2); out.append(p[i]+m*(d/(1+n1.dot(n2))))
+    return out
+def prism(mat, p, z0, z1, d0=0, d1=None):
+    a, b = off(p, d0), off(p, d0 if d1 is None else d1); n = len(p)
+    put(mat, [(*v, z0) for v in a]+[(*v, z1) for v in b], [(i, (i+1) % n, n+(i+1) % n, n+i) for i in range(n)]+[tuple(range(n))[::-1], tuple(range(n, 2*n))])
+def ring(mat, p, z0, z1, d0, d1):
+    a, b = off(p, d0), off(p, d1); n = len(p); vs = [(*v, z) for v, z in [(v, z) for r, z in ((a, z0), (a, z1), (b, z1), (b, z0)) for v in r]]
+    put(mat, vs, [f for i in range(n) for j in [(i+1) % n] for f in ((i, j, n+j, n+i), (n+i, n+j, 2*n+j, 2*n+i), (2*n+i, 2*n+j, 3*n+j, 3*n+i), (3*n+i, 3*n+j, j, i))])
+def box(mat, c, t, w, d, z0, z1):
+    """box centred at c, w along unit tangent t, d along the normal"""
+    n = Vector((t.y, -t.x)); q = [c+t*sx*w/2+n*sy*d/2 for sx, sy in ((-1, 1), (1, 1), (1, -1), (-1, -1))]
+    put(mat, [(*v, z0) for v in q]+[(*v, z1) for v in q], [(0, 3, 2, 1), (4, 5, 6, 7)]+[(i, (i+1) % 4, 4+(i+1) % 4, 4+i) for i in range(4)][::1])
+def edges(p):
+    for i in range(len(p)):
+        a, b = p[i], p[(i+1) % len(p)]; t = (b-a).normalized(); yield a, t, (b-a).length, Vector((t.y, -t.x))
+
+GLASS = [(7.0, 8.8), (11.1, 12.9), (15.2, 17.0)]
+EF = 2.47   # entrance floor level
+def wing(p, roof):
+    lift = roof-18.0; gl = [(a+lift*(i+1)/3, b+lift*(i+1)/3) for i, (a, b) in enumerate(GLASS)]
+    par = roof+.9; solid = [4.9]+[z for g in gl for z in g]+[par]
+    for i in range(0, len(solid), 2):
+        z0, z1 = solid[i], solid[i+1]; g = z0+(z1-z0)*.72 if i else z0+.8*(z1-z0)
+        if i == len(solid)-2: g = z0+.5; z1 = roof
+        prism('Precast', p, z0, g-.03); prism('Joint', p, g-.03, g+.03, -.05); prism('Precast', p, g+.03, z1)
+        for a, t, L, n in edges(p):                       # panel joints
+            k = max(1, round(L/9.2))
+            for j in range(1, k): box('Joint', a+t*L*j/k, t, .025, .012, z0, z1)
+    ring('Precast', p, roof, par, 0, -.35); ring('Metal', p, par, par+.12, .06, -.42)
+    prism('Roof', p, roof-.02, roof+.03, -.34)
+    for z0, z1 in gl:
+        prism('Glass', p, z0, z1, -.2); ring('Metal', p, z0, z0+.09, -.06, -.25); ring('Metal', p, z1-.07, z1, -.1, -.25)
+        for a, t, L, n in edges(p):
+            k = max(1, round(L/1.52))
+            for j in range(k+1): box('Metal', a+t*min(max(L*j/k, .2), L-.2)-n*.18, t, .055, .07, z0, z1)
+            for j in range(k):
+                if j % 6 == 5: box('GlassDark', a+t*L*(j+.5)/k-n*.2, t, L/k-.06, .03, z0+.09, z1-.07)
+    # ground floor: deep-set glazing, brick piers, battered brick plinth
+    prism('Glass', p, 1, 4.9, -1.75); ring('Metal', p, 3.25, 3.4, -1.66, -1.8); ring('Metal', p, 4.78, 4.9, -1.66, -1.8)
+    for a, t, L, n in edges(p):
+        k = max(1, round(L/4.7))
+        for j in range(k+1):
+            s = min(max(L*j/k, .45), L-.45); box('Brick', a+t*s-n*.9, t, .85, 1.74, .5, 4.9)
+            if j < k: box('Metal', a+t*L*(j+.5)/k-n*1.72, t, .06, .08, 2.9, 4.9)
+    prism('Paver', p, -.6, 3.3, 3.5, -1.1)
+
+def south(x): return (x, -137.07+(x+160.36)*2.51/87.09)     # the straight south wall
+T0, T1, C1 = -128.6, -120.9, -110.55                          # stair tower | glass atrium | east wing
+main = ccw([(-73.27, -134.56), south(C1), (-110.01, -182.67), (-71.9, -181.57)])
+west = ccw([south(-160.36), south(T0), (T0, -164.6), (-159.54, -165.5)])
+wing(west, 18.0)
+tower = ccw([(-107.05, -193.08), (-105.68, -240.15), (-67.62, -239.05), (-68.99, -191.98)])
+wing(main, 18.0); wing(tower, 19.0)
+def block(p, z0, z1, mat='Brick'):
+    p = ccw(p); prism(mat, p, z0, z1); 
+    if mat == 'Brick': ring('Metal', p, z1, z1+.12, .05, -.35)
+block([(-92.41, -181.0), (-92.0, -206.0), (-73.6, -205.5), (-74.1, -191.2), (-84.43, -191.5), (-84.73, -181.0)], -2, 23.7)
+for x, z, w, d, h, r in ((-98, -150, 5, 3, 2.1, 18), (-140, -152, 4, 2.6, 1.9, 18), (-115, -153, 3, 4, 1.8, 18), (-90, -165, 3, 3, 1.6, 18), (-84, -212, 7, 6, 2.6, 19), (-95, -234, 3, 3, 1.7, 19), (-150, -146, 2.4, 2.4, 1.4, 18)):
+    box('Metal', Vector((x, -z)), Vector((1, .0288)).normalized(), w, d, r, r+h)
+
+# --- Entrance: brick stair tower, glass atrium wall, recessed lobby doors (from the visitor photo)
+t = Vector((1, -2.51/87.09)).normalized(); n = Vector((t.y, -t.x))      # along the wall eastwards, and out to the south
+def P(x, out=0): a = south(x); return Vector((a[0], -a[1]))+n*out
+def poly(x0, x1, out, deep): q = [P(x0, out), P(x1, out), P(x1, -deep), P(x0, -deep)]; return q
+tw = poly(T0, T1, .35, 28); prism('Brick', tw, -2, 22.3); ring('Metal', tw, 22.3, 22.45, .05, -.35)
+W = C1-T1; mid = (T1+C1)/2; REC = 3.1; TOP = 4.9; CT = 18.5
+atr = poly(T1, C1, -.3, 28); prism('Glass', atr, TOP+.12, CT); prism('Metal', poly(T1, C1, -.12, 28), TOP-.1, TOP+.14); prism('Metal', poly(T1, C1, -.1, 28), CT, CT+.16)
+rows, z = [TOP+.12], TOP+.12
+for f in (1.25, 2.87, 1.25, 2.87, 1.25, 2.87): z += f*(CT-TOP-.12)/13.61; rows.append(z)
+for z in rows[1:]: box('Metal', P(mid, -.27), t, W, .1, z-.035, z+.035)
+for j in range(7): box('Metal', P(T1+W*j/6, -.26), t, .08, .13, TOP, CT)
+def bar(x, w, z0, z1, d=.11, mat='Metal'): box(mat, P(mid+x, -REC), t, w, d, z0, z1)
+half = W/2; HD = EF+2.13
+box('Landing', P(mid, -.9), t, W, 4.6, 1.0, EF)
+box('Brick', P(C1+.1, -REC/2-.1), t, .5, REC, .5, TOP)
+bar(0, W, EF, TOP-.1, .03, 'GlassDoor'); bar(0, W, HD, HD+.1); bar(0, W, EF, EF+.07); bar(0, W, TOP-.2, TOP-.1)
+for x in (-half+.05, -3.4, -1.95, 0, 1.95, 3.4, half-.05): bar(x, .1, EF, TOP-.1)
+for x in (-.975, .975):
+    bar(x, .035, EF, HD, .07)
+    for q in (-1, 1): bar(x+q*.48, .9, EF+.07, EF+.27, .06); bar(x+q*.1, .07, EF, HD, .08); box('Steel', P(mid+x+q*.16, -REC+.09), t, .03, .03, EF+.75, EF+1.45)
+box('Mat', P(mid, -REC+1.0), t, 4.0, 1.5, EF, EF+.015)
+box('Tan', P(T1+.03, -1.55), t, .06, 1.0, EF, EF+2.15); box('Metal', P(T1+.8-.77, -.55), t, .05, .5, EF+1.4, EF+1.9)      # side door and plaque
+box('Lobby', P(mid, -REC-6), t, W, .1, EF-.1, TOP); box('Landing', P(mid, -REC-3), t, W, 6, EF-.2, EF); box('Tan', P(mid, -REC-4.6), t, 3.4, .8, EF, EF+1.1)
+for x in (-3.4, 0, 3.4):
+    box('Lamp', P(mid+x, -1.5), t, .8, .18, TOP-.13, TOP-.1); box('Lamp', P(mid+x, -REC-2.5), t, 1.2, .3, TOP-.13, TOP-.1)
+# Hill stairs between battered fieldstone walls (visitor photo). They sit on the mapped footpath; 16 risers match the scanned 2.7 m climb.
+V = lambda x, z: Vector((x, -z))
+SX, RUN, RISE, NS, ZN, ZS = -122.3, .33, .1675, 16, -130.9, -127.1
+for i in range(NS): box('Steps', V(SX-RUN*(i+.5)-.6*(i == NS-1), (ZN+ZS)/2), Vector((1, 0)), RUN+.02+1.2*(i == NS-1), ZS-ZN+.8, 1, EF+RISE*(i+1))
+def rubble(a, b, h0, h1, thick=1.2, batter=.34):
+    u = (b-a).normalized(); m = Vector((u.y, -u.x)); T = thick/2
+    def loop(grow, z0, z1): return [(*(a-u*(T+grow)+m*(T+grow)), z0), (*(b+u*(T+grow)+m*(T+grow)), z1), (*(b+u*(T+grow)-m*(T+grow)), z1), (*(a-u*(T+grow)-m*(T+grow)), z0)]
+    quads = [(0, 3, 2, 1), (4, 5, 6, 7)]+[(i, (i+1) % 4, 4+(i+1) % 4, 4+i) for i in range(4)]
+    put('Stone', loop(batter, 1, 1)+loop(-.12, h0, h1), quads); put('Stone', loop(-.06, h0, h1)+loop(-.06, h0+.13, h1+.13), quads)
+rubble(V(-129.0, -131.65), V(-122.9, -131.65), 6.0, 5.3); rubble(V(-122.9, -131.65), V(-122.9, -135.2), 5.3, 6.2)
+rubble(V(-129.0, -126.35), V(-122.9, -126.35), 6.2, 6.2); rubble(V(-122.9, -126.35), V(-123.3, -117.6), 6.2, 4.4)
+def tube(pts, r, mat='Metal', k=8):
+    pts = [Vector(p) for p in pts]
+    for a, b in zip(pts, pts[1:]):
+        d = (b-a).normalized(); x = d.cross(Vector((0, 0, 1)) if abs(d.z) < .95 else Vector((1, 0, 0))).normalized(); y = d.cross(x); a = a-d*r*.5; b = b+d*r*.5
+        c = [x*math.cos(q*2*math.pi/k)*r+y*math.sin(q*2*math.pi/k)*r for q in range(k)]
+        put(mat, [a+v for v in c]+[b+v for v in c], [(q, (q+1) % k, k+(q+1) % k, k+q) for q in range(k)]+[tuple(range(k))[::-1], tuple(range(k, 2*k))])
+topx, topz = SX-RUN*NS, EF+RISE*NS
+for z, w in ((ZN+.62, -1), (ZS-.62, 1)):
+    y = -z; wall = y-w*.5; at = lambda x: EF+.9+(SX-x)/RUN*RISE
+    tube([(SX+.3, wall, EF+.88), (SX+.3, y, EF+.88), (topx, y, topz+.9), (topx-.45, y, topz+.9), (topx-.45, wall, topz+.9)], .026)
+    for f in (.12, .5, .88): x = SX+(topx-SX)*f; tube([(x, y, at(x)), (x, wall-w*.3, at(x)-.2)], .02)
+# serpentine bike rack and bollards
+pts = []
+for i in range(5):
+    y0 = 129.5+i*.62
+    pts += [(-112.4, y0, EF if i == 0 else EF+.12), *[(-112.4, y0+.16-.16*math.cos(q*math.pi/6), EF+.72+.16*math.sin(q*math.pi/6)) for q in range(7)], (-112.4, y0+.32, EF+.25 if i < 4 else EF)]
+    if i < 4: pts += [(-112.4, y0+.32+.15-.15*math.cos(q*math.pi/5), EF+.25-.13*math.sin(q*math.pi/5)) for q in range(1, 6)]
+tube(pts, .027, 'Steel')
+for x, z in ((-120.7, -127.5), (-111.7, -134.3)): box('Metal', V(x, z), Vector((1, 0)), .16, .16, EF-.2, EF+.95); box('Steel', V(x, z), Vector((1, 0)), .19, .19, EF+.95, EF+1.0)
+# parking lot marker
+LP = V(-104.2, -126.9); tube([(*LP, 1), (*LP, 9)], .07, 'Steel'); box('SignBlue', LP-Vector((.12, 0)), Vector((0, 1)), .5, .05, 4.1, 5.0); box('Steel', LP+Vector((.0, 0)), Vector((1, 0)), 1.1, .3, 8.95, 9.08)
+# Back entrance in the east corner between the wings: glazed vestibule on the brick core (style assumed)
+BF = 1.15; X0, X1, Z0, Z1, BT = -84.7, -82.5, -187.6, -184.7, 4.3; e = Vector((0, 1)); bm = (Z0+Z1)/2
+def bk(mat, x, z, wz, dx, z0, z1): box(mat, V(x, z), e, wz, dx, z0, z1)
+bk('Lobby', X0+.12, bm, Z1-Z0-.1, .05, BF, BT-.4); bk('Metal', (X0+X1)/2, bm, Z1-Z0+.1, X1-X0+.1, BT-.42, BT-.3); bk('Precast', (X0+X1)/2+.35, bm, Z1-Z0+.9, X1-X0+1.5, BT-.3, BT); bk('Metal', (X0+X1)/2+.35, bm, Z1-Z0+1.0, X1-X0+1.6, BT, BT+.07)
+bk('GlassDoor', X1, bm, Z1-Z0, .03, BF, BT-.4)
+for z in (Z0, Z1): bk('GlassDoor', (X0+X1)/2, z, .03, X1-X0, BF, BT-.4); bk('Metal', X1, z, .1, .1, BF, BT-.4); bk('Metal', (X0+X1)/2, z, .06, X1-X0, BF, BF+.12)
+bk('Metal', X1, bm, Z1-Z0, .1, BF+2.13, BF+2.23)
+for q in (-.96, 0, .96): bk('Metal', X1, bm+q, .08, .1, BF, BF+2.13)
+for q in (-1, 1): bk('Metal', X1, bm+q*.48, .9, .06, BF+.02, BF+.24); bk('Steel', X1+.09, bm+q*.14, .03, .03, BF+.75, BF+1.4)
+bk('Lamp', X1+.55, bm, .7, .16, BT-.33, BT-.3); bk('Mat', X1+.8, bm, 1.9, 1.2, BF, BF+.018)
+bk('Metal', X1+.07, Z0+.16, .17, .05, BF+.92, BF+1.36); bk('SignDark', X1+.105, Z0+.16, .11, .03, BF+1.06, BF+1.26); bk('Lamp', X1+.125, Z0+.16, .05, .01, BF+1.29, BF+1.31)   # card reader
+# solid brick either side of the recess: no ground-floor windows here
+for bx, bz, bw, bt in ((-71.5, -192.74, 5.2, (1, -.029)), (-78.3, -181.0, 12.8, (1, -.015))): box('Brick', V(bx, bz), Vector(bt).normalized(), bw, 1.5, -1, 4.9)
+# stone retaining wall along the bank between the front walk and the upper lot
+def hgt(x, z): return float(HH[int(round((z-G['z0'])/G['cell'])), int(round((x-G['x0'])/G['cell']))])-BASE
+HH = np.fromfile(R/'public/data/height.bin', '<f4').reshape(G['nz'], G['nx']); RW = [(-122.7, -125.2), (-122.7, -92.5), (-125.6, -88.6), (-134, -86.6)]
+for (ax, az), (bx, bz) in zip(RW, RW[1:]):
+    a, b = V(ax, az), V(bx, bz); L = (b-a).length; t_ = (b-a).normalized(); k = max(1, round(L/3)); nn = Vector((t_.y, -t_.x))
+    for j in range(k):
+        c = a+t_*L*(j+.5)/k; hs = [hgt(c.x+nn.x*q, -(c.y+nn.y*q)) for q in (-2, -1, 0, 1, 2)]; zt = max(hs)+.85; box('Stone', c, t_, L/k+.16, .42, min(hs)-.6, zt); box('Precast', c, t_, L/k+.2, .54, zt, zt+.12)
+# West side: stairs down the bank from the upper lot to a badge door
+WZ, WX = -224.0, -106.15; ew, ns = Vector((1, 0)), Vector((0, 1)); LO, HI, NW = 1.42, 4.40, 18
+box('Landing', V(-113.8, WZ), ew, 1.7, 2.7, LO-.6, HI); box('Landing', V(-107.0, WZ), ew, 2.1, 2.7, LO-.6, LO)
+for i in range(NW-1): box('Landing', V(-113.0+.28*(i+.5), WZ), ew, .30, 2.7, LO-.5, HI-(HI-LO)*(i+1)/NW)
+for q in (-1, 1): rubble(V(-114.2, WZ+q*1.68), V(-108.7, WZ+q*1.68), HI+.55, LO+.75, .62, .08)
+box('Brick', V(WX+.72, WZ), ns, 3.5, 1.4, 0, 4.9)
+def wk(mat, along, out, w, d, z0, z1): box(mat, V(WX-out, WZ+along), ns, w, d, z0, z1)
+wk('Metal', 0, .02, 1.24, .1, LO, LO+2.28); wk('SignDark', 0, .075, 1.04, .04, LO+.02, LO+2.16); wk('GlassDoor', 0, .10, .6, .02, LO+1.0, LO+1.95); wk('Steel', -.40, .13, .04, .05, LO+.85, LO+1.35); wk('Metal', 1.0, .03, .17, .05, LO+.95, LO+1.36); wk('SignDark', 1.0, .06, .11, .03, LO+1.08, LO+1.26); wk('Lamp', 1.0, .08, .05, .01, LO+1.29, LO+1.31); wk('Lamp', 0, .10, .5, .16, LO+2.5, LO+2.6)
+# A plain exit-only door in the brick to the right of the back entrance: no canopy, no path
+ex, ez = -76.4, -191.3; tx = Vector((1, 0))
+def xk(mat, x, out, w, d, z0, z1): box(mat, V(ex+x, ez+out), tx, w, d, z0, z1)
+xk('Metal', 0, .03, 1.24, .1, BF, BF+2.28); xk('SignDark', 0, .085, 1.04, .04, BF+.02, BF+2.16); xk('GlassDark', .27, .11, .16, .02, BF+1.15, BF+1.85); xk('Steel', -.36, .13, .16, .04, BF+.98, BF+1.03); xk('Precast', 0, .3, 1.5, .6, BF-.8, BF); xk('Letters', -.12, .108, .62, .012, BF+1.42, BF+1.72)
+# campus monument sign
+M = P(-107.2, 5.6); G0 = 2.0
+def slab(mat, x, w, z0, z1, d, out=0): box(mat, M+t*x+n*out, t, w, d, z0, z1)
+slab('Letters', 0, 1.35, G0-.3, G0+.42, .42); slab('Letters', -.28, .95, G0+.4, G0+2.45, .2); slab('SignBlue', -.8, .12, G0-.3, G0+2.62, .34); slab('SignBlue', .16, 1.72, G0+1.92, G0+2.2, .3); slab('SignDark', .16, 1.72, G0+.55, G0+1.92, .28)
+
+rgb = dict(Tan=(.5, .42, .3), Lobby=(.62, .45, .25), Stone=(.33, .31, .28), Steps=(.37, .32, .26), SignBlue=(.03, .25, .62), SignDark=(.045, .055, .065), Landing=(.40, .385, .35), Steel=(.5, .51, .52), Lamp=(1, .86, .62), Mat=(.03, .03, .032), GlassDoor=(.05, .08, .1), Precast=(.47, .385, .28), Joint=(.17, .14, .11), Metal=(.035, .038, .042), Glass=(.03, .07, .13), GlassDark=(.012, .025, .07), Brick=(.19, .105, .07), Paver=(.15, .085, .065), Roof=(.6, .59, .56), Letters=(.86, .88, .88))
+objs = {}
+for name, (V, F) in geo.items():
+    me = bpy.data.meshes.new(name); me.from_pydata(V, [], F); m = bpy.data.materials.new(name); m.use_nodes = True
+    m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*rgb[name], 1); me.materials.append(m); me.validate()
+    o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o); objs[name] = o
+    bpy.context.view_layer.objects.active = o; o.select_set(True); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT'); o.select_set(False)
+
+# open the plinth in front of the doors
+me = bpy.data.meshes.new('cut'); q = [P(-121.5, 5), P(-101.6, 5), P(-101.6, -7), P(-121.5, -7)]
+q2 = [Vector((x, -z)) for x, z in ((-85.6, -187.9), (-65, -187.9), (-65, -193.4), (-85.6, -193.4))]; q4 = [Vector((x, -z)) for x, z in ((-111, -222.3), (-104.6, -222.3), (-104.6, -225.7), (-111, -225.7))]; q3 = [Vector((x, -z)) for x, z in ((-82.4, -180.3), (-68.2, -180.3), (-68.2, -185.4), (-82.4, -185.4))]; box8 =[(0, 3, 2, 1), (4, 5, 6, 7)]+[(i, (i+1) % 4, 4+(i+1) % 4, 4+i) for i in range(4)]
+me.from_pydata([(*v, z) for r, lo in ((q, .2), (q2, -2), (q3, -2), (q4, -2)) for z in (lo, 4.8) for v in r], [], [tuple(i+8*k for i in f) for k in range(4) for f in box8]); cut = bpy.data.objects.new('cut', me); bpy.context.collection.objects.link(cut)
+bpy.context.view_layer.objects.active = cut; bpy.ops.object.select_all(action='DESELECT'); cut.select_set(True); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
+pv = objs['Paver']; before = len(pv.data.polygons); m = pv.modifiers.new('b', 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.solver = 'EXACT'; m.object = cut; bpy.context.view_layer.objects.active = pv; bpy.ops.object.modifier_apply(modifier='b'); print('PLINTH faces', before, '->', len(pv.data.polygons)); bpy.data.objects.remove(cut)
+lm = bpy.data.materials.new('Letters'); lm.use_nodes = True; lm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*rgb['Letters'], 1)
+font = bpy.data.fonts.load('/System/Library/Fonts/Supplemental/Arial Bold.ttf')
+def sign(txt, p, along, z, size):
+    # east wall runs south to north in this ccw order
+    a, t, L, n = max(edges(p), key=lambda e: e[3].x)
+    c = bpy.data.curves.new(txt, 'FONT'); c.body = txt; c.font = font; c.size = size; c.extrude = .045; c.space_line = .82; c.resolution_u = 3
+    o = bpy.data.objects.new('Sign', c); bpy.context.collection.objects.link(o); pos = a+t*along+n*.07
+    o.matrix_world = Matrix(((t.x, 0, n.x, pos.x), (t.y, 0, n.y, pos.y), (0, 1, 0, z), (0, 0, 0, 1))); c.materials.append(lm)
+    bpy.context.view_layer.objects.active = o; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.ops.object.convert(target='MESH'); o.name = 'Letters'; return o
+def sign_at(txt, pos, size, t=t, n=n):
+    c = bpy.data.curves.new(txt, 'FONT'); c.body = txt; c.font = font; c.size = size; c.extrude = .006; c.space_line = .95; c.resolution_u = 3
+    o = bpy.data.objects.new('Sign', c); bpy.context.collection.objects.link(o); o.matrix_world = Matrix(((t.x, 0, n.x, pos.x), (t.y, 0, n.y, pos.y), (0, 1, 0, pos.z), (0, 0, 0, 1))); c.materials.append(lm)
+    bpy.context.view_layer.objects.active = o; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.ops.object.convert(target='MESH'); return o
+q = M+t*-.6+n*.145
+signs = [sign_at('LOT\nB50', Vector((*(LP+Vector((-.15, .2))), 4.68)), .19, Vector((0, -1)), Vector((-1, 0))), sign_at('Robert (Bud)\nCramer\nResearch\nHall', Vector((*q, G0+1.6)), .27), sign('320', main, 1.7, 17.5, 1.45), sign('NATIONAL SPACE SCIENCE\n& TECHNOLOGY CENTER', main, 7.4, 18.12, .82), sign('ROBERT "BUD" CRAMER\nRESEARCH HALL', tower, 16.5, 19.1, .72), sign_at('EXIT\nONLY', Vector((ex-.12, -(ez+.115), BF+1.59)), .115, tx, Vector((0, -1)))]
+
+# terrain, so the bake sees the hillside
+h = np.fromfile(R/'public/data/height.bin', '<f4').reshape(G['nz'], G['nx']); i0, i1 = [int((x-G['x0'])/G['cell']) for x in (-190, -40)]; j0, j1 = [int((z-G['z0'])/G['cell']) for z in (-270, -105)]
+nx, ny = i1-i0, j1-j0
+gm = bpy.data.meshes.new('g'); gm.from_pydata([(G['x0']+i*2, -(G['z0']+j*2), float(h[j, i])-BASE) for j in range(j0, j1) for i in range(i0, i1)], [], [(a, a+nx, a+nx+1, a+1) for r in range(ny-1) for a in range(r*nx, r*nx+nx-1)])
+ground = bpy.data.objects.new('g', gm); bpy.context.collection.objects.link(ground)
+
+sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 48
+try:
+    pr = bpy.context.preferences.addons['cycles'].preferences; pr.compute_device_type = 'METAL'; pr.get_devices(); [setattr(d, 'use', True) for d in pr.devices]; sc.cycles.device = 'GPU'
+except Exception as e: print('CPU bake', e)
+sc.world = sc.world or bpy.data.worlds.new('w'); sc.world.light_settings.distance = 9
+img = bpy.data.images.new('ao', 2048, 2048); baked = [objs[k] for k in ('Precast', 'Brick', 'Paver')]
+bpy.ops.object.select_all(action='DESELECT')
+for o in baked:
+    o.select_set(True); n = o.data.materials[0].node_tree.nodes.new('ShaderNodeTexImage'); n.image = img; o.data.materials[0].node_tree.nodes.active = n
+bpy.context.view_layer.objects.active = baked[0]
+bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=1.0, island_margin=.0015, scale_to_bounds=False); bpy.ops.object.mode_set(mode='OBJECT')
+bpy.ops.object.bake(type='AO', margin=4)
+img.filepath_raw = str(R/'public/models/nsstc_ao.png'); img.file_format = 'PNG'; img.save()
+for o in baked: nt = o.data.materials[0].node_tree; nt.nodes.remove(nt.nodes.active)
+bpy.ops.object.select_all(action='DESELECT')
+for o in [*objs.values(), *signs]: o.location.z += BASE if o in objs.values() else 0; o.select_set(True)
+for o in signs: o.location.z += BASE
+bpy.ops.export_scene.gltf(filepath=str(R/'public/models/nsstc.glb'), use_selection=True, export_apply=True, export_yup=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(R/'tools/nsstc.blend'))
+print('NSSTC faces', sum(len(o.data.polygons) for o in [*objs.values(), *signs]))

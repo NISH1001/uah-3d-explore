@@ -1,0 +1,152 @@
+import * as THREE from 'three';
+import { Sky } from 'three/addons/objects/Sky.js';
+import { Terrain } from './terrain.js';
+import { buildGeneric } from './buildings.js';
+import { buildTrees } from './trees.js';
+import { Lake, Fountain } from './water.js';
+import { Physics, soccerBall, STEP } from './physics.js';
+import { Traffic, loadCars, evBay } from './traffic.js';
+import { Crosswalk } from './crosswalk.js';
+import { GarbageTruck } from './garbage.js';
+import { buildBridge } from './bridge.js';
+import { People, MAX_PEOPLE } from './people.js';
+import { buildYard, buildBushes, buildRailing, buildGate, buildChargers, buildDumpsters, YardGate, RAIL, NORTH_FENCE, GATE_HEDGES } from './site.js';
+import { Player } from './player.js';
+import { Character, outlineRes } from './character.js';
+import { loadNSSTC } from './nsstc.js';
+import { buildGrass, buildShore, buildBeds, Ducks, Turtles } from './nature.js';
+
+const $ = id => document.getElementById(id), canvas = $('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, .1, 4000);
+const U = { uTime: { value: 0 }, sun: { value: new THREE.Vector3() }, sunC: { value: new THREE.Color() }, amb: { value: new THREE.Color() } };
+
+const sun = new THREE.DirectionalLight(); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0003; sun.shadow.normalBias = .06;
+Object.assign(sun.shadow.camera, { left: -95, right: 95, top: 95, bottom: -95, near: 1, far: 700 });
+const hemi = new THREE.HemisphereLight(0xbfd8f2, 0x5a5a3a, .5); scene.add(sun, sun.target, hemi);
+const sky = new Sky(); sky.scale.setScalar(3500); scene.add(sky);
+const pmrem = new THREE.PMREMGenerator(renderer), skyScene = new THREE.Scene(); let env;
+const TIMES = [
+  { name: 'Morning', el: 34, az: 118, c: 0xfff1dc, i: 4.6, amb: [.50, .64, .82], fog: 0xa9c0d2, env: .34, tur: 2.2, ray: 1.1, exp: .5 },
+  { name: 'Golden hour', el: 9, az: 252, c: 0xffb469, i: 3.0, amb: [.50, .47, .52], fog: 0xcdb193, env: .3, tur: 5, ray: 2.2, exp: .62 },
+  { name: 'Dusk', el: 2.2, az: 262, c: 0xff7d45, i: .9, amb: [.24, .26, .40], fog: 0x66677f, env: 1.5, hemi: 1.1, tur: 6, ray: 3, exp: 1.35 },
+];
+let time = 0;
+function setTime(n) {
+  time = n % TIMES.length; const t = TIMES[time], el = THREE.MathUtils.degToRad(t.el), az = THREE.MathUtils.degToRad(t.az);
+  U.sun.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
+  sun.color.set(t.c); sun.intensity = t.i; U.sunC.value.set(t.c).multiplyScalar(t.i); U.amb.value.setRGB(...t.amb);
+  hemi.intensity = t.hemi ?? t.i * .12; scene.fog = new THREE.Fog(t.fog, 180, 1500); renderer.toneMappingExposure = t.exp;
+  const u = sky.material.uniforms; u.rayleigh.value = t.ray; u.mieCoefficient.value = .004 * t.tur / 2; u.mieDirectionalG.value = .8; u.sunPosition.value.copy(U.sun.value);
+  env?.dispose(); skyScene.add(sky); env = pmrem.fromScene(skyScene, 0, .1, 5000); scene.add(sky); scene.environment = env.texture; scene.environmentIntensity = t.env;
+}
+
+const img = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+const [world, hbuf, aerialImg, surface] = await Promise.all([
+  fetch('data/world.json').then(r => r.json()), fetch('data/height.bin').then(r => r.arrayBuffer()), img('data/aerial.jpg'), img('data/surface.png')]);
+const aerial = new THREE.Texture(aerialImg); aerial.colorSpace = THREE.SRGBColorSpace; aerial.flipY = false; aerial.anisotropy = 8; aerial.needsUpdate = true;
+const terrain = new Terrain(world, new Float32Array(hbuf), aerial, surface); scene.add(terrain.mesh);
+const NSSTC = 87457193, nsstc = await loadNSSTC(), others = buildGeneric(world.buildings, new Set([NSSTC]));
+scene.add(nsstc, others, buildTrees(world.trees, terrain, U));
+const yard = buildYard(terrain), railing = buildRailing(terrain, RAIL), fence = buildRailing(terrain, NORTH_FENCE), gate = buildGate(terrain), bridge = buildBridge(terrain.deck, terrain), bins = buildDumpsters(terrain), chargers = buildChargers(terrain, [0, 1, 2].map(evBay)); scene.add(bridge, chargers, bins, yard, railing, fence, gate, buildBushes(terrain, GATE_HEDGES));
+const lakes = world.water.map(w => new Lake(w, terrain, U)); lakes.forEach(l => scene.add(l.mesh));
+const duck = lakes[world.water.findIndex(w => w.name === 'Duck Pond')];
+const fountains = [[74.4, 114.4], [79.3, 252.9]].map(([x, z]) => new Fountain(duck, x, z, U)); fountains.forEach(f => scene.add(f.mesh));
+const grass = buildGrass(terrain, U), shore = buildShore(world.water, terrain); scene.add(grass, shore, buildBeds(terrain));
+const ducks = new Ducks(duck, scene), turtles = new Turtles(duck, scene, terrain);
+const apron = new THREE.Mesh(new THREE.RingGeometry(380, 3000, 64), new THREE.MeshStandardMaterial({ color: 0x4c5a31, roughness: 1 })); apron.rotation.x = -Math.PI / 2; apron.position.set(-20, -9, 5); scene.add(apron);
+const physics = await Physics.create(terrain, [nsstc, others, yard, railing, fence, gate, bridge, chargers, bins], world.trees, lakes, scene), player = new Player(scene, terrain, physics, lakes);
+await loadCars();
+const yardGate = new YardGate(yard, physics), traffic = new Traffic(world, terrain, physics, scene), crosswalk = new Crosswalk(scene, terrain, physics, traffic), truck = traffic.truck = new GarbageTruck(scene, terrain, physics, traffic, bins);
+const ballAt = (x, z, y = -99) => { const m = soccerBall(); m.position.set(x, terrain.floorAt(x, z, y) + .5, z); return physics.add(m, .13, { density: 45, bounce: .62, buoy: 3, kick: true }); };
+[[23, 57], [-101, -115.5], [60, -40]].forEach(p => ballAt(...p));
+player.setCharacter(await Character.load('figure'));
+const spawn = (...a) => player.place(...a);
+let playing = false;
+const PLACES = [['UAH main entrance', 17.5, -98, 28.5, -108.5], ['NSSTC parking', -99, -113, -115, -139], ['Duck Pond', 20, 60, 60, 90], ['NSSTC front entrance', -114.6, -126, -115.6, -139], ['NSSTC back entrance', -70.5, -184.6, -84, -186.1], ['Generator yard gate', -56.8, -183.2, -61, -183.45], ['Skull table', -118.4, -129.6, -118.6, -134], ['SSB EV chargers', 257, -199.5, 270, -203], ['Holmes Avenue bridge', 126, -343, 160, -366], ['Turtle railing', 52.5, -63.4, 52.5, -56], ['North lake', 38, -190, 90, -190], ['Shelby Center', 205, -285, 250, -320]];
+const inside = (p, x, z) => { let c = false; for (let i = 1; i < p.length; i++) { const [ax, az] = p[i - 1], [bx, bz] = p[i]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c; } return c; };
+const open = (x, z, path) => { const g = terrain.g; if (x < g.x0 + 10 || z < g.z0 + 10 || x > g.x0 + terrain.w - 10 || z > g.z0 + terrain.d - 10) return false;
+  if (x > -130 && x < -121 && z > -137 && z < -116.5) return false;   // stairs and retaining walls
+  for (const [a, b] of [[0, 0], [2.2, 0], [-2.2, 0], [0, 2.2], [0, -2.2]]) if (world.buildings.some(o => inside(o.pts, x + a, z + b)) || physics.lakeAt(x + a, z + b)) return false; if (path) return true; if (x > -67.5 && x < -59 && z > -188.2 && z < -176.6) return false; return !traffic.parked.some(c => Math.hypot(c.x - x, c.z - z) < 3) && !world.trees.some(t => Math.hypot(t[0] - x, t[1] - z) < 1.1); };
+// Land on the nearest open, dry spot to the one asked for.
+function travel(x, z, tx, tz) {
+  let best = null; for (let r = 0; r < 160 && !best; r += 1.5) for (let i = 0, n = Math.max(1, Math.round(r * 2)); i < n; i++) { const a = i / n * 6.283, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r; if (open(X, Z)) { best = [X, Z]; break; } }
+  if (best) spawn(best[0], best[1], tx === undefined ? player.yaw : Math.atan2(best[0] - tx, best[1] - tz)); return best;
+}
+const showMap = on => { $('map').classList.toggle('big', on); $('travel').hidden = !on; if (on) document.exitPointerLock?.(); };
+const startAt = i => { travel(...PLACES[i].slice(1)); player.intro = !playing; if (!playing) player.heading += 2.7; };
+PLACES.forEach(([name], i) => { document.querySelector('#at select').add(new Option(name, i)); const b = document.createElement('button'); b.textContent = name; b.onclick = () => { startAt(i); showMap(false); canvas.focus(); }; document.querySelector('#travel .places').append(b); });
+document.querySelector('#at select').onchange = e => startAt(+e.target.value);
+$('map').onclick = e => { const r = $('map').getBoundingClientRect(); if (!$('map').classList.contains('big')) return; travel(terrain.g.x0 + (e.clientX - r.left) / r.width * terrain.w, terrain.g.z0 + (e.clientY - r.top) / r.height * terrain.d); showMap(false); canvas.focus(); };
+const modeButtons = [...document.querySelectorAll('#modes button')]; player.onMode = m => modeButtons.forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m)); player.onMode('walk'); modeButtons.forEach(b => b.onclick = () => { player.setMode(b.dataset.mode); canvas.focus(); });
+startAt(0); setTime(0);
+const people = await People.load(scene, world, terrain, physics, traffic, open); traffic.people = people;
+let saved = null; try { saved = localStorage.getItem('people'); } catch {}
+const sliders = [...document.querySelectorAll('.people')], crowd = n => { people.setCount(n); for (const s of sliders) { s.querySelector('input').value = n; s.querySelector('output').textContent = n ? `${n} + friends` : 'Nobody'; } try { localStorage.setItem('people', n); } catch {} };
+sliders.forEach(s => { const i = s.querySelector('input'); i.max = MAX_PEOPLE; i.oninput = () => { crowd(+i.value); if (paused) tick(0); }; });
+
+const stoneG = new THREE.IcosahedronGeometry(.07, 1), stoneM = new THREE.MeshStandardMaterial({ color: 0x77736b, roughness: .9 });
+function throwStone() {
+  const m = new THREE.Mesh(stoneG, stoneM), d = camera.getWorldDirection(new THREE.Vector3()); m.castShadow = true; m.position.copy(player.pos).addScaledVector(d, .5).y += 1.5;
+  physics.add(m, .07, { density: 2500, bounce: .3, buoy: .4, life: 20, damp: .02, vel: { x: d.x * 16 + player.vel.x, y: d.y * 16 + 1.6, z: d.z * 16 + player.vel.z } });
+}
+
+const base = document.createElement('canvas'); base.width = base.height = 1080; const bq = base.getContext('2d');
+bq.drawImage(aerialImg, 0, 0, 1080, 1080); const toMap = (x, z) => [(x - terrain.g.x0) / terrain.w * 1080, (z - terrain.g.z0) / terrain.d * 1080];
+bq.font = '600 20px system-ui'; bq.textAlign = 'center'; bq.lineWidth = 4; bq.strokeStyle = '#000a'; bq.fillStyle = '#fff';
+const label = b => b.id === 87457193 ? 'NSSTC (Cramer Hall)' : b.id === 416214493 ? 'SWIRLL' : b.name;
+const mid = b => [b.pts.reduce((s, p) => s + p[0], 0) / b.pts.length, b.pts.reduce((s, p) => s + p[1], 0) / b.pts.length];
+for (const b of [...world.buildings, ...world.water]) if (b.name) { const [x, y] = toMap(...mid(b)); bq.strokeText(label(b), x, y); bq.fillText(label(b), x, y); }
+const mc = $('map').getContext('2d');
+function drawMap() {
+  const big = $('map').classList.contains('big'), S = $('map').width = $('map').height = big ? 1080 : 360, [x, y] = toMap(player.pos.x, player.pos.z);
+  if (!big) mc.translate(S / 2 - x, S / 2 - y); mc.drawImage(base, 0, 0); mc.translate(x, y); mc.rotate(-player.yaw);
+  mc.fillStyle = '#ffd23e'; mc.strokeStyle = '#000'; mc.lineWidth = 2; mc.beginPath(); mc.moveTo(0, -15); mc.lineTo(10, 11); mc.lineTo(0, 5); mc.lineTo(-10, 11); mc.closePath(); mc.fill(); mc.stroke();
+  let best = '', d = 60; const mark = [['UAH main entrance', 24, -92, 32], ['Holmes Avenue', 149, -360, 26]].find(([, x, z, r]) => Math.hypot(x - player.pos.x, z - player.pos.z) < r); if (mark) best = mark[0]; else for (const b of [...world.buildings, ...world.water]) if (b.name) for (const [px, pz] of b.pts) { const e = Math.hypot(px - player.pos.x, pz - player.pos.z); if (e < d) { d = e; best = label(b); } } $('place').textContent = best;
+}
+
+// Esc releases the mouse, and browsers often swallow that key press, so losing the mouse pauses as well.
+let paused = false, pausedAt = 0;
+const mapOpen = () => $('map').classList.contains('big');
+const lock = (retry = true) => canvas.requestPointerLock?.()?.catch?.(() => { if (retry) setTimeout(() => playing && !paused && !mapOpen() && lock(false), 1400); });   // browsers refuse for about a second after Esc
+function pause(on) {
+  if (!playing || paused === on) return; paused = on; player.keys.clear(); drag = false; $('pause').hidden = !on;
+  if (on) { pausedAt = performance.now(); document.exitPointerLock?.(); $('resume').focus(); } else canvas.focus();
+}
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !mapOpen()) pause(true); else if (document.pointerLockElement && (paused || mapOpen())) document.exitPointerLock(); });
+$('resume').onclick = () => { pause(false); lock(); };
+$('pausemap').onclick = () => { showMap(true); pause(false); };
+crowd(saved === null ? 24 : Math.min(MAX_PEOPLE, Math.max(0, +saved || 0)));
+$('go').disabled = false; $('go').textContent = 'Start walking';
+$('go').onclick = () => { playing = true; player.intro = false; player.heading = player.yaw; $('start').hidden = true; $('hud').hidden = false; canvas.focus(); lock(); };
+canvas.onclick = () => { if (!playing) return; if (document.pointerLockElement) crosswalk.push(player.pos); else lock(); };
+let drag = false; canvas.onpointerdown = () => drag = true; addEventListener('pointerup', () => drag = false);
+addEventListener('pointermove', e => { if (playing && (document.pointerLockElement || drag)) { player.yaw -= e.movementX * .0024; player.pitch = Math.min(1.2, Math.max(-1.2, player.pitch - e.movementY * .0022)); } });
+addEventListener('keydown', e => { if (!playing || e.repeat) return;
+  if (e.code === 'Escape') { if (mapOpen()) showMap(false); else if (!paused) pause(true); else if (performance.now() - pausedAt > 250) pause(false); return; }
+  if (paused) return; player.keys.add(e.code);
+  const M = { Digit1: 'walk', Digit2: 'bike', Digit3: 'skate', KeyE: { walk: 'bike', bike: 'skate', skate: 'walk' }[player.mode] }[e.code]; if (M) player.setMode(M); if (e.code === 'KeyV') player.third = !player.third; if (e.code === 'KeyT') setTime(time + 1); if (e.code === 'KeyF') throwStone(); if (e.code === 'KeyG') crosswalk.push(player.pos); if (e.code === 'KeyM') showMap(!$('map').classList.contains('big')); if (e.code === 'KeyB') { const d = camera.getWorldDirection(new THREE.Vector3()); d.y = 0; d.normalize(); if (physics.items.filter(i => i.kick).length < 12) ballAt(player.pos.x + d.x * 1.6, player.pos.z + d.z * 1.6, player.pos.y); } if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); });
+addEventListener('keyup', e => player.keys.delete(e.code)); addEventListener('blur', () => player.keys.clear());
+function resize() { renderer.setSize(innerWidth, innerHeight, false); outlineRes.value.set(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); if (paused) renderer.render(scene, camera); } addEventListener('resize', resize); resize();
+
+const hide = [...lakes.map(l => l.mesh), grass], frustum = new THREE.Frustum(), pm = new THREE.Matrix4(); let frame = 0, free = false, acc = 0;
+lakes.forEach(l => { l.sphere = new THREE.Box3().setFromObject(l.mesh); });
+function tick(dt) {
+  U.uTime.value += dt; acc += dt; while (acc >= STEP) { acc -= STEP; traffic.step(STEP, player); yardGate.step(STEP, player); truck.step(STEP, player); player.step(STEP); physics.step(player); } physics.render(acc / STEP); traffic.render(acc / STEP, time); truck.render(acc / STEP);
+  if (!free) player.update(dt, camera, acc / STEP); else player.animate(0);
+  people.update(dt, player, camera, U.uTime.value); { const t = playing ? crosswalk.update(player.pos) : '', e = $('cross'); if (e.textContent !== t) { e.textContent = t; e.hidden = !t; } }
+  camera.updateMatrixWorld(); fountains.forEach(f => f.update()); ducks.update(dt, U.uTime.value, player.pos); turtles.update(dt, U.uTime.value, player.pos); grass.userData.update(free ? camera.position : player.pos);
+  const c = free ? camera.position : player.pos, s = 190 / 4096; sun.target.position.set(Math.round(c.x / s) * s, c.y, Math.round(c.z / s) * s); sun.position.copy(sun.target.position).addScaledVector(U.sun.value, 300);
+  sky.position.copy(camera.position); frustum.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  for (const l of lakes) { l.step(renderer, dt); if (frustum.intersectsBox(l.sphere)) l.reflect(renderer, scene, camera, hide); }
+  renderer.render(scene, camera); if (playing && frame++ % 6 === 0) drawMap();
+}
+const clock = new THREE.Timer(); let slow = 0, quick = 0, ratio = Math.min(devicePixelRatio, 1.5); const best = ratio;
+renderer.setAnimationLoop(t => {
+  clock.update(t); const d = clock.getDelta(); if (paused) return; tick(Math.min(d, .05)); if (!playing || d > .25) return;
+  if (d > 1 / 48) { slow++; quick = 0; } else { quick++; slow = Math.max(0, slow - .5); }
+  const next = slow > 40 ? Math.max(.6, ratio * .85) : quick > 900 ? Math.min(best, ratio * 1.1) : ratio; if (next !== ratio) { ratio = next; renderer.setPixelRatio(ratio); slow = quick = 0; }
+});
+if (import.meta.env.DEV) window.game = { truck, yardGate, crosswalk, traffic, people, crowd, travel, startAt, turtles, physics, tick, ballAt, player, camera, spawn, setTime, lakes, world, terrain, renderer, scene, throwStone, look(px, py, pz, tx, ty, tz) { free = true; camera.position.set(px, py, pz); camera.up.set(0, 1, 0); camera.lookAt(tx, ty, tz); }, walk() { free = false; } };
