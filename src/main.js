@@ -1,3 +1,4 @@
+import { version } from '../package.json';
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { Terrain } from './terrain.js';
@@ -15,6 +16,7 @@ import { Player } from './player.js';
 import { Character, outlineRes } from './character.js';
 import { loadNSSTC } from './nsstc.js';
 import { buildGrass, buildShore, buildBeds, Ducks, Turtles } from './nature.js';
+document.getElementById('version').textContent = `v${version}`;
 
 const $ = id => document.getElementById(id), canvas = $('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
