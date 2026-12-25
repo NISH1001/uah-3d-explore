@@ -4,14 +4,13 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Rig } from './character.js';
 import { trunkRadius } from './trees.js';
-import { evBay, WALK } from './traffic.js';
+import { evBay, WALK, KEEP } from './traffic.js';
+import { Talk, CAMPUS, WORK, COUPLE, HUB, MODELS, passing, role } from './talk.js';
 
 const KEY = { top: 0xff00ff, leg: 0x00ffff, hair: 0xffff00, skin: 0x00ff00, shoe: 0x0000ff };
 const SKIN = [0xf0c9ab, 0xe3b28f, 0xd39f78, 0xb98361, 0x94603f, 0x6d452e, 0x4f3324], HAIR = [0x15110f, 0x15110f, 0x2c1d14, 0x4a3222, 0x7a5532, 0xb08a52, 0x6e2f1c],
   TOP = [0x0077c8, 0x0077c8, 0xf0efec, 0x1d1f24, 0x7f1d2d, 0x37563f, 0xc9a13b, 0x6b7280, 0x8fb3d1, 0xc56a3d, 0x5b4a7d, 0xd9a5ae, 0x1f4e5f, 0xb5543a, 0x5f7a4a, 0x3a4a78, 0xe3c4a0, 0x4d2f45], LEG = [0x2b3d57, 0x1e2633, 0x4a5f7d, 0x8b7a5e, 0x23252a, 0x6c7075, 0x5a4a3a, 0xa79a83, 0x3f4a3a], SHOE = [0xf2f0ea, 0x1b1c1f, 0x8e9298, 0x9b2f2f, 0x2f4f7d];
-const KINDS = ['m_tee', 'm_polo', 'm_hoodie', 'f_tee', 'f_polo', 'f_hoodie', 'm_shirt', 'f_cardigan', 'm_sweater', 'f_shirt', 'm_blazer', 'f_dress'], CODERS = new Set(['m_shirt', 'm_sweater', 'm_blazer', 'f_shirt', 'f_cardigan', 'f_dress']), CAST = ['atlas', 'volt', 'paradox', 'void', 'pixel', 'dot', 'friend_scarf', 'friend_brown', 'friend_red', 'friend_black'];
-const HELLO = ['Hey!', 'Hi there!', 'Go Chargers!', 'Nice day for a walk.', 'Seen the ducks yet?', 'Off to class.', 'Hello!', 'Watch out for the traffic on Sparkman.'];
-const CODE = ['It works on my machine.', 'One more test, then lunch.', 'It was a missing comma. Three hours.', 'My model is still training.', 'Have you tried turning it off and on again?', 'Tabs or spaces? Choose carefully.', 'The satellite data finally finished downloading.', 'Never deploy on a Friday.', 'I fixed one bug and found two more.', 'Off by one. Again.', 'Quick lap before the next meeting.', 'I think best when I walk.', 'Back to the office in five.'];
+const KINDS = ['m_tee', 'm_polo', 'm_hoodie', 'f_tee', 'f_polo', 'f_hoodie', 'm_shirt', 'f_cardigan', 'm_sweater', 'f_shirt', 'm_blazer', 'f_dress'], CODERS = new Set(['m_shirt', 'm_sweater', 'm_blazer', 'f_shirt', 'f_cardigan', 'f_dress']), CAST = ['atlas', 'volt', 'paradox', 'void', 'pixel', 'dot', 'helm', 'friend_scarf', 'friend_brown', 'friend_red', 'friend_black'];
 // fabric patterns drawn on the shirts: id, then the odds per outfit
 const PLAIN = 1, PLAID = 2, STRIPES = 3, DOTS = 4, PIN = 5, WEAVE = { m_shirt: [PLAID, PLAID, PIN, PLAIN], f_shirt: [DOTS, PLAID, PIN, PLAIN], m_sweater: [STRIPES, PLAIN, PLAIN], m_tee: [STRIPES, PLAIN, PLAIN], f_tee: [STRIPES, PLAIN, PLAIN], f_dress: [DOTS, PLAIN, STRIPES], m_polo: [STRIPES, PLAIN, PLAIN], f_polo: [STRIPES, PLAIN, PLAIN] };
 export const MAX_PEOPLE = 60;
@@ -37,7 +36,6 @@ const SKULLS = {
   sahelanthropus: ['Sahelanthropus, from Chad, around seven million years old.', 'This may be one of the earliest members of our family line.'],
 };
 const FACTS = ['We did not evolve from chimps. We share an ancestor with them.', 'The hole under the skull is a clue to how its owner stood and walked.', 'Human evolution is a branching bush, not a straight line.', 'Want to hold one? They are only casts.', 'Ask me about skulls. Go on, ask me.', 'Several kinds of humans once lived at the same time.'];
-const TALK = ['How was your morning?', 'Did you see the turtles?', 'Coffee later?', 'I should get back soon.', 'The ducks were loud today.', 'Ha, no way!', 'That sounds great.', 'Are you walking to the lake?', 'I parked miles away.', 'Same time tomorrow?', 'Good luck with that!', 'Tell me about it.'];
 // Short conversations at the skull table: visitor and Atlas take turns; the third entry is the cast Atlas holds up.
 const STALL = [
   [['Were Neanderthals really that different from us?'], ['Less than you might think. They made tools, used fire and hunted big game.', 'neanderthal'], ['So what happened to them?'], ['They disappeared around 40,000 years ago. Nobody has the full answer yet.'], ['But some of their DNA is still around?'], ['Yes! Most people with roots outside Africa carry one or two percent.']],
@@ -49,9 +47,6 @@ const STALL = [
   [['Which one travelled the furthest?'], ['Homo erectus was in Africa, Georgia, China and Java, all without a map.', 'erectus'], ['Better than me. I get lost in this parking lot.']],
   [['Why does this one have a crest?'], ['To anchor enormous chewing muscles. Paranthropus was built to chew.', 'paranthropus'], ['Like me at lunch.'], ['Your molars are much smaller, I promise.']],
 ];
-// What the crowd says about coding agents, and what the other Paradox says about training models.
-const AGENTS = ['My coding agent wrote the tests. Then it fixed the tests.', 'I asked the agent for one small change. It touched forty files.', 'The agent said “You’re absolutely right!” again.', 'I have three agents running and no idea what they are doing.', 'My agent opened a pull request. My other agent rejected it.', 'I am not slacking, my agent is running.', 'The agent finished before I finished my coffee.', 'Who reviews the code? The agent. Who reviews the agent? Good question.', 'It deleted the bug. And the feature.', 'We used to write code. Now we write polite requests.'];
-const ML = ['The loss is going down. Nobody breathe.', 'The loss was fine for three days. Then: NaN.', 'It is not overfitting, it is a very good memory.', 'More data, cleaner data, then more parameters. In that order.', 'I changed the learning rate. I regret it.', 'Pretraining is easy. You just need everything ever written.', 'Attention is all you need. And several thousand GPUs.', 'My evals went up. Now I trust my evals less.', 'Fine-tune first, ask questions later.', 'The tokenizer did it. It is always the tokenizer.', 'The other me thinks nothing matters. I think the validation loss matters.'];
 // Two of them talking to each other.
 const DUO = [
   [['There are two of us now.'], ['Then our batch size has doubled.'], ['But which one is the original?'], ['Whoever has the lower loss.']],
@@ -85,7 +80,11 @@ const CAR = (b => ({ k: 'phone', x: b.x + 1.75 * Math.cos(b.h) + .4 * Math.sin(b
 const DOORS = [{ name: 'front', x: -115.7, z: -137.2, via: [-115.4, -128] }, { name: 'back', x: -81.9, z: -186.1, via: [-78, -186] }];
 const LAP = [[-110.1, -125.8], [-67.4, -126.4], [-67.2, -174.5], [-68.6, -179], [-69.9, -184], [-69, -189.4], ...WALK.slice(1), [-119, -197.4], [-154, -200.4], [-162.6, -190], [-162.8, -134], [-160.6, -128.9], [-131.5, -128.9], [-119.5, -129], [-113.9, -128.2]];
 const OUTING = [480, 720];   // seconds Paradox stays at the desk between walks
+const BACK = { k: 'back', x: -75.8, z: -187.2, at: [-70, -189], via: [[-78, -186]] };   // just outside the back entrance
 const HOST = { k: 'host', x: -118.6, z: -134.5, at: [-118.6, -125], via: [[-116.4, -128.6], [-116.5, -134.1]] };
+
+// Where the one who drives in gets out, and where he likes to stand: beside the car, at the edge of the small lot above the slope.
+const DOOR = [KEEP.x - 1.55, KEEP.z + .3], PATH = [[KEEP.x - 1.6, KEEP.z + 3.9], [KEEP.x + 2.6, KEEP.z + 4]], LEDGE = { k: 'ledge', x: KEEP.x + 4.7, z: KEEP.z + 2.3, at: [-126, -206] };
 
 class Person {
   constructor(crowd, root, o) {
@@ -97,14 +96,19 @@ class Person {
   }
   show(on) { this.on = on; this.g.visible = on; this.body.setEnabled(on && !this.hidden); }
   say(text, t = 4.5) { if (this.bubble) { this.g.remove(this.bubble); this.bubble.material.map.dispose(); this.bubble.material.dispose(); } this.bubble = card(text, true); this.bubble.position.y = this.name ? 2.12 : 1.95; this.g.add(this.bubble); this.talk = t; }
+  getOut() { this.pos.set(DOOR[0], this.crowd.ground(...DOOR), DOOR[1]); this.hidden = false; this.body.setEnabled(this.on); this.fresh = true; this.h = Math.PI; this.v = 0; this.leaving = false; this.act = null; this.decide(); }
   // Atlas picks up a cast and tells you about it.
   lecture() { const keys = Object.keys(SKULLS); if (Math.random() < .28) return this.say(pick(FACTS), 5.6); this.sk = ((this.sk ?? Math.floor(Math.random() * keys.length)) + 1) % keys.length; const k = keys[this.sk]; this.cast_ = k; this.held.geometry = this.crowd.skulls[k]; this.show_ = 9; this.say(pick(SKULLS[k]), 6); }
   // ---- deciding what to do next
   hold(k) { this.cast_ = k; this.held.geometry = this.crowd.skulls[k]; this.show_ = 9; }
   decide() {
-    const C = this.crowd; this.act = null; const here = this.out; this.out = []; let goal;
+    const C = this.crowd; if (this.car) { if (this.act) this.leaving = true; const L = this.leaving, P = [...PATH]; this.act = null; this.from = null; this.stuck = 0; this.goal = L ? { k: 'car' } : LEDGE; this.pace = 1.3; this.scroll = false; this.route = [...(L ? P.reverse() : P).map(([x, z]) => ({ x, z })), { x: L ? DOOR[0] : LEDGE.x, z: L ? DOOR[1] : LEDGE.z, end: true }]; return; }
+    this.act = null; const here = this.out; this.out = []; let goal; if (this.shift) { this.shift = false; if (this.office(here, .6)) return; }   // off to work
     if (this.para) { const next = this.plan?.shift(); if (next === 'skulls') { this.visit = C.spots.filter(q => q.k === 'skulls').find(q => !C.list.some(p => p !== this && p.goal === q)); C.callAtlas(); } else if (this.office(here, next ? 0 : .6)) return; }
     if (this.ml && Math.random() < .5) { const o = C.cast.find(p => p.para); if (o && !o.hidden && !o.act && C.safe(o.pos, C.join(o.pos.x, o.pos.z))) this.visit = { k: 'meet', who: o, x: o.pos.x, z: o.pos.z }; }
+    if (this.kind === 'dot' || this.kind === 'helm') { const o = C.cast.find(p => p !== this && (p.kind === 'dot' || p.kind === 'helm')); if (o && !o.hidden && Math.random() < .3 && C.safe(o.pos, C.join(o.pos.x, o.pos.z))) this.visit = { k: 'meet', who: o, x: o.pos.x, z: o.pos.z }; else if (this.kind === 'dot' && Math.random() < .2) this.visit = SPOTS[4]; }
+    if (this.kind === 'pixel' && this.goal !== BACK && Math.random() < .55) this.visit = BACK;
+    if (this.kind === 'nexus' && Math.random() < .5) { const o = pick(C.cast.filter(p => p !== this && !p.hidden && !p.car)); if (o && C.safe(o.pos, C.join(o.pos.x, o.pos.z))) this.visit = { k: 'meet', who: o, x: o.pos.x, z: o.pos.z }; }
     const visit = this.visit; this.visit = null; if (this.staff && !this.para && !visit && this.office(here)) return; const r = Math.random(); if (visit) goal = visit; else if (this.atlas && !this.wasHost && r < .8) goal = HOST; else if (this.owner && this.goal !== CAR && r < .45) goal = CAR; else if (this.jog) goal = null; else if (C.cast.includes(this) && r < .3) { const o = pick(C.cast.filter(p => p !== this && !p.hidden)); goal = { k: 'meet', who: o, x: o.pos.x, z: o.pos.z }; } else if (r < .72) { const free = C.spots.filter(s => !C.list.some(p => p !== this && p.goal === s)); if (free.length) goal = pick(free); }
     this.wasHost = goal === HOST; this.goal = goal; const from = here.length ? here.at(-1) : [this.pos.x, this.pos.z], J = C.join(...from), b = goal ? C.near(...(goal.via?.[0] || [goal.x, goal.z])) : null, way = C.way(J.n, b); this.from = null; if (goal && way.at(-1) && Math.hypot(way.at(-1).x - b.x, way.at(-1).z - b.z) > .1) goal = this.goal = null;   // no path leads there: just stroll
     this.route = [...here.map(([x, z]) => ({ x, z })), { x: J.x, z: J.z }, ...way]; if (goal) { this.route.push(...(goal.via || []).map(([x, z]) => ({ x, z })), { x: goal.x, z: goal.z, end: true }); this.out = goal.via ? [...goal.via].reverse() : []; if (goal.k === 'meet' && !C.safe(b, goal)) { this.route.pop(); if (!this.route.length) { this.goal = null; this.route = C.way(J.n, null); } } }
@@ -124,15 +128,15 @@ class Person {
   goIn(D) { this.act = { k: 'inside', left: this.para ? rnd(...OUTING) : rnd(8, 45) }; this.hidden = true; this.body.setEnabled(false); this.g.visible = false; if (D) this.crowd.log[D.name + 'In']++; }
   comeOut(player) { const D = pick(DOORS); if (Math.hypot(player.pos.x - D.x, player.pos.z - D.z) < 1.4) return; this.hidden = false; this.body.setEnabled(this.on); this.pos.set(D.x, this.crowd.ground(D.x, D.z), D.z); this.fresh = true; this.h = face(D.x, D.z, ...D.via); this.v = 0; this.out = [D.via]; this.from = null; this.cool = rnd(4, 15); this.cameOut = true; this.crowd.log[D.name + 'Out']++; if (this.para) { this.plan = Math.random() < .5 ? ['skulls', 'lap'] : ['lap', 'skulls']; this.crowd.log.outings++; } this.decide(); }
   arrive() {
-    const g = this.goal, C = this.crowd; if (!g) return this.decide(); if (g.k === 'lap') { C.log.laps++; return this.decide(); } if (g.door) return this.goIn(g.door);
+    const g = this.goal, C = this.crowd; if (!g) return this.decide(); if (g.k === 'lap') { C.log.laps++; return this.decide(); } if (g.door) return this.goIn(g.door); if (g.k === 'car') { this.hidden = true; this.body.setEnabled(false); this.g.visible = false; this.act = { k: 'inside', left: 1e9 }; this.goal = null; return this.car.leave(); }
     if (g.k === 'meet') { const o = g.who, d = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z); if (d < 2.4 || o.hidden || (this.tries = (this.tries || 0) + 1) > 4) { this.tries = 0; if (d < 3 && !o.group && !o.crossing && !o.hidden) return C.gather([this, o]); return this.decide(); } if (d < 18 && !o.crossing && C.safe(this.pos, o.pos)) { this.route = [{ x: o.pos.x, z: o.pos.z, end: true }]; return; } return this.decide(); }
-    this.act = { k: g.k, left: g.k === 'inside' ? rnd(8, 22) : g.k === 'host' ? rnd(70, 130) : this.para && g.k === 'skulls' ? 110 : rnd(9, 26), h: g.at ? face(g.x, g.z, ...g.at) : this.h }; if (g.k === 'inside') { this.hidden = true; this.body.setEnabled(false); }
+    this.act = { k: g.k, left: g.k === 'inside' ? rnd(8, 22) : g.k === 'host' ? rnd(70, 130) : g.k === 'ledge' ? rnd(200, 320) : g.k === 'back' ? rnd(60, 130) : this.para && g.k === 'skulls' ? 110 : rnd(9, 26), h: g.at ? face(g.x, g.z, ...g.at) : this.h }; if (g.k === 'inside') { this.hidden = true; this.body.setEnabled(false); }
   }
   update(dt, player, time) {
-    const C = this.crowd, P = player.pos, p = this.pos, dx = P.x - p.x, dz = P.z - p.z, d = Math.hypot(dx, dz), to = Math.atan2(-dx, -dz), close = d < 3.4 && Math.abs(P.y - p.y) < 2 && !player.intro && player.speed < 3 && !this.crossing && !this.hidden; this.rest -= dt; this.wave -= dt; this.talk -= dt; this.cool -= dt;
+    const C = this.crowd, P = player.pos, p = this.pos, dx = P.x - p.x, dz = P.z - p.z, d = Math.hypot(dx, dz), to = Math.atan2(-dx, -dz), close = !this.talking && d < 3.4 && Math.abs(P.y - p.y) < 2 && !player.intro && player.speed < 3 && !this.crossing && !this.hidden; this.rest -= dt; this.wave -= dt; this.talk -= dt; this.cool -= dt; if (this.talking) { this.chat = 1; this.rest = 16; }
     if (this.hidden) { this.g.visible = false; if (this.staff) { if ((this.act.left -= dt) < 0) this.comeOut(player); return; } if ((this.act.left -= dt) < 0 && d > 1.2) { this.hidden = false; this.body.setEnabled(this.on); this.h += Math.PI; this.decide(); } return; }
     if (close && this.atlas) { if (!(this.chat > 0) && this.rest < 0) { this.wave = 1.6; this.rest = 10; } this.chat = 3; if (this.talk < -1.1) this.lecture(); }
-    else if (close && this.rest < 0 && !this.jog) { this.rest = 16; this.chat = 5; this.wave = 2; this.say(pick(this.geek && Math.random() < .3 ? AGENTS : this.lines || HELLO)); } else if (close && this.jog && this.rest < 0) { this.rest = 16; this.say(pick(this.lines)); }
+    else if (close && this.rest < 0 && !this.jog) { this.rest = 16; this.chat = 5; this.wave = 2; this.say(passing(this, C.hour || 0)); } else if (close && this.jog && this.rest < 0) { this.rest = 16; this.say(passing(this, C.hour || 0)); }
     this.chat = d < 4.6 ? this.chat - dt : 0; const G = this.group, host = this.act?.k === 'host'; let go = 0, want = this.h, stand = true;
     if (this.chat > 0) want = to;
     else if (G) { const i = G.who.indexOf(this), a = G.a + i / G.who.length * 6.283, tx = G.x + Math.sin(a) * G.r, tz = G.z + Math.cos(a) * G.r, r = Math.hypot(tx - p.x, tz - p.z); if (r > .3 && G.t < 5) { go = Math.min(1.1, r * 2); want = face(p.x, p.z, tx, tz); } else want = face(p.x, p.z, G.x, G.z); }
@@ -150,7 +154,7 @@ class Person {
     if (mx * mx + mz * mz > 1e-9 && !DOORS.some(D => Math.hypot(D.x - p.x, D.z - p.z) < 5.5)) { const m = C.slide(p, mx, mz), want = Math.hypot(mx, mz); this.jam = go > .5 && m.x * mx + m.z * mz < want * want * .25 ? (this.jam || 0) + dt : 0; mx = m.x; mz = m.z; if (this.jam > 2.5) { this.jam = 0; const D = this.goal?.door; if (D && Math.hypot(D.x - p.x, D.z - p.z) < 9) { this.route.length = 0; return this.goIn(D); }
       this.jams = this.jamAt && Math.hypot(this.jamAt.x - p.x, this.jamAt.z - p.z) < 2 ? this.jams + 1 : 1; this.jamAt = { x: p.x, z: p.z }; if (this.jams > 2 && d > 70) { const n = C.near(p.x, p.z); p.set(n.x, C.ground(n.x, n.z), n.z); mx = mz = 0; this.jams = 0; this.fresh = true; } /* wedged in a corner nobody can see: step back onto the path */  this.route.length = 0; this.out = []; this.from = null; this.decide(); } }
     p.x += mx; p.z += mz; const y = C.ground(p.x, p.z); p.y = this.fresh ? y : p.y + (y - p.y) * ease(12, dt); this.fresh = false; this.g.position.copy(p); this.g.rotation.y = this.h; this.body.setTranslation(p, false);
-    if (this.bubble) this.bubble.visible = this.talk > 0 && d < 22; if (this.tag) this.tag.visible = d < 22;
+    if (this.bubble) this.bubble.visible = this.talk > 0 && d < 22 && !this.quiet; if (this.tag) this.tag.visible = d < 22;
     const far = C.eye.distanceTo(p); this.g.visible = far < 300; this.mesh.castShadow = far < 60; if (far > 170 || !this.g.visible) return;
     const eyes = this.chat > 0 || (d < 6 && !G && !player.intro), rel = turn(this.h, to), see = eyes && Math.abs(rel) < 1.9, e = ease(6, dt), onPhone = !see && !G && !this.jog && (this.act?.k === 'phone' || (this.scroll && !stand)); this.ph = (this.ph || 0) + ((onPhone ? 1 : 0) - (this.ph || 0)) * ease(5, dt);
     this.show_ = (this.show_ || 0) - dt; this.hd = (this.hd || 0) + ((this.atlas && this.show_ > 0 && this.v < .4 ? 1 : 0) - (this.hd || 0)) * ease(5, dt);
@@ -177,7 +181,7 @@ export class People {
   static async load(...a) { const L = new GLTFLoader(), names = [...CAST, ...KINDS], [sk, ...g] = await Promise.all([L.loadAsync('models/skulls.glb'), ...names.map(n => L.loadAsync(`models/people/${n}.glb`))]), skulls = {}; sk.scene.updateMatrixWorld(true); sk.scene.traverse(o => { if (o.isMesh) skulls[o.name] = o.geometry.clone().applyMatrix4(o.matrixWorld); });
     return new People(Object.fromEntries(names.map((n, i) => [n, g[i].scene])), skulls, ...a); }
   constructor(models, skulls, scene, world, terrain, physics, traffic, open) {
-    Object.assign(this, { models, skulls, groups: [], tick: 0, log: { frontIn: 0, frontOut: 0, backIn: 0, backOut: 0, laps: 0, stall: 0, deep: 0, outings: 0, duo: 0 }, scene, terrain, physics, traffic, open, list: [], cast: [], eye: new THREE.Vector3(), count: 0 }); this.cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82, side: THREE.DoubleSide, shadowSide: THREE.BackSide, envMapIntensity: .8 }); this.cloth.onBeforeCompile = s => {
+    Object.assign(this, { models, skulls, groups: [], parts: { staff: 0, jog: 0, student: 0 }, tick: 0, log: { frontIn: 0, frontOut: 0, backIn: 0, backOut: 0, laps: 0, stall: 0, deep: 0, outings: 0, duo: 0 }, scene, terrain, physics, traffic, open, list: [], cast: [], eye: new THREE.Vector3(), count: 0 }); this.cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82, side: THREE.DoubleSide, shadowSide: THREE.BackSide, envMapIntensity: .8 }); this.cloth.onBeforeCompile = s => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aPat;varying vec4 vPat;varying vec3 vRest,vRn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPat=aPat;vRest=position;vRn=normal;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vPat;varying vec3 vRest,vRn;float band(float x,float w,float a){float d=abs(fract(x)-.5);return mix(1.-smoothstep(w*.5-a,w*.5+a,d),w,smoothstep(.25,.7,a));}').replace('#include <color_fragment>', `#include <color_fragment>
         {float id=floor(vPat.w+.5);if(id>1.5){vec2 p=vec2(abs(vRn.x)>.75?vRest.z:vRest.x,vRest.y);float k=0.;vec2 f=fwidth(p);
@@ -226,20 +230,41 @@ export class People {
   spot() { let e; do { const r = Math.random() * this.sum; e = this.edges.find(x => x.w >= r); } while (e.a.cross === e.b); return { a: e.a, b: e.b, s: Math.random() * e.L }; }
   blocked(p, player) {
     const fx = -Math.sin(p.h), fz = -Math.cos(p.h), hit = (x, z, r, side) => { const dx = x - p.pos.x, dz = z - p.pos.z, f = dx * fx + dz * fz; return f > 0 && f < r && Math.abs(dx * fz - dz * fx) < side; };
-    if (hit(player.pos.x, player.pos.z, 1.3, .5)) return true; for (const c of this.traffic.loop.cars) if (c.on && c.v > .2 && hit(c.x, c.z, 6, 3)) return true; const t = this.traffic.truck; if (t?.on && t.v > .2 && hit(t.x, t.z, 9, 3)) return true; return false;
+    if (hit(player.pos.x, player.pos.z, 1.3, .5)) return true; for (const c of this.traffic.loop.cars) if (c.on && c.v > .2 && hit(c.x, c.z, 6, 3)) return true; const q = this.traffic.guest; if (q?.on && q.v > .2 && hit(q.x, q.z, 6, 3)) return true; const t = this.traffic.truck; if (t?.on && t.v > .2 && hit(t.x, t.z, 9, 3)) return true; return false;
   }
   // Two people meeting stop for a chat; a passer-by may join.
   gather(who) { const x = who.reduce((s, p) => s + p.pos.x, 0) / who.length, z = who.reduce((s, p) => s + p.pos.z, 0) / who.length, g = { who, x, z, r: .68, a: Math.atan2(who[0].pos.x - x, who[0].pos.z - z), t: 0, end: rnd(11, 26), say: 1 }; for (const p of who) p.group = g; this.groups.push(g); this.chats = (this.chats || 0) + 1; return g; }
   // Paradox is on the way to the table: Atlas heads back there too.
+  // Everyone who stops to chat follows a short script, so each line answers the one before.
+  script(g) {
+    const has = k => g.who.find(p => p[k]), first = (...a) => { const at = p => a.includes(p) ? a.indexOf(p) : 9; g.who.sort((p, q) => at(p) - at(q)); }, A = has('para'), V = has('ml'), T = has('atlas'), D = g.who.find(p => p.kind === 'dot'), H = g.who.find(p => p.kind === 'helm'), N = !T && g.who.find(p => p.kind === 'nexus'), W = l => l.map(x => [x]);
+    let set = g.who.filter(p => p.geek).length * 2 > g.who.length ? WORK : CAMPUS; if (A && V) { set = DUO; first(A, V); } else if (D && H) { set = COUPLE; first(D, H); } else if (N) { set = HUB; first(N, g.who.find(p => p !== N)); } else if (g.who.find(p => p.kind === 'token') && g.who.every(p => p.geek)) { set = MODELS; first(g.who.find(p => p.kind === 'token')); } else if (T) { set = A ? DEEP : STALL; first(g.who.find(p => p !== T), T); }
+    let L; do L = pick(set); while (set.length > 2 && (L === this.last1 || L === this.last2)); this.last2 = this.last1; this.last1 = L; g.duo = set === DUO; return Array.isArray(L[0]) ? L : W(L);
+  }
   duo(g, dt) {
-    const a = g.who.find(p => p.para), b = g.who.find(p => p.ml); if (!a || !b) return false; if (!g.L) { let L; do L = pick(DUO); while (L === this.lastDuo); g.L = this.lastDuo = L; g.i = 0; g.say = 1; g.end = g.t + 24; }
-    if ((g.say -= dt) < 0) { const L = g.L[g.i]; if (!L) { g.end = Math.min(g.end, g.t + 1); g.say = 9; return true; } const t = 2.2 + L[0].length * .05, sp = g.i % 2 ? b : a, o = g.i % 2 ? a : b; sp.say(L[0], t); if (o.bubble) o.talk = Math.min(o.talk, .2); g.say = t + .3; g.i++; if (g.i === g.L.length) g.end = Math.max(g.end, g.t + t + 1.5); this.log.duo++; }
-    return true;
+    if (g.who.length < 2) return; if (!g.L) { g.L = this.script(g); g.cast = [...g.who]; g.i = 0; g.say = 1.2; g.end = g.t + 40; }
+    if ((g.say -= dt) > 0) return; const L = g.L[g.i]; if (!L) { g.end = Math.min(g.end, g.t + 1); g.say = 9; return; }
+    const c = g.cast.filter(p => g.who.includes(p)), sp = c[g.L.length > 2 && c.length > 2 && g.i > 1 && g.i % 2 === 0 && !g.duo && c[0].kind !== 'dot' && !c[1].atlas ? 2 : g.i % 2] || c[0], t = 1.9 + L[0].length * .05; for (const o of c) if (o !== sp && o.bubble) o.talk = Math.min(o.talk, .2);
+    if (L[1] && sp.atlas) sp.hold(L[1]); sp.say(L[0], t); g.say = t + .25 + Math.random() * .5; g.i++; if (g.i === g.L.length) g.end = g.t + t + 1.5; if (g.duo) this.log.duo++;
+  }
+  // ---- talking with the player
+  nearby(player) {
+    if (player.intro || player.bike || player.skate) return null; const P = player.pos; let b = null, m = 2.7; for (const p of this.list) { if (!p.on || p.hidden || p.crossing || Math.abs(p.pos.y - P.y) > 1.5) continue; const dx = p.pos.x - P.x, dz = p.pos.z - P.z, d = Math.hypot(dx, dz), off = Math.abs(turn(player.yaw, Math.atan2(-dx, -dz))), s = d + off * .8; if (off < 1.25 && d < 2.7 && s < m + 1) { m = s - 1; b = p; } } return b;
+  }
+  hint(player) { if (this.talk) return ''; const p = this.nearby(player); return p ? `O  talk to ${p.name || 'the ' + p.talkAs.is.toLowerCase()}` : ''; }
+  start(player) { const p = this.nearby(player); if (!p) return false; this.talk = new Talk(p, this.hour || 0); p.talking = true; p.jamAt = null; this.log.talks = (this.log.talks || 0) + 1; this.aim = .9; this.speak(); return true; }
+  speak() { const { p, line, hold } = this.talk; if (p.bubble) p.bubble.visible = false; p.talk = 1 + line.length * .045; p.quiet = true; if (hold && p.atlas) { p.hold(hold); p.show_ = 30; } this.onTalk?.(this.talk); }
+  choose(i) { const T = this.talk; if (!T || i >= T.replies.length) return; if (T.choose(i)) this.speak(); else this.stop(T.line); }
+  stop(line) { const { p } = this.talk; this.talk = null; p.talking = false; p.quiet = false; p.chat = .8; p.show_ = Math.min(p.show_ || 0, 2); p.rest = 25; p.cool = Math.max(p.cool, 12); p.say(line, 2.6); if (!p.atlas) p.wave = 1.6; this.onTalk?.(null); }
+  // Turn to face each other at the start; walking away ends it.
+  converse(dt, player) {
+    const T = this.talk; if (!T) return; const { p } = T, dx = p.pos.x - player.pos.x, dz = p.pos.z - player.pos.z, d = Math.hypot(dx, dz), to = Math.atan2(-dx, -dz); if (!p.on || d > 3.8 || player.mode !== 'walk') return this.stop(T.walkOff());
+    if ((this.aim -= dt) > 0) { const e = ease(7, dt); player.yaw += turn(player.yaw, to + (player.third ? .22 : 0)) * e; player.pitch += (-.04 - player.pitch) * e; if (player.speed < .3) player.heading += turn(player.heading, to) * e; }
   }
   callAtlas() { const A = this.list.find(p => p.atlas); if (!A || A.goal === HOST || A.hidden || A.group || A.crossing || A.route[0]?.cross) return; if (!A.act) A.out = []; A.visit = HOST; A.route = []; A.from = null; A.decide(); }
   // Visitors come to the skull table, and talk with Atlas about human evolution.
   stall(dt) {
-    const A = this.list.find(p => p.atlas), ready = A && A.on && A.act?.k === 'host', seats = this.spots.filter(q => q.k === 'skulls'), guests = this.list.filter(p => p.on && p.act?.k === 'skulls'); if (!ready) { this.talkAt = null; return; }
+    const A = this.list.find(p => p.atlas), ready = A && A.on && !A.talking && A.act?.k === 'host', seats = this.spots.filter(q => q.k === 'skulls'), guests = this.list.filter(p => p.on && !p.talking && p.act?.k === 'skulls'); if (!ready) { this.talkAt = null; return; }
     const deep = guests.find(p => p.para); if (this.list.some(p => p.para && p.goal?.k === 'skulls')) A.act.left = Math.max(A.act.left, 15);
     if ((this.invite = (this.invite ?? 4) - dt) < 0) { this.invite = rnd(18, 40); const seat = seats.find(q => !this.list.some(p => p.goal === q)), who = this.list.filter(p => p.on && p !== A && !p.owner && !p.para && !p.hidden && !p.group && !p.crossing && !p.route[0]?.cross && !p.jog && !p.act && p.goal?.k !== 'skulls' && p.goal?.k !== 'lap' && this.safe(p.pos, this.join(p.pos.x, p.pos.z)) && Math.hypot(p.pos.x - TABLE.x, p.pos.z - TABLE.z) < 140); if (seat && who.length) { const p = pick(who); p.visit = seat; p.from = null; p.route = []; p.out = []; p.decide(); } }
     const T = this.talkAt; if (!T) { if (guests.length && A.chat <= 0 && (this.quiet = (this.quiet ?? 1) - dt) < 0) { const B = deep ? DEEP : STALL; let n; do n = Math.floor(Math.random() * B.length); while (B[n] === this.lastTopic || B[n] === this.topicBefore); this.topicBefore = this.lastTopic; this.lastTopic = B[n]; this.talkAt = { who: deep || pick(guests), L: B[n], i: 0, t: 0 }; } return; }
@@ -248,10 +273,10 @@ export class People {
   }
   social(dt) {
     this.stall(dt);
-    for (const g of [...this.groups]) { g.t += dt; g.who = g.who.filter(p => p.on); if (!this.duo(g, dt) && (g.say -= dt) < 0 && g.who.length) { g.say = rnd(2.6, 4.4); g.last = ((g.last ?? 0) + 1) % g.who.length; const p = g.who[g.last]; if (!(p.chat > 0)) p.atlas ? p.lecture() : p.say(pick(p.geek && Math.random() < .35 ? AGENTS : (p.lines === CODE || p.owner || p.para || p.ml) && Math.random() < .6 ? p.lines : TALK), 3); } if (g.t > g.end || g.who.length < 2) { for (const p of g.who) { p.group = null; p.cool = rnd(35, 70); p.from = null; if (p.goal?.k === 'meet') p.decide(); } this.groups.splice(this.groups.indexOf(g), 1); } }
-    if ((this.tick -= dt) > 0) return; this.tick = .4; const free = this.list.filter(p => p.on && !p.hidden && !p.group && !p.crossing && !p.route[0]?.cross && !p.jog && p.cool < 0 && !(p.chat > 0) && !(p.act && ['host', 'inside'].includes(p.act.k)) && !this.busy(p.pos));
-    for (const p of free) { if (p.group) continue; const g = this.groups.find(g => g.who.length < 4 && g.t < g.end - 6 && Math.hypot(g.x - p.pos.x, g.z - p.pos.z) < 3); if (g) { if (Math.random() < .5) { g.who.push(p); p.group = g; g.r = .62 + g.who.length * .09; g.t = Math.min(g.t, 3); } else p.cool = 15; continue; }
-      const o = free.find(o => o !== p && !o.group && Math.hypot(o.pos.x - p.pos.x, o.pos.z - p.pos.z) < 2.4); if (o) { if (Math.random() < ((p.para && o.ml) || (p.ml && o.para) ? 1 : p.name || o.name || (this.cast.includes(p) && this.cast.includes(o)) ? .85 : .3)) this.gather([p, o]); else p.cool = o.cool = 18; } }
+    for (const g of [...this.groups]) { if (g.who.some(p => p.talking)) continue; g.t += dt; g.who = g.who.filter(p => p.on); this.duo(g, dt); if (g.t > g.end || g.who.length < 2) { for (const p of g.who) { p.group = null; p.cool = rnd(35, 70); p.from = null; if (p.goal?.k === 'meet') p.decide(); } this.groups.splice(this.groups.indexOf(g), 1); } }
+    if ((this.tick -= dt) > 0) return; this.tick = .4; const free = this.list.filter(p => p.on && !p.hidden && !p.group && !p.crossing && !p.route[0]?.cross && !p.jog && p.cool < 0 && !p.talking && !(p.chat > 0) && !(p.act && ['host', 'inside'].includes(p.act.k)) && !this.busy(p.pos));
+    for (const p of free) { if (p.group) continue; const g = this.groups.find(g => g.who.length < 3 && !g.L && Math.hypot(g.x - p.pos.x, g.z - p.pos.z) < 3); if (g) { if (Math.random() < .5) { g.who.push(p); p.group = g; g.r = .62 + g.who.length * .09; g.t = Math.min(g.t, 3); } else p.cool = 15; continue; }
+      const o = free.find(o => o !== p && !o.group && Math.hypot(o.pos.x - p.pos.x, o.pos.z - p.pos.z) < 2.4); if (o) { if (Math.random() < ((p.para && o.ml) || (p.ml && o.para) ? 1 : (p.kind === 'dot' && o.kind === 'helm') || (p.kind === 'helm' && o.kind === 'dot') ? 1 : p.name || o.name || (this.cast.includes(p) && this.cast.includes(o)) ? .85 : .3)) this.gather([p, o]); else p.cool = o.cool = 18; } }
   }
   // can you walk straight from a to b without stepping into a road, a pond or a wall?
   safe(a, b) { const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z)); for (let i = 0; i <= n; i++) { const p = { x: a.x + (b.x - a.x) * i / (n || 1), z: a.z + (b.z - a.z) * i / (n || 1) }; if (this.busy(p) || this.physics.lakeAt(p.x, p.z) || !this.open(p.x, p.z, true)) return false; } return true; }
@@ -267,10 +292,11 @@ export class People {
     this.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(1.25, .5, .43).setTranslation(TABLE.x, y + .5, TABLE.z));
   }
   addCast() {
-    this.dress(this.models.dot, { top: 0x0d0e12 }, DOTS, 0xf4f1ea); const at = [['atlas', 'Atlas', HOST, null], ['pixel', 'Pixel', SPOTS[2], ['Hi! How is it going?', 'Look, the turtles are out.', 'Good to see you!']], ['volt', 'Volt', CAR, ['Hey! Just charging the car.', 'Three chargers and one was free. Lucky!', 'Almost at eighty percent.', 'Going for a walk?', 'Let’s go for coffee.', 'I got a new iPhone recently.', 'Have you tried GPy in a Python notebook yet?', 'I am still figuring out my thesis.', 'My thesis has a title. That counts as progress, right?', 'One more notebook cell, then coffee.']],
-      ['dot', 'Dot', SPOTS[4], ['Is it cake time yet?', 'Somebody erased my whiteboard!', 'The code compiles. Let’s celebrate!', 'Hey! Good to see you.']], ['friend_scarf', null, SPOTS[5], ['Great view from here.', 'Hey, how are you?']], ['friend_brown', null, SPOTS[7], ['Quiet up here, right?', 'Hey there!']], ['friend_red', null, null, ['Hey! Out for a walk too?', 'Hi!']], ['friend_black', null, null, ['Hey!', 'Good tunes, good walk.']]];
-    at.push(['paradox', 'Paradox', null, ['A walk every thirty minutes. Non-negotiable.', 'Nothing matters. Isn’t that freeing?', 'Breathe in. Breathe out. Keep walking.', 'If nothing has meaning, we get to make some.', 'I park in the same spot ninety-nine percent of the time.', 'Going to ask Atlas about Neanderthals again.', 'I sat with my thoughts today. They were loud.']], ['void', 'Void', null, ML]);
-    for (const [k, name, spot, lines] of at) { const p = new Person(this, this.models[k], { name, lines, para: k === 'paradox', ml: k === 'void', geek: !k.startsWith('friend'), staff: k === 'paradox' || k === 'void', atlas: k === 'atlas', owner: spot === CAR }); this.cast.push(p); this.list.push(p); if (spot) { p.goal = spot; p.pos.set(spot.x, this.ground(spot.x, spot.z), spot.z); p.out = spot.via ? [...spot.via].reverse() : []; p.h = face(spot.x, spot.z, ...spot.at); p.act = { k: spot.k, left: spot === HOST || spot === CAR ? 90 : rnd(12, 30), h: p.h }; p.wasHost = spot === HOST; p.fresh = true; } else this.drop(p); if (p.para || p.ml) { p.goIn(); p.act.left = p.ml ? 9 : 22; } }
+    this.dress(this.models.dot, { top: 0x0d0e12 }, DOTS, 0xf4f1ea); this.dress(this.models.helm, { top: 0x4b546b }, PLAIN); const as = (k, m, want, weave, second) => this.models[k] = this.dress(clone(this.models[m]), want, weave, second);   // stand-ins, until they get models of their own
+    as('nexus', 'm_blazer', { top: 0x26483f, leg: 0x23252a, hair: 0x15110f, skin: 0xa87650, shoe: 0x1b1c1f }); as('token', 'm_shirt', { top: 0xdfe5ec, leg: 0x2b3d57, hair: 0x15110f, skin: 0x94603f, shoe: 0xf2f0ea }, PLAID, 0x3a5f8a);
+    as('vortex', 'm_sweater', { top: 0x2f5d73, leg: 0x34373d, hair: 0x15110f, skin: 0x9c6a48, shoe: 0xe8e4da }, PLAIN); as('ember', 'f_hoodie', { top: 0xb5532f, leg: 0x2a3550, hair: 0x17110e, skin: 0xad7a55, shoe: 0xf0eee8 }, PLAIN); as('widget', 'm_hoodie', { top: 0x4c5a3a, leg: 0x2b2e35, hair: 0x15110f, skin: 0xa8744f, shoe: 0xd9d6ce }, PLAIN);
+    const at = [['atlas', 'Atlas', HOST], ['pixel', 'Pixel', BACK], ['volt', 'Volt', CAR], ['dot', 'Dot', SPOTS[4]], ['helm', 'Helm', null], ['nexus', 'Nexus', null], ['token', 'Token', null], ['vortex', 'Vortex', null], ['ember', 'Ember', null], ['widget', 'Widget', null], ['friend_scarf', null, SPOTS[5]], ['friend_brown', null, SPOTS[7]], ['friend_red', null, null], ['friend_black', null, null], ['paradox', 'Paradox', null], ['void', 'Void', null]];
+    for (const [k, name, spot] of at) { const p = new Person(this, this.models[k], { kind: k, talkAs: role(k), name, para: k === 'paradox', ml: k === 'void', geek: !k.startsWith('friend'), staff: ['paradox', 'void', 'pixel', 'dot', 'helm', 'nexus', 'vortex', 'ember', 'widget'].includes(k), shift: k === 'dot', atlas: k === 'atlas', owner: spot === CAR }); this.cast.push(p); this.list.push(p); if (spot) { p.goal = spot; p.pos.set(spot.x, this.ground(spot.x, spot.z), spot.z); p.out = spot.via ? [...spot.via].reverse() : []; p.h = face(spot.x, spot.z, ...spot.at); p.act = { k: spot.k, left: spot === HOST || spot === CAR || spot === BACK ? 90 : rnd(12, 30), h: p.h }; p.wasHost = spot === HOST; p.fresh = true; } else this.drop(p); const desk = { void: 9, paradox: 22, helm: 5, nexus: 15, token: 1e9, vortex: 38, ember: 60, widget: 85 }[k]; if (desk) { p.goIn(); p.act.left = desk; } }
   }
   // Swap the key colours of a model for real ones and weave a pattern into the shirt.
   dress(root, want, weave = PLAIN, second = 0xffffff) {
@@ -280,11 +306,11 @@ export class People {
   addWalker() {
     const i = this.list.length - this.cast.length, n = KINDS.length, kind = KINDS[(i * 7 + Math.floor(i / n)) % n], want = { top: pick(TOP), leg: pick(LEG), hair: pick(HAIR), skin: pick(SKIN), shoe: pick(SHOE) }, coder = CODERS.has(kind), weave = pick(WEAVE[kind] || [PLAIN]);
     if (want.skin < 0x950000) want.hair = pick(HAIR.slice(0, 3)); const t = new THREE.Color(want.top), light = t.r * .3 + t.g * .6 + t.b * .1 > .22, root = this.dress(clone(this.models[kind]), want, weave, weave === PLAID ? pick(light ? [0x1d2a44, 0x4a1f24, 0x26352a] : [0xe9e2d0, 0xc9b68c, 0x0c0d10]) : light ? pick([0x22304d, 0x6b2430, 0x2d2d30]) : 0xf1ede2);
-    const jog = kind.endsWith('tee') && i % 4 === 0, p = new Person(this, root, { jog, kind, staff: coder, geek: coder, lines: jog ? ['Morning run!', 'On your left!', 'Hey!'] : coder ? CODE : null }); root.scale.multiplyScalar(.95 + Math.random() * .1); this.drop(p); if (coder && i % 3) { p.goIn(); p.act.left = rnd(1, 50); } this.list.push(p); return p;
+    const jog = kind.endsWith('tee') && i % 4 === 0, p = new Person(this, root, { jog, kind, staff: coder, geek: coder, talkAs: role(kind, this.parts[coder && !jog ? 'staff' : jog ? 'jog' : 'student']++, jog, coder) }); root.scale.multiplyScalar(.95 + Math.random() * .1); this.drop(p); if (coder && i % 3) { p.goIn(); p.act.left = rnd(1, 50); } this.list.push(p); return p;
   }
   drop(p) { const { a, b, s } = this.spot(), L = Math.hypot(b.x - a.x, b.z - a.z) || 1; p.pos.set(a.x + (b.x - a.x) / L * s, 0, a.z + (b.z - a.z) / L * s); p.pos.y = this.ground(p.pos.x, p.pos.z); p.h = Math.atan2(a.x - b.x, a.z - b.z); p.fresh = true; p.decide(); if (p.route[0]?.cross) p.route.shift(); }
   // 0 hides everyone; otherwise the cast plus this many people out walking.
   setCount(n) { this.count = n; while (this.list.length - this.cast.length < n) this.addWalker(); this.list.forEach((p, i) => p.show(n > 0 && i < this.cast.length + n)); }
-  update(dt, player, camera, time) { this.eye.copy(camera.position); this.social(dt); for (const p of this.list) if (p.on) p.update(dt, player, time); this.traffic.crossing = this.list.filter(p => p.on && p.crossing);
+  update(dt, player, camera, time) { this.eye.copy(camera.position); this.converse(dt, player); this.social(dt); for (const p of this.list) if (p.on) p.update(dt, player, time); this.traffic.crossing = this.list.filter(p => p.on && p.crossing);
     const c = this.cast[0]; this.display.visible = this.count > 0; for (const k in this.onTable) this.onTable[k].visible = !(c.held.visible && c.cast_ === k); }
 }

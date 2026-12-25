@@ -24,7 +24,7 @@ Walk, bike or skate around a 3D model of the University of Alabama in Huntsville
 | F, B | throw a stone, drop a ball |
 | Esc | pause |
 
-On a phone or tablet, touch controls appear by themselves: the left thumb walks (push further to run), dragging anywhere else looks around, and a button shows up at the crossing to push the walk button. Tap the small map to travel. Time of day and camera view are in the pause menu. To try this on a computer, add `?touch` to the address.
+On a phone or tablet, touch controls appear by themselves: the left thumb walks (push further to run), dragging anywhere else looks around, and a button shows up to talk to someone nearby or to push the walk button at the crossing. Tap the small map to travel. Time of day and camera view are in the pause menu. To try this on a computer, add `?touch` to the address.
 
 ## Run it
 

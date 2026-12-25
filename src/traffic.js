@@ -19,7 +19,7 @@ function wheelGeo() {
   const spokes = [0, 1, 2, 3, 4].flatMap(i => [-.1, .1].map(o => { const g = new THREE.BoxGeometry(.60, .66, .085); g.translate(0, .36, o); g.rotateX(i * Math.PI * .4); return g; })), rim = new THREE.TorusGeometry(.68, .045, 6, 28); rim.scale(1, 1, 7); rim.rotateY(Math.PI / 2); return { tyre: t, hub, spokes: mergeGeometries([...spokes, rim]) };
 }
 
-class Fleet {
+export class Fleet {
   constructor(scene, cars) {
     this.cars = cars; const S = (c, r, m = 0, e = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...e }); this.head = S(0xfff6e0, .15, .1, { emissive: 0xfff0d0, emissiveIntensity: .5 }); this.tail = S(0x7a0a0a, .25, 0, { emissive: 0xff1a10, emissiveIntensity: .25 }); this.beacon = { Red: S(0x5a0808, .3, 0, { emissive: 0xff1810 }), Blue: S(0x08165a, .3, 0, { emissive: 0x1840ff }), Amber: S(0x6a3a05, .3, 0, { emissive: 0xff9a10 }) };
     const M = { Paint: new THREE.MeshPhysicalMaterial({ roughness: .4, metalness: .3, clearcoat: 1, clearcoatRoughness: .05 }), Glass: S(0x0b0f13, .04, .5), Rest: S(0xffffff, .55, .25, { vertexColors: true }), Head: this.head, Tail: this.tail, ...this.beacon }; this.sets = {}; const c = new THREE.Color();
@@ -37,7 +37,7 @@ class Fleet {
 
 // ---- parked cars: bays read off the aerial photo around NSSTC
 export const ROWS = [
-  { x: -104.5, z: -122.6, dx: 1, dz: 0, n: 13, h: 0 }, { x: -63.2, z: -171.5, dx: 0, dz: 1, n: 14, h: Math.PI / 2 }, { x: -51.2, z: -163, dx: 0, dz: 1, n: 17, h: -Math.PI / 2 },
+  { x: -104.5, z: -122.6, dx: 1, dz: 0, n: 14, h: 0, fill: 1 }, { x: -63.2, z: -171.5, dx: 0, dz: 1, n: 14, h: Math.PI / 2 }, { x: -51.2, z: -163, dx: 0, dz: 1, n: 19, h: -Math.PI / 2 },
   { x: 236.53, z: -176.85, dx: .7658, dz: -.6431, n: 15, h: -2.443, ev: 3 }, { x: 241.0, z: -162.8, dx: .7658, dz: -.6431, n: 14, h: .698 },   // Student Services Building lot, both sides of its two medians
   { x: 241.0, z: -141.4, dx: .7496, dz: .6619, n: 14, h: 2.418 }, { x: 235.1, z: -128.3, dx: .7496, dz: .6619, n: 13, h: -.723 },
   // behind the building, both sides of the lane; `mine` is the gray 2007 Accord
@@ -45,9 +45,14 @@ export const ROWS = [
   // the big north-west lot
   { x: -160.4, z: -272, dx: 0, dz: 1, n: 16, h: Math.PI / 2, fill: 1 }, { x: -147.6, z: -261.5, dx: 0, dz: 1, n: 14, h: -Math.PI / 2, fill: 1 }, { x: -142.4, z: -261.5, dx: 0, dz: 1, n: 14, h: Math.PI / 2, fill: 1 }, { x: -130, z: -261.5, dx: 0, dz: 1, n: 15, h: -Math.PI / 2, fill: 1 }, { x: -124.8, z: -261.5, dx: 0, dz: 1, n: 15, h: Math.PI / 2, fill: 1 },
   { x: -152.5, z: -278.5, dx: 1, dz: 0, n: 12, h: 0, fill: 1 }, { x: -143, z: -207.6, dx: 1, dz: 0, n: 8, h: Math.PI, fill: 1 }, { x: -111.5, z: -262, dx: 0, dz: 1, n: 6, h: -Math.PI / 2, fill: 1 }, { x: -176.5, z: -211.5, dx: 0, dz: 1, n: 6, h: Math.PI / 2, fill: 1 },
+  // across the lane from the front entrance: a double row in the middle, and one along the Knowledge Drive hedge
+  { x: -86, z: -110.2, dx: 1, dz: 0, n: 10, h: Math.PI, fill: 1 }, { x: -82, z: -104.6, dx: 1, dz: 0, n: 6, h: 0, fill: 1 }, { x: -88, z: -92, dx: 1, dz: 0, n: 11, h: Math.PI, fill: 1 },
+  // the small lot between the two wings, nose to the slope (a full turn, so the first bay is used too)
+  { x: -155.2, z: -189.6, dx: 1, dz: 0, n: 5, h: Math.PI * 2, fill: 1, keep: [3, 4] },
   // above the front stairs
   { x: -157.5, z: -125.6, dx: 1, dz: 0, n: 9, h: 0, fill: 1 }, { x: -128.3, z: -120, dx: 0, dz: 1, n: 6, h: -Math.PI / 2, fill: 1 }];
 export const BAY = 2.75, ISLANDS = [{ pts: [[233.91, -161.94], [274.99, -196.2], [271.08, -200.7], [236.01, -171.25]] }, { pts: [[233.84, -142.71], [273.35, -107.82], [269.22, -103.37], [234.72, -133.94]] }, { pts: [[-157, -270], [-121.5, -270], [-121.5, -264], [-157, -264]] }, { pts: [[-156, -210.5], [-145.6, -210.5], [-145.6, -205], [-156, -205]] }, { pts: [[-115.6, -243], [-104, -243], [-104, -208.5], [-115.6, -208.5]] }, { pts: [[-115.6, -240], [-99, -240], [-99, -246.6], [-115.6, -246.6]] }];
+export const KEEP = { x: -155.2 + BAY * 4, z: -189.6, h: 0 };   // kept free, with the bay beside it, for someone who drives in
 export const STAIR_WALK = [[-118, -224], [-113.6, -224]];   // to the stairs down to the west badge door
 // the cement walkway between the parked cars and the building, from the back entrance round to the north-west lot
 export const WALK = [[-70, -187.2], [-67.6, -189.6], [-64.6, -193], [-64.6, -232], [-63.1, -235.2], [-63.1, -242.6], [-105, -242.4], [-117.8, -242.4], [-118.3, -200]];
@@ -58,7 +63,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)], make = (kind = pick(C
 // ---- Sparkman Drive, from the OpenStreetMap carriageways
 const ROUTES = [{ ids: [54974128, 1473267591, 639183141, 639183142, 384343741], stops: [[-302, 0], [-54, 15]] }, { ids: [7825009, 639183143, 587521334], stops: [[-344, 0], [-92, 15]] }];
 // ---- the lane past all the NSSTC lots, for parking enforcement and campus police (service roads from OpenStreetMap)
-const ROUND = [[-94.38, -116.34], [-58.35, -116.46], [-55.32, -207.49], [-53.17, -272.21], [-153.11, -272.58], [-155.29, -214.42], [-167.31, -214.26], [-169.7, -180.98], [-171.12, -119.89], [-171.66, -96.95], [-152.16, -96.76], [-153.1, -68.27], [-113.3, -69.33], [-113.39, -105.47], [-109.8, -112.32], [-104.52, -116.04]];
+const ROUND = [[-94.38, -116.34], [-58.35, -116.46], [-55.32, -207.49], [-55.7, -272.21], [-153.11, -272.58], [-155.29, -214.42], [-167.31, -214.26], [-169.7, -180.98], [-171.12, -119.89], [-171.66, -96.95], [-152.16, -96.76], [-153.1, -68.27], [-113.3, -69.33], [-113.39, -105.47], [-109.8, -112.32], [-104.52, -116.04]];
 const CYCLE = 58, YELLOW = 30, RED = 34, phase = t => { t %= CYCLE; return t < YELLOW ? 'green' : t < RED ? 'yellow' : 'red'; };
 const LIMIT = 20.1;   // 45 mph
 export class Traffic {
@@ -74,7 +79,7 @@ export class Traffic {
     const ring = []; ROUND.forEach((a, i) => { const b = ROUND[(i + 1) % ROUND.length], n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1])); for (let k = 0; k < n; k++) ring.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); });
     const n = ring.length, soft = ring.map((_, i) => { let x = 0, z = 0; for (let k = -5; k <= 5; k++) { const p = ring[(i + k + n) % n]; x += p[0]; z += p[1]; } return [x / 11, z / 11]; }), track = soft.map((p, i) => { const a = soft[(i + n - 1) % n], b = soft[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0] - (b[1] - a[1]) / L, p[1] + (b[0] - a[0]) / L]; });
     this.loop = { ring: true, pts: track, len: n, cars: [['parking', 0, 5.2], ['police', n * .55, 6.5]].map(([k, s, v0]) => ({ ...make(k), s, p: s, v: 0, v0, spin: 0, wait: 0, next: s + 25, on: false, duty: k === 'police' ? 40 : 0 })) }; for (const c of this.loop.cars) { c.lane = this.loop; moving.push(c); }
-    const parked = []; for (const r of ROWS) for (let i = 0; i < r.n; i++) { const x = r.x + r.dx * BAY * i, z = r.z + r.dz * BAY * i; if (r.ev && i >= r.n - r.ev) { if (i === r.n - 2) parked.push({ kind: 'model3', color: 0x3b4350, x, z, h: r.h + Math.PI }); continue; } if (i === r.mine) { parked.push({ kind: 'accord07', color: 0x43474b, x, z, h: r.h }); continue; } if ((r.h === 0 && i < 1) || Math.random() > .68 || world.trees.some(t => Math.hypot(t[0] - x, t[1] - z) < 2.6)) continue; parked.push({ ...make(), x: x + (r.dz ? (Math.random() - .5) * .3 : 0), z: z + (r.dx ? (Math.random() - .5) * .3 : 0), h: r.h + (Math.random() - .5) * .03 }); }
+    const parked = []; for (const r of ROWS) for (let i = 0; i < r.n; i++) { const x = r.x + r.dx * BAY * i, z = r.z + r.dz * BAY * i; if (r.ev && i >= r.n - r.ev) { if (i === r.n - 2) parked.push({ kind: 'model3', color: 0x3b4350, x, z, h: r.h + Math.PI }); continue; } if (i === r.mine) { parked.push({ kind: 'accord07', color: 0x43474b, x, z, h: r.h }); continue; } if (r.keep?.includes(i) || (r.h === 0 && i < 1) || Math.random() > .68 || world.trees.some(t => Math.hypot(t[0] - x, t[1] - z) < 2.6)) continue; parked.push({ ...make(), x: x + (r.dz ? (Math.random() - .5) * .3 : 0), z: z + (r.dx ? (Math.random() - .5) * .3 : 0), h: r.h + (Math.random() - .5) * .03 }); }
     this.moving = moving; this.fleet = new Fleet(scene, moving); for (const c of parked) { const o = SPEC[c.kind].L / 2 - 2.48; if (o > 0) { c.x += Math.sin(c.h) * o; c.z += Math.cos(c.h) * o; } }   // long trucks stick out behind, not over the walkway
     this.parked = parked; this.lots = [c => c.x > 0, c => c.x < -105, c => c.x >= -105 && c.x <= 0].map(f => parked.filter(f)).filter(a => a.length).map(a => new Fleet(scene, a));   // one group per area, so lots out of view are not drawn
     const W = physics.world, R = RAPIER, q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), box = k => R.ColliderDesc.cuboid(SPEC[k].W / 2, .6, SPEC[k].L / 2);
@@ -125,7 +130,7 @@ export class Traffic {
       if (always ? !c.on : c.duty < 0 && !(c.on && seen)) { c.on = always || !c.on; c.duty = c.on ? 150 + Math.random() * 60 : 90 + Math.random() * 120; if (c.on) { for (let k = 0; k < 40; k++) { const g = this.at(l, c.s); if (Math.hypot(P.x - g.x, P.z - g.z) > 60 && l.cars.every(o => o === c || !o.on || Math.abs(o.s - c.s) > 30)) break; c.s = (c.s + 23) % l.len; } c.p = c.s; c.v = 0; c.next = c.s + 25; this.drive(c, c.s, true); } else { c.body.setTranslation({ x: 0, y: -60, z: 0 }, true); c.v = 0; } }
       if (!c.on) continue; const nose = SPEC[c.kind].L / 2, fx = -Math.sin(c.h), fz = -Math.cos(c.h), g = this.at(l, c.s + 6 + c.v), bend = Math.abs(Math.atan2(Math.sin(g.h - c.h), Math.cos(g.h - c.h))); let gap = 1e3, dv = 0;
       const see = (x, z, r) => { const rx = x - c.x, rz = z - c.z, f = rx * fx + rz * fz; if (f > 0 && f < 25 && Math.abs(rx * fz - rz * fx) < r && f - nose - 1.2 < gap) { gap = Math.max(f - nose - 1.2, .05); dv = c.v; } };
-      if (Math.abs(P.y - c.y) < 2.5) see(P.x, P.z, 1.7); for (const q of this.people?.list || []) if (q.on) see(q.pos.x, q.pos.z, 1.6); for (const o of l.cars) if (o !== c && o.on) see(o.x, o.z, 2.2); if (this.truck?.on) { const t = this.truck; for (const k of [-3, 0, 3]) see(t.x + Math.sin(t.h) * k, t.z + Math.cos(t.h) * k, 2.6); }
+      if (Math.abs(P.y - c.y) < 2.5) see(P.x, P.z, 1.7); for (const q of this.people?.list || []) if (q.on) see(q.pos.x, q.pos.z, 1.6); for (const o of l.cars) if (o !== c && o.on) see(o.x, o.z, 2.2); if (this.guest?.on) see(this.guest.x, this.guest.z, 2.2); if (this.truck?.on) { const t = this.truck; for (const k of [-3, 0, 3]) see(t.x + Math.sin(t.h) * k, t.z + Math.cos(t.h) * k, 2.6); if (t.room) see(t.room.x, t.room.z, 2.6); }
       if (c.s > c.next) { c.next = c.s + 28 + Math.random() * 45; if (c.kind === 'parking' && this.parked.some(q => Math.hypot(q.x - c.x, q.z - c.z) < 9)) c.wait = 3 + Math.random() * 3; } c.wait -= h;   // pull up to check plates
       const v0 = Math.max(1.8, c.v0 / (1 + bend * 2.2)), want = 1.5 + c.v * 1.2 + Math.max(0, c.v * dv / 4); let a = c.wait > 0 ? -2.2 : 1.3 * (1 - (c.v / v0) ** 4 - (want / Math.max(gap, .1)) ** 2); a = Math.max(-7, a); c.a = a; c.v = Math.max(0, c.v + a * h); c.s += c.v * h; c.spin += c.v * h; if (c.s !== c.p) this.drive(c, c.s);
     }
