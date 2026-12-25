@@ -308,13 +308,8 @@ def paradox(ml=False):
     p.add([hull(((-.105, -.15, 1.40), .035), ((.105, -.15, 1.40), .035), ((-.115, -.16, 1.07), .04), ((.115, -.16, 1.07), .04), ((-.09, -.235, 1.10), .04), ((.09, -.235, 1.10), .04), ((-.08, -.2, 1.39), .035), ((.08, -.2, 1.39), .035))], '1f2023', 'spine', keep=.2)
     p.hands(p.k['skin']); p.legs('85745c', loose=.008); p.shoes('8f9296', 'eceae4'); p.finish('paradox')
 def pixel():
-    p = Person(name='pixel', skin='a8714b', hair='15110f', style='recede', iris='23150d', face=1.09, fat=1.15, scale=.925); p.head(); p.glasses()
-    pin = lambda c, f: mix(f, (.004, .004, .005), .75 if abs(((c.x*38) % 1)-.5) < .10 and c.y > -.2 else 0)
-    p.top('3a3b3f', 'short', loose=.008, hem=.86, shade=pin, collar=('1f2024', .018, True)); p.hands(p.k['skin']); p.legs('33507c', loose=.004); p.shoes('26282c', 'e2dfd8')
-    for d in (-1, 1): p.ribbon([(d*.105, 1.455), (d*.118, 1.40), (d*.128, 1.33), (d*.138, 1.25), (d*.150, 1.18)], .05, .007, '232326', kind='spine')
-    p.add([hull(((-.105, -.15, 1.40), .035), ((.105, -.15, 1.40), .035), ((-.115, -.16, 1.07), .04), ((.115, -.16, 1.07), .04), ((-.09, -.235, 1.10), .04), ((.09, -.235, 1.10), .04), ((-.08, -.2, 1.39), .035), ((.08, -.2, 1.39), .035))], '1e1f22', 'spine', keep=.2)
-    q = p.front(p.torso, 0, 1.27, .006); p.ribbon([(-.03, 1.455), (0, 1.33)], .007, .0025, '2b2b30', kind='spine'); p.add([hull(*[((x, q[1], z), .003) for x in (-.03, .03) for z in (1.235, 1.325)], seg=8)], 'f1ece2', 'spine', remesh=False, keep=1)
-    x, y, z = p.J['wr']; p.add([hull(((-x, y, z+.028), (.031, .031, .008)))], '0d0d0f', 'arm', -1, keep=.3); p.add([hull(((-(x+.031), y, z+.028), (.006, .019, .019)))], '101114', 'arm', -1, remesh=False, keep=1); p.finish('pixel')
+    p = Person(name='pixel', skin='b5805a', hair='100d0c', style='swept', real=True, cut=(.024, .007, .5), mess=.006, beardd=.22, beardc='1c1512', smile=.55, iris='1f130c', face=1.05, jaw=1.0, cheek=1.25, nose=1.05, brow=.0050, fat=1.09, scale=.95); p.head(); p.glasses('1a1416', round_=True, wire=.8)
+    p.top('efece8', loose=.010, hem=.87, collar=('f3f1ee', .024, True)); buttons(p, 'd6d2cc'); p.hands(p.k['skin']); p.legs('33507c', loose=.005); p.shoes('26282c', 'e2dfd8'); p.finish('pixel')
 def friend_scarf():
     p = Person(name='scarf', skin='b98661', hair='13100f', style='curly', stubble=.3, fat=1.04, scale=.99); p.head()
     p.top('7ea6cf', loose=.014, puff=.016, hem=.87, collar=('7ea6cf', .04, False)); sc = '75614c'

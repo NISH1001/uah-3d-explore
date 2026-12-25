@@ -77,7 +77,7 @@ wing(main, 18.0); wing(tower, 19.0)
 def block(p, z0, z1, mat='Brick'):
     p = ccw(p); prism(mat, p, z0, z1); 
     if mat == 'Brick': ring('Metal', p, z1, z1+.12, .05, -.35)
-block([(-92.41, -181.0), (-92.0, -206.0), (-73.6, -205.5), (-74.1, -191.2), (-84.43, -191.5), (-84.73, -181.0)], -2, 20.4)
+block([(-92.41, -181.0), (-92.0, -206.0), (-72.4, -205.5), (-72.9, -191.16), (-84.43, -191.5), (-84.73, -181.0)], -2, 20.4)
 for x, z, w, d, h, r in ((-98, -150, 5, 3, 2.1, 18), (-140, -152, 4, 2.6, 1.9, 18), (-115, -153, 3, 4, 1.8, 18), (-90, -165, 3, 3, 1.6, 18), (-84, -212, 7, 6, 2.6, 19), (-95, -234, 3, 3, 1.7, 19), (-150, -146, 2.4, 2.4, 1.4, 18)):
     box('Metal', Vector((x, -z)), Vector((1, .0288)).normalized(), w, d, r, r+h)
 
@@ -197,7 +197,7 @@ for y, off_ in ((-WZ+.93, 0), (-WZ-.93, 0)):
 for h_ in (.35, .62, .88, 1.08):
     tube([(LE, -WZ+.93, UP+h_), (WX-.1, -WZ+.93, UP+h_)], .016 if h_ < 1 else .026); tube([(LE, -WZ-.93, UP+h_), (LE, -WZ-1.6, UP+h_), (WX-.1, -WZ-1.6, UP+h_)], .016 if h_ < 1 else .026)
 # A plain exit-only door in the brick to the right of the back entrance: no canopy, no path
-ex, ez = -76.4, -191.3; tx = Vector((1, 0))
+ex, ez = -73.97, -191.23; tx = Vector((1, 0))
 def xk(mat, x, out, w, d, z0, z1): box(mat, V(ex+x, ez+out), tx, w, d, z0, z1)
 xk('Metal', 0, .03, 1.24, .1, BF, BF+2.28); xk('SignDark', 0, .085, 1.04, .04, BF+.02, BF+2.16); xk('GlassDark', .27, .11, .16, .02, BF+1.15, BF+1.85); xk('Steel', -.36, .13, .16, .04, BF+.98, BF+1.03); xk('Precast', 0, .3, 1.5, .6, BF-.8, BF); xk('Letters', -.12, .108, .62, .012, BF+1.42, BF+1.72)
 # campus monument sign
