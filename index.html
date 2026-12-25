@@ -11,7 +11,7 @@
 <div id="hud" hidden>
   <div id="place"></div>
   <div id="modes" role="group" aria-label="How to move"><button data-mode="walk"><b>1</b> Walk</button><button data-mode="bike"><b>2</b> Bicycle</button><button data-mode="skate"><b>3</b> Skateboard</button></div>
-  <div id="travel" hidden><p>Pick a place, or a spot on the map</p><button id="closemap">Close map</button><label id="show"><input id="names" type="checkbox"> Show where people are</label><div class="places"></div></div>
+  <div id="travel" hidden><p>Pick a spot on the map to jump there</p><button id="closemap">Close map</button><label id="show"><input id="names" type="checkbox"> Show where people are</label><div id="goto"><label for="where">Go to a room or place</label><select id="where"></select><span><button id="walkto">Walk there</button><button id="jumpto">Jump there</button></span></div><p>Or jump straight to</p><div class="places"></div></div>
   <canvas id="map" width="360" height="360"></canvas>
   <div id="cross" role="status" hidden></div>
   <div id="talk" aria-live="polite" hidden><div id="who"></div><p id="said"></p></div>

@@ -77,7 +77,7 @@ wing(main, 18.0); wing(tower, 19.0)
 def block(p, z0, z1, mat='Brick'):
     p = ccw(p); prism(mat, p, z0, z1); 
     if mat == 'Brick': ring('Metal', p, z1, z1+.12, .05, -.35)
-block([(-92.41, -181.0), (-92.0, -206.0), (-73.6, -205.5), (-74.1, -191.2), (-84.43, -191.5), (-84.73, -181.0)], -2, 23.7)
+block([(-92.41, -181.0), (-92.0, -206.0), (-73.6, -205.5), (-74.1, -191.2), (-84.43, -191.5), (-84.73, -181.0)], -2, 20.4)
 for x, z, w, d, h, r in ((-98, -150, 5, 3, 2.1, 18), (-140, -152, 4, 2.6, 1.9, 18), (-115, -153, 3, 4, 1.8, 18), (-90, -165, 3, 3, 1.6, 18), (-84, -212, 7, 6, 2.6, 19), (-95, -234, 3, 3, 1.7, 19), (-150, -146, 2.4, 2.4, 1.4, 18)):
     box('Metal', Vector((x, -z)), Vector((1, .0288)).normalized(), w, d, r, r+h)
 
@@ -137,19 +137,31 @@ tube(pts, .027, 'Steel')
 for x, z in ((-120.7, -127.5), (-111.7, -134.3)): box('Metal', V(x, z), Vector((1, 0)), .16, .16, EF-.2, EF+.95); box('Steel', V(x, z), Vector((1, 0)), .19, .19, EF+.95, EF+1.0)
 # parking lot marker
 LP = V(-104.2, -126.9); tube([(*LP, 1), (*LP, 9)], .07, 'Steel'); box('SignBlue', LP-Vector((.12, 0)), Vector((0, 1)), .5, .05, 4.1, 5.0); box('Steel', LP+Vector((.0, 0)), Vector((1, 0)), 1.1, .3, 8.95, 9.08)
-# Back entrance in the east corner between the wings: glazed vestibule on the brick core (style assumed)
-BF = 1.15; X0, X1, Z0, Z1, BT = -84.7, -82.5, -187.6, -184.7, 4.3; e = Vector((0, 1)); bm = (Z0+Z1)/2
-def bk(mat, x, z, wz, dx, z0, z1): box(mat, V(x, z), e, wz, dx, z0, z1)
-bk('Landing', (X0+X1)/2, bm, Z1-Z0, X1-X0, BF-.3, BF); bk('Metal', (X0+X1)/2, bm, Z1-Z0+.1, X1-X0+.1, BT-.42, BT-.3); bk('Precast', (X0+X1)/2+.35, bm, Z1-Z0+.9, X1-X0+1.5, BT-.3, BT); bk('Metal', (X0+X1)/2+.35, bm, Z1-Z0+1.0, X1-X0+1.6, BT, BT+.07)
-bk('GlassDoor', X1, bm, Z1-Z0, .03, BF, BT-.4)
-for z in (Z0, Z1): bk('GlassDoor', (X0+X1)/2, z, .03, X1-X0, BF, BT-.4); bk('Metal', X1, z, .1, .1, BF, BT-.4); bk('Metal', (X0+X1)/2, z, .06, X1-X0, BF, BF+.12)
-bk('Metal', X1, bm, Z1-Z0, .1, BF+2.13, BF+2.23)
-for q in (-.96, 0, .96): bk('Metal', X1, bm+q, .08, .1, BF, BF+2.13)
-for q in (-1, 1): bk('Metal', X1, bm+q*.48, .9, .06, BF+.02, BF+.24); bk('Steel', X1+.09, bm+q*.14, .03, .03, BF+.75, BF+1.4)
-bk('Lamp', X1+.55, bm, .7, .16, BT-.33, BT-.3); bk('Mat', X1+.8, bm, 1.9, 1.2, BF, BF+.018)
-bk('Metal', X1+.07, Z0+.16, .17, .05, BF+.92, BF+1.36); bk('SignDark', X1+.105, Z0+.16, .11, .03, BF+1.06, BF+1.26); bk('Lamp', X1+.125, Z0+.16, .05, .01, BF+1.29, BF+1.31)   # card reader
+# Back entrance in the east corner between the wings: glass doors set flush in the glass wall, one plane, with a flat canopy over them
+def spot_(x, y, k=.0985, h=.0288): a, b = (x-568)*k, (1090-y)*k; return V(-73.27+a*math.cos(h)+b*math.sin(h), -134.56+a*math.sin(h)-b*math.cos(h))
+BF = 1.15; BT = 4.97; BM = spot_(440.4, 570); e = (spot_(440.4, 580)-BM).normalized(); en = (spot_(450, 570)-BM).normalized()
+def bk(mat, o, q, wq, d, z0, z1): box(mat, BM+en*o+e*q, e, wq, d, z0, z1)      # o: out from the glass, q: along it
+bk('Landing', 1.05, 0, 2.9, 2.2, BF-.3, BF);      # the canopy is added after the openings are cut, so they leave it whole
+bk('Metal', 0, 0, 2.1, .1, 4.54, 4.63)      # the doors reach all the way up
+for q in (-1, 1): bk('Metal', 0, q*1.0, .17, .1, BF, 4.63)
+bk('Lamp', .8, 0, .7, .16, BT-.33, BT-.3); bk('Mat', .85, 0, 1.9, 1.2, BF, BF+.018)
+bk('Metal', .07, -1.0, .15, .05, BF+.92, BF+1.36); bk('SignDark', .105, -1.0, .11, .03, BF+1.06, BF+1.26); bk('Lamp', .125, -1.0, .05, .01, BF+1.29, BF+1.31)   # card reader
 # solid brick either side of the recess: no ground-floor windows here
-for bx, bz, bw, bt in ((-71.5, -192.74, 5.2, (1, -.029)), (-78.3, -181.0, 12.8, (1, -.015))): box('Brick', V(bx, bz), Vector(bt).normalized(), bw, 1.5, -1, 4.9)
+for bx, bz, bw, bt in ((-71.5, -192.74, 5.2, (1, -.029)),): box('Brick', V(bx, bz), Vector(bt).normalized(), bw, 1.5, -1, 4.9)
+# Glass on every floor of the link above the back entrance, and in the rooms to the left of it: a low wall with a long window over it
+def band(a, b, out, z0, z1, bars, rail=None):
+    u = (b-a).normalized(); L = (b-a).length; n_ = Vector((u.y, -u.x)); n_ = n_ if n_.dot(out) > 0 else -n_; c = (a+b)/2
+    box('Glass', c+n_*.05, u, L, .06, z0, z1)
+    for z in (z0, z1-.09): box('Metal', c+n_*.1, u, L, .14, z, z+.09)
+    if rail: box('Metal', c+n_*.1, u, L, .1, rail, rail+.06)
+    for i in range(bars+1): box('Metal', a+u*(.04+(L-.08)*i/bars)+n_*.1, u, .08, .14, z0, z1)
+    for i in range(bars):
+        if i % 5 == 3: box('GlassDark', a+u*L*(i+.5)/bars+n_*.085, u, L/bars-.08, .02, z0+.09, z1-.09)
+    box('Precast', c+n_*.12, u, L, .26, z0-.14, z0)
+for z0, z1 in ((4.75, 9.75), (10.1, 13.85), (14.2, 18.6)): band(V(-84.44, -191.45), V(-84.72, -181.95), Vector((1, 0)), z0, z1, 7, {4.75: 7.0, 10.1: 11.1, 14.2: 15.2}[z0])      # almost all glass, with a thin line of masonry at each floor
+LW, LE_ = V(-84.6, -181.15), V(-71.95, -180.8); LU = (LE_-LW).normalized(); LL = (LE_-LW).length
+box('Brick', (LW+LE_)/2-Vector((0, .35)), LU, LL, .7, -1, 3.2); box('Brick', (LW+LE_)/2-Vector((0, .35)), LU, LL, .7, 4.78, 4.9)
+band(LW, LE_, Vector((0, 1)), 3.2, 4.78, 9)
 # stone retaining wall along the bank between the front walk and the upper lot
 def hgt(x, z): return float(HH[int(round((z-G['z0'])/G['cell'])), int(round((x-G['x0'])/G['cell']))])-BASE
 HH = np.fromfile(R/'public/data/height.bin', '<f4').reshape(G['nz'], G['nx']); RW = [(-122.7, -125.2), (-122.7, -92.5), (-125.6, -88.6), (-134, -86.6)]
@@ -224,6 +236,13 @@ def carve(q, z0, z1, only=None, keep=()):
                 for r_ in parts: n0 = len(V_); V_.extend(r_); out.append(tuple(range(n0, n0+len(r_))))
         F_[:] = out
 
+# Where rooms reach further out than the recessed ground floor glass, the glass moves out in front of them.
+def glaze(x0, y0, x1, y1):
+    a, b = plan(x0, y0), plan(x1, y1); L = (b-a).length; u = (b-a).normalized(); k = max(1, round(L/2.35)); box('Glass', (a+b)/2, u, L, .03, -.5, 4.9)
+    for z0, z1 in ((3.25, 3.4), (4.78, 4.9)): box('Metal', (a+b)/2, u, L, .08, z0, z1)
+    for j in range(k+1): box('Metal', a+u*L*j/k, u, .06, .08, -.5, 4.9)
+for q in ((214.3, 126.3, 214.3, 431), (214.3, 481, 214.3, 500.4), (214.3, 126.3, 226, 126.3), (214.3, 500.4, 362, 500.4), (188.6, 616.7, 188.6, 676), (188.6, 616.7, 380, 616.7), (93, 802.3, 193, 802.3)): glaze(*q)
+
 rgb = dict(Bollard=(.8, .5, .02), Tan=(.5, .42, .3), Lobby=(.62, .45, .25), Stone=(.33, .31, .28), Steps=(.37, .32, .26), SignBlue=(.03, .25, .62), SignDark=(.045, .055, .065), Landing=(.40, .385, .35), Steel=(.5, .51, .52), Lamp=(1, .86, .62), Mat=(.03, .03, .032), GlassDoor=(.05, .08, .1), Precast=(.47, .385, .28), Joint=(.17, .14, .11), Metal=(.035, .038, .042), Glass=(.03, .07, .13), GlassDark=(.012, .025, .07), Brick=(.235, .125, .075), Paver=(.15, .085, .065), Roof=(.6, .59, .56), Letters=(.86, .88, .88))
 objs = {}
 for name, (V, F) in geo.items():
@@ -244,16 +263,22 @@ geo = {k: ([tuple(v.co) for v in o.data.vertices], [tuple(f.vertices) for f in o
 for x0, y0, x1, y1, f, c, s_ in IN['flat']:
     m = 2.2      # a little beyond the walls, so nothing of the shell shows through
     q = [plan(x0-m, y0-m), plan(x1+m, y0-m), plan(x1+m, y1+m), plan(x0-m, y1+m)]
-    if y1 > 1050: q = [plan(x0-m, y0-m), plan(x1+m, y0-m), P(C1, -REC-.06), P(T1, -REC-.06)]
+    front = lambda x: P(min(C1, max(T1, T1+(x-84.5)*(C1-T1)/104.5)), -REC-.06)
+    if y1 == 1058: q = [plan(x0-m, y0-m), plan(x1+m, y0-m), front(x1+m), front(x0-m)]
     if x1 > 440 and 558 < y0 < 561: q = [plan(435, y0), plan(444, y0), plan(444, y1), plan(435, y1)]
     elif x1 == 436 and y1 > 500: q = [plan(x0-m, y0-m), plan(436.4, y0-m), plan(436.4, y1+m), plan(x0-m, y1+m)]      # leave the outer brick beside the link
     if x0 == 207: q = [plan(207.4, y0), plan(x1, y0), plan(x1, y1), plan(207.4, y1)]
-    if y1 == 505: q = [plan(x0-m, y0-m), plan(x1+m, y0-m), plan(x1+m, 505.3), plan(x0-m, 505.3)]
-    if y1 > 509 and y1 < 520 and y0 >= 505: q = [plan(x0, y0-2), plan(x1, y0-2), plan(x1, 520), plan(x0, 520)]
-    door = y1 > 1050 or x0 == 207 or x1 > 440 and 558 < y0 < 561 or y1 == 515.5; carve(q, f-.12 if not door else f+.001, c+.15 if not door else c)
+    if y1 > 509 and y1 < 520 and y0 >= 500: q = [plan(x0, y0-2), plan(x1, y0-2), plan(x1, 520), plan(x0, 520)]
+    door = y1 == 1058 or x0 == 207 or x1 > 440 and 558 < y0 < 561 or y1 == 515.5; carve(q, f-.12 if not door else f+.001, c+.15 if not door else c)
+for x, ya, yb, lo, hi, out_, *flat_ in IN['wins']:
+    if flat_: carve([plan(ya, out_-3), plan(yb, out_-3), plan(yb, x+3), plan(ya, x+3)], lo, hi)
+    else: carve([plan(x-3, ya), plan(out_+4, ya), plan(out_+4, yb), plan(x-3, yb)], lo, hi)
 for s_ in (-.975, .975): carve([P(mid+s_+q*.93, -REC+d) for q, d in ((-1, -.2), (1, -.2), (1, .2), (-1, .2))], EF+.071, HD-.001)
-carve([V(X1-.2, bm-.91), V(X1+.2, bm-.91), V(X1+.2, bm+.91), V(X1-.2, bm+.91)], BF+.019, BF+2.129)
 carve([V(ex-.52, ez-.2), V(ex+.52, ez-.2), V(ex+.52, ez+.2), V(ex-.52, ez+.2)], BF+.001, BF+2.16); carve([V(LX-.015, LZ-1.7), V(LX+.3, LZ-1.7), V(LX+.3, LZ+1.7), V(LX-.015, LZ+1.7)], LO+.001, LO+3.0)
+for mat, o0, o1, w_, z0, z1 in (('Precast', .1, 1.85, 1.9, BT-.3, BT), ('Metal', .1, 1.9, 1.95, BT, BT+.07)):      # the canopy over the back doors
+    V_, F_ = geo[mat]; n0 = len(V_); q = [BM+en*o+e*r for o, r in ((o0, -w_), (o1, -w_), (o1, w_), (o0, w_))]
+    if (q[1]-q[0]).cross(q[2]-q[1]) < 0: q.reverse()
+    V_ += [(*v, z) for z in (z0, z1) for v in q]; F_ += [tuple(n0+i for i in g) for g in ((3, 2, 1, 0), (4, 5, 6, 7), *[(i, (i+1) % 4, 4+(i+1) % 4, 4+i) for i in range(4)])]
 for k, (V_, F_) in geo.items():
     old = objs[k].data; me = bpy.data.meshes.new(k); used = sorted({i for f in F_ for i in f}); ix = {i: j for j, i in enumerate(used)}
     me.from_pydata([V_[i] for i in used], [], [tuple(ix[i] for i in f) for f in F_]); me.materials.append(old.materials[0]); objs[k].data = me

@@ -11,21 +11,23 @@ export function buildGrass(terrain, U, count = 70000, size = 34) {
   g.setAttribute('r', new THREE.InstancedBufferAttribute(r, 4)); g.instanceCount = count;
   const { x0, z0, nx, nz, cell } = terrain.g, h = new THREE.DataTexture(terrain.h, nx, nz, THREE.RedFormat, THREE.FloatType); h.minFilter = h.magFilter = THREE.LinearFilter; h.needsUpdate = true;
   const mask = new THREE.CanvasTexture(terrain.mask); mask.flipY = false; mask.generateMipmaps = false; mask.minFilter = THREE.LinearFilter;
-  const c = { value: new THREE.Vector3() }, m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .9 });
+  const none = new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat); none.needsUpdate = true; const rooms = { t: { value: none }, x: { value: new THREE.Vector3() }, y: { value: new THREE.Vector3() } }, c = { value: new THREE.Vector3() }, m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .9 });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uTime: U.uTime, uC: c, tH: { value: h }, tM: { value: mask }, uG: { value: new THREE.Vector4(x0, z0, cell, 0) }, uN: { value: new THREE.Vector2(nx, nz) }, uLv: U.wet });
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 r;uniform float uTime;uniform vec3 uC;uniform sampler2D tH,tM;uniform vec4 uG;uniform vec2 uN;varying vec3 vG;${noise}
+    Object.assign(s.uniforms, { uTime: U.uTime, uC: c, tH: { value: h }, tM: { value: mask }, uG: { value: new THREE.Vector4(x0, z0, cell, 0) }, uN: { value: new THREE.Vector2(nx, nz) }, uLv: U.wet, tR: rooms.t, uRx: rooms.x, uRy: rooms.y });
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 r;uniform float uTime;uniform vec3 uC;uniform sampler2D tH,tM,tR;uniform vec3 uRx,uRy;uniform vec4 uG;uniform vec2 uN;varying vec3 vG;${noise}
 vec2 root(){vec2 w=r.xy*${size.toFixed(1)};return uC.xz+mod(w-uC.xz,${size.toFixed(1)})-${(size / 2).toFixed(1)};}`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=normalize(vec3(sin(r.z*6.28)*.35,1.,cos(r.z*6.28)*.35));')
       .replace('#include <begin_vertex>', `vec2 w=root();vec2 gp=(w-uG.xy)/uG.z;float y=texture2D(tH,(gp+.5)/uN).r;vec2 mk=texture2D(tM,gp/(uN-1.)).rg;
 float d=distance(w,uC.xz);float k=(1.-smoothstep(.12,.4,max(mk.r,mk.g)))*(1.-smoothstep(${(size * .3).toFixed(1)},${(size * .5).toFixed(1)},d));
-float ht=(.055+.085*r.w)*(.65+.8*vn(w*.5))*k;float a=r.z*6.283;float lean=position.y*position.y*(.035+.03*sin(uTime*1.8+w.x*.6+w.y*.4));
+vec3 w1=vec3(w,1.);k*=1.-step(.5,texture2D(tR,vec2(dot(uRx,w1),dot(uRy,w1))).r);
+float ht=(k<.02?0.:1.)*(.055+.085*r.w)*(.65+.8*vn(w*.5))*k;float a=r.z*6.283;float lean=position.y*position.y*(.035+.03*sin(uTime*1.8+w.x*.6+w.y*.4));
 vec3 transformed=vec3(w.x+cos(a)*position.x*.0055+sin(a)*lean,y+position.y*ht-.004,w.y+sin(a)*position.x*.0055+cos(a)*lean);
+if(k<.02)transformed.y-=60.;
 vG=mix(vec3(.045,.08,.018),mix(vec3(.13,.2,.05),vec3(.24,.24,.09),step(.86,r.w)),position.y);`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;').replace('#include <color_fragment>', 'diffuseColor.rgb=vG;').replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;');
   };
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.receiveShadow = true;
-  mesh.userData.update = v => c.value.copy(v); return mesh;
+  mesh.userData.update = v => c.value.copy(v); mesh.userData.rooms = r => { for (const k in r) rooms[k].value = r[k]; }; return mesh;
 }
 
 export function buildShore(waters, terrain) {

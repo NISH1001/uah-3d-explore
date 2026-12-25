@@ -16,7 +16,7 @@ small{margin-top:22px;opacity:.85}
 #pause{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#07182b99}#pause[hidden]{display:none}#pause h2{margin:0 0 12px;font-size:52px;line-height:1;letter-spacing:-.02em}#pause button{min-width:210px}#pausemap{background:#07182b}
 .people{display:flex;align-items:center;gap:12px;margin:0 0 22px;font-size:14px}.people input{width:180px;accent-color:#ffe6cc}.people output{min-width:92px;font-weight:600}#pause .people{margin:14px 0 0}
 
-#cross{position:absolute;left:50%;top:18%;transform:translateX(-50%);padding:.55em 1em;border-radius:10px;background:#07182bd9;color:#fff;font-size:18px;font-weight:600;text-shadow:none;white-space:nowrap}
+#cross{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);padding:.55em 1em;border-radius:10px;background:#07182bd9;color:#fff;font-size:18px;font-weight:600;text-shadow:none;white-space:nowrap}
 #cross[hidden]{display:none}
 
 /* Phones and tablets */
@@ -56,3 +56,6 @@ small{margin-top:22px;opacity:.85}
 #cat{position:absolute;left:24px;top:60px;width:270px;padding:14px 18px;border-radius:12px;background:#07182bd0;text-shadow:none}#cat[hidden],#touch #be[hidden]{display:none}#cat h2{margin:0 0 6px;font-size:18px}#cat ul{margin:0;padding:0;list-style:none}#cat li{display:flex;justify-content:space-between;gap:14px}#cat li.done{color:#ffd9a0}#cat p{margin:10px 0 0;font-size:13px;line-height:1.7}#cat p b{margin-left:8px}#cat p b:first-child{margin-left:0}
 .cat #keys,.cat #modes,.cat #place{display:none}
 #touch #be{left:var(--l);top:calc(var(--t) + 58px);min-height:40px;padding:8px 14px;border-radius:20px;font-size:14px;margin-top:48px}.touch.cat #cat{left:var(--l);top:calc(var(--t) + 58px);width:200px;padding:9px 13px;font-size:13px}.touch.cat #touch #be{top:auto;bottom:calc(var(--b) + 200px);left:var(--l);margin:0}.touch #cat h2{font-size:15px}
+
+#goto{display:flex;flex-direction:column;gap:7px;margin:0 0 18px;font-weight:600}#goto select{font:600 14px system-ui;padding:8px;border-radius:6px;border:0;background:#fff;color:#07182b;width:100%}#goto span{display:flex;gap:6px}#travel #goto button{background:#0077c8;flex:1;white-space:nowrap;padding:8px 6px}#travel #goto button:hover{background:#0a8be4}.touch #goto select{min-height:42px;font-size:16px}
+body:not(.touch) #travel{max-height:calc(100vh - 175px);overflow-y:auto;overflow-x:hidden;padding-right:4px;box-sizing:border-box;width:196px}

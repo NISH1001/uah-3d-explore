@@ -11,7 +11,7 @@ const ACTS = {
   stare: { r: .8, T: 3, say: ['*stares at you*'] }, tap: { r: .42, T: 2.2, say: ['*taps your shoe*', '*tap tap tap*'] }, mew: { r: .8, T: 1.6, say: ['Mew?', 'Mrrow. Mrrow.', 'Mew! (Pay attention.)'] }, wiggle: { T: .9, say: ['*wiggles*'] }, proud: { r: .85, T: 2.4, say: ['*very proud*', 'Mrrow! (Again?)'] },
 };
 const SEAT = [167.5, 1050.6], FLOOR = [167.5, 1040.5], SIZE = 1.12;   // plan points: her end of the couch, and the floor in front of it
-const PLACES = [[125, 1044], [152, 1036], [106, 1034], [107, 990], [180, 1034], [210, 1033]];
+const PLACES = [[128, 1034], [152, 1036], [106, 1034], [107, 990], [172, 1035], [210, 1033]];
 
 export class Nessa {
   static async load(scene, indoors) { return new Nessa((await new GLTFLoader().loadAsync('models/nessa.glb')).scene, scene, indoors); }
@@ -38,6 +38,10 @@ export class Nessa {
   play(P, yaw = 0) { if (this.driven) { P = { x: this.pos.x, z: this.pos.z }; yaw = this.h; } else if (!this.near(P, 4)) return false; const B = this.ball, a = yaw + rnd(-.35, .35); B.position.set(P.x - Math.sin(yaw) * .4, this.floor + .045, P.z - Math.cos(yaw) * .4); this.settle(B.position); this.roll.x = -Math.sin(a) * 3.2; this.roll.z = -Math.cos(a) * 3.2; B.visible = true; this.hits = 0; this.most = 5 + Math.floor(Math.random() * 5); if (this.driven) return true; if (this.up_) { this.say('Mrrp!', 1); this.leap(false, 'play'); } else if (this.state !== 'leap') this.perform('wiggle', 'play'); else this.next = 'play'; return true; }
   rub() { this.said = false; this.turnBy = Math.random() < .5 ? 1 : -1; this.to('rub', rnd(4, 6.5)); }
   open(x, z) { return this.indoors.free(...this.indoors.toPlan(x, z)); }
+  // Head on into the edge of something: slip along it towards the nearer way past, if there is one within a step or so.
+  round(dt) {
+    const p = this.pos, X = -Math.sin(this.h), Z = -Math.cos(this.h); for (let k = 1; k < 9; k++) for (const e of this.last === -1 ? [-1, 1] : [1, -1]) { const u = -Z * e * k * .1, v = X * e * k * .1; if (!this.open(p.x + u + X * .3, p.z + v + Z * .3)) continue; let ok = true; for (let i = 1; ok && i <= k; i++) ok = this.open(p.x + u * i / k, p.z + v * i / k); if (!ok) continue; const x = p.x - Z * e * this.v * .7 * dt, z = p.z + X * e * this.v * .7 * dt; if (!this.open(x, z)) continue; this.last = e; p.x = x; p.z = z; return true; } return false;
+  }
   settle(p) { if (this.open(p.x, p.z)) return; const s = this.indoors.spot(...this.indoors.toPlan(p.x, p.z)); if (s) { const w = this.indoors.world(...s); p.x = w[0]; p.z = w[1]; } }
   leap(up, next) { this.next = next; const a = this.pos.clone(), b = up ? new THREE.Vector3(this.couch.x, this.couch.y, this.couch.z) : new THREE.Vector3(this.front[0], this.floor, this.front[1]); this.arc = { a, b, k: 0 }; this.h = Math.atan2(a.x - b.x, a.z - b.z); this.to('leap', 0); this.shape('walk'); }
   // Trot to a point, round the furniture and through doorways when there is no straight line.
@@ -77,7 +81,7 @@ export class Nessa {
     else if (S === 'act') { still = false; const A = this.act, to = Math.atan2(-dx, -dz); if (A.go) { if (d < A.r + .06 || this.t < 0) { if (d < 1.4) this.begin(); else this.to('follow'); } else this.steer(P.x, P.z, d > 1.6 ? 1.8 : .8, dt); }
       else { this.v = 0; A.k_ += dt; const B = this.ball.position, want = A.k === 'wiggle' ? Math.atan2(p.x - B.x, p.z - B.z) : A.k === 'lean' ? to + Math.PI / 2 : to; if (!A.up || Math.abs(turn(this.couch.h, want)) < 1.3) this.h += turn(this.h, want) * ease(9, dt); if (this.t < 0 || (!A.up && A.r && spd > 1.2)) { if (A.next) this.to(A.next, 30); else if (A.up) { this.shape('sit'); this.to('couch', rnd(5, 9)); } else this.to(d > 1.2 ? 'follow' : 'sit', rnd(1.5, 4)); } } }
     if (S !== 'leap' && S !== 'couch' && !this.on && !(S === 'act' && this.act.up)) {
-      if (still) this.v = 0; let nx = p.x - Math.sin(this.h) * this.v * dt, nz = p.z - Math.cos(this.h) * this.v * dt; if (S === 'rub' || this.open(nx, nz) || !this.open(p.x, p.z)) { p.x = nx; p.z = nz; } else if (this.open(nx, p.z)) p.x = nx; else if (this.open(p.x, nz)) p.z = nz; const f = I.room(p.x, p.z), y = f ? f[4] + I.D.base : this.floor; this.ground_ = y; if (this.driven) { p.y += this.vy * dt; if (p.y <= y) { p.y = y; this.vy = 0; } } else p.y += (y - p.y) * ease(14, dt);
+      if (still) this.v = 0; let nx = p.x - Math.sin(this.h) * this.v * dt, nz = p.z - Math.cos(this.h) * this.v * dt; if (S === 'rub' || this.open(nx, nz) || !this.open(p.x, p.z)) { p.x = nx; p.z = nz; } else if (this.driven && this.v > .3 && this.round(dt)) { /* slipped round the corner */ } else if (this.open(nx, p.z)) p.x = nx; else if (this.open(p.x, nz)) p.z = nz; const f = I.room(p.x, p.z), y = f ? f[4] + I.D.base : this.floor; this.ground_ = y; if (this.driven) { p.y += this.vy * dt; if (p.y <= y) { p.y = y; this.vy = 0; } } else p.y += (y - p.y) * ease(14, dt);
       const q = Math.hypot(P.x - p.x, P.z - p.z); if (q < .3 && q > .001 && here && !this.driven) { p.x = P.x + (p.x - P.x) / q * .3; p.z = P.z + (p.z - P.z) / q * .3; }
     }
     this.pose(dt, t, d, P, S);

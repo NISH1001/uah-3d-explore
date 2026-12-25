@@ -24,7 +24,7 @@ Walk, bike or skate around a 3D model of the University of Alabama in Huntsville
 | G or click | push the walk button at the crossing |
 | O | talk to someone, and again to keep talking; open a door; pet Nessa |
 | B, C | near Nessa: throw her ball, be Nessa (C again to go back) |
-| M | map and travel, with an option to show where people are |
+| M | map and travel: jump to a room or place, or be walked there, with an option to show where people are |
 | T, V | time of day, camera view |
 | F | skip a stone, when you are by the water |
 | Esc | pause |

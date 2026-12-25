@@ -18,7 +18,7 @@ export function newCampus(world) {
   world.cleared = [{ pts: site }, { pts: old }]; world.buildings = world.buildings.filter(b => b.id !== OLD); world.buildings.push({ id: ID, name: 'Jones Engineering Building', pts: ring, h: TOP - FLOOR, base: FLOOR, top: TOP + 3.6 });
   const drop = new Set([1454043854, 7810763, 1341400963, 1494743586, 1494743587, 1494743588, 1494743589, 1494743597, 1494743598, 1494743599, 1494743600, 743276750]);
   world.roads = world.roads.filter(r => !drop.has(r.id)); for (const id of [1454043851, 1454043852, 1454045199]) { const r = world.roads.find(r => r.id === id); if (r) r.pts = r.pts.filter(p => p[1] > 104); }
-  PATHS.forEach((pts, i) => world.roads.push({ id: -100 - i, kind: 'footway', w: 2.4, pts })); world.trees = world.trees.filter(([x, z]) => !gone(x, z) && !(Math.abs(x + 109.5) < 1 && Math.abs(z + 231.5) < 1));   // and the one where the west stairs are
+  PATHS.forEach((pts, i) => world.roads.push({ id: -100 - i, kind: 'footway', w: 2.4, pts })); world.trees = world.trees.filter(([x, z]) => !gone(x, z) && !(Math.abs(x + 109.5) < 1 && Math.abs(z + 231.5) < 1) && !(Math.abs(x + 65) < 1 && Math.abs(z + 235.5) < 1));   // and the ones where the west stairs and the east footpath are
   for (const [x, z, h] of [[205, 52, 5.2], [203, 18, 5.6], [218, 60, 5], [219, 12, 4.8], [232, -4, 5.4], [246, -21, 5], [217, 88, 5.6], [276, 20, 6], [300, 40, 7], [330, 52, 7.5], [318, 80, 7]]) world.trees.push([x, z, h, h * .3]);
 }
 

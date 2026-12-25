@@ -34,11 +34,17 @@ export class Physics {
     this.body.setTranslation({ x: feet.x, y: feet.y + FEET, z: feet.z }, true); this.world.propagateModifiedBodyPositionsToColliders();
     if (snap) this.ctl.enableSnapToGround(.35); else this.ctl.disableSnapToGround();
     // People are soft: you slide round them and get eased apart, so nobody can lock together.
-    for (const q of this.folk.values()) { if (!q.on || q.hidden || Math.abs(q.pos.y - feet.y) > 1.5) continue; let x = feet.x - q.pos.x, z = feet.z - q.pos.z, r = Math.hypot(x, z); if (r > .6) continue; if (r < .01) { x = .01; z = 0; r = .01; } x /= r; z /= r;
+    // In a narrow hall two of them can fill the whole width: after most of a second of getting nowhere, they let you squeeze past.
+    const ask = Math.hypot(d.x, d.z); let met = false; if (this.squeeze > 0) this.squeeze--; else for (const q of this.folk.values()) { if (!q.on || (q.hidden && !q.inn) || Math.abs(q.pos.y - feet.y) > 1.5) continue; let x = feet.x - q.pos.x, z = feet.z - q.pos.z, r = Math.hypot(x, z); if (r > .6) continue; met = true; if (r < .01) { x = .01; z = 0; r = .01; } x /= r; z /= r;
       const into = Math.min(0, d.x * x + d.z * z), side = d.x * -z + d.z * x < 0 ? -1 : 1, out = Math.min(.03, Math.max(0, .57 - r) * .15); d = { x: d.x + x * (out - into) + z * into * side * .45, y: d.y, z: d.z + z * (out - into) - x * into * side * .45 }; }
     this.ctl.computeColliderMovement(this.capsule, d, R.QueryFilterFlags.EXCLUDE_DYNAMIC, undefined, c => !this.folk.has(c.handle)); const m = this.ctl.computedMovement();
-    feet.x += m.x; feet.y += m.y; feet.z += m.z; let wall = false; for (let i = 0; i < this.ctl.numComputedCollisions(); i++) if (Math.abs(this.ctl.computedCollision(i).normal1.y) < .55) wall = true;
+    feet.x += m.x; feet.y += m.y; feet.z += m.z; if (!met || ask < .008 || !this.mark || Math.hypot(feet.x - this.mark.x, feet.z - this.mark.z) > .3) { this.jam = 0; this.mark = { x: feet.x, z: feet.z }; } else this.jam++; if (this.jam > 45) { this.jam = 0; this.squeeze = 50; } let wall = false; for (let i = 0; i < this.ctl.numComputedCollisions(); i++) if (Math.abs(this.ctl.computedCollision(i).normal1.y) < .55) wall = true;
     return { m, wall, grounded: this.ctl.computedGrounded() };
+  }
+  // The same for a ball of radius r: how far it can roll from here without touching a wall, a closed door or the ground.
+  roam(from, dir, max, r) {
+    const B = this.balls ||= new Map(), ball = B.get(r) || B.set(r, new R.Ball(r)).get(r), h = this.world.castShape(from, { x: 0, y: 0, z: 0, w: 1 }, dir, ball, 0, max, true, R.QueryFilterFlags.EXCLUDE_DYNAMIC | R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, this.capsule, undefined, c => !this.soft.has(c.handle) && !this.folk.has(c.handle) && !(c.parent()?.isKinematic() && c.parent().userData !== 'door'));
+    return h ? Math.max(0, h.time_of_impact - .02) : max;
   }
   clear(from, dir, max) {   // camera boom: thin trunks do not count
     Object.assign(this.ray.origin, { x: from.x, y: from.y, z: from.z }); Object.assign(this.ray.dir, { x: dir.x, y: dir.y, z: dir.z });

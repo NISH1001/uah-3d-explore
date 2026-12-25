@@ -1,3 +1,4 @@
+import { Guide } from './guide.js';
 import { version } from '../package.json';
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
@@ -73,7 +74,7 @@ const ducks = new Ducks(duck, scene), turtles = new Turtles(duck, scene, terrain
 const apron = new THREE.Mesh(new THREE.RingGeometry(380, 3000, 64), new THREE.MeshStandardMaterial({ color: 0x4c5a31, roughness: 1 })); apron.rotation.x = -Math.PI / 2; apron.position.set(-20, -9, 5); scene.add(apron);
 const physics = await Physics.create(terrain, [nsstc, others, yard, railing, fence, gate, bridge, chargers, bins], world.trees, lakes, scene), player = new Player(scene, terrain, physics, lakes);
 await loadCars();
-const indoors = player.indoors = await Inside.load(scene, physics); lit = e => indoors.light(e); lit(TIMES[time].exp);
+const indoors = player.indoors = await Inside.load(scene, physics); lit = e => indoors.light(e); lit(TIMES[time].exp); grass.userData.rooms(indoors.rooms());
 const yardGate = new YardGate(yard, physics), traffic = new Traffic(world, terrain, physics, scene), crosswalk = new Crosswalk(scene, terrain, physics, traffic), truck = traffic.truck = new GarbageTruck(scene, terrain, physics, traffic, bins);
 if (touch) { shore.castShadow = false; for (const f of [traffic.fleet, ...traffic.lots]) { f.wheels.forEach(m => m.castShadow = false); Object.values(f.sets).flat().forEach(m => m.castShadow &&= !!m.material.clearcoat); } }   // only car bodies cast shadows
 const near = touch ? [new Parked(traffic.lots, scene, 13, 70), new Near([shore], 50), new Near(bushes.children, 80)] : [new Parked(traffic.lots, scene, 32)];
@@ -88,11 +89,14 @@ const open = (x, z, path) => { const g = terrain.g; if (x < g.x0 + 10 || z < g.z
   if (x > -130 && x < -121 && z > -137 && z < -116.5) return false;   // stairs and retaining walls
   for (const [a, b] of [[0, 0], [2.2, 0], [-2.2, 0], [0, 2.2], [0, -2.2]]) if (world.buildings.some(o => inside(o.pts, x + a, z + b)) || physics.lakeAt(x + a, z + b)) return false; if (path) return true; if (x > -67.5 && x < -59 && z > -188.2 && z < -176.6) return false; return !traffic.parked.some(c => Math.hypot(c.x - x, c.z - z) < 3) && !world.trees.some(t => Math.hypot(t[0] - x, t[1] - z) < 1.1); };
 // Land on the nearest open, dry spot to the one asked for.
+const landing = (x, z) => {
+  let best = null; for (let r = 0; r < 160 && !best; r += 1.5) for (let i = 0, n = Math.max(1, Math.round(r * 2)); i < n; i++) { const a = i / n * 6.283, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r; if (open(X, Z)) { best = [X, Z]; break; } } return best;
+};
 function travel(x, z, tx, tz) {
-  let best = null; for (let r = 0; r < 160 && !best; r += 1.5) for (let i = 0, n = Math.max(1, Math.round(r * 2)); i < n; i++) { const a = i / n * 6.283, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r; if (open(X, Z)) { best = [X, Z]; break; } }
+  guide?.stop(); const best = landing(x, z);
   if (best) spawn(best[0], best[1], tx === undefined ? player.yaw : Math.atan2(best[0] - tx, best[1] - tz)); return best;
 }
-let thumbs = null; const showMap = on => { if (on && nessa.driven) nessa.be(player); $('map').classList.toggle('big', on); $('travel').hidden = !on; document.body.classList.toggle('mapping', on); if (on) { document.exitPointerLock?.(); thumbs?.reset(); } };
+let guide = null, thumbs = null; const showMap = on => { if (on && nessa.driven) nessa.be(player); $('map').classList.toggle('big', on); $('travel').hidden = !on; document.body.classList.toggle('mapping', on); if (on) { document.exitPointerLock?.(); thumbs?.reset(); } };
 const startAt = i => { travel(...PLACES[i].slice(1)); player.intro = !playing; if (!playing) player.heading += 2.7; };
 PLACES.forEach(([name], i) => { document.querySelector('#at select').add(new Option(name, i)); const b = document.createElement('button'); b.textContent = name; b.onclick = () => { startAt(i); showMap(false); canvas.focus(); }; document.querySelector('#travel .places').append(b); });
 document.querySelector('#at select').onchange = e => startAt(+e.target.value);
@@ -100,6 +104,9 @@ $('map').onclick = e => { const r = $('map').getBoundingClientRect(); if (!$('ma
 const modeButtons = [...document.querySelectorAll('#modes button')]; player.onMode = m => modeButtons.forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m)); player.onMode('walk'); modeButtons.forEach(b => b.onclick = () => { player.setMode(b.dataset.mode); canvas.focus(); });
 startAt(0); setTime(0);
 const people = await People.load(scene, world, terrain, physics, traffic, open, indoors); traffic.people = people; const commuter = traffic.guest = new Commuter(scene, world, physics, traffic, people.cast.find(p => p.kind === 'token'));
+guide = new Guide(player, people, indoors, traffic, PLACES, landing);
+{ const S = $('where'), all = [['Rooms in NSSTC', guide.rooms], ['Offices and labs, up to the door', guide.offices], ['Around campus', guide.places]], flat = []; for (const [label, list] of all) { const g = document.createElement('optgroup'); g.label = label; for (const t of list) { g.append(new Option(t.name, flat.length)); flat.push(t); } if (list.length) S.append(g); }
+  const go = how => { guide[how](flat[+S.value]); showMap(false); canvas.focus(); if (playing) lock(); }; $('jumpto').onclick = () => go('jump'); $('walkto').onclick = () => go('walk'); }
 let saved = null; try { saved = localStorage.getItem('people'); } catch {}
 const sliders = [...document.querySelectorAll('.people')], crowd = n => { people.setCount(n); for (const s of sliders) { s.querySelector('input').value = n; s.querySelector('output').textContent = n ? `${n} + friends` : 'Nobody'; } try { localStorage.setItem('people', n); } catch {} };
 sliders.forEach(s => { const i = s.querySelector('input'); i.max = MAX_PEOPLE; i.oninput = () => { crowd(+i.value); if (paused) tick(0); }; });
@@ -169,9 +176,9 @@ function resize() { renderer.setSize(innerWidth, innerHeight, false); outlineRes
 const hide = [...lakes.map(l => l.mesh), grass, indoors.group], frustum = new THREE.Frustum(), pm = new THREE.Matrix4(); let frame = 0, drawn = 0, shown = '', free = false, acc = 0;
 lakes.forEach(l => { l.sphere = new THREE.Box3().setFromObject(l.mesh); });
 function tick(dt) {
-  U.uTime.value += dt; acc += dt; while (acc >= STEP) { acc -= STEP; traffic.step(STEP, player); yardGate.step(STEP, player); indoors.step(STEP, player); truck.step(STEP, player); commuter.step(STEP, player); player.step(STEP); physics.step(player); } physics.render(acc / STEP); traffic.render(acc / STEP, time); truck.render(acc / STEP); commuter.render(acc / STEP, time);
+  U.uTime.value += dt; acc += dt; while (acc >= STEP) { acc -= STEP; traffic.step(STEP, player); yardGate.step(STEP, player); indoors.step(STEP, player); truck.step(STEP, player); commuter.step(STEP, player); guide.step(STEP); player.step(STEP); physics.step(player); } physics.render(acc / STEP); traffic.render(acc / STEP, time); truck.render(acc / STEP); commuter.render(acc / STEP, time);
   if (!free) player.update(dt, camera, acc / STEP); else player.animate(0); if (nessa.driven && !free) nessa.camera(camera, player);
-  people.hour = time; people.update(dt, player, camera, U.uTime.value); office.update(dt, player, U.uTime.value); nessa.update(dt, player, U.uTime.value); if (!(frame % 12)) options(); { const t = playing ? (crossing => people.talk ? people.hint(player) : nessa.driven ? nessa.hint(player.pos) : crossing || nessa.hint(player.pos) || indoors.hint(player.pos) || people.hint(player))(crosswalk.update(player.pos)) : '', e = $('cross'); if (shown !== t) { shown = t; const [a, b] = touch ? Touch.hint(t) : [t, '']; e.textContent = a; e.hidden = !a; $('act').textContent = b; $('act').hidden = !b; } }
+  people.hour = time; people.update(dt, player, camera, U.uTime.value); office.update(dt, player, U.uTime.value); nessa.update(dt, player, U.uTime.value); if (!(frame % 12)) options(); { const t = playing ? (crossing => people.talk ? people.hint(player) : nessa.driven ? nessa.hint(player.pos) : guide.hint(touch) || crossing || nessa.hint(player.pos) || indoors.hint(player.pos) || people.hint(player))(crosswalk.update(player.pos)) : '', e = $('cross'); if (shown !== t) { shown = t; const [a, b] = touch ? Touch.hint(t) : [t, '']; e.textContent = a; e.hidden = !a; $('act').textContent = b; $('act').hidden = !b; } }
   indoors.view(camera, dt); camera.updateMatrixWorld(); bubble.update(people.talk, player, camera); fountains.forEach(f => f.update()); ducks.update(dt, U.uTime.value, player.pos); turtles.update(dt, U.uTime.value, player.pos); grass.userData.update(free ? camera.position : player.pos);
   const c = free ? camera.position : player.pos, s = 2 * REACH / SHADOW; near.forEach(n => n.update(c)); sun.target.position.set(Math.round(c.x / s) * s, c.y, Math.round(c.z / s) * s); sun.position.copy(sun.target.position).addScaledVector(U.sun.value, 300);
   sky.position.copy(camera.position); frustum.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -185,4 +192,4 @@ renderer.setAnimationLoop(t => {
   if (d > 1 / (touch ? 27 : 48)) { slow++; quick = 0; } else { quick++; slow = Math.max(0, slow - .5); }
   const next = slow > 40 ? Math.max(touch ? .85 : .6, ratio * .85) : quick > 900 ? Math.min(best, ratio * 1.1) : ratio; if (next !== ratio) { ratio = next; renderer.setPixelRatio(ratio); slow = quick = 0; }
 });
-if (import.meta.env.DEV) window.game = { touch, office, nessa, fountains, near, commuter, indoors, truck, yardGate, crosswalk, traffic, people, crowd, travel, startAt, turtles, physics, tick, ballAt, player, camera, spawn, setTime, lakes, world, terrain, renderer, scene, throwStone, look(px, py, pz, tx, ty, tz) { free = true; camera.position.set(px, py, pz); camera.up.set(0, 1, 0); camera.lookAt(tx, ty, tz); }, walk() { free = false; } };
+if (import.meta.env.DEV) window.game = { guide, touch, office, nessa, fountains, near, commuter, indoors, truck, yardGate, crosswalk, traffic, people, crowd, travel, startAt, turtles, physics, tick, ballAt, player, camera, spawn, setTime, lakes, world, terrain, renderer, scene, throwStone, look(px, py, pz, tx, ty, tz) { free = true; camera.position.set(px, py, pz); camera.up.set(0, 1, 0); camera.lookAt(tx, ty, tz); }, walk() { free = false; } };

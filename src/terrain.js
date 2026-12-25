@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ROWS, BAY, ISLANDS, LOT, WALK, STAIR_WALK } from './traffic.js';
+import { ROWS, BAY, ISLANDS, LOT, WALK, STAIR_WALK, BANK, MUD } from './traffic.js';
 import { Deck, Q, T } from './bridge.js';
 import noise from './noise.glsl.js';
 
@@ -38,7 +38,7 @@ vec3 asphalt=vec3(.105,.107,.11)*(.72+.3*n3+.45*fbm(vW.xz*.6));
 vec3 conc=vec3(.43,.41,.37)*(.8+.16*n3+.22*fbm(vW.xz*1.3));
 vec2 slab=abs(fract(vW.xz/1.6)-.5);conc*=1.-.25*(1.-far)*smoothstep(.485,.497,max(slab.x,slab.y));
 vec3 c=mix(grass,asphalt,smoothstep(.35,.65,m.r));c=mix(c,conc,smoothstep(.35,.65,m.g));
-c=mix(c,vec3(.72),smoothstep(.4,.6,m.b)*(.75+.25*n2));diffuseColor.rgb=c;`)
+c=mix(c,vec3(.72),smoothstep(.4,.6,m.b)*smoothstep(.3,.6,max(m.r,m.g))*(.75+.25*n2));c=mix(c,vec3(.17,.115,.07)*(.75+.5*n2),smoothstep(.12,.75,m.b*(1.-max(m.r,m.g))+.25*(n2-.5))*step(.02,m.b)*(1.-smoothstep(.2,.5,max(m.r,m.g)))*.85);diffuseColor.rgb=c;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(1.,.86,smoothstep(.35,.65,m.r));');
     };
     this.mesh = new THREE.Mesh(geo, mat); this.mesh.receiveShadow = true;
@@ -77,7 +77,8 @@ function paintMask(world, t, surface) {
   q.strokeStyle = '#f0f'; q.lineWidth = .13; q.lineCap = 'butt';
   q.strokeStyle = '#f00'; q.lineWidth = 5.4; for (const r of ROWS) if (r.fill) { q.beginPath(); q.moveTo(r.x - r.dx * 1.5, r.z - r.dz * 1.5); q.lineTo(r.x + r.dx * (BAY * r.n - 1.2), r.z + r.dz * (BAY * r.n - 1.2)); q.stroke(); } q.strokeStyle = '#f0f'; q.lineWidth = .13;
   for (const r of ROWS) for (let i = 0; i <= r.n; i++) { const x = r.x + r.dx * BAY * (i - .5), z = r.z + r.dz * BAY * (i - .5); q.beginPath(); q.moveTo(x - r.dz * 2.6, z + r.dx * 2.6); q.lineTo(x + r.dz * 2.6, z - r.dx * 2.6); q.stroke(); }
+  fills([BANK], '#000'); q.save(); path(BANK.pts); q.clip(); for (const [x, z, r] of MUD) for (let i = 0; i < 9; i++) { const a = i * 2.4 + x, d = r * .3 * Math.sqrt(i), X = x + Math.cos(a) * d * .8, Z = z + Math.sin(a) * d * 1.5, R = r * (.75 - i * .045), G = q.createRadialGradient(X, Z, 0, X, Z, R); G.addColorStop(0, '#0000ff66'); G.addColorStop(1, '#0000ff00'); q.fillStyle = G; q.fillRect(X - R, Z - R, R * 2, R * 2); } q.restore();
   fills([world.buildings.find(b => b.id === 87457193), { pts: [[-85, -187.7], [-82.3, -187.7], [-82.3, -184.6], [-85, -184.6]] }], '#0f0');   // no grass under the rooms you can walk into
-  strokes([{ pts: WALK.slice(0, 4) }], '#0f0', () => 1.35); strokes([{ pts: STAIR_WALK }], '#0f0', () => 2.3);
+  strokes([{ pts: [...WALK.slice(0, 3), [-64.6, -256.8]] }], '#0f0', () => 1.35); strokes([{ pts: STAIR_WALK }], '#0f0', () => 2.3);
   const tex = new THREE.CanvasTexture(c); tex.flipY = false; tex.anisotropy = 8; return tex;
 }

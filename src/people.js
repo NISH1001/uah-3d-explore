@@ -7,6 +7,7 @@ import { trunkRadius } from './trees.js';
 import { evBay, WALK, KEEP } from './traffic.js';
 import { sit } from './sit.js';
 import { Talk, CAMPUS, WORK, COUPLE, HUB, MODELS, passing, brief, role } from './talk.js';
+import { dissolve, mood } from './cave.js';
 
 const KEY = { top: 0xff00ff, leg: 0x00ffff, hair: 0xffff00, skin: 0x00ff00, shoe: 0x0000ff };
 const SKIN = [0xf0c9ab, 0xe3b28f, 0xd39f78, 0xb98361, 0x94603f, 0x6d452e, 0x4f3324], HAIR = [0x15110f, 0x15110f, 0x2c1d14, 0x4a3222, 0x7a5532, 0xb08a52, 0x6e2f1c],
@@ -132,9 +133,16 @@ class Person {
   // Somebody who doesn't know you: mostly minds their own business, sometimes a glance, now and then a quick hi. Never stops for it.
   stranger(rel) { if (this.rest > 0 || Math.abs(rel) > 1.4) return; this.rest = rnd(40, 90); const r = Math.random(); if (r < .5) this.peek = rnd(.6, 1.2); if (r < .2) this.say(brief(this), 1.8); }
   enter(I, D) {
-    const work = this.staff || this.name, seat = work && pick(I.seats.filter(q => !q.who)), V = [[146, 1037], [66, 936], [160, 838], [240, 900], [512, 760], [423, 520]], to = seat ? seat.at : I.world(...pick(V)); if (seat) seat.who = this; this.goal = null; this.route.length = 0; this.group = null; this.crossing = false;
+    const work = this.staff || this.name, free = I.seats.filter(q => !q.who && !q.stand && (!q.own || q.own === this.kind)), mine = free.filter(q => q.own), own = mine.length ? mine : this.kind === 'vortex' ? free.filter(q => q.room === 'east') : [], seat = work && pick(own.length ? own : free), to = seat ? seat.at : this.spot(I); if (seat) seat.who = this; this.goal = null; this.route.length = 0; this.group = null; this.crossing = false;
     this.act = { k: 'inside', left: this.para ? rnd(...OUTING) : this.name ? rnd(60, 180) : work ? rnd(70, 240) : rnd(8, 25) }; this.hidden = true; this.body.setEnabled(this.on); const N = this.inn = { seat, s: 0, path: [], to }; if (!I.visitors.includes(this)) I.visitors.push(this);
     if (D) { const g = I.gates[D.name]; N.y = g.y + I.D.base; N.path = [...g.in, ...(I.way(g.in.at(-1), to) || []), ...(seat ? [seat.at] : [])]; this.crowd.log[D.name + 'In']++; } else { this.pos.set(to[0], (I.room(...to)?.[4] ?? 2.47) + I.D.base, to[1]); N.y = this.pos.y; N.s = seat ? 1 : 0; if (seat) this.h = seat.h; }
+  }
+  // Somewhere to stand around: near the lobby, the kitchen, the lounge. Never where somebody else already is.
+  spot(I) {
+    const roomy = (a, b) => [[1, 0], [0, 1]].every(([u, v]) => { let n = 0; for (const s of [-1, 1]) for (let k = 1; k < 16 && I.free(a + u * s * k, b + v * s * k); k++) n++; return n > 13; });      // room for somebody else to get by
+    const V = [[146, 1033], [66, 936], [160, 838], [234, 900], [423, 520], [400, 640], [425, 560], [490, 685], [415, 640], [275, 850], [510, 250]], O = [[0, 0], [12, 0], [-12, 0], [0, 12], [0, -12], [0, 24], [0, -24]], taken = I.visitors.filter(o => o !== this && o.inn && !o.inn.seat && o.inn.to).map(o => o.inn.to);
+    for (const o of O) for (const v of [...V].sort(() => Math.random() - .5)) { const a = v[0] + o[0], b = v[1] + o[1], w = I.world(a, b); if (I.free(a, b) && roomy(a, b) && !I.doors.some(d => Math.hypot(d.x - w[0], d.z - w[1]) < 1.3) && taken.every(t => Math.hypot(t[0] - w[0], t[1] - w[1]) > 1.05)) return w; }
+    return I.world(...pick(V));
   }
   inside(dt, player, time) {
     const C = this.crowd, I = C.indoors, N = this.inn, p = this.pos, P = player.pos, d = Math.hypot(P.x - p.x, P.z - p.z), to = face(p.x, p.z, P.x, P.z); this.talk -= dt; this.rest -= dt; this.wave -= dt; let go = 0, want = this.h, still = true;
@@ -144,13 +152,13 @@ class Person {
       go = wait ? 0 : Math.min(this.pace || 1.3, last && N.seat ? .25 + r * 1.6 : 9); if (Math.abs(turn(this.h, want)) > .9) go *= .35; if (r < (last ? .12 : .32)) { N.path.shift(); if (!N.path.length && N.exit) return this.emerge(N.exit); } } }
     else if (N.seat) { want = N.seat.h; if (Math.abs(turn(this.h, want)) < .25) N.s = Math.min(1, N.s + dt * .9); if (N.s === 1) { p.x += (N.seat.at[0] - p.x) * ease(6, dt); p.z += (N.seat.at[1] - p.z) * ease(6, dt); } if ((this.act.left -= dt) < 0) this.comeOut(player); }
     else if ((this.act.left -= dt) < 0) this.comeOut(player);
-    if (this.inn !== N) return; this.h += turn(this.h, want) * ease(6, dt); this.v += (go - this.v) * ease(7, dt); p.x -= Math.sin(this.h) * this.v * dt; p.z -= Math.cos(this.h) * this.v * dt; const f = I.room(p.x, p.z); if (f) N.y = f[4] + I.D.base; p.y += (N.y - p.y) * ease(12, dt); this.phase += this.v * dt * 3.5;
+    if (this.inn !== N) return; this.h += turn(this.h, want) * ease(6, dt); this.v += (go - this.v) * ease(7, dt); p.x -= Math.sin(this.h) * this.v * dt; p.z -= Math.cos(this.h) * this.v * dt; const f = I.room(p.x, p.z); if (f && !N.s && !this.talking) I.apart(p, [...I.visitors, ...C.others || []].filter(o => o !== this && !o.seat && !(o.inn?.s > 0)) .map(o => o.pos), dt); if (f && !N.s && !this.talking) I.apart(p, [P], dt, 1.8); if (f) N.y = f[4] + I.D.base; p.y += (N.y - p.y) * ease(12, dt); this.phase += this.v * dt * 3.5;
     this.g.position.copy(p); this.g.rotation.y = this.h; this.body.setTranslation(p, false); this.g.visible = this.on && d < 60; if (!this.g.visible) return; this.mesh.castShadow = false; const rel = turn(this.h, to), see = this.talking || (this.friend ? d < 2.2 : this.peek > 0); this.peek = (this.peek || 0) - dt; if ((N.next = (N.next || 0) - dt) < 0) { N.next = rnd(3, 10); N.glance = Math.random() < .5 ? rnd(-.6, .6) : 0; N.typing = Math.random() < .75; }
     if (!this.talking && d < 2.4 && this.rest < 0 && Math.abs(P.y - p.y) < 1.2 && player.speed < 3) { if (!this.friend) this.stranger(rel); else { this.rest = 40; this.say(passing(this, C.hour || 0), 2.6); } } this.lookY += ((see && Math.abs(rel) < 1.9 ? Math.max(-1.05, Math.min(1.05, rel)) : N.s ? N.glance || 0 : 0) - this.lookY) * ease(5, dt); this.lookX += ((N.s && !see ? -.1 : 0) - this.lookX) * ease(5, dt); const drop = N.s * .42;
     if (this.bubble) { this.bubble.visible = this.talk > 0 && d < 16 && !this.quiet; this.bubble.position.y = (this.name ? 2.12 : 1.95) - drop; } if (this.tag) { this.tag.visible = d < 14; this.tag.position.y = 1.93 - drop; } this.phone.visible = false; if (this.held) this.held.visible = false; this.ph = 0;
     if (N.s > 0) sit(this.rig, N.s * N.s * (3 - 2 * N.s), time + this.seed, { lookX: this.lookX, lookY: this.lookY, talk: this.talk, typing: N.typing && N.s === 1 && !this.talking }); else this.pose(time);
   }
-  leaveDesk(D) { const I = this.crowd.indoors, N = this.inn, g = I.gates[D.name], out = [...g.out].reverse(); if (N.seat) { N.seat.who = null; } N.path = [...(I.way([this.pos.x, this.pos.z], out[0]) || []), ...out]; N.exit = D; N.seat = null; this.pace = rnd(1.15, 1.5); }
+  leaveDesk(D) { const I = this.crowd.indoors, N = this.inn, g = I.gates[D.name], out = [...g.out].reverse(); if (N.seat) { N.seat.who = null; } N.path = [...(I.way([this.pos.x, this.pos.z], out[0]) || []), ...out]; N.exit = D; N.seat = null; N.to = null; this.pace = rnd(1.15, 1.5); }
   emerge(D) { this.inn = null; const V = this.crowd.indoors.visitors, i = V.indexOf(this); if (i >= 0) V.splice(i, 1); if (this.tag) this.tag.position.y = 1.93; if (this.bubble) this.bubble.position.y = this.name ? 2.12 : 1.95; this.out_(D, true); }
   comeOut(player) { const C = this.crowd, D = pick(DOORS), free = C.door[D.name] || 0;
     if (C.now < free || (!this.inn && Math.hypot(player.pos.x - D.x, player.pos.z - D.z) < 1.4)) { this.act.left = rnd(5, 40); return; } C.door[D.name] = C.now + rnd(9, 26);   // one at a time, never a crowd at the door
@@ -221,7 +229,7 @@ export class People {
     return new People(Object.fromEntries(names.map((n, i) => [n, g[i].scene])), skulls, ...a); }
   constructor(models, skulls, scene, world, terrain, physics, traffic, open, indoors) {
     this.indoors = indoors; if (indoors) indoors.visitors = [];
-    Object.assign(this, { models, skulls, door: {}, now: 0, groups: [], parts: { staff: 0, jog: 0, student: 0 }, tick: 0, log: { frontIn: 0, frontOut: 0, backIn: 0, backOut: 0, laps: 0, stall: 0, deep: 0, outings: 0, duo: 0 }, scene, terrain, physics, traffic, open, list: [], cast: [], eye: new THREE.Vector3(), count: 0 }); this.cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82, side: THREE.DoubleSide, shadowSide: THREE.BackSide, envMapIntensity: .8 }); this.cloth.onBeforeCompile = s => {
+    Object.assign(this, { models, skulls, door: {}, now: 0, groups: [], parts: { staff: 0, jog: 0, student: 0 }, tick: 0, log: { frontIn: 0, frontOut: 0, backIn: 0, backOut: 0, laps: 0, stall: 0, deep: 0, outings: 0, duo: 0 }, scene, terrain, physics, traffic, open, list: [], cast: [], eye: new THREE.Vector3(), count: 0 }); this.cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82, side: THREE.DoubleSide, shadowSide: THREE.BackSide, envMapIntensity: .8 }); dissolve(mood(this.cloth), .25, .45); this.cloth.onBeforeCompile = s => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aPat;varying vec4 vPat;varying vec3 vRest,vRn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPat=aPat;vRest=position;vRn=normal;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vPat;varying vec3 vRest,vRn;float band(float x,float w,float a){float d=abs(fract(x)-.5);return mix(1.-smoothstep(w*.5-a,w*.5+a,d),w,smoothstep(.25,.7,a));}').replace('#include <color_fragment>', `#include <color_fragment>
         {float id=floor(vPat.w+.5);if(id>1.5){vec2 p=vec2(abs(vRn.x)>.75?vRest.z:vRest.x,vRest.y);float k=0.;vec2 f=fwidth(p);
@@ -264,6 +272,7 @@ export class People {
     const at = []; for (const { a, b: c } of this.edges) { if (a.cross === c) continue; const ux = c.x - a.x, uz = c.z - a.z, t = Math.min(1, Math.max(0, ((x - a.x) * ux + (z - a.z) * uz) / (ux * ux + uz * uz || 1))), px = a.x + ux * t, pz = a.z + uz * t; at.push({ n: t < .5 ? a : c, x: px, z: pz, d: Math.hypot(px - x, pz - z) }); }
     at.sort((p, q) => p.d - q.d); for (let i = 0; i < Math.min(160, at.length) && at[i].d > .8; i += 2) if (this.safe({ x, z }, at[i])) return at[i]; return at[0];
   }
+  get doorways() { return DOORS; }
   // Shortest walk between two path corners, or a wander of a few hundred metres when there is no goal.
   way(a, b) {
     const D = new Map([[a, 0]]), from = new Map(), open = [a], done = new Set(); let far = null; const limit = rnd(90, 260);
@@ -345,8 +354,9 @@ export class People {
     const c = new THREE.Color(), two = new THREE.Color(second); root.traverse(m => { if (!m.isSkinnedMesh) return; m.geometry = m.geometry.clone(); const a = m.geometry.attributes.color, out = new Float32Array(a.count * 3), pat = new Float32Array(a.count * 4), keys = Object.entries(KEY).filter(([k]) => want[k] !== undefined).map(([k, v]) => { const q = new THREE.Color(v); return [q.r, q.g, q.b, new THREE.Color(want[k]), k === 'top']; });
       for (let j = 0; j < a.count; j++) { const r = a.getX(j), g = a.getY(j), b = a.getZ(j), k = keys.find(k => Math.abs(k[0] - r) + Math.abs(k[1] - g) + Math.abs(k[2] - b) < .12); if (k) k[3].toArray(out, j * 3); else c.setRGB(r, g, b).toArray(out, j * 3); two.toArray(pat, j * 4); pat[j * 4 + 3] = k?.[4] ? weave : PLAIN; } m.geometry.setAttribute('color', new THREE.BufferAttribute(out, 3)); m.geometry.setAttribute('aPat', new THREE.BufferAttribute(pat, 4)); }); return root;
   }
+  async fetch(n) { return this.models[n] ||= (await new GLTFLoader().loadAsync(`models/people/${n}.glb`)).scene; }
   // Somebody for the desks indoors: a dressed figure and something to talk about.
-  extra(i) { const kinds = KINDS.filter(k => !k.endsWith('tee')), kind = kinds[(i * 5 + Math.floor(i / kinds.length)) % kinds.length], want = { top: pick(TOP), leg: pick(LEG), hair: pick(HAIR), skin: pick(SKIN), shoe: pick(SHOE) }; if (want.skin < 0x950000) want.hair = pick(HAIR.slice(0, 3)); const root = this.dress(clone(this.models[kind]), want); root.scale.multiplyScalar(.95 + Math.random() * .1); root.traverse(m => { if (m.isSkinnedMesh) m.material = this.cloth; }); return { root, kind, talkAs: role(kind, i, false, true) }; }
+  extra(i, set, look, weave, second) { const kinds = KINDS.filter(k => !k.endsWith('tee')), kind = set || kinds[(i * 5 + Math.floor(i / kinds.length)) % kinds.length], want = look || { top: pick(TOP), leg: pick(LEG), hair: pick(HAIR), skin: pick(SKIN), shoe: pick(SHOE) }; if (!look && want.skin < 0x950000) want.hair = pick(HAIR.slice(0, 3)); const root = this.dress(clone(this.models[kind]), want, weave, second); if (KINDS.includes(kind)) root.scale.multiplyScalar(.95 + Math.random() * .1); root.traverse(m => { if (m.isSkinnedMesh) m.material = this.cloth; }); return { root, kind, talkAs: role(kind, i, false, true) }; }
   addWalker() {
     const i = this.list.length - this.cast.length, n = KINDS.length, kind = KINDS[(i * 7 + Math.floor(i / n)) % n], want = { top: pick(TOP), leg: pick(LEG), hair: pick(HAIR), skin: pick(SKIN), shoe: pick(SHOE) }, coder = CODERS.has(kind), weave = pick(WEAVE[kind] || [PLAIN]);
     if (want.skin < 0x950000) want.hair = pick(HAIR.slice(0, 3)); const t = new THREE.Color(want.top), light = t.r * .3 + t.g * .6 + t.b * .1 > .22, root = this.dress(clone(this.models[kind]), want, weave, weave === PLAID ? pick(light ? [0x1d2a44, 0x4a1f24, 0x26352a] : [0xe9e2d0, 0xc9b68c, 0x0c0d10]) : light ? pick([0x22304d, 0x6b2430, 0x2d2d30]) : 0xf1ede2);
