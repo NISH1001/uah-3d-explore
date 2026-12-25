@@ -158,7 +158,7 @@ export class Inside {
     const S_ = 0, N_ = Math.PI; this.station = station;
     // everybody sits with their back to the wall and looks into the room, over the screens
     for (const x of [213, 238, 263, 288]) station(x, 631.8, S_, F, 'east'); for (const x of [205, 230, 255, 304]) station(x, 660.7, N_, F, 'east');
-    for (const [x, own] of [[389, 'vertex'], [414, 'pixel']]) station(x, 773.3, S_, F, { own, up: false }); for (const [x, own] of [[389], [414, 'dot'], [439], [464, 'quasar'], [489]]) station(x, 826.2, N_, F, own ? { own, up: false } : 'glass');
+    for (const [x, own] of [[389, 'vertex'], [414, 'pixel']]) station(x, 773.3, S_, F, { own, up: false }); for (const [x, own] of [[389, 'dot'], [414, 'quasar'], [439], [464], [489]]) station(x, 826.2, N_, F, own ? { own, up: false } : 'glass');
     // the big table in the glass office, with a TV on a stand in front of the glass to the glass meeting room
     table(470, 781, 4.0, 1.25, F, 5, false); box('dark', 470, F + .95, 763.6, 2.12, 1.22, .05); box('screen', 470, F + .99, 764, 2.04, 1.14, .03); for (const x of [463, 477]) box('dark', x, F, 763.4, .06, 1.1, .06); box('dark', 470, F, 763.6, 1.7, .04, .42);
     // the glass meeting room: a meeting room with a glass wall to the glass office; Turing, the corner meeting room

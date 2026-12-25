@@ -162,6 +162,13 @@ export const CAST_TALK = {
       ['Why not just copy one?', 'That’s how we got to eleven.']] }],
     ['What do you build?', { say: 'Pieces for Earth science apps. Air quality in one, floods in another. Underneath they’re nearly the same app.', ask: [['Does anyone notice?', 'If I do it right, they each think it was made just for them.'], ['What’s different, then?', 'The last ten percent. Which takes ninety percent of the meetings.']] }],
     ['Pixel says pages should be faster.', { say: 'Pixel’s right. Pixel’s always right about that, and has a chart.', ask: [['So you’ll fix it?', 'I already did. I’m waiting to see how long it takes Pixel to notice.'], ['Do you two work together?', 'We sit close enough to throw a pen. We’ve tested it.']] }]] },
+  vertex: { is: 'Computer scientist', hi: ['Hey! Want to see a hurricane? It’s only a chart. Mostly.', 'Hey, what’s up?'], again: ['Hey, you again! I moved the legend. Do you like it?', 'Oh hey, welcome back.'], topics: [
+    ['What do you build?', { say: 'The screens people use to look at Earth science data. Maps, charts, sliders. The satellites do the hard part, and I make it so you can read it.', ask: [
+      ['Who’s on the team?', { say: 'Dot leads it, and Pixel sits right there. I say “tiny change” and they both look worried.', ask: [['Is it ever tiny?', 'Once. It was a comma. It still broke something.'], ['Do they help?', 'All the time. Dot asks who it’s for, Pixel asks why it’s slow.']] }],
+      ['Which data?', 'Fires, floods, air quality, city lights at night. If a satellite saw it, somebody wants a slider for it.']] }],
+    ['What makes a good chart?', { say: 'You look at it and you get it. If I have to stand next to it and explain, it’s not done.', ask: [['How often is it done?', 'Version nine, usually. Version two always feels done, and never is.'], ['And the colors?', 'No rainbows. The scientists will come and find you.']] }],
+    ['What are you working on now?', { say: 'A story you scroll through. The map moves along with the words, so you see the lake shrink while you read about it.', ask: [['That sounds nice.', 'It is, until someone scrolls really fast. Then the lake has a very bad day.'], ['Does it work on a phone?', 'It does now. Please don’t ask about last week.']] }],
+    ['How’s the weather up there?', { say: 'Ha. Never heard that one. Today.', ask: [['Sorry.', 'It’s fine. I can see the good snacks from here, so I’m winning.'], ['Can you reach the top shelf?', 'Yes. That’s half of my job now, and it’s not on my résumé.']] }]] },
   paradox: { is: 'Computer scientist', hi: ['Hey. I’m on my walk. Every thirty minutes, more or less.', 'Oh, hello. You look familiar.'], again: ['You again. Or me again. Hard to say.', 'Hello again. Still walking.'], topics: [
     ['What do you think about on walks?', { say: 'I try not to. So, everything.', ask: [['Does it help?', { say: 'You sit with a thought long enough and it gets bored and leaves.', ask: [['Always?', 'No. Some of them pay rent.'], ['I should try that.', 'Start small. One breath. That one was free.']] }], ['Like what?', 'Whether the bug is in the code or in me. Usually it’s a config file.']] }],
     ['Does any of this matter?', { say: 'Not on its own, I think. Things don’t come with the meaning already in.', ask: [['That’s bleak.', 'I used to think so. Now it feels like an empty room with good light. You can put things in it.'], ['So what do you do?', 'Make things. Call people back. Walk.']] }],
@@ -236,6 +243,9 @@ export const MODELS = [
 ];
 export const brief = p => pick(p.jog ? ['Hey!', 'On your left!'] : ['Hey.', 'Hi.', 'Hello.', 'Hi there.']);   // to someone they don't know
 export const passing = (p, hour) => pick(p.jog ? ['Morning run!', 'On your left!', 'Hey!'] : Math.random() < .4 ? HOUR[hour] : p.talkAs.hi.concat(['Hey.', 'Hi there!', 'Hey, how’s it going?']));
+// Computer scientists with a desk of their own: which of the lines above suit them.
+const DESK_HI = ['Hey, what’s up?', 'Hi! Mind the cables.', 'Hey. Give me one second, it’s nearly done.'], desk = (...t) => ({ is: 'Computer scientist', hi: DESK_HI, topics: t.map(([i, j]) => STAFF[i].topics[j]) });
+Object.assign(CAST_TALK, { lambda: desk([0, 0], [5, 1]), kernel: desk([12, 0], [12, 1]), raster: desk([5, 0], [5, 1]), tensor: desk([9, 0], [9, 1]), quasar: desk([0, 0], [12, 1]) });
 export const role = (kind, n, jog, staff) => CAST_TALK[kind] || (jog ? JOGGERS[n % JOGGERS.length] : staff ? STAFF[n % STAFF.length] : STUDENTS[n % STUDENTS.length]);
 
 // One conversation with the player. Each press of O carries it on: you ask, they answer.
