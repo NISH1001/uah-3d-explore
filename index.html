@@ -4,25 +4,25 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>UAH 3D Explore</title>
 <link rel="icon" href="data:,">
-  <script type="module" crossorigin src="./assets/index-BeIxuOSz.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-Sf-hfT7n.css">
+  <script type="module" crossorigin src="./assets/index-C89JGz_1.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CS9aRKNL.css">
 </head>
 <body>
 <canvas id="view" tabindex="0"></canvas>
 <div id="hud" hidden>
   <div id="place"></div>
   <div id="modes" role="group" aria-label="How to move"><button data-mode="walk"><b>1</b> Walk</button><button data-mode="bike"><b>2</b> Bicycle</button><button data-mode="skate"><b>3</b> Skateboard</button></div>
-  <div id="travel" hidden><p>Pick a place, or a spot on the map</p><button id="closemap">Close map</button><div class="places"></div></div>
+  <div id="travel" hidden><p>Pick a place, or a spot on the map</p><button id="closemap">Close map</button><label id="show"><input id="names" type="checkbox"> Show where people are</label><div class="places"></div></div>
   <canvas id="map" width="360" height="360"></canvas>
   <div id="cross" role="status" hidden></div>
-  <div id="talk" role="dialog" aria-live="polite" hidden><div id="who"></div><p id="said"></p><div id="replies"></div></div>
+  <div id="talk" aria-live="polite" hidden><div id="who"></div><p id="said"></p></div>
   <div id="touch">
     <button id="menu" aria-label="Pause and settings"><i></i><i></i></button>
     <div id="stick" aria-hidden="true"><i></i></div>
     <button id="act" hidden></button>
-    <button id="toss">Stone</button><button id="ball">Ball</button><button id="jump">Jump</button>
+    <button id="toss" hidden>Stone</button><button id="jump">Jump</button>
   </div>
-  <div id="keys"><b>WASD</b> move <b>Shift</b> faster <b>Space</b> jump <b>1 2 3</b> walk, bicycle, skateboard <b>V</b> view <b>F</b> throw stone <b>B</b> ball <b>O</b> talk <b>G</b> walk button <b>T</b> time <b>M</b> map and travel <b>Esc</b> pause</div>
+  <div id="keys"><b>WASD</b> move <b>Shift</b> faster <b>Space</b> jump <b>1 2 3</b> walk, bicycle, skateboard <b>V</b> view <span id="kstone" hidden><b>F</b> skip a stone</span> <b>O</b> talk <b>G</b> walk button <b>T</b> time <b>M</b> map and travel <b>Esc</b> pause</div>
 </div>
 <div id="pause" role="dialog" aria-modal="true" aria-labelledby="paused" hidden>
   <h2 id="paused">Paused</h2>
