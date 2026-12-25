@@ -3,14 +3,15 @@ import * as THREE from 'three';
 import { Rig } from './character.js';
 import { card } from './people.js';
 import { sit } from './sit.js';
+import { UP } from './upper.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), ease = (r, dt) => 1 - Math.exp(-r * dt);
 const DESK = [
   ['Did the overnight run finish?', 'Half of it. The other half ran out of disk.'], ['Is that rain, or ground clutter?', 'Clutter. It never moves.'], ['Can you look at this plot?', 'Your axis is upside down.', 'So we discovered cooling.'],
   ['The satellite pass is in ten minutes.', 'Then we have time for coffee.'], ['Why is this map blank?', 'You are looking at the ocean.'], ['Reviewer two is back.', 'What do they want now?', 'More figures.'], ['It works on my machine.', 'Then we ship your machine.'], ['Who changed the color scale?', 'Nobody ever admits to that.'],
 ];
-// Plan points of the two hallway loops, front wing and back wing.
-const LOOPS = [[[233, 850], [512, 850], [512, 1031], [234, 1033]], [[318, 112], [510, 112], [510, 300], [510, 416], [362, 416], [510, 416], [510, 300], [510, 112]]];   // a third number: how far apart the two directions walk there, to fit a doorway
+// Plan points of the hallway loops: front wing and back wing on the first floor, then the same two on the second.
+const LOOPS = [[[233, 850], [512, 850], [512, 1031], [234, 1033]], [[318, 112], [510, 112], [510, 300], [510, 416], [362, 416], [510, 416], [510, 300], [510, 112]], [[236, 852], [517, 852], [517, 1038], [236, 1038]], [[544.5, 230], [544.5, 418], [322, 418], [322, 230]]];   // a third number: how far apart the two directions walk there, to fit a doorway
 
 // Whoever has a fixed desk: name, clothes, colours, and which conversation they are good for.
 // name, which conversation they are good for, and the pattern on the shirt
@@ -21,7 +22,7 @@ class Worker {
   say(text, t = 4) { if (this.bubble) { this.g.remove(this.bubble); this.bubble.material.map.dispose(); this.bubble.material.dispose(); } this.bubble = card(text, true); this.bubble.position.y = this.top + (this.name ? .2 : 0); this.g.add(this.bubble); this.talk = t; }
   get top() { return this.seat && !this.seat.stand ? 1.5 : 1.95; }
   update(dt, player, t) {
-    const p = this.pos, d = Math.hypot(player.pos.x - p.x, player.pos.z - p.z), to = Math.atan2(p.x - player.pos.x, p.z - player.pos.z); this.talk -= dt; if (this.bubble) this.bubble.visible = this.talk > 0 && !this.quiet && d < 14; if (this.tag) this.tag.visible = d < 14;
+    if (this.errand) return this.errand.step(dt, player, t); const p = this.pos, d = Math.abs(player.pos.y - p.y) > 2 ? 99 : Math.hypot(player.pos.x - p.x, player.pos.z - p.z), to = Math.atan2(p.x - player.pos.x, p.z - player.pos.z); this.talk -= dt; if (this.bubble) this.bubble.visible = this.talk > 0 && !this.quiet && d < 14; if (this.tag) this.tag.visible = d < 14;
     if (this.path) {
       const q = this.path[this.at], dx = q[0] - p.x, dz = q[1] - p.z, L = Math.hypot(dx, dz), want = Math.atan2(-dx, -dz), ahead = d < 1.5 && Math.abs(turn(this.h, to)) < .9; if (L < .35) { this.at = (this.at + 1) % this.path.length; if (Math.random() < .25) this.stop_ = rnd(3, 9); }
       this.stop_ = (this.stop_ || 0) - dt; const go = this.talking || ahead || this.stop_ > 0 || this.behind?.() ? 0 : this.pace; this.v += (go - this.v) * ease(5, dt); if (this.talking) this.h += turn(this.h, to) * ease(5, dt); else if (this.v > .05) this.h += turn(this.h, want) * ease(6, dt); p.x -= Math.sin(this.h) * this.v * dt; p.z -= Math.cos(this.h) * this.v * dt; this.phase += this.v * dt * 3.5; if (!this.talking) { this.inside.apart(p, this.around(), dt); this.inside.apart(p, [player.pos], dt, 1.8); }
@@ -47,14 +48,15 @@ export class Office {
     for (const s of seats) { if (taken.length >= n) break; const w = new Worker({ ...people.extra(i++), seat: s }, scene); w.pos.set(s.at[0], s.y, s.at[1]); w.h = s.h; s.who = w; taken.push(w); this.list.push(w); }
     for (const s of indoors.seats) { const m = MATES[s.own]; if (!m) continue; s.who = m; people.fetch(s.own).then(() => {   // their figures arrive just after the start, so nobody waits for them
       const w = new Worker({ ...people.extra(m[1], s.own, m[2] || {}, m[3], m[4]), seat: s, name: m[0] }, scene); w.pos.set(s.at[0], s.y, s.at[1]); w.h = s.h; s.who = w; this.list.push(w); w.tag = card(m[0]); w.tag.position.y = w.top; w.g.add(w.tag); people.physics.folk.set(w, w); }); }
-    const F = [2.47, 1.15]; LOOPS.forEach((loop, k) => { for (let j = 0; j < (phone ? 1 : 3); j++) { const back = j % 2, path = (back ? [...loop].reverse() : loop).map(([x, y, o = 3]) => indoors.world(x + (back ? o : -o), y + (back ? o : -o))), L = path.length, at = Math.floor(j * L / 4) % L, a = path[(at + L - 1) % L], b = path[at], f = rnd(.2, .8), w = new Worker({ ...people.extra(i++), path, at, pace: rnd(1, 1.35), carry: j === 1 }, scene); w.pos.set(a[0] + (b[0] - a[0]) * f, F[k] + indoors.D.base, a[1] + (b[1] - a[1]) * f); this.list.push(w); w.inside = indoors; w.around = () => [...this.list, ...indoors.visitors].filter(o => o !== w && !o.seat && !(o.inn?.s > 0)).map(o => o.pos); w.behind = () => this.list.some(o => o !== w && o.path && Math.hypot(o.pos.x - w.pos.x, o.pos.z - w.pos.z) < 1 && Math.abs(turn(w.h, Math.atan2(w.pos.x - o.pos.x, w.pos.z - o.pos.z))) < .7 && Math.abs(turn(w.h, o.h)) < 1); } });
+    for (const s of phone ? [] : indoors.seats2) { const w = new Worker({ ...people.extra(i++), seat: s }, scene); w.pos.set(s.at[0], s.y, s.at[1]); w.h = s.h; this.list.push(w); }      // a few in the second floor's rooms
+    const F = [2.47, 1.15, UP, UP]; LOOPS.forEach((loop, k) => { for (let j = 0; j < (phone ? 1 : k < 2 ? 3 : 2); j++) { const back = j % 2, path = (back ? [...loop].reverse() : loop).map(([x, y, o = 3]) => indoors.world(x + (back ? o : -o), y + (back ? o : -o))), L = path.length, at = Math.floor(j * L / 4) % L, a = path[(at + L - 1) % L], b = path[at], f = rnd(.2, .8), w = new Worker({ ...people.extra(i++), path, at, pace: rnd(1, 1.35), carry: j === 1 }, scene); w.pos.set(a[0] + (b[0] - a[0]) * f, F[k] + indoors.D.base, a[1] + (b[1] - a[1]) * f); this.list.push(w); w.inside = indoors; w.around = () => [...this.list, ...indoors.visitors].filter(o => o !== w && !o.seat && !(o.inn?.s > 0)).map(o => o.pos); w.behind = () => this.list.some(o => o !== w && o.path && Math.abs(o.pos.y - w.pos.y) < 1 && Math.hypot(o.pos.x - w.pos.x, o.pos.z - w.pos.z) < 1 && Math.abs(turn(w.h, Math.atan2(w.pos.x - o.pos.x, w.pos.z - o.pos.z))) < .7 && Math.abs(turn(w.h, o.h)) < 1); } });
     this.wait = 3; people.others = this.list; for (const w of this.list) people.physics.folk.set(w, w);   // solid to the player, like everybody else
   }
   update(dt, player, t) {
-    const P = player.pos, near = P.y < 6 && (this.indoors.within(P.x, P.z) || this.indoors.near(P, 6)); for (const w of this.list) { const d = Math.hypot(w.pos.x - P.x, w.pos.z - P.z); w.g.visible = !!near && d < 42; if (w.g.visible || w.path) w.update(dt, player, t); }
+    const P = player.pos, near = P.y < 6 && (this.indoors.within(P.x, P.z, P.y) || this.indoors.near(P, 6)), tall = this.indoors.within(P.x, P.z, P.y) ? 3.4 : 7; for (const w of this.list) { const d = Math.hypot(w.pos.x - P.x, w.pos.z - P.z); if (!w.errand) w.g.visible = !!near && d < 42 && Math.abs(w.pos.y - P.y) < tall; if (w.g.visible || w.path || w.errand) w.update(dt, player, t); }
     for (const d of this.indoors.doors) if (d.hold && !d.want && this.list.some(w => w.path && Math.hypot(w.pos.x - d.x, w.pos.z - d.z) < 1.9)) d.want = d.hold;
     if (!near) return;
-    if (this.chat) { const c = this.chat; if ((c.t -= dt) < 0) { const line = c.lines[c.i], w = c.who[c.i++ % 2]; if (!line || c.who.some(q => q.talking)) { for (const q of c.who) q.mate = null; this.chat = null; this.wait = rnd(5, 14); } else { c.t = 1.4 + line.length * .06; w.say(line, c.t); } } }
-    else if ((this.wait -= dt) < 0) { this.wait = 4; const s = this.list.filter(w => w.seat && !w.talking && Math.hypot(w.pos.x - P.x, w.pos.z - P.z) < 13), a = s.length && pick(s), b = a && s.find(w => w !== a && Math.hypot(w.pos.x - a.pos.x, w.pos.z - a.pos.z) < 2.8); if (b) { a.mate = b; b.mate = a; this.chat = { who: [a, b], lines: pick(DESK), i: 0, t: .5 }; } }
+    if (this.chat) { const c = this.chat; if ((c.t -= dt) < 0) { const line = c.lines[c.i], w = c.who[c.i++ % 2]; if (!line || c.who.some(q => q.talking)) { for (const q of c.who) q.mate = null; this.chat = null; this.wait = rnd(5, 14); } else { c.t = 1.4 + line.length * .06; w.say(line, c.t); this.ties?.heard(w, c.who, line); } } }
+    else if ((this.wait -= dt) < 0) { this.wait = 4; const s = this.list.filter(w => w.seat && !w.talking && Math.abs(w.pos.y - P.y) < 2 && Math.hypot(w.pos.x - P.x, w.pos.z - P.z) < 13), a = s.length && pick(s), b = a && s.find(w => w !== a && Math.hypot(w.pos.x - a.pos.x, w.pos.z - a.pos.z) < 2.8); if (b) { a.mate = b; b.mate = a; this.chat = { who: [a, b], lines: pick(DESK), i: 0, t: .5 }; } }
   }
 }

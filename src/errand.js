@@ -1,0 +1,132 @@
+// Doing what was agreed in a conversation: follow the player, walk somewhere together or alone, wait. Works for everybody, whatever their usual routine, and hands them back to it afterwards.
+const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), ease = (r, dt) => 1 - Math.exp(-r * dt), face = (x, z, a, b) => Math.atan2(x - a, z - b), pick = a => a[Math.floor(Math.random() * a.length)];
+const STEP = .5, FAR = 9, SMALL = new Set('the a an to of at in on and uah our front near by over there'.split(' ')), key = s => s.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w && !SMALL.has(w));
+
+// How much of a will of their own somebody has, 0 to 1. Friends have a lot; strangers get a random share and keep it.
+// Under TALKS they only know their written lines; under ACTS they talk freely but do no more than wave or wait a moment.
+export const TALKS = .25, ACTS = .6, agency = p => p.agency ??= p.name || p.friend ? .85 + Math.random() * .15 : Math.random();
+export const may = (p, k) => agency(p) >= (['follow', 'go', 'talk', 'remember'].includes(k) ? ACTS : TALKS);
+export const DECLINE = ['Sorry, I’ve got somewhere to be.', 'I’d better not, I’m in the middle of something.', 'Maybe another time!'];
+
+export class Errands {
+  constructor(people, office, indoors, guide, player) { this.agency = agency; Object.assign(this, { people, office, indoors, guide, player }); this.trail = []; this.n = 0; this.list = new Set(); }
+  // The player's own footsteps, so whoever follows takes the same doors, stairs and crossings.
+  update(dt) {
+    const P = this.player.pos, l = this.trail.at(-1); if (!l || Math.hypot(P.x - l.x, P.z - l.z) > STEP || Math.abs(P.y - l.y) > .8) { this.trail.push({ x: P.x, y: P.y, z: P.z, n: this.n++, wet: !!this.player.physics.lakeAt(P.x, P.z) && P.y < 1 }); if (this.trail.length > 900) this.trail.splice(0, 300); }
+  }
+  get everyone() { return [...this.people.list, ...this.office.list]; }
+  places() { return [...this.guide.places, ...this.guide.offices, ...this.guide.rooms, ...this.guide.offices2, ...this.guide.rooms2]; }
+  floor(p) { return +(this.indoors.within(p.x, p.z, p.y) && p.y - this.indoors.D.base > 5.2); }
+  // A place or a person by whatever they were called.
+  find(name, me) {
+    const w = key(name || ''); if (/^(the )?(visitor|player|me|you|here|back here)$/i.test((name || '').trim())) { const P = this.player.pos; return { name: 'you', who: this.player, x: P.x, z: P.z, tx: P.x, tz: P.z, indoor: this.indoors.within(P.x, P.z, P.y), f: this.floor(P) }; } if (!w.length) return null; const who = this.everyone.find(p => p !== me && p.on && p.name && w.includes(p.name.toLowerCase()) && (!p.hidden || p.inn) && !p.car); if (who) return { name: who.name, who, x: who.pos.x, z: who.pos.z, tx: who.pos.x, tz: who.pos.z, indoor: !!who.inn || !!who.indoor, f: this.floor(who.pos) };
+    let b = null, m = 0; for (const t of this.places()) { const q = key(t.name), hit = w.filter(v => q.includes(v) || (v.length > 3 && q.some(u => u.startsWith(v) || (u.length > 3 && v.startsWith(u))))).length, s = hit / w.length + hit / q.length * .5; if (hit && s > m) { m = s; b = t; } } return m >= .6 ? b : null;
+  }
+  // Somebody to talk to: by name, or the nearest one of that kind ("the student"). "Dot about turtles" also gives the subject.
+  whom(text, me) {
+    const [, who, , topic] = (text || '').match(/^(.*?)(?:,?\s+(about|to|that|if|whether|why|what|how|:)\s+(.*))?$/i) || [], w = key(who || ''); if (!w.length) return null; const free = p => p !== me && p.on && !p.car && !p.jog && (!p.hidden || p.inn) && p.errand?.kind !== 'meet', d = p => Math.hypot(p.pos.x - me.pos.x, p.pos.z - me.pos.z);
+    const p = this.everyone.find(p => free(p) && p.name && w.includes(p.name.toLowerCase())) || this.everyone.filter(p => free(p) && !p.name && d(p) < 60 && w.some(v => v.length > 3 && (/^(somebody|someone|anybody|anyone|person|stranger)$/.test(v) || p.talkAs?.is.toLowerCase().includes(v)))).sort((a, b) => d(a) - d(b))[0]; return p ? { who: p, topic: topic || '' } : null;
+  }
+  // One thing to do, or several in a row.
+  give(p, orders) {
+    const L = [].concat(orders).filter(o => o.k === 'home' || may(p, o.k)); if (!L.length) return false; if (L[0].k === 'home') { if (p.errand) { p.errand.queue = []; p.errand.home(); } return true; }
+    const E = p.errand || new Errand(this, p); E.queue = []; if (!E.start(L[0])) { if (!E.kind) E.free(); return false; } E.queue = L.slice(1); return true;
+  }
+  // Two people talk: both stop and face each other until it is over.
+  async meet(a, b, topic) {
+    if (this.meeting) { a.say('I’ll catch them later.', 3); return a.errand.done(); } this.meeting = true; try { await this.meet_(a, b, topic); } finally { this.meeting = false; }
+  }
+  async meet_(a, b, topic) {
+    const A = a.errand, B = b.errand || new Errand(this, b), was = B.kind, seat = !was && B.s; Object.assign(A, { kind: 'meet', mate: b, pts: [], left: 150 }); Object.assign(B, { kind: 'meet', mate: a, pts: [], left: 150 }); B.queue ||= []; let more = null;
+    try { more = await this.converse?.(a, b, topic, () => a.errand === A && b.errand === B && A.kind === 'meet' && B.kind === 'meet' && !a.talking && !b.talking); } catch { /* they just part */ }
+    for (const [p, E] of [[a, A], [b, B]]) { if (p.errand !== E || E.kind !== 'meet') continue; E.mate = null; const next = more?.get(p) || []; if (next.length && next[0].k !== 'home' && may(p, next[0].k) && E.start(next[0])) { E.queue = next.slice(1); continue; } if (p === b && was === 'follow') E.follow(); else if (p === b && seat) E.free(); else E.done(); }
+  }
+  // What somebody knows about the others: whoever they have ties with, what was last said, and who is in sight. With what the visitor just said, also who could help with a name they do not know.
+  knows(p, text = '') {
+    const T = this.ties, call = q => q.name || `a ${q.talkAs.is.toLowerCase()} whose name you do not know`, far = q => Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z) + Math.abs(q.pos.y - p.pos.y) * 4, busy = q => this.doing(q).replace(/\byour\b/g, 'their').replace(/\byou\b/g, 'them'), t = text.toLowerCase(), said = q => !!q.name && new RegExp(`\\b${q.name.toLowerCase()}\\b`).test(t);
+    const W = this.aware, here = q => W.sees(p, q), place = q => W.where(p, q) + (here(q) ? `, ${busy(q)}` : ''), L = T.known(p).sort((a, b) => said(b) - said(a) || here(b) - here(a) || far(a) - far(b)).slice(0, 26); let words = 0;
+    const line = q => { const k = T.get(p, q), last = k.last.length && (said(q) || words++ < 4) ? ` The last things said between you: ${k.last.map(([w, l]) => `${w === p.name || w === p.talkAs.is.toLowerCase() && !q.name ? 'you' : w}: "${l}"`).join(' ')}` : k.hi ? ' You said hello in passing.' : ''; return `- ${call(q)}${q.name ? `, ${q.talkAs.is.toLowerCase()}` : ''}; ${k.friends ? 'a friend' : 'you have met'}; ${place(q)}.${last}`; };
+    const near = L.filter(here), rest = L.filter(q => !here(q)), others = this.everyone.filter(q => q !== p && q.on && !q.car && !T.get(p, q)), strange = others.filter(here).sort((a, b) => far(a) - far(b)).slice(0, 8), ask = others.filter(q => q.name && said(q) && !here(q)).map(q => { const m = T.through(p, q); return `You do not know ${q.name} yourself${m ? `, but ${m.name}, whom you know, does` : ''}.`; });
+    return `\n${near.length ? `Here with you now, people you know:\n${near.map(line).join('\n')}` : 'Nobody you know is here right now.'}${strange.length ? `\nAlso here, not met yet: ${strange.map(q => `${q.name || `a ${q.talkAs.is.toLowerCase()}`} (${place(q)})`).join('; ')}.` : ''}${rest.length ? `\nOther people you know:\n${rest.map(line).join('\n')}` : ''}${ask.length ? `\n${ask.join(' ')}` : ''}\nWhen somebody comes up in conversation, use this and what you have been told. If they are here, you can see them: say so. Do not invent facts about them; if you do not know somebody, say so.`;
+  }
+  doing(p) { const E = p.errand; if (E) return E.kind === 'follow' ? 'walking along with the visitor' : E.kind === 'go' ? `walking to ${E.talkTo ? E.talkTo.name || 'somebody' : E.to.name}${E.alone ? '' : ' together with the visitor'}` : E.kind === 'meet' ? `talking with ${E.mate?.name || 'somebody'}` : E.kind === 'wait' ? 'waiting here because the visitor asked you to' : 'on your way back to what you were doing'; if (p.seat || p.inn?.seat) return 'working at your desk'; const k = p.act?.k || p.goal?.k; return { host: 'showing casts of ancient skulls at your table', skulls: 'looking at the skull table', lap: 'taking a walk around the building', phone: 'looking at your phone', look: 'looking at the view', inside: 'inside the building between two things' }[k] || (p.jog ? 'out for a run' : 'walking across campus'); }
+}
+
+class Errand {
+  constructor(M, p) {
+    this.M = M; this.p = p; this.pts = []; this.v = 0; this.s = 0; this.jam = 0; this.from = { x: p.pos.x, y: p.pos.y, z: p.pos.z, h: p.h }; const N = p.inn, C = M.people;
+    if (p.indoor) { this.desk = { seat: p.seat, path: p.path, at: p.at }; if (p.seat && !p.seat.stand) this.s = 1; if (p.mate) p.mate.mate = p.mate = null; p.seat = p.path = null; }
+    else { if (N) { this.s = N.s || 0; if (N.seat) N.seat.who = null; p.inn = { s: 0, path: [], y: p.pos.y }; } if (p.group) { p.group.who = p.group.who.filter(q => q !== p); p.group = null; } Object.assign(p, { act: null, goal: null, route: [], out: [], from: null, visit: null, crossing: false, jam: 0, scroll: false }); }
+    p.errand = this; M.list.add(this);
+  }
+  get inside() { const p = this.p.pos; return this.M.indoors.room(p.x, p.z, p.y + .3); }
+  start(o) {
+    this.talkTo = null; if (o.k === 'follow') this.follow(); if (o.k === 'wait') this.wait(agency(this.p) < ACTS ? 30 : 120); if (o.k === 'home') this.home(); if (o.k === 'go') { const to = this.M.find(o.to, this.p); return !!to && this.goTo(to, o.alone); }
+    if (o.k === 'talk') { const w = this.M.whom(o.to, this.p); if (!w) return false; const q = w.who; if (!this.goTo({ name: q.name || 'somebody', who: q, x: q.pos.x, z: q.pos.z, indoor: true, f: this.M.floor(q.pos) }, true)) return false; this.talkTo = q; this.topic = w.topic; } return true;
+  }
+  // Finished with this: on to the next thing that was asked, or back to the usual life.
+  done() { while (this.queue?.length) if (this.start(this.queue.shift())) return; this.home(); }
+  follow() { this.kind = 'follow'; this.n = this.M.n - 1; this.lost = 0; this.pts = []; }
+  wait(t) { this.kind = 'wait'; this.left = t; this.pts = []; }
+  goTo(to, alone) { const e = this.end(to), w = e && this.plan(e, to); if (!w) return false; Object.assign(this, { kind: 'go', to, alone, stop: e, pts: w, left: 90, tries: 0 }); return true; }
+  end(to) { return to.who ? [to.who.pos.x, to.who.pos.z] : to.indoor ? [to.x, to.z] : to.landing(to.x, to.z); }
+  plan(e, to) { const p = this.p.pos; this.prev = null; try { return this.M.guide.plan({ x: p.x, y: p.y, z: p.z }, e, to); } catch { return null; } }
+  // Back to the usual life. Desk workers and drivers walk back to where they came from; everybody else carries on from here.
+  home() {
+    const { p } = this; if (!p.indoor && !p.car || Math.hypot(this.from.x - p.pos.x, this.from.z - p.pos.z) < .5 && Math.abs(this.from.y - p.pos.y) < .5) return this.free(); this.kind = 'home'; this.tries = 0; this.back = { f: this.M.floor(this.from) }; this.pts = this.plan([this.from.x, this.from.z], this.back) || []; if (!this.pts.length) this.land(this.from);
+  }
+  land(q) { const { p } = this; p.pos.set(q.x, q.y, q.z); this.pts = []; }
+  free() {
+    const { p, M } = this, I = M.indoors, V = I.visitors, i = V.indexOf(p); p.errand = null; M.list.delete(this); p.crossing = false;
+    if (p.indoor) { if (i >= 0) V.splice(i, 1); p.inn = null; Object.assign(p, this.desk); p.pos.set(this.from.x, this.from.y, this.from.z); p.h = this.from.h; p.v = 0; return; }
+    p.rest = 12; p.cool = 12; if (this.inside) { p.inn = { seat: null, s: 0, path: [], to: null, y: p.pos.y }; p.hidden = true; p.act = { k: 'inside', left: 12 + Math.random() * 20 }; if (i < 0) V.push(p); } else { if (i >= 0) V.splice(i, 1); p.inn = null; p.hidden = false; p.act = null; p.decide(); }
+  }
+  arrived() {
+    const { p, to } = this; if (this.kind === 'home') return this.free(); if (to.who && Math.hypot(to.who.pos.x - p.pos.x, to.who.pos.z - p.pos.z) > 3 && this.tries++ < 4) { const w = this.plan(this.end(to), to); if (w) { this.pts = w; return; } }
+    if (this.talkTo) { const q = this.talkTo; this.talkTo = null; if (q.errand?.kind === 'meet' || Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z) > 4) { p.say('They’re busy. Never mind.', 3); return this.done(); } this.M.meet(p, q, this.topic); return; }
+    if (to.who === this.M.player) { p.say(pick(['You wanted to see me?', 'Hey, here I am.', 'I heard you were looking for me.']), 4); return this.wait(60); }
+    p.say(to.who ? pick([`Hey ${to.who.name}!`, `${to.who.name}, got a minute?`]) : this.alone ? pick(['Right, this is the place.', 'Made it.']) : pick([`Here we are, ${to.name}.`, 'And we’re here.', 'This is it.']), 4); if (to.who?.say && !to.who.talking) setTimeout(() => !to.who.talking && to.who.say(pick(['Hey! What’s up?', 'Oh, hi!', 'Hello, you.']), 3), 1800); this.wait(this.queue?.length ? 4 : this.alone ? 25 : 60);
+  }
+  // Is the player further along the way we are going? Then there is nobody to wait for.
+  ahead(P) { for (let i = 0; i < this.pts.length; i++) { const a = this.pts[i], b = this.pts[i + 1] || a, x = b.x - a.x, z = b.z - a.z, t = Math.max(0, Math.min(1, ((P.x - a.x) * x + (P.z - a.z) * z) / (x * x + z * z || 1))); if (Math.hypot(a.x + x * t - P.x, a.z + z * t - P.z) < 5) return true; } return false; }
+  step(dt, player, time) {
+    const { p, M } = this, C = M.people, I = M.indoors, P = player.pos, q = p.pos, d = Math.hypot(P.x - q.x, P.z - q.z), to = face(q.x, q.z, P.x, P.z); let go = 0, want = p.h, tight = true, high = null; p.talk -= dt; p.wave -= dt; p.rest = 5; p.cool = 5; p.chat = 0;
+    if (this.s > 0 && !p.talking && this.kind !== 'meet') this.s = Math.max(0, this.s - dt * 1.1);
+    if (p.talking) want = to;
+    else if (this.kind === 'meet') { const o = this.mate?.pos; if (o && !this.s) want = face(q.x, q.z, o.x, o.z); if ((this.left -= dt) < 0) return this.done(); }
+    else if (this.s > 0) want = p.h;
+    else if (this.kind === 'follow') {
+      const T = M.trail, first = T[0]?.n ?? 0, gap = 1.7 + [...M.list].filter(e => e.kind === 'follow').indexOf(this) * .75, level = Math.abs(P.y - q.y) < 1.3; if (this.n < first) this.n = first;
+      let k = this.n - first; while (k < T.length - 1 && Math.hypot(T[k].x - q.x, T[k].z - q.z) < .45 && Math.abs(T[k].y - q.y) < 1.2) k++; for (let j = Math.min(T.length - 1, k + 8); j > k; j--) if (Math.hypot(T[j].x - q.x, T[j].z - q.z) < .4 && Math.abs(T[j].y - q.y) < .6) { k = j; break; } this.n = first + k;
+      const t = T[k], rest = (T.length - 1 - k) * STEP + (t ? Math.hypot(t.x - q.x, t.z - q.z) : 0), jump = t && Math.abs(t.y - q.y) > 1.2;
+      if (level && d < gap) want = to;
+      else if (t && (jump || t.wet)) { want = to; if ((this.lost += dt) > 3 && !T.at(-1).wet) { const b = T[Math.max(0, T.length - 1 - Math.ceil(gap / STEP))]; if (!b.wet && Math.abs(b.y - P.y) < 1 && (!level || d > 12)) { this.land(b); this.n = b.n; this.lost = 0; } } }      // an elevator or the lake in between: join again on the other side
+      else if (t) { this.lost = 0; want = face(q.x, q.z, t.x, t.z); go = Math.min(6.6, Math.max(1.1, (Math.min(rest, 40) - gap + 1) * 1.15)); high = t.y; }
+    } else if (this.pts.length) {
+      const n = this.pts[0], last = this.pts.length === 1, r = Math.hypot(n.x - q.x, n.z - q.z), L = this.kind === 'go' && !this.alone, past = L && this.ahead(P); tight = !!n.tight; if (n.h !== undefined && this.prev?.h !== undefined) { const s = Math.hypot(n.x - this.prev.x, n.z - this.prev.z) || 1; high = I.D.base + this.prev.h + (n.h - this.prev.h) * Math.max(0, Math.min(1, 1 - r / s)); } want = face(q.x, q.z, n.x, n.z);
+      if (L && d > FAR && !past && !p.crossing) { want = to; if ((this.left -= dt) < 0) { p.say('Lost you there. Another time.', 4); this.home(); } }
+      else { this.left = Math.max(this.left ?? 0, 60); if (n.cross && !p.crossing) { if (L && d > 5 && !past) want = to; else if (C.traffic.walk) p.crossing = true; else C.traffic.press(); } if (!n.cross && p.crossing && r < .7) p.crossing = false; if (!n.cross || p.crossing) go = p.crossing ? 2.25 : L ? Math.max(past && d > 4 ? 3.2 : 1.5, Math.min(4.6, player.speed * 1.02)) : 1.6; if (last) go = Math.min(go, .3 + r * 1.6); }
+      if (r < (last ? (this.to?.who && this.kind === 'go' ? 1.3 : .3) : n.tight ? .4 : .8) && (last || !n.tight || r < .12 || M.guide.clearTo(q, this.pts[1]))) { if (n.cross && !this.pts[1]?.cross) p.crossing = false; this.prev = n; this.pts.shift(); if (last) return this.arrived(); }
+    } else if (this.kind === 'wait') { if (d < 6) want = to; if ((this.left -= dt) < 0) return this.done(); } else return this.kind === 'home' ? this.free() : this.home();
+    if (go && !p.crossing && !this.inside && C.blocked(p, player)) go = 0;
+    p.h += turn(p.h, want) * ease(go ? 8 : 4, dt); if (go && Math.abs(turn(p.h, want)) > 1) go *= .25; p.v += (go - p.v) * ease(6, dt); let mx = -Math.sin(p.h) * p.v * dt, mz = -Math.cos(p.h) * p.v * dt;
+    for (const o of M.everyone) if (o !== p && o.on && o.g.visible && !o.seat && !(o.inn?.s > 0) && Math.abs(o.pos.y - q.y) < 1) { const x = q.x - o.pos.x, z = q.z - o.pos.z, r = Math.hypot(x, z); if (r < .6 && r > .001) { const k = (.6 - r) * 4 * dt / r; mx += x * k - z * k * .5; mz += z * k + x * k * .5; } }
+    if (!this.inside && !tight && mx * mx + mz * mz > 1e-9) { const m = C.slide(q, mx, mz); mx = m.x; mz = m.z; }
+    q.x += mx; q.z += mz; this.jam = go > .5 && Math.hypot(mx, mz) < go * dt * .2 ? this.jam + dt : Math.max(0, this.jam - dt);
+    if (this.jam > 2 && this.kind !== 'follow') { this.jam = 0; if (++this.tries > 3) { if (this.kind === 'home') this.land(this.from); else { p.say('I can’t find a way through.', 4); this.home(); } } else this.pts = (this.kind === 'home' ? this.plan([this.from.x, this.from.z], this.back) : this.plan(this.end(this.to), this.to)) || []; }
+    const f = this.inside, y = high !== null && Math.abs(high - q.y) < 1.2 ? high : f ? f[4] + I.D.base : Math.abs(C.ground(q.x, q.z) - q.y) < 1.5 ? C.ground(q.x, q.z) : q.y; q.y += (y - q.y) * ease(12, dt);
+    const door = f || I.doors.some(D => Math.hypot(D.x - q.x, D.z - q.z) < 2.6 && Math.abs(D.y - q.y) < 1.5), V = I.visitors, i = V.indexOf(p); if (door && !p.inn) p.inn = { s: 0, path: [], y: q.y }; if (door && i < 0) V.push(p); if (!door && (p.inn || i >= 0)) { p.inn = null; if (i >= 0) V.splice(i, 1); } p.hidden = p.indoor ? false : !!f; if (p.inn) p.inn.s = this.s;
+    // what it looks like
+    p.phase += p.v * dt * (p.v > 2.2 ? 2.75 : 3.5); const rel = turn(p.h, to), see = this.kind !== 'meet' && d < 7 && Math.abs(rel) < 1.9, e = ease(5, dt); p.lookY += ((see ? Math.max(-1.05, Math.min(1.05, rel)) : 0) - p.lookY) * e; p.lookX -= p.lookX * e; p.g.position.copy(q); p.g.rotation.y = p.h; p.g.visible = p.on && d < (f ? 60 : 250); if (p.body) { p.body.setEnabled(p.on); p.body.setTranslation(q, false); }
+    const up = p.indoor ? 1.95 : p.name ? 2.12 : 1.95; if (p.bubble) { p.bubble.visible = p.talk > 0 && d < 22 && !p.quiet; p.bubble.position.y = up - this.s * .42; } if (p.tag) { p.tag.visible = d < 22; p.tag.position.y = 1.93 - this.s * .42; } if (p.phone) p.phone.visible = false; if (p.held) p.held.visible = false; p.ph = p.hd = 0; if (!p.g.visible) return;
+    if (this.s > 0) M.sit(p.rig, this.s * this.s * (3 - 2 * this.s), time + p.seed, { lookX: p.lookX, lookY: p.lookY, talk: p.talk }); else p.indoor ? p.walk(time + p.seed) : p.pose(time);
+  }
+}
+
+// Plain requests understood without any service. Gives [what to do, what they say], or null.
+export function command(text) {
+  const t = text.toLowerCase().replace(/[’']/g, ''), at = r => t.match(r)?.[1]?.replace(/\b(please|with me|together|now|then|ok|okay)\b|[?.!,]/g, '').trim();
+  if (/\b(stop following|dont follow|leave me|go back|go home|never ?mind|thats all|back to work|you can go)\b/.test(t)) return [{ k: 'home' }, pick(['Okay. See you around!', 'Sure, back to it then.'])]; if (/\b(follow me|come with me|come along|walk with me|join me|come here)\b/.test(t)) return [{ k: 'follow' }, pick(['Sure, lead the way.', 'Okay, right behind you.'])];
+  if (/\b(wait here|stay here|wait for me|dont move|stay there|hold on here)\b/.test(t)) return [{ k: 'wait' }, pick(['Okay, I’ll wait here.', 'Sure. I’ll be right here.'])]; let m = t.match(/\b(?:talk|speak|chat) (?:to|with) (.+)/) || t.match(/^(?:please |can you |could you )*(?:tell|ask) (?!me\b|us\b|you\b)(.+)/); if (m) return [{ k: 'talk', to: m[1].replace(/[?.!]+$/, '') }, pick(['Okay, I’ll go have a word.', 'Sure, let me find them.'])]; let to = at(/\b(?:lets (?:go|walk|head)|take me|go with me|walk me|show me the way|bring me|can we go|shall we go) (?:over )?to (.+)/); if (to) return [{ k: 'go', to }, pick(['Sure, this way.', 'Okay, let’s go.'])];
+  to = at(/\b(?:go|walk|head|run) (?:over )?to (.+)/); return to && !/\b(did|do you|does|used|when|where|how)\b/.test(t) ? [{ k: 'go', to, alone: true }, pick(['Okay, I’ll head over there.', 'Sure, on my way.'])] : null;
+}

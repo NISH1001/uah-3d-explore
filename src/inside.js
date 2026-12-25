@@ -1,6 +1,8 @@
 // The inside of NSSTC: first-floor hallways, a few open rooms, and the doors. Laid out by tools/build_interior.py.
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
+import { upper, UP, WELLS, rooms2, finish2 } from './upper.js';
+import { Lifts, LIFTS, openings } from './lift.js';
 import { CAVE, setCave, mood, furnishCave, cavePieces, booth } from './cave.js';
 
 const tex = (w, h, draw, repeat) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / repeat, 1 / repeat); } return t; };
@@ -9,6 +11,7 @@ const speck = (q, w, h, n, a) => { for (let i = 0; i < n; i++) { q.fillStyle = M
 export const TINT = new THREE.MeshStandardMaterial({ color: 0x0c1319, roughness: .05, metalness: .55, transparent: true, opacity: .9 });
 // Room numbers and names live in rooms.local.json, which stays on this computer; everybody else sees what kind of room it is.
 const ROOMS = import.meta.env.DEV ? Object.values(import.meta.glob('../rooms.local.json', { eager: true, import: 'default' }))[0] || {} : {};
+const ROOMS2 = import.meta.env.DEV ? Object.values(import.meta.glob('../rooms2.local.json', { eager: true, import: 'default' }))[0] || {} : {};      // the same for the second floor: numbers only
 const CLOSE = 7;   // seconds a door stays open once nobody is near
 
 class Mesher {   // quads and boxes, gathered by material; what is solid also goes to the physics
@@ -27,6 +30,10 @@ class Mesher {   // quads and boxes, gathered by material; what is solid also go
       this.quad(m, [P(0, s, 0), P(1, s, 0), P(1, s, 1), P(0, s, 1)], [0, e, 0], [[X[0], Z[0]], [X[1], Z[0]], [X[1], Z[1]], [X[0], Z[1]]], solid); }
   }
   wall3(a, b, lo, hi) { const s = this.sv.length / 3; this.sv.push(a[0], lo, a[1], b[0], lo, b[1], b[0], hi, b[1], a[0], hi, a[1]); this.si.push(s, s + 1, s + 2, s, s + 2, s + 3); }   // solid, but nothing to see
+  // steps and landings: solid, but the floor below stays free, so they are kept out of the furniture list
+  stair(m, x, y, z, w, h, d) { const n = this.things.length; this.box(m, x, y, z, w, h, d, true); this.things.length = n; this.solid.pop(); }
+  fence(a, b, y0, y1, h) { const s = this.sv.length / 3; this.sv.push(a[0], y0, a[1], b[0], y1, b[1], b[0], y1 + h, b[1], a[0], y0 + h, a[1]); this.si.push(s, s + 1, s + 2, s, s + 2, s + 3); }
+  rail(a, b) { const r = .025; for (const [n, o] of [[[0, 1, 0], 0], [[0, 0, 1], 1], [[0, 0, -1], 2]]) { const P = (p, u, v) => [p[0], p[1] + u * r, p[2] + v * r], q = o === 0 ? [[1, -1], [1, 1]] : o === 1 ? [[-1, 1], [1, 1]] : [[-1, -1], [1, -1]]; this.quad('metal', [P(a, ...q[0]), P(b, ...q[0]), P(b, ...q[1]), P(a, ...q[1])], n, [[0, 0], [1, 0], [1, 1], [0, 1]], false); } }
   beam(m, x, y, z, w, h, d, [ux, uz], solid = false) {   // the same, turned: w runs along the unit vector u
     const P = (i, j, k) => [x + ux * i * w / 2 - uz * k * d / 2, y + j * h, z + uz * i * w / 2 + ux * k * d / 2], U = [[0, 0], [w, 0], [w, h], [0, h]];
     for (const e of [-1, 1]) { this.quad(m, [P(e, 0, -1), P(e, 0, 1), P(e, 1, 1), P(e, 1, -1)], [ux * e, 0, uz * e], U, solid); this.quad(m, [P(-1, 0, e), P(1, 0, e), P(1, 1, e), P(-1, 1, e)], [-uz * e, 0, ux * e], U, solid); this.quad(m, [P(-1, e > 0 ? 1 : 0, -1), P(1, e > 0 ? 1 : 0, -1), P(1, e > 0 ? 1 : 0, 1), P(-1, e > 0 ? 1 : 0, 1)], [0, e, 0], U, solid); }
@@ -35,11 +42,16 @@ class Mesher {   // quads and boxes, gathered by material; what is solid also go
 }
 
 export class Inside {
-  static async load(scene, physics) { const [D, signs] = await Promise.all(['inside', 'signs'].map(async k => (await fetch(`data/nsstc_${k}.json`)).json())); D.signs = signs; return new Inside(D, scene, physics); }
+  static async load(scene, physics) { const [D, signs, D2] = await Promise.all(['inside', 'signs', 'floor2'].map(async k => (await fetch(`data/nsstc_${k}.json`)).json())); D.signs = signs; D.up = D2;
+    D.segs = openings(D.segs, 0, D.k); D2.segs = openings(D2.segs, 1, D.k);
+    // the stairwells have their way out on the second floor: cut the doorways into their walls
+    for (const { out: [ax, w, a, b, top] } of WELLS) D.segs = D.segs.flatMap(g => { const [x, v, p, q, lo, hi, side, k] = g, c = Math.max(p, a), d = Math.min(q, b); if (x !== ax || v !== w || d - c < .01 || hi < UP) return [g]; return [[x, v, p, c, lo, hi, side, k], [x, v, d, q, lo, hi, side, k], [x, v, c, d, lo, UP, side, k], [x, v, c, d, top, hi, side, 'h']].filter(o => o[3] - o[2] > .01 && o[5] - o[4] > .01); });
+    return new Inside(D, scene, physics); }
   constructor(D, scene, physics) {
     Object.assign(this, { D, physics, doors: [], glow: [] }); const [ox, oz, th] = D.origin, K = D.k, g = this.group = new THREE.Group(), M = new Mesher(); g.position.set(ox, D.base, oz); g.rotation.y = -th; scene.add(g);
     const X = x => (x - D.px[0]) * K, Z = y => (y - D.px[1]) * K, c = Math.cos(th), s = Math.sin(th); this.world = (x, y) => [ox + X(x) * c - Z(y) * s, oz + X(x) * s + Z(y) * c];
     const at = this.at = (x, y) => D.flat.find(r => x >= r[0] && x < r[2] && y >= r[1] && y < r[3]);
+    this.at2 = (x, y) => D.up.flat.find(r => x >= r[0] && x < r[2] && y >= r[1] && y < r[3]);
     for (const [x0, y0, x1, y1, f, h, k] of D.flat) {
       const a = X(x0), b = X(x1), e = Z(y0), d = Z(y1), uv = [[a, e], [b, e], [b, d], [a, d]];
       M.quad(k, [[a, f, e], [b, f, e], [b, f, d], [a, f, d]], [0, 1, 0], uv); M.quad('ceiling', [[a, h, e], [b, h, e], [b, h, d], [a, h, d]], [0, -1, 0], uv);
@@ -50,12 +62,12 @@ export class Inside {
       if (kind === 'l' || kind === 'w' && hi - lo > 2.3) M.quad('base', [P(a, lo, .012), P(b, lo, .012), P(b, lo + .1, .012), P(a, lo + .1, .012)], n, [[a, 0], [b, 0], [b, 1], [a, 1]], false);
     }
     // windows over a low wall: the deep frame, the glass and its bars
-    this.panes = []; for (const [x, ya, yb, lo, hi, xo, flat] of D.wins) { const T = flat ? X : Z, U = flat ? Z : X, a = U(x), o = U(xo), p = T(ya), q = T(yb), n = Math.max(3, Math.round((q - p) / 1.5)), P = (u, y, t) => flat ? [t, y, u] : [u, y, t], out = Math.sign(o - a), V = e => flat ? [e, 0, 0] : [0, 0, e], bar = (t, y, l, h) => flat ? M.box('dark', t, y, o - .06 * out, l, h, .1) : M.box('dark', o - .06 * out, y, t, .1, h, l);
+    this.panes = []; for (const [x, ya, yb, lo, hi, xo, flat, bars] of [...D.wins, ...D.up.wins]) { const T = flat ? X : Z, U = flat ? Z : X, a = U(x), o = U(xo), p = T(ya), q = T(yb), n = bars ?? Math.max(3, Math.round((q - p) / 1.5)), P = (u, y, t) => flat ? [t, y, u] : [u, y, t], out = Math.sign(o - a), V = e => flat ? [e, 0, 0] : [0, 0, e], bar = (t, y, l, h) => flat ? M.box('dark', t, y, o - .06 * out, l, h, .1) : M.box('dark', o - .06 * out, y, t, .1, h, l);
       M.quad('white', [P(a, lo, p), P(o, lo, p), P(o, lo, q), P(a, lo, q)], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]); M.quad('wall', [P(a, hi, p), P(o, hi, p), P(o, hi, q), P(a, hi, q)], [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
       for (const [z, e] of [[p, 1], [q, -1]]) M.quad('wall', [P(a, lo, z), P(o, lo, z), P(o, hi, z), P(a, hi, z)], V(e), [[0, lo], [.5, lo], [.5, hi], [0, hi]]);
-      for (let i = 0; i <= n; i++) bar(p + (q - p) * i / n, lo, .06, hi - lo); for (const y of [lo, hi - .06]) bar((p + q) / 2, y, q - p, .06); const g = o - .06 * out; M.wall3(flat ? [p, g] : [g, p], flat ? [q, g] : [g, q], lo, hi); if (flat) {   // where the bank outside is higher than the sill, a low concrete wall holds it back from the glass
+      for (let i = 0; n && i <= n; i++) bar(p + (q - p) * i / n, lo, .06, hi - lo); for (const y of [lo, hi - .06]) bar((p + q) / 2, y, q - p, .06); const g = o - .06 * out; M.wall3(flat ? [p, g] : [g, p], flat ? [q, g] : [g, q], lo, hi); if (flat && lo < UP) {   // where the bank outside is higher than the sill, a low concrete wall holds it back from the glass
         const v = o + .45 * out, N = 24, top = i => { const t = p + (q - p) * i / N, y = physics.terrain.heightAt(ox + t * c - v * s, oz + t * s + v * c) - D.base; return Math.min(hi + .4, y + .12); }; for (let i = 0; i < N; i++) { const t0 = p + (q - p) * i / N, t1 = p + (q - p) * (i + 1) / N, h0 = top(i), h1 = top(i + 1), y = lo - .9; if (Math.max(h0, h1) < y) continue; M.quad('riser', [[t0, y, v], [t1, y, v], [t1, Math.max(y, h1), v], [t0, Math.max(y, h0), v]], [0, 0, -out], [[t0, y], [t1, y], [t1, h1], [t0, h0]], false); M.quad('riser', [[t0, Math.max(y, h0), v], [t1, Math.max(y, h1), v], [t1, Math.max(y, h1), v + .2 * out], [t0, Math.max(y, h0), v + .2 * out]], [0, 1, 0], [[t0, 0], [t1, 0], [t1, .2], [t0, .2]], false); } }
-      this.panes.push(flat ? [(p + q) / 2, (lo + hi) / 2, g, q - p, hi - lo, 1] : [g, (lo + hi) / 2, (p + q) / 2, q - p, hi - lo]); }
+      const e = bars === 0 && !flat ? .25 : 0; this.panes.push(flat ? [(p + q) / 2, (lo + hi) / 2, g, q - p, hi - lo, 1] : [g, (lo + hi) / 2, (p + q) / 2, q - p + e, hi - lo + e]); }      // where the bars belong to the shell, the glass runs on behind the wall
     for (const [xa, ya, xb, yb, lo, hi, nx, ny] of D.slants) {   // walls that cut a corner
       const a = [X(xa), Z(ya)], b = [X(xb), Z(yb)], L = Math.hypot(b[0] - a[0], b[1] - a[1]), P = (p, y, o = 0) => [p[0] + nx * o, y, p[1] + ny * o], n = [nx, 0, ny];
       M.quad('wall', [P(a, lo), P(b, lo), P(b, hi), P(a, hi)], n, [[0, lo], [L, lo], [L, hi], [0, hi]]); M.quad('base', [P(a, lo, .012), P(b, lo, .012), P(b, lo + .1, .012), P(a, lo + .1, .012)], n, [[0, 0], [L, 0], [L, 1], [0, 1]], false);
@@ -69,15 +81,10 @@ export class Inside {
       const W = wd * K, B = (m, a, h0, o, w, h, d) => M.beam(m, X(x) - ny * a + nx * o, h0, Z(y) + nx * a + ny * o, w, h, d, [-ny, nx]);
       B('frame', 0, f, .02, W + .1, 2.19, .05); B('wood', 0, f + .01, .045, W - .03, 2.11, .03); B('metal', W / 2 - .115, f + 1, .085, .12, .025, .05);
     }
-    // elevators, waiting for the upper floors
-    this.lifts = []; for (const [x, y, ax, side, W, f] of [[53.5, 924, 0, 1, 1.15, 2.47], [78.5, 924, 0, 1, 1.15, 2.47], [409.5, 579, 1, 1, 1.15, 1.15], [409.5, 547, 1, 1, 2.3, 1.15]]) { const big = W > 2, T = big ? 2.55 : 2.12;
-      const v = ax ? X(x) : Z(y), u = ax ? Z(y) : X(x), B = (m, a, h0, o, ww, h, d) => ax ? M.box(m, v + side * o, h0, u + a, d, h, ww) : M.box(m, u + a, h0, v + side * o, ww, h, d);
-      B('metal', 0, f, .03, W + .24, T + .15, .06); if (!big) for (const e of [-1, 1]) B('lift', e * W / 4, f + .02, .07, W / 2 - .012, T, .03);
-      else { for (const e of [0, 1]) B('steel', 0, f + .02 + e * T / 2, .07, W - .02, T / 2 - .012, .03); B('hazard', 0, f + T / 2 - .07, .09, W - .02, .18, .02); for (const e of [-1, 1]) { B('hazard', e * (W / 2 + .17), f, .1, .1, 1.1, .2); B('metal', e * W / 4, f + .55, .1, .5, .05, .05); } } B('metal', W / 2 + .32, f + 1.02, .015, .13, .3, .03); B('lamp', W / 2 + .32, f + 1.16, .035, .04, .04, .02); this.lifts.push({ big, p: this.world(x, y), y: f + D.base });
-    }
     // ceiling lights
     for (let y = 105; y < 1056; y += 12) for (let x = 45; x < 548; x += 12) { if ((Math.round((x - 45) / 12) + 2 * Math.round((y - 105) / 12)) % 5) continue; const r = at(x, y); if (!r || r[5] === CAVE.h || ![[-7, -4], [7, -4], [-7, 4], [7, 4]].every(([a, b]) => at(x + a, y + b)?.[5] === r[5]) || r[5] - r[4] < 2.3) continue; const a = X(x), b = Z(y), h = r[5] - .012; M.quad('lamp', [[a - .6, h, b - .3], [a + .6, h, b - .3], [a + .6, h, b + .3], [a - .6, h, b + .3]], [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], false); }
-    this.furnish(M, X, Z); this.pictures(g, X, Z); this.plaques(g, X, Z); for (const [x, y, z, w, h, flat] of this.panes) { const o = new THREE.Mesh(flat ? new THREE.BoxGeometry(w, h, .02) : new THREE.BoxGeometry(.02, h, w), TINT); o.position.set(x, y, z); g.add(o); }
+    const n0 = M.things.length; upper(M, D, D.up, X, Z); M.things.length = n0;
+    this.furnish(M, X, Z); { const n = M.solid.length; rooms2(this, M, X, Z); this.solid2 = M.solid.splice(n); } this.pictures(g, X, Z); this.signs = this.plaques(g, X, Z); this.signs2 = this.plaques(g, X, Z, D.up, this.at2, ROOMS2); for (const [x, y, z, w, h, flat] of this.panes) { const o = new THREE.Mesh(flat ? new THREE.BoxGeometry(w, h, .02) : new THREE.BoxGeometry(.02, h, w), TINT); o.position.set(x, y, z); g.add(o); }
     const plain = (color, r = .85, more = {}) => new THREE.MeshStandardMaterial({ color, roughness: r, ...more }), map = (t, r) => plain(0xffffff, r, { map: t }), F = 2.4;
     const mats = {
       wall: map(tex(256, 256, (q, w, h) => { q.fillStyle = '#d9d4c7'; q.fillRect(0, 0, w, h); speck(q, w, h, 5000, .018); }, true, 2), .92), base: plain(0x3c3a37, .7), riser: plain(0x8e887c), frame: plain(0x5a564f, .6), wood: map(tex(128, 256, (q, w, h) => { q.fillStyle = '#8a5f38'; q.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { q.fillStyle = `rgba(${i % 2 ? '50,28,10' : '190,140,90'},.12)`; q.fillRect(Math.random() * w, 0, 1 + Math.random() * 3, h); } }, 1), .55), steel: plain(0x767c80, .5, { metalness: .3 }), metal: plain(0xa9adb0, .3, { metalness: .85 }), hazard: map(tex(64, 64, (q, w, h) => { q.fillStyle = '#e2b21c'; q.fillRect(0, 0, w, h); q.fillStyle = '#1b1b1b'; for (let i = -1; i < 2; i++) { q.beginPath(); q.moveTo(i * 64, 64); q.lineTo(i * 64 + 32, 64); q.lineTo(i * 64 + 96, 0); q.lineTo(i * 64 + 64, 0); q.fill(); } }, .3), .6), lift: plain(0xb9bdc0, .28, { metalness: .8 }), plate: plain(0x25486e, .5),
@@ -93,20 +100,21 @@ export class Inside {
     { const L = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 7, 6), mats.leaf, this.plants.length * 16), o = new THREE.Object3D(); mats.leaf.emissive.copy(mats.leaf.color); this.glow.push(mats.leaf); this.plants.forEach(([x, y, z], n) => { for (let i = 0; i < 16; i++) { const a = i * 2.4 + n, t = .25 + (i % 4) * .2; o.position.set(x + Math.cos(a) * t * .26, y + .16 + (i / 16) * .62, z + Math.sin(a) * t * .26); o.rotation.set(Math.sin(a) * t, -a, -Math.cos(a) * .2 - t * .9); o.scale.set(.055, .27, .02); o.updateMatrix(); L.setMatrixAt(n * 16 + i, o.matrix); } }); L.computeBoundingSphere(); g.add(L); }
     g.updateMatrixWorld(true); const v = new THREE.Vector3(), V = new Float32Array(M.sv.length); for (let i = 0; i < M.sv.length; i += 3) v.fromArray(M.sv, i).applyMatrix4(g.matrixWorld).toArray(V, i);
     physics.world.createCollider(RAPIER.ColliderDesc.trimesh(V, new Uint32Array(M.si)).setFriction(.8));
+    this.lifts = new Lifts(this, mats, physics, THREE, RAPIER, Mesher);
     // doors that open. yaw 0: the doorway runs along x
     const add = (x, z, yaw, y, W, h, style, more = {}) => this.addDoor(x, z, yaw, y + D.base, W, h, style, mats, scene, more);
-    for (const w of D.ways) { const [x0, y0, x1, y1] = w.r, ax = x1 - x0 < y1 - y0, p = this.world((x0 + x1) / 2, (y0 + y1) / 2); add(p[0], p[1], -th + (ax ? Math.PI / 2 : 0), w.f, (ax ? y1 - y0 : x1 - x0) * K - .02, w.h || 2.13, w.style); if (w.hold) this.hold(this.doors.at(-1), w.s); }
+    for (const w of [...D.ways, ...D.up.ways]) { const [x0, y0, x1, y1] = w.r, ax = x1 - x0 < y1 - y0, p = this.world((x0 + x1) / 2, (y0 + y1) / 2); add(p[0], p[1], -th + (ax ? Math.PI / 2 : 0), w.f, (ax ? y1 - y0 : x1 - x0) * K - .02, w.h || 2.13, w.style); if (w.hold) this.hold(this.doors.at(-1), w.s); }
     for (const e of [-.975, .975]) add(-115.725 + e + .089, -137.07 + (-115.725 + 160.36) * .0288 + e * .0288 - 3.1, -th, 2.54, 1.84, 2.06, 'glass', { name: 'front' });
     add(...this.world(440.4, 570), Math.PI / 2 - th, 1.17, 1.8, 3.35, 'glass', { name: 'back', card: true }); add(-106.84, -198, Math.PI / 2, 1.15, 3.4, 3.0, 'roll', { name: 'slope', card: true, wide: 1.2 }); add(-73.97, -191.2, 0, 1.15, 1.0, 2.14, 'steel', { name: 'exit', out: [0, 1] });
     { const [bx, by] = this.booth, p = this.world(bx, by); add(p[0], p[1], -th, CAVE.f, .86, 2.07, 'glass', { name: 'booth' }); }
-    this.dig(physics, scene); this.furniture(M, physics); this.solid = M.solid; this.plan(); this.badgeZ = this.badge.position.z; setCave(D); this.boothLamp = mats.boothlamp; this.boothAt = this.world(341.2, 136.2); g.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial && o.material !== TINT && !['lamp', 'dimlamp', 'screen', 'boothlamp'].includes(o.name)) mood(o.material); }); this.light(.5);
+    this.dig(physics, scene); this.furniture(M, physics); this.solid = M.solid; for (const { block: b } of WELLS) if (b) this.solid.push([X(b[0]), Z(b[1]), X(b[2]), Z(b[3])]); this.plan(); this.badgeZ = this.badge.position.z; setCave(D); this.boothLamp = mats.boothlamp; this.boothAt = this.world(341.2, 136.2); g.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial && o.material !== TINT && !['lamp', 'dimlamp', 'screen', 'boothlamp'].includes(o.name)) mood(o.material); }); this.light(.5);
   }
   // Every piece of furniture is solid at the size you see it: tabletops, chairs, desks, shelves, screens. Anything standing on the floor counts up to chest height, so nobody ends up on top of it or inside it.
   furniture(M, physics) {
     const D = this.D, K = D.k, [ox, oz, th] = D.origin, c = Math.cos(th), s = Math.sin(th), q = { x: 0, y: Math.sin(-th / 2), z: 0, w: Math.cos(-th / 2) }; this.pieces = [];
     for (const [x, y, z, w, h, d, solid] of M.things) {
-      const r = this.at(x / K + D.px[0], z / K + D.px[1]); if (!r) continue; const f = r[4], lo = y - f, hi = lo + h, big = Math.max(w, d), thin = Math.min(w, d); if (lo > 1.6 || hi < .34 || big < .28 || thin < .07 && h < .07) continue;   // rails have their own plain wall
-      const stands = lo < 1.15 && thin > .11, a = stands ? 0 : Math.max(0, lo), b = stands ? Math.max(hi, 1.35) : hi; if (stands && !solid) M.solid.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2]);
+      const r = this.level(x / K + D.px[0], z / K + D.px[1], y + D.base + .02); if (!r) continue; const f = r[4], lo = y - f, hi = lo + h, big = Math.max(w, d), thin = Math.min(w, d); if (lo > 1.6 || hi < .34 || big < .28 || thin < .07 && h < .07) continue;   // rails have their own plain wall
+      const stands = lo < 1.15 && thin > .11, a = stands ? 0 : Math.max(0, lo), b = stands ? Math.max(hi, 1.35) : hi; if (stands && !solid) (f > UP - .1 ? this.solid2 : M.solid).push([x - w / 2, z - d / 2, x + w / 2, z + d / 2]);
       const o = physics.world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, (b - a) / 2, d / 2).setTranslation(ox + x * c - z * s, f + D.base + (a + b) / 2, oz + x * s + z * c).setRotation(q).setFriction(.3)); if (hi < 1.45) physics.soft.add(o.handle); if (stands) this.pieces.push([x, z, w, d, f]);   // low things never push the camera about
     }
   }
@@ -115,7 +123,7 @@ export class Inside {
   // Some rooms reach into the hillside. Cut them out of the ground: what you see, what you walk on, and its height.
   dig(physics, scene) {
     const T = physics.terrain, { x0, z0, cell, nx, nz } = T.g, D = this.D, old = T.heightAt.bind(T), pits = [];
-    for (const f of D.flat) { let hit = false; for (let x = f[0]; !hit && x <= f[2]; x += Math.min(4, f[2] - f[0])) for (let y = f[1]; !hit && y <= f[3]; y += Math.min(4, f[3] - f[1])) hit = old(...this.world(x, y)) > D.base + f[4] - .04; if (hit) pits.push(f); }
+    for (const f of [...D.flat, ...LIFTS.map(l => [l.car[0] - 1, l.car[1] - 1, l.ax ? l.wall[0] : l.car[2] + 1, l.ax ? l.car[3] + 1 : l.wall[0], l.f - .3])]) { let hit = false; for (let x = f[0]; !hit && x <= f[2]; x += Math.min(4, f[2] - f[0])) for (let y = f[1]; !hit && y <= f[3]; y += Math.min(4, f[3] - f[1])) hit = old(...this.world(x, y)) > D.base + f[4] - .04; if (hit) pits.push(f); }
     if (!pits.length) return;
     const outline = pits.map(f => { const e = .4, q = [[f[0] - e, f[1] - e], [f[2] + e, f[1] - e], [f[2] + e, f[3] + e], [f[0] - e, f[3] + e]].map(p => this.world(...p)); return { q, x0: Math.min(...q.map(p => p[0])), x1: Math.max(...q.map(p => p[0])), z0: Math.min(...q.map(p => p[1])), z1: Math.max(...q.map(p => p[1])) }; });
     const outside = (poly, { q }) => {   // the parts of a polygon outside a rectangle
@@ -159,8 +167,8 @@ export class Inside {
     // everybody sits with their back to the wall and looks into the room, over the screens
     for (const x of [213, 238, 263, 288]) station(x, 631.8, S_, F, 'east'); for (const x of [205, 230, 255, 304]) station(x, 660.7, N_, F, 'east');
     for (const [x, own] of [[389, 'vertex'], [414, 'pixel']]) station(x, 773.3, S_, F, { own, up: false }); for (const [x, own] of [[389, 'dot'], [414, 'quasar'], [439], [464], [489]]) station(x, 826.2, N_, F, own ? { own, up: false } : 'glass');
-    // the big table in the glass office, with a TV on a stand in front of the glass to the glass meeting room
-    table(470, 781, 4.0, 1.25, F, 5, false); box('dark', 470, F + .95, 763.6, 2.12, 1.22, .05); box('screen', 470, F + .99, 764, 2.04, 1.14, .03); for (const x of [463, 477]) box('dark', x, F, 763.4, .06, 1.1, .06); box('dark', 470, F, 763.6, 1.7, .04, .42);
+    // the big table in the glass office, with a TV on the solid wall at the end of it, beside the glass
+    table(470, 781, 4.0, 1.25, F, 5, false); box('dark', 501.6, F + .95, 775, .05, 1.22, 2.12); box('screen', 501.25, F + .99, 775, .03, 1.14, 2.04);
     // the glass meeting room: a meeting room with a glass wall to the glass office; Turing, the corner meeting room
     table(462, 733, 4.6, 1.25, F, 5, false); for (let i = 0; i < 5; i++) chair(498.6, 715.8 + i * 5.9, -Math.PI / 2, F); box('dark', 426, F + .95, 733, .05, 1.1, 1.92); box('screen', 426.3, F + .99, 733, .03, 1.02, 1.84); box('white', 480, F + .95, 712.8, 2.6, 1.15, .03);
     table(541, 643, 1.15, 2.5, F, 3, true); box('dark', 540, F + .85, 667.1, 2.5, 1.42, .05); box('screen', 540, F + .89, 666.8, 2.42, 1.34, .03); box('metal', 516.8, F + .83, 640, .05, .03, 2.3);   // Turing: a big TV on the right as you come in, a whiteboard by the door (drawn in pictures)
@@ -183,7 +191,7 @@ export class Inside {
     { const b = this.badge = new THREE.Mesh(new THREE.BoxGeometry(.09, .008, .13), new THREE.MeshStandardMaterial({ color: 0x2b6cb8, emissive: 0x2b6cb8, emissiveIntensity: .3 })); b.position.set(X(SLOT), F + 1.076, Z(GF) - .16); this.group.add(b); }
     for (const p of [[127, 975], [184.5, 975], [186.5, 1052], [99, 972], [428, 670], [195, 670]]) plant(...p, F); plant(405, 508.5, B); plant(502, 262, B); table(530, 443, .8, 1.6, B, 2, true); box('white', 529, B + .75, 440, .2, .012, .2); box('chair', 531.5, B + .75, 446, .07, .1, .07);   // the break room: a lunch table by the counter
     for (const [x, z] of [[238, 160], [238, 200], [238, 240], [276, 160], [276, 200], [276, 240]]) { box('desk', x, B + .88, z, 2.8, .05, .9); M.box('steel', X(x), B, Z(z), 2.6, .88, .75, true); box('dark', x - 8, B + .93, z, .5, .45, .4); box('screen', x + 8, B + .98, z, .5, .34, .04); box('metal', x, B + .93, z, .3, .6, .3); }
-    this.fittings(M, X, Z, box);
+    this.kit = { box, chair, table, plant }; this.fittings(M, X, Z, box);
     this.lab(M, X, Z, box, chair, table, plant, B);
   }
   // The two big shared rooms of the back wing: desks in groups with people around them, and the high bay with its benches.
@@ -195,7 +203,7 @@ export class Inside {
     // a radar dish on a stand, in for repair
     box('steel', 270, B, 452, 1.1, .12, 1.1, true); box('steel', 270, B, 452, .24, 1.5, .24, true); { const pts = []; for (let i = 0; i <= 14; i++) { const r = i / 14 * 1.05; pts.push(new THREE.Vector2(Math.max(r, .001), r * r * .28)); } const m = new THREE.MeshStandardMaterial({ color: 0xdfe1df, roughness: .5, side: THREE.DoubleSide, emissive: 0xdfe1df }), d = new THREE.Mesh(new THREE.LatheGeometry(pts, 40), m), a = new THREE.Mesh(new THREE.CylinderGeometry(.02, .05, .62, 10), m); a.position.y = .4; d.add(a); d.position.set(X(270), B + 1.75, Z(452)); d.rotation.set(.75, 0, .5); d.castShadow = true; this.group.add(d); this.glow.push(m); }
   }
-  // Things the plan shows built in: columns, the glazed entry, the coffee counter, sinks, the drinking fountain and the back stairs.
+  // Things the plan shows built in: columns, the glazed entry, the coffee counter, sinks and the drinking fountain.
   fittings(M, X, Z, box) {
     const F = 2.47, B = 1.15, post = (x, y, f, top, w = .46, d = .46) => box('wall', x, f, y, w, top - f, d, true); post(97.6, 898, F, 5, .32); post(97.6, 992, F, 5, .32); post(377.6, 804.5, F, 5, .32); post(470, 804.5, F, 5); post(284, 805.4, F, 5, .46, .28); post(403, 209.5, B, CAVE.h); post(118.5, 1040.5, F, 4.78, .4, .4); post(156.5, 1040.5, F, 4.78, .4, .4);
     // the glazed entry just inside the front doors, its inner doors slid open, and the slanted glass beside it
@@ -211,25 +219,22 @@ export class Inside {
     { const a = 391.4, b = 432, z = 607.9, w = (b - a) * .0985, m = (a + b) / 2; box('metal', m, F + 1.04, z, w, .05, .06); for (const y of [.12, .35, .58, .81]) box('metal', m, F + y, z, w, .022, .022); for (let i = 0; i <= 4; i++) box('metal', a + .3 + (b - a - .6) * i / 4, F, z, .045, 1.05, .045); M.wall3([X(a), Z(z)], [X(b), Z(z)], F, F + 1.1); M.solid.push([X(a), Z(z) - .05, X(b), Z(z) + .05]); post(424.3, 619, F, 5, .5, .9); }
     // the loading dock shutter, seen from inside
     box('steel', 283.5, B, 497.1, 3.5, 3.0, .06); for (let i = 0; i < 14; i++) box('metal', 283.5, B + .1 + i * .21, 496.7, 3.44, .02, .02); box('frame', 283.5, B + 3.0, 496.6, 3.8, .34, .14);
-    // back stairs: up to a landing, turn, and on up; a gate at the foot, because there is no second floor to go to yet
-    const y1 = 491.7, y2 = 474.8, W = 1.6, T = .285, H = .165, foot = 527.5, top = X(foot) - 17 * T; for (let i = 0; i < 17; i++) M.box('riser', X(foot) - T * (i + .5), B, Z(y1), T, H * (i + 1), W, true); M.box('riser', (X(464) + top) / 2, B, Z(483.5), top - X(464), H * 17, 3.2, true);
-    for (let i = 0; i < 12; i++) M.box('riser', top + T * (i + .5), B, Z(y2), T, H * (18 + i), W, true); { const a = top + 12 * T, b = X(549.4); M.box('riser', (a + b) / 2, B + H * 29 - .2, Z(y2), b - a, .2, W, true); M.box('metal', (a + b) / 2, B + H * 29 + 1, Z(y2) + W / 2 - .03, b - a, .05, .05); for (let i = 0; i <= 4; i++) M.box('metal', a + (b - a) * i / 4, B + H * 29, Z(y2) + W / 2 - .03, .04, 1, .04); }
-    for (const [z, x0, dir, n0] of [[Z(y1) - W / 2 + .03, X(foot), -1, 0], [Z(y2) + W / 2 - .03, top, 1, 17]]) for (let i = 1; i < (n0 ? 12 : 17); i += 2) { M.box('metal', x0 + dir * T * (i + .5), B + H * (n0 + i + 1), z, .035, .92, .035); M.box('metal', x0 + dir * T * (i + .5), B + H * (n0 + i + 1) + .9, z, T * 2, .05, .05); }
-    const G = foot + 1.3; for (const y of [.35, .7, 1.05]) M.box('metal', X(G), B + y, Z(y1), .04, .04, W); for (const e of [-1, 1]) M.box('metal', X(G), B, Z(y1) + e * (W / 2 - .02), .05, 1.1, .05); M.solid.push([X(G) - .03, Z(y1) - W / 2, X(G) + .03, Z(y1) + W / 2]); M.wall3([X(G), Z(y1) - W / 2], [X(G), Z(y1) + W / 2], B, B + 1.4);
   }
   // A plaque beside every door, on whichever side of it has wall to hang on.
-  plaques(g, X, Z) {
-    const { D } = this, K = D.k, list = [], S = .3, put = (x, y, half, f, n) => {
-      const key = `${+x.toFixed(2)},${+y.toFixed(2)}`, s = D.signs[key]; if (!s) return; if (s[1]) n = s[1]; const [a, b] = n, t = [-b, a], clear = o => [-1.4, 0, 1.4].every(e => { const u = x + t[0] * (o + e), v = y + t[1] * (o + e); return this.at(u + a * 3, v + b * 3) && !this.at(u - a * .4, v - b * .4); }) && !D.ways.some(w => Math.hypot((w.r[0] + w.r[2]) / 2 - x - t[0] * o, (w.r[1] + w.r[3]) / 2 - y - t[1] * o) < 5) && !D.doors.some(d => { const [u, v] = d[0] ? [d[1], d[2]] : [d[2], d[1]]; return Math.hypot(u - x - t[0] * o, v - y - t[1] * o) < d[3] / 2 + 1.7; });
-      const o = [half + 2.6, -half - 2.6, half + 4, -half - 4].find(clear) ?? half + 2.6; list.push({ key, x: X(x + t[0] * o) + a * .016, z: Z(y + t[1] * o) + b * .016, y: f + 1.5, n, text: ROOMS[key] || ['', s[0]] });
+  plaques(g, X, Z, D = this.D, at = this.at, nums = ROOMS) {
+    const K = this.D.k, up = D !== this.D, named = key => up ? nums[key] && [nums[key], D.signs[key][0]] : nums[key], list = [], S = .3, put = (x, y, half, f, n) => {
+      const key = `${+x.toFixed(2)},${+y.toFixed(2)}`, s = D.signs[key]; if (!s) return; if (s[1]) n = s[1]; const [a, b] = n, t = [-b, a], clear = o => [-1.4, 0, 1.4].every(e => { const u = x + t[0] * (o + e), v = y + t[1] * (o + e); return at(u + a * 3, v + b * 3) && !at(u - a * .4, v - b * .4); }) && !D.ways.some(w => Math.hypot((w.r[0] + w.r[2]) / 2 - x - t[0] * o, (w.r[1] + w.r[3]) / 2 - y - t[1] * o) < 5) && !D.doors.some(d => { const [u, v] = d[0] ? [d[1], d[2]] : [d[2], d[1]]; return Math.hypot(u - x - t[0] * o, v - y - t[1] * o) < d[3] / 2 + 1.7; });
+      const o = [half + 2.6, -half - 2.6, half + 4, -half - 4].find(clear) ?? half + 2.6; let e = 0; while (e < 14 && !at(x + t[0] * o + a * (e + .6), y + t[1] * o + b * (e + .6))) e += .5; if (e >= 14) e = 0;      // beside a door set back into the wall, the sign hangs out on the hallway
+      const over = !up && x < 90 && y > 1045, q = over ? 0 : o;      // two doors in one tight corner of the front lobby: their signs go on the doors
+      list.push({ key, x: X(x + t[0] * q + (over ? 0 : a * e)) + a * (over ? .075 : .016), z: Z(y + t[1] * q + (over ? 0 : b * e)) + b * (over ? .075 : .016), y: f + (over ? 1.62 : 1.5), n, text: named(key) || ['', s[0]] });
     };
     for (const [ax, w, p, wd, f, side] of D.doors) ax ? put(w, p, wd / 2, f, [side, 0]) : put(p, w, wd / 2, f, [0, side]);
-    for (const { r, f } of D.ways) { const s = D.signs[`${+((r[0] + r[2]) / 2).toFixed(2)},${+((r[1] + r[3]) / 2).toFixed(2)}`]; if (!s) continue; const [a, b] = s[1], cx = (r[0] + r[2]) / 2, cy = (r[1] + r[3]) / 2, wide = a ? r[3] - r[1] : r[2] - r[0], thick = (a ? r[2] - r[0] : r[3] - r[1]) / 2; const n = list.length; D.signs[`${+(cx + a * thick).toFixed(2)},${+(cy + b * thick).toFixed(2)}`] ||= s; const k = `${+cx.toFixed(2)},${+cy.toFixed(2)}`; put(cx + a * thick, cy + b * thick, wide / 2, f, s[1]); if (list[n]) { list[n].key = k; if (ROOMS[k]) list[n].text = ROOMS[k]; } }
-    for (const [x, y, wd, f, nx, ny] of D.sdoors) { const key = `${x},${y}`, s = D.signs[key], o = wd / 2 + 2.4; if (s) list.push({ key, x: X(x - ny * o) + nx * .016, z: Z(y + nx * o) + ny * .016, y: f + 1.5, n: [nx, ny], text: ROOMS[key] || ['', s[0]] }); }
-    this.signs = list; const C = 8, R = Math.ceil(list.length / C), cw = 256, ch = 176, p = [], n = [], u = [], ix = [];
-    const t = tex(C * cw, R * ch, (q, w, h) => { q.textAlign = 'center'; q.textBaseline = 'middle'; list.forEach(({ text: [num, name] }, i) => { const x = i % C * cw, y = Math.floor(i / C) * ch, m = x + cw / 2; q.fillStyle = '#25486e'; q.fillRect(x, y, cw, ch); q.fillStyle = '#fff'; const words = name.split(' '), lines = ['']; q.font = `${num ? '500 27' : '700 38'}px Arial`; for (const v of words) { const e = lines.length - 1, l = lines[e] ? lines[e] + ' ' + v : v; if (q.measureText(l).width > cw - 24 && lines[e]) lines.push(v); else lines[e] = l; } if (num) { q.font = '700 82px Arial'; q.fillText(num, m, y + (lines[0] ? 62 : ch / 2), cw - 24); q.font = '500 27px Arial'; } lines.forEach((l, k) => q.fillText(l, m, num ? y + 122 + k * 30 : y + ch / 2 + (k - (lines.length - 1) / 2) * 44, cw - 16)); }); });
-    list.forEach(({ x, y, z, n: [a, b] }, i) => { const H = S * ch / cw, o = p.length / 3, r = [b * S / 2, -a * S / 2]; for (const [e, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { p.push(x + r[0] * e, y + v * H, z + r[1] * e); n.push(a, 0, b); u.push((i % C + (e + 1) / 2) / C, 1 - (Math.floor(i / C) + 1 - v) / R); } ix.push(o, o + 1, o + 2, o, o + 2, o + 3); });
-    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); G.setIndex(ix); const m = new THREE.Mesh(G, new THREE.MeshStandardMaterial({ map: t, roughness: .5, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .25, side: THREE.DoubleSide })); m.name = 'plaques'; g.add(m);
+    for (const { r, f } of D.ways) { const s = D.signs[`${+((r[0] + r[2]) / 2).toFixed(2)},${+((r[1] + r[3]) / 2).toFixed(2)}`]; if (!s) continue; const [a, b] = s[1], cx = (r[0] + r[2]) / 2, cy = (r[1] + r[3]) / 2, wide = a ? r[3] - r[1] : r[2] - r[0], thick = (a ? r[2] - r[0] : r[3] - r[1]) / 2; const n = list.length; D.signs[`${+(cx + a * thick).toFixed(2)},${+(cy + b * thick).toFixed(2)}`] ||= s; const k = `${+cx.toFixed(2)},${+cy.toFixed(2)}`; put(cx + a * thick, cy + b * thick, wide / 2, f, s[1]); if (list[n]) { list[n].key = k; if (named(k)) list[n].text = named(k); } }
+    for (const [x, y, wd, f, nx, ny] of D.sdoors || []) { const key = `${x},${y}`, s = D.signs[key], o = wd / 2 + 2.4; if (s) list.push({ key, x: X(x - ny * o) + nx * .016, z: Z(y + nx * o) + ny * .016, y: f + 1.5, n: [nx, ny], text: named(key) || ['', s[0]] }); }
+    const cells = [...new Map(list.map(l => [l.text.join('|'), l])).values()], cell = new Map(cells.map((l, i) => [l.text.join('|'), i])), C = 8, R = Math.ceil(cells.length / C), cw = 256, ch = 176, p = [], n = [], u = [], ix = [];
+    const t = tex(C * cw, R * ch, (q, w, h) => { q.textAlign = 'center'; q.textBaseline = 'middle'; cells.forEach(({ text: [num, name] }, i) => { const x = i % C * cw, y = Math.floor(i / C) * ch, m = x + cw / 2; q.fillStyle = '#25486e'; q.fillRect(x, y, cw, ch); q.fillStyle = '#fff'; const words = name.split(' '), lines = ['']; q.font = `${num ? '500 27' : '700 38'}px Arial`; for (const v of words) { const e = lines.length - 1, l = lines[e] ? lines[e] + ' ' + v : v; if (q.measureText(l).width > cw - 24 && lines[e]) lines.push(v); else lines[e] = l; } if (num) { q.font = '700 82px Arial'; q.fillText(num, m, y + (lines[0] ? 62 : ch / 2), cw - 24); q.font = '500 27px Arial'; } lines.forEach((l, k) => q.fillText(l, m, num ? y + 122 + k * 30 : y + ch / 2 + (k - (lines.length - 1) / 2) * 44, cw - 16)); }); });
+    list.forEach(({ x, y, z, n: [a, b], text }) => { const i = cell.get(text.join('|')), H = S * ch / cw, o = p.length / 3, r = [b * S / 2, -a * S / 2]; for (const [e, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { p.push(x + r[0] * e, y + v * H, z + r[1] * e); n.push(a, 0, b); u.push((i % C + (e + 1) / 2) / C, 1 - (Math.floor(i / C) + 1 - v) / R); } ix.push(o, o + 1, o + 2, o, o + 2, o + 3); });
+    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); G.setIndex(ix); const m = new THREE.Mesh(G, new THREE.MeshStandardMaterial({ map: t, roughness: .5, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .25, side: THREE.DoubleSide })); m.name = 'plaques'; g.add(m); return list;
   }
   // A small map of where the rooms are, so that the grass knows to stay out.
   rooms() {
@@ -238,7 +243,7 @@ export class Inside {
   }
   // People inside ease apart instead of walking through each other, as long as there is floor to step onto.
   apart(p, others, dt, speed = .9) {
-    const clear = (x, z) => { const [a, b] = this.toPlan(x, z); return [[0, 0], [2.2, 0], [-2.2, 0], [0, 2.2], [0, -2.2]].every(([u, v]) => this.at(a + u, b + v)) && (this.free(a, b) || !this.free(...this.toPlan(p.x, p.z))); };   // from inside a tight doorway, any step that stays off the walls will do
+    const clear = (x, z) => { const [a, b] = this.toPlan(x, z); return [[0, 0], [2.2, 0], [-2.2, 0], [0, 2.2], [0, -2.2]].every(([u, v]) => this.level(a + u, b + v, p.y)) && (this.free(a, b, f) || !this.free(...this.toPlan(p.x, p.z), f)); }, f = +(p.y - this.D.base > UP - .6);   // from inside a tight doorway, any step that stays off the walls will do
     for (const o of others) { const x = p.x - o.x, z = p.z - o.z, r = Math.hypot(x, z); if (r > .68 || r < .001 || Math.abs(p.y - o.y) > 1) continue; const k = Math.min(speed * dt, (.68 - r) * .5), X = x / r, Z = z / r; for (const [a, b] of [[X - Z * .5, Z + X * .5], [X, Z], [Math.sign(X) * +(Math.abs(X) > Math.abs(Z)), Math.sign(Z) * +(Math.abs(Z) >= Math.abs(X))]]) if (clear(p.x + a * k, p.z + b * k)) { p.x += a * k; p.z += b * k; break; } }
   }
   // Somebody explained something here and left it up.
@@ -261,10 +266,11 @@ export class Inside {
       if (k === 2) { for (let i = 0; i < 500; i++) { q.fillStyle = `rgba(255,${220 + R() * 35},${190 + R() * 65},${R()})`; q.fillRect(R() * w, R() * h, 1 + R() * 1.6, 1 + R() * 1.6); } const G = q.createRadialGradient(w * .55, h * .5, 4, w * .55, h * .5, 120); G.addColorStop(0, '#ffd9a0cc'); G.addColorStop(.3, '#b04a8a66'); G.addColorStop(1, '#0000'); q.fillStyle = G; q.fillRect(0, 0, w, h); }
       q.strokeStyle = '#14161a'; q.lineWidth = 12; q.strokeRect(0, 0, w, h); });
     const arts = [0, 1, 2, 0, 1, 2].map(art); let k = 0;
-    for (const [ax, w, p, q, lo, hi, side, kind] of this.D.segs) { if (kind !== 'w' || hi - lo < 2.3 || q - p < 30) continue; const busy = this.D.doors.filter(d => d[0] === ax && Math.abs(d[1] - w) < 4).map(d => [d[2], d[3] / 2 + 3]); for (let t = p + 14; t < q - 12; t += 42) if (busy.every(([c, r]) => Math.abs(c - t) > r + 9) && !this.D.ways.some(o => { const c = [(o.r[0] + o.r[2]) / 2, (o.r[1] + o.r[3]) / 2]; return Math.abs(c[ax ? 0 : 1] - w) < 6 && Math.abs(c[ax ? 1 : 0] - t) < 22; })) { const x = ax ? w : t, y = ax ? t : w; if (x > 38 && x < 98 && y > 918 && y < 930 || x > 435 && x < 445 || y > 1050 || x < 312 && x > 210 && y < 280 || x > 214 && x < 308 && y > 385 && y < 500 || x > 462 && x < 550 && y > 465 && y < 502 || x > 110 && x < 122 && y > 965 || x === 505 && y > 430 && y < 464 || x === 409.5 || x > 334 && x < 354 && y < 130 || x === 436 || x === 425.5 || x === 516.5 || x === 351 || y === 712.5 && x > 440) continue; wall(arts[k++ % 6], 1.3, .87, x, y, lo + (hi - lo > 4 ? 2.75 : 1.6), ax ? [side, 0] : [0, side]); } }
+    for (const [ax, w, p, q, lo, hi, side, kind] of this.D.segs) { if (kind !== 'w' || hi - lo < 2.3 || q - p < 30) continue; const busy = this.D.doors.filter(d => d[0] === ax && Math.abs(d[1] - w) < 4).map(d => [d[2], d[3] / 2 + 3]); for (let t = p + 14; t < q - 12; t += 42) if (busy.every(([c, r]) => Math.abs(c - t) > r + 9) && !this.D.ways.some(o => { const c = [(o.r[0] + o.r[2]) / 2, (o.r[1] + o.r[3]) / 2]; return Math.abs(c[ax ? 0 : 1] - w) < 6 && Math.abs(c[ax ? 1 : 0] - t) < 22; })) { const x = ax ? w : t, y = ax ? t : w; if (WELLS.some(({ r, n }) => n && x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]) || x > 38 && x < 98 && y > 918 && y < 930 || x > 435 && x < 445 || y > 1050 || x < 312 && x > 210 && y < 280 || x > 214 && x < 308 && y > 385 && y < 500 || x > 462 && x < 550 && y > 465 && y < 502 || x > 110 && x < 122 && y > 965 || x === 505 && y > 430 && y < 464 || x === 409.5 || x === 502 && y < 789 || x > 334 && x < 354 && y < 130 || x === 436 || x === 425.5 || x === 516.5 || x === 351 || y === 712.5 && x > 440) continue; wall(arts[k++ % 6], 1.3, .87, x, y, lo + (hi - lo > 4 ? 2.75 : 1.6), ax ? [side, 0] : [0, side]); } }
     const sign = (s, bg = '#25486e') => tex(512, 128, (q, w, h) => { q.fillStyle = bg; q.fillRect(0, 0, w, h); q.fillStyle = '#fff'; q.font = '700 64px Arial'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(s, w / 2, h / 2 + 4, w - 30); });
     wall(sign('Elevators  <'), 1.2, .26, 117.5, 936, 4.76, [-1, 0]); wall(sign('Elevators'), .9, .2, 66, 924, 4.84, [0, 1]); wall(sign('Reception', '#1d2329'), 1.5, .36, 160, 1024.4, 4.66, [0, 1]); wall(sign('Loading dock'), 1.3, .2, 362, 516, 3.72, [1, 0]); wall(sign('Stairs'), .6, .15, 386, 675, 4.86, [0, -1]); wall(sign('Elevator'), .8, .2, 409.5, 579, 3.68, [1, 0]); wall(sign('Freight elevator', '#6b4a10'), 1.5, .2, 409.5, 547, 3.85, [1, 0]); wall(sign('Restroom'), .7, .17, 86.5, 867.5, 4.82, [0, -1]); wall(sign('Restroom'), .7, .17, 87.5, 1020.5, 4.82, [0, 1]); wall(sign('Restroom >'), .7, .17, 96, 862, 4.6, [1, 0]); wall(sign('Stairs'), .6, .15, 90, 827.5, 4.82, [0, 1]);
-    wall(sign('EXIT', '#b3141b'), .5, .16, 544.3, 500, 3.6, [0, -1], 1.2); wall(sign('Upper floors closed', '#b3141b'), .9, .2, 529, 491.7, 1.88, [1, 0]); wall(sign('EXIT', '#b3141b'), .5, .16, 544.7, 464, 3.5, [0, -1], 1.2); wall(sign('EXIT', '#b3141b'), .5, .16, 436, 570, 4.8, [-1, 0], 1.2); wall(this.whiteboard(), 2.4, 1.2, 516.5, 640, 3.93, [1, 0], .3);
+    wall(sign('EXIT', '#b3141b'), .5, .16, 544.3, 500, 3.6, [0, -1], 1.2); wall(sign('EXIT', '#b3141b'), .5, .16, 544.7, 464, 3.5, [0, -1], 1.2); wall(sign('EXIT', '#b3141b'), .5, .16, 436, 570, 4.8, [-1, 0], 1.2); wall(this.whiteboard(), 2.4, 1.2, 516.5, 640, 3.93, [1, 0], .3);
+    finish2(this, wall, sign, arts);
   }
   addDoor(x, z, yaw, y, W, h, style, mats, scene, more) {
     if (style === 'roll') return this.addRoll(x, z, yaw, y, W, h, scene, more); const two = W > 1.4, n = two ? 2 : 1, lw = W / n - .012, d = { x, z, y, yaw, open: 0, want: 0, left: 0, leaves: [], style, ...more }, w = this.physics.world;
@@ -289,46 +295,52 @@ export class Inside {
   side(d, p) { return Math.sign((p.x - d.x) * Math.sin(d.yaw) + (p.z - d.z) * Math.cos(d.yaw)) || 1; }
   locked(d, p) { return d.out && !d.want && (p.x - d.x) * d.out[0] + (p.z - d.z) * d.out[1] > 0; }
   atDesk(p) { return Math.hypot(p.x - this.desk.at[0], p.z - this.desk.at[1]) < 1.1 && Math.abs(p.y - this.desk.y - this.D.base) < 1; }
-  use(p) { if (this.atDesk(p)) { this.taken = !this.taken; this.slide = 1; return true; } const d = this.near(p); if (!d || this.locked(d, p)) return false; if (d.want) d.want = 0; else { d.want = this.side(d, p); d.left = CLOSE; } return true; }
+  use(p) { if (this.atDesk(p)) { this.taken = !this.taken; this.slide = 1; return true; } const d = this.near(p); if (!d || this.lifts.first(p, d)) return this.lifts.use(p); if (this.locked(d, p)) return false; if (d.want) d.want = 0; else { d.want = this.side(d, p); d.left = CLOSE; } return true; }
   // For somebody being walked along: opens the door right in front of them. 'wait' while it swings, 'no' if it will not open from this side.
   ahead(p, ux, uz) {
     for (const d of this.doors) { const x = d.x - p.x, z = d.z - p.z, on = x * ux + z * uz; if (Math.abs(p.y - d.y) > 1.5 || on < -.1 || on > 1.7 || Math.abs(x * uz - z * ux) > Math.max(.75, (d.wide || 0) + .5) || Math.abs(ux * Math.sin(d.yaw) + uz * Math.cos(d.yaw)) < .5) continue; if (this.locked(d, p)) return 'no'; if (!d.want) { d.want = this.side(d, p); d.left = CLOSE; } if (Math.abs(d.open) < .6 && on < 1.2) return 'wait'; } return '';
   }
   hint(p) {
-    if (Math.hypot(p.x + 107.2, p.z + 230.6) < 1.8 && p.y > 4) return 'Badge only: the second floor is not open yet';
+    if (Math.hypot(p.x + 107.2, p.z + 230.6) < 1.8 && p.y > 4) return 'Badge only: staff entrance';
     if (this.atDesk(p)) return this.taken ? 'Visitor badge on. O  hand it back' : 'Reception. O  take a visitor badge from the slot';
-    const d = this.near(p); if (d) return this.locked(d, p) ? 'Exit only: this door opens from the inside' : d.want ? 'O  close door' : d.roll ? 'Loading bay. O  tap badge and roll the door up' : d.card ? 'O  tap badge and open' : 'O  open door';
-    const l = this.lifts.find(l => Math.hypot(p.x - l.p[0], p.z - l.p[1]) < 1.7 && Math.abs(p.y - l.y) < 1.5); return l ? `${l.big ? 'Freight elevator' : 'Elevator'}: the upper floors are not built yet` : '';
+    const d = this.near(p); if (d && !this.lifts.first(p, d)) return this.locked(d, p) ? 'Exit only: this door opens from the inside' : d.want ? 'O  close door' : d.roll ? 'Loading bay. O  tap badge and roll the door up' : d.card ? 'O  tap badge and open' : 'O  open door';
+    return this.lifts.hint(p);
   }
   // ---- finding a way through the building, for the people who work here: a coarse grid over the plan
   toPlan(x, z) { const [ox, oz, th] = this.D.origin, c = Math.cos(th), s = Math.sin(th), a = x - ox, b = z - oz, K = this.D.k; return [(a * c + b * s) / K + this.D.px[0], (b * c - a * s) / K + this.D.px[1]]; }
-  room(x, z) { return this.at(...this.toPlan(x, z)); }
+  // y is a height in the world: it picks the floor. Without it, the first floor.
+  room(x, z, y) { return this.level(...this.toPlan(x, z), y); }
+  level(x, y, h) { const c = h !== undefined && this.lifts?.room(x, y, h - this.D.base); if (c) return c; if (h === undefined || h - this.D.base < UP - .6 || WELLS.some(({ r }) => x >= r[0] && x < r[2] && y >= r[1] && y < r[3])) return this.at(x, y); if (x >= 278.5 && x < 285.7 && y >= 83.6 && y < 92.8) return [278.5, 83.6, 285.7, 92.8, UP, UP + 2.17, 'tile']; return this.at2(x, y); }
   plan() {
-    const C = this.cell = 3, W = this.nw = 200, H = this.nh = 366, ok = this.ok = new Uint8Array(W * H), K = this.D.k, [px, py] = this.D.px, r = 2.4; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = (i + .5) * C, y = (j + .5) * C; if ([[-r, -r], [r, -r], [-r, r], [r, r]].every(([a, b]) => this.at(x + a, y + b))) ok[j * W + i] = 1; }
-    for (const [x0, z0, x1, z1] of this.solid) { const m = 2.2, a = Math.ceil((x0 / K + px - m) / C - .5), b = Math.floor((x1 / K + px + m) / C - .5), c = Math.ceil((z0 / K + py - m) / C - .5), d = Math.floor((z1 / K + py + m) / C - .5); for (let j = Math.max(0, c); j <= Math.min(H - 1, d); j++) for (let i = Math.max(0, a); i <= Math.min(W - 1, b); i++) ok[j * W + i] = 0; }
+    const C = this.cell = 3, H = this.nh = 366, K = this.D.k, [px, py] = this.D.px, r = 2.4, map = (i0, W, at, solid) => {
+      const ok = new Uint8Array(W * H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = (i + i0 + .5) * C, y = (j + .5) * C; if ([[-r, -r], [r, -r], [-r, r], [r, r]].every(([a, b]) => at(x + a, y + b))) ok[j * W + i] = 1; }
+      for (const [x0, z0, x1, z1] of solid) { const m = 2.2, a = Math.ceil((x0 / K + px - m) / C - .5) - i0, b = Math.floor((x1 / K + px + m) / C - .5) - i0, c = Math.ceil((z0 / K + py - m) / C - .5), d = Math.floor((z1 / K + py + m) / C - .5); for (let j = Math.max(0, c); j <= Math.min(H - 1, d); j++) for (let i = Math.max(0, a); i <= Math.min(W - 1, b); i++) ok[j * W + i] = 0; }
+      return { i0, W, ok }; };
+    this.maps = [map(0, 200, this.at, this.solid), map(-106, 306, this.at2, this.solid2)];
     const w = (x, y) => this.world(x, y); this.gates = { front: { y: 2.47, in: [w(147, 1062), w(147, 1050)], out: [w(127.5, 1062), w(127.5, 1050)] }, back: { y: 1.15, in: [[-81, -185.7], w(438, 571.5), w(428, 571.5)], out: [[-81, -186.6], w(438, 566.5), w(428, 566.5)] } };
   }
-  free(x, y) { const i = Math.floor(x / this.cell), j = Math.floor(y / this.cell); return i >= 0 && j >= 0 && i < this.nw && j < this.nh && this.ok[j * this.nw + i] === 1; }
-  open_(a, b) { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.4); for (let i = 0; i <= n; i++) if (!this.free(a[0] + (b[0] - a[0]) * i / (n || 1), a[1] + (b[1] - a[1]) * i / (n || 1))) return false; return true; }
-  spot(x, y) { const C = this.cell; let b = null, m = 1e9; for (let j = -7; j <= 7; j++) for (let i = -7; i <= 7; i++) { const X = (Math.floor(x / C) + i + .5) * C, Y = (Math.floor(y / C) + j + .5) * C, d = Math.hypot(X - x, Y - y); if (d < m && this.free(X, Y)) { m = d; b = [X, Y]; } } return b; }
+  // The last argument of these picks the floor: 0 is the first floor, 1 the second.
+  free(x, y, f = 0) { const m = this.maps[f], i = Math.floor(x / this.cell) - m.i0, j = Math.floor(y / this.cell); return i >= 0 && j >= 0 && i < m.W && j < this.nh && m.ok[j * m.W + i] === 1; }
+  open_(a, b, f = 0) { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.4); for (let i = 0; i <= n; i++) if (!this.free(a[0] + (b[0] - a[0]) * i / (n || 1), a[1] + (b[1] - a[1]) * i / (n || 1), f)) return false; return true; }
+  spot(x, y, f = 0) { const C = this.cell; let b = null, m = 1e9; for (let j = -7; j <= 7; j++) for (let i = -7; i <= 7; i++) { const X = (Math.floor(x / C) + i + .5) * C, Y = (Math.floor(y / C) + j + .5) * C, d = Math.hypot(X - x, Y - y); if (d < m && this.free(X, Y, f)) { m = d; b = [X, Y]; } } return b; }
   // World points from one world point to another, or null when there is no way.
-  way(from, to) {
-    const C = this.cell, W = this.nw, a = this.spot(...this.toPlan(...from)), b = this.spot(...this.toPlan(...to)); if (!a || !b) return null; const id = p => Math.floor(p[1] / C) * W + Math.floor(p[0] / C), s = id(a), e = id(b), g = new Float32Array(W * this.nh).fill(1e9), par = new Int32Array(W * this.nh).fill(-1), q = [[], [], []], ex = e % W, ey = Math.floor(e / W);
+  way(from, to, f = 0) {
+    const C = this.cell, { W, i0, ok } = this.maps[f], a = this.spot(...this.toPlan(...from), f), b = this.spot(...this.toPlan(...to), f); if (!a || !b) return null; const id = p => Math.floor(p[1] / C) * W + Math.floor(p[0] / C) - i0, s = id(a), e = id(b), g = new Float32Array(W * this.nh).fill(1e9), par = new Int32Array(W * this.nh).fill(-1), q = [[], [], []], ex = e % W, ey = Math.floor(e / W);
     const heap = []; const push = (f, i) => { let k = heap.push([f, i]) - 1; while (k) { const u = (k - 1) >> 1; if (heap[u][0] <= heap[k][0]) break; [heap[u], heap[k]] = [heap[k], heap[u]]; k = u; } }, pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let k = 0; for (;;) { let c = 2 * k + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[k][0] <= heap[c][0]) break; [heap[c], heap[k]] = [heap[k], heap[c]]; k = c; } } return t; };
-    g[s] = 0; push(0, s); while (heap.length) { const [, i] = pop(); if (i === e) break; const x = i % W, y = Math.floor(i / W); for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { if (!u && !v) continue; const k = i + v * W + u; if (!this.ok[k] || (u && v && (!this.ok[i + u] || !this.ok[i + v * W]))) continue; const tight = !this.ok[k - 1] || !this.ok[k + 1] || !this.ok[k - W] || !this.ok[k + W], n = g[i] + (u && v ? 1.414 : 1) * (tight ? 1.7 : 1); if (n < g[k] - 1e-4) { g[k] = n; par[k] = i; push(n + Math.hypot(x + u - ex, y + v - ey), k); } } }
-    if (g[e] > 1e8) return null; const cells = []; for (let i = e; i >= 0; i = par[i]) cells.push([(i % W + .5) * C, (Math.floor(i / W) + .5) * C]); cells.reverse(); const out = [cells[0]]; let i = 0; while (i < cells.length - 1) { let j = Math.min(cells.length - 1, i + 30); while (j > i + 1 && !this.open_(cells[i], cells[j])) j--; out.push(cells[j]); i = j; } return out.map(([x, y]) => this.world(x, y));
+    g[s] = 0; push(0, s); while (heap.length) { const [, i] = pop(); if (i === e) break; const x = i % W, y = Math.floor(i / W); for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { if (!u && !v) continue; const k = i + v * W + u; if (!ok[k] || (u && v && (!ok[i + u] || !ok[i + v * W]))) continue; const tight = !ok[k - 1] || !ok[k + 1] || !ok[k - W] || !ok[k + W], n = g[i] + (u && v ? 1.414 : 1) * (tight ? 1.7 : 1); if (n < g[k] - 1e-4) { g[k] = n; par[k] = i; push(n + Math.hypot(x + u - ex, y + v - ey), k); } } }
+    if (g[e] > 1e8) return null; const cells = []; for (let i = e; i >= 0; i = par[i]) cells.push([(i % W + i0 + .5) * C, (Math.floor(i / W) + .5) * C]); cells.reverse(); const out = [cells[0]]; let i = 0; while (i < cells.length - 1) { let j = Math.min(cells.length - 1, i + 30); while (j > i + 1 && !this.open_(cells[i], cells[j], f)) j--; out.push(cells[j]); i = j; } return out.map(([x, y]) => this.world(x, y));
   }
   // How far the camera may trail behind before it would leave the room, through a wall or the ceiling.
   // Just outside an open way in: the camera may still be out there while you are already in the hall.
   porch(x, z) { return this.doors.some(d => (d.name === 'front' || d.name === 'back') && Math.abs(d.open) > .25 && Math.hypot(x - d.x, z - d.z) < 4.4); }
   boom(eye, back, side, d) {
-    const r0 = this.room(eye.x, eye.z), B = this.D.base, m = .17; if (!r0 || eye.y > B + r0[5] || eye.y < B + r0[4]) return d;
-    for (let t = 0; t <= d; t += .06) { const x = eye.x + back.x * t + side.x, y = eye.y + back.y * t + side.y, z = eye.z + back.z * t + side.z; for (const [a, b] of [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]]) { const r = this.room(x + a, z + b); if (!r && this.porch(x + a, z + b)) continue; if (!r || y > B + r[5] - .15 || y < B + r[4] + .15) return Math.max(0, t - .08); } } return d;
+    const r0 = this.room(eye.x, eye.z, eye.y), B = this.D.base, m = .17; if (!r0 || eye.y > B + r0[5] || eye.y < B + r0[4]) return d;
+    for (let t = 0; t <= d; t += .06) { const x = eye.x + back.x * t + side.x, y = eye.y + back.y * t + side.y, z = eye.z + back.z * t + side.z; for (const [a, b] of [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]]) { const r = this.room(x + a, z + b, eye.y); if (!r && this.porch(x + a, z + b)) continue; if (!r || y > B + r[5] - .15 || y < B + r[4] + .15) return Math.max(0, t - .08); } } return d;
   }
-  within(x, z) { const [ox, oz, th] = this.D.origin, c = Math.cos(th), s = Math.sin(th), a = x - ox, b = z - oz, K = this.D.k; return !!this.at((a * c + b * s) / K + this.D.px[0], (b * c - a * s) / K + this.D.px[1]); }
-  view(camera, dt) { const want = this.within(camera.position.x, camera.position.z) && camera.position.y < 6 ? .38 : .9; TINT.opacity += (want - TINT.opacity) * (1 - Math.exp(-6 * dt)); }
+  within(x, z, y) { if (y !== undefined) return !!this.room(x, z, y); const [ox, oz, th] = this.D.origin, c = Math.cos(th), s = Math.sin(th), a = x - ox, b = z - oz, K = this.D.k; return !!this.at((a * c + b * s) / K + this.D.px[0], (b * c - a * s) / K + this.D.px[1]); }
+  view(camera, dt) { const want = this.within(camera.position.x, camera.position.z, camera.position.y) && camera.position.y < 8.2 ? .38 : .9; TINT.opacity += (want - TINT.opacity) * (1 - Math.exp(-6 * dt)); }
   step(h, player) {
-    const P = player.cur; this.group.visible = Math.hypot(P.x + 90, P.z + 185) < 110;
+    this.lifts.step(h, player); const P = player.cur; this.group.visible = Math.hypot(P.x + 90, P.z + 185) < 110;
     if (this.slide > 0) { this.slide -= h * 1.6; const k = Math.max(0, this.slide), out = this.taken ? 1 - k : k; this.badge.position.z = this.badgeZ + out * .42; this.badge.visible = !this.taken || k > 0; }
     { const b = this.phone ||= this.doors.find(d => d.name === 'booth'), on = b.want || Math.abs(b.open) > .05 || Math.hypot(P.x - this.boothAt[0], P.z - this.boothAt[1]) < .75 && Math.abs(P.y - b.y) < 1.5; booth.value += ((on ? 1 : 0) - booth.value) * Math.min(1, h * 9); this.boothLamp.emissiveIntensity = booth.value * 2.4; }   // the booth light comes on with the door, and stays on while somebody is in there
     for (const d of this.doors) {

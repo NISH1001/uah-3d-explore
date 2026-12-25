@@ -8,3 +8,4 @@ dist
 data/reflectance.npy
 *.blend
 *.blend1
+*.local.*

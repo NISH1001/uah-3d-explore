@@ -26,7 +26,7 @@ export class Nessa {
   }
   shape(f) { if (f === this.form) return; this.form = f; this.squash = 1; for (const [k, a] of Object.entries(this.forms)) for (const o of a) o.visible = k === f; this.part.Eyes.visible = f !== 'curl'; }
   near(P, r = 1.7) { return Math.hypot(P.x - this.pos.x, P.z - this.pos.z) < r && Math.abs(P.y - this.pos.y) < 1; }
-  hint(P) { if (this.driven) return 'O  meow'; return this.near(P) ? 'O  pet Nessa' : ''; }
+  hint(P) { if (this.driven) return 'O  meow'; return this.near(P) ? 'P  pet Nessa' : ''; }
   say(text, t = 2.4) { if (this.bubble) { this.g.remove(this.bubble); this.bubble.material.map.dispose(); this.bubble.material.dispose(); } this.bubble = card(text, true); this.bubble.position.y = .56; this.g.add(this.bubble); this.talk = t; }
   to(state, t = 0) { this.state = state; this.t = t; this.path = null; this.re = 0; }
   use(P) { if (this.driven) return this.meow(); if (!this.near(P)) return false; if (this.state === 'leap') return true; const up = this.up_; let k; do k = pick(up ? ['purr', 'headbutt', 'blink'] : ['purr', 'headbutt', 'lean', 'blink']); while (k === this.last); this.last = k; this.perform(k); return true; }

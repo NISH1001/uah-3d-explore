@@ -167,7 +167,7 @@ class Person {
     this.hidden = false; this.body.setEnabled(this.on); if (!walked) { this.pos.set(D.x, this.crowd.ground(D.x, D.z), D.z); this.fresh = true; this.h = face(D.x, D.z, ...D.via); this.v = 0; } this.out = [D.via]; this.from = null; this.cool = rnd(4, 15); this.cameOut = true; this.crowd.log[D.name + 'Out']++; if (this.para) { this.plan = Math.random() < .5 ? ['skulls', 'lap'] : ['lap', 'skulls']; this.crowd.log.outings++; } this.decide(); }
   arrive() {
     const g = this.goal, C = this.crowd; if (!g) return this.decide(); if (g.k === 'lap') { C.log.laps++; return this.decide(); } if (g.door) return this.goIn(g.door); if (g.k === 'car') { this.hidden = true; this.body.setEnabled(false); this.g.visible = false; this.act = { k: 'inside', left: 1e9 }; this.goal = null; return this.car.leave(); }
-    if (g.k === 'meet') { const o = g.who, d = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z); if (d < 2.4 || o.hidden || (this.tries = (this.tries || 0) + 1) > 4) { this.tries = 0; if (d < 3 && !o.group && !o.crossing && !o.hidden) return C.gather([this, o]); return this.decide(); } if (d < 18 && !o.crossing && C.safe(this.pos, o.pos)) { this.route = [{ x: o.pos.x, z: o.pos.z, end: true }]; return; } return this.decide(); }
+    if (g.k === 'meet') { const o = g.who, d = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z); if (d < 2.4 || o.hidden || (this.tries = (this.tries || 0) + 1) > 4) { this.tries = 0; if (d < 3 && !o.errand && !o.group && !o.crossing && !o.hidden) return C.gather([this, o]); return this.decide(); } if (d < 18 && !o.crossing && C.safe(this.pos, o.pos)) { this.route = [{ x: o.pos.x, z: o.pos.z, end: true }]; return; } return this.decide(); }
     if (g.k === 'inside' && C.indoors) return this.goIn(DOORS.reduce((a, b) => Math.hypot(a.x - g.x, a.z - g.z) < Math.hypot(b.x - g.x, b.z - g.z) ? a : b));
     this.act = { k: g.k, left: g.k === 'inside' ? rnd(8, 22) : g.k === 'host' ? rnd(70, 130) : g.k === 'ledge' ? rnd(200, 320) : g.k === 'back' ? rnd(60, 130) : this.para && g.k === 'skulls' ? 110 : rnd(9, 26), h: g.at ? face(g.x, g.z, ...g.at) : this.h }; if (g.k === 'inside') { this.hidden = true; this.body.setEnabled(false); }
   }
@@ -178,7 +178,7 @@ class Person {
     for (const o of this.crowd.list) if (o !== this && o.on && !o.hidden) look(o.pos, o.h, o.v); look(P, 0, 0); return Math.max(-1, Math.min(1, turnBy));
   }
   update(dt, player, time) {
-    if (this.inn) return this.inside(dt, player, time);
+    if (this.errand) return this.errand.step(dt, player, time); if (this.inn) return this.inside(dt, player, time);
     const C = this.crowd, P = player.pos, p = this.pos, dx = P.x - p.x, dz = P.z - p.z, d = Math.hypot(dx, dz), to = Math.atan2(-dx, -dz), close = !this.talking && d < 3.4 && Math.abs(P.y - p.y) < 2 && !player.intro && player.speed < 3 && !this.crossing && !this.hidden; this.rest -= dt; this.wave -= dt; this.talk -= dt; this.cool -= dt; if (this.talking) { this.chat = 1; this.rest = 16; }
     if (this.hidden) { this.g.visible = false; if (this.staff) { if ((this.act.left -= dt) < 0) this.comeOut(player); return; } if ((this.act.left -= dt) < 0 && d > 1.2) { this.hidden = false; this.body.setEnabled(this.on); this.h += Math.PI; this.decide(); } return; }
     if (close && this.atlas) { if (!(this.chat > 0) && this.rest < 0) { this.wave = 1.6; this.rest = 10; } this.chat = 3; if (this.talk < -1.1) this.lecture(); }
@@ -297,39 +297,47 @@ export class People {
     if (g.who.length < 2) return; if (!g.L) { g.L = this.script(g); g.cast = [...g.who]; g.i = 0; g.say = 1.2; g.end = g.t + 40; }
     if ((g.say -= dt) > 0) return; const L = g.L[g.i]; if (!L) { g.end = Math.min(g.end, g.t + 1); g.say = 9; return; }
     const c = g.cast.filter(p => g.who.includes(p)), sp = c[g.L.length > 2 && c.length > 2 && g.i > 1 && g.i % 2 === 0 && !g.duo && c[0].kind !== 'dot' && !c[1].atlas ? 2 : g.i % 2] || c[0], t = 1.9 + L[0].length * .05; for (const o of c) if (o !== sp && o.bubble) o.talk = Math.min(o.talk, .2);
-    if (L[1] && sp.atlas) sp.hold(L[1]); sp.say(L[0], t); g.say = t + .25 + Math.random() * .5; g.i++; if (g.i === g.L.length) g.end = g.t + t + 1.5; if (g.duo) this.log.duo++;
+    if (L[1] && sp.atlas) sp.hold(L[1]); sp.say(L[0], t); this.ties?.heard(sp, c, L[0]); g.say = t + .25 + Math.random() * .5; g.i++; if (g.i === g.L.length) g.end = g.t + t + 1.5; if (g.duo) this.log.duo++;
   }
   // ---- talking with the player
   nearby(player) {
     if (player.intro || player.bike || player.skate) return null; const P = player.pos; let b = null, m = 2.7; for (const p of [...this.list, ...this.others || []]) { if (!p.on || (p.hidden && !p.inn) || p.crossing || ((p.indoor || p.inn) && !p.g.visible) || Math.abs(p.pos.y - P.y) > 1.5) continue; const dx = p.pos.x - P.x, dz = p.pos.z - P.z, d = Math.hypot(dx, dz), off = Math.abs(turn(player.yaw, Math.atan2(-dx, -dz))), s = d + off * .8; if (off < 1.25 && d < 2.7 && s < m + 1) { m = s - 1; b = p; } } return b;
   }
-  hint(player) { const T = this.talk; if (T) return T.q ? '' : T.asks.length ? 'O  keep talking' : 'O  say bye'; const p = this.nearby(player); return p ? `O  talk to ${p.name || 'the ' + p.talkAs.is.toLowerCase()}` : ''; }
-  start(player) { const p = this.nearby(player); if (!p) return false; this.talk = new Talk(p, this.hour || 0); p.talking = true; p.jamAt = null; this.log.talks = (this.log.talks || 0) + 1; this.aim = .9; this.speak(); return true; }
+  hint(player) { const T = this.talk; if (T) return T.q || T.live || T.typing ? '' : this.chatty && this.canChat() ? 'O  say something' : (T.asks.length ? 'O  keep talking' : 'O  say bye') + (document.body.classList.contains('touch') ? '' : ', Enter to type'); const p = this.nearby(player); return p ? `O  talk to ${p.name || 'the ' + p.talkAs.is.toLowerCase()}` : ''; }
+  start(player) { const p = this.nearby(player); if (!p) return false; this.talk = new Talk(p, this.hour || 0); p.talking = true; p.jamAt = null; this.log.talks = (this.log.talks || 0) + 1; this.aim = .9; this.speak(); this.chatty?.(); return true; }
   speak() { const { p, line, hold } = this.talk; if (p.bubble) p.bubble.visible = false; p.talk = 1 + line.length * .045; p.quiet = true; if (hold && p.atlas) { p.hold(hold); p.show_ = 30; } }
-  next() { const T = this.talk; if (!T) return; if (T.q) { T.answer(); this.speak(); } else if (T.ask()) T.p.talk = 0; else this.stop(T.line); }
-  stop(line) { const { p } = this.talk; this.talk = null; p.talking = false; p.quiet = false; p.chat = .8; p.show_ = Math.min(p.show_ || 0, 2); p.rest = 25; p.cool = Math.max(p.cool, 12); p.say(line, 2.6); if (!p.atlas) p.wave = 1.6; }
+  next() { const T = this.talk; if (!T || T.live || T.typing || this.chatty?.()) return; if (T.q) { T.answer(); this.speak(); } else if (T.ask()) T.p.talk = 0; else this.stop(T.line); }
+  stop(line) { const { p } = this.talk; for (const q of this.talk.group || []) if (q !== p) { q.talking = false; q.quiet = false; } this.talk = null; this.onStop?.(); p.talking = false; p.quiet = false; p.chat = .8; p.show_ = Math.min(p.show_ || 0, 2); p.rest = 25; p.cool = Math.max(p.cool, 12); p.say(line, 2.6); if (!p.atlas) p.wave = 1.6; }
   // Turn to face each other at the start; walking away ends it.
   converse(dt, player) {
-    const T = this.talk; if (!T) return; const { p } = T, dx = p.pos.x - player.pos.x, dz = p.pos.z - player.pos.z, d = Math.hypot(dx, dz), to = Math.atan2(-dx, -dz); if (!p.on || d > 3.8 || player.mode !== 'walk') return this.stop(T.walkOff());
-    if (T.q) { if ((T.wait -= dt) < 0) { T.answer(); this.speak(); } } else if ((T.idle += dt) > 14 + T.line.length * .08) return this.stop(T.walkOff());
+    const T = this.talk; if (!T) return; const { p } = T, dx = p.pos.x - player.pos.x, dz = p.pos.z - player.pos.z, d = Math.hypot(dx, dz), to = Math.atan2(-dx, -dz); if (!p.on || d > (T.group?.size > 1 ? 7 : 3.8) || player.mode !== 'walk') return this.stop(T.walkOff());
+    if (T.typing || T.live) T.idle = 0; if (T.q) { if ((T.wait -= dt) < 0) { T.answer(); this.speak(); } } else if ((T.idle += dt) > 14 + T.line.length * .08) return this.stop(T.walkOff());
     if ((this.aim -= dt) > 0) { const e = ease(7, dt); player.yaw += turn(player.yaw, to + (player.third ? .22 : 0)) * e; player.pitch += (-.04 - player.pitch) * e; if (player.speed < .3) player.heading += turn(player.heading, to) * e; }
   }
-  callAtlas() { const A = this.list.find(p => p.atlas); if (!A || A.goal === HOST || A.hidden || A.group || A.crossing || A.route[0]?.cross) return; if (!A.act) A.out = []; A.visit = HOST; A.route = []; A.from = null; A.decide(); }
+  callAtlas() { const A = this.list.find(p => p.atlas); if (!A || A.errand || A.goal === HOST || A.hidden || A.group || A.crossing || A.route[0]?.cross) return; if (!A.act) A.out = []; A.visit = HOST; A.route = []; A.from = null; A.decide(); }
   // Visitors come to the skull table, and talk with Atlas about human evolution.
   stall(dt) {
     const A = this.list.find(p => p.atlas), ready = A && A.on && !A.talking && A.act?.k === 'host', seats = this.spots.filter(q => q.k === 'skulls'), guests = this.list.filter(p => p.on && !p.talking && p.act?.k === 'skulls'); if (!ready) { this.talkAt = null; return; }
     const deep = guests.find(p => p.para); if (this.list.some(p => p.para && p.goal?.k === 'skulls')) A.act.left = Math.max(A.act.left, 15);
-    if ((this.invite = (this.invite ?? 4) - dt) < 0) { this.invite = rnd(18, 40); const seat = seats.find(q => !this.list.some(p => p.goal === q)), who = this.list.filter(p => p.on && p !== A && !p.owner && !p.para && !p.hidden && !p.group && !p.crossing && !p.route[0]?.cross && !p.jog && !p.act && p.goal?.k !== 'skulls' && p.goal?.k !== 'lap' && this.safe(p.pos, this.join(p.pos.x, p.pos.z)) && Math.hypot(p.pos.x - TABLE.x, p.pos.z - TABLE.z) < 140); if (seat && who.length) { const p = pick(who); p.visit = seat; p.from = null; p.route = []; p.out = []; p.decide(); } }
+    if ((this.invite = (this.invite ?? 4) - dt) < 0) { this.invite = rnd(18, 40); const seat = seats.find(q => !this.list.some(p => p.goal === q)), who = this.list.filter(p => p.on && !p.errand && p !== A && !p.owner && !p.para && !p.hidden && !p.group && !p.crossing && !p.route[0]?.cross && !p.jog && !p.act && p.goal?.k !== 'skulls' && p.goal?.k !== 'lap' && this.safe(p.pos, this.join(p.pos.x, p.pos.z)) && Math.hypot(p.pos.x - TABLE.x, p.pos.z - TABLE.z) < 140); if (seat && who.length) { const p = pick(who); p.visit = seat; p.from = null; p.route = []; p.out = []; p.decide(); } }
     const T = this.talkAt; if (!T) { if (guests.length && A.chat <= 0 && (this.quiet = (this.quiet ?? 1) - dt) < 0) { const B = deep ? DEEP : STALL; let n; do n = Math.floor(Math.random() * B.length); while (B[n] === this.lastTopic || B[n] === this.topicBefore); this.topicBefore = this.lastTopic; this.lastTopic = B[n]; this.talkAt = { who: deep || pick(guests), L: B[n], i: 0, t: 0 }; } return; }
     if (!guests.includes(T.who) || A.chat > 0) { this.talkAt = null; this.quiet = 4; return; } T.who.act.left = Math.max(T.who.act.left, 7); A.act.left = Math.max(A.act.left, 7); if ((T.t -= dt) > 0) return; const L = T.L[T.i]; if (!L) { this.talkAt = null; this.quiet = T.who.para ? rnd(1.5, 3) : rnd(5, 11); this.log.stall++; if (T.who.para) { this.log.deep++; if ((T.who.talks = (T.who.talks || 0) + 1) >= 3) { T.who.talks = 0; T.who.act.left = 1; this.quiet = 8; } else T.who.act.left = 40; } return; }
-    const t = 2.2 + L[0].length * .05, sp = T.i % 2 ? A : T.who, other = T.i % 2 ? T.who : A; if (L[1]) A.hold(L[1]); sp.say(L[0], t); if (other.bubble) other.talk = Math.min(other.talk, .2); T.t = t + .35; T.i++;
+    const t = 2.2 + L[0].length * .05, sp = T.i % 2 ? A : T.who, other = T.i % 2 ? T.who : A; if (L[1]) A.hold(L[1]); sp.say(L[0], t); this.ties?.heard(sp, [other], L[0]); if (other.bubble) other.talk = Math.min(other.talk, .2); T.t = t + .35; T.i++;
   }
   social(dt) {
     this.stall(dt);
     for (const g of [...this.groups]) { if (g.who.some(p => p.talking)) continue; g.t += dt; g.who = g.who.filter(p => p.on); this.duo(g, dt); if (g.t > g.end || g.who.length < 2) { for (const p of g.who) { p.group = null; p.cool = rnd(35, 70); p.from = null; if (p.goal?.k === 'meet') p.decide(); } this.groups.splice(this.groups.indexOf(g), 1); } }
-    if ((this.tick -= dt) > 0) return; this.tick = .4; const free = this.list.filter(p => p.on && !p.hidden && !p.group && !p.crossing && !p.route[0]?.cross && !p.jog && p.cool < 0 && !p.talking && !(p.chat > 0) && !(p.act && ['host', 'inside'].includes(p.act.k)) && !this.busy(p.pos));
+    if ((this.tick -= dt) > 0) return; this.tick = .4; this.hellos(); const free = this.list.filter(p => p.on && !p.errand && !p.hidden && !p.group && !p.crossing && !p.route[0]?.cross && !p.jog && p.cool < 0 && !p.talking && !(p.chat > 0) && !(p.act && ['host', 'inside'].includes(p.act.k)) && !this.busy(p.pos));
     for (const p of free) { if (p.group) continue; const g = this.groups.find(g => g.who.length < 3 && !g.L && Math.hypot(g.x - p.pos.x, g.z - p.pos.z) < 3); if (g) { if (Math.random() < .5) { g.who.push(p); p.group = g; g.r = .62 + g.who.length * .09; g.t = Math.min(g.t, 3); } else p.cool = 15; continue; }
-      const o = free.find(o => o !== p && !o.group && Math.hypot(o.pos.x - p.pos.x, o.pos.z - p.pos.z) < 2.4); if (o) { if (Math.random() < ((p.para && o.ml) || (p.ml && o.para) ? 1 : (p.kind === 'dot' && o.kind === 'helm') || (p.kind === 'helm' && o.kind === 'dot') ? 1 : p.name || o.name || (this.cast.includes(p) && this.cast.includes(o)) ? .85 : .3)) this.gather([p, o]); else p.cool = o.cool = 18; } }
+      const o = free.find(o => o !== p && !o.group && Math.hypot(o.pos.x - p.pos.x, o.pos.z - p.pos.z) < 2.4); if (o) { if (Math.random() < ((p.para && o.ml) || (p.ml && o.para) ? 1 : (p.kind === 'dot' && o.kind === 'helm') || (p.kind === 'helm' && o.kind === 'dot') ? 1 : p.name || o.name || (this.cast.includes(p) && this.cast.includes(o)) ? .85 : this.ties?.get(p, o) ? .8 : .55)) this.gather([p, o]); else p.cool = o.cool = 18; } }
+  }
+  // People who walk past each other say hello, by name if they know each other. Once a minute or so for the same two.
+  hellos() {
+    this.greeted ||= new Map(); const L = this.list.filter(p => p.on && !p.hidden && !p.car && !p.group && !p.talking && !p.crossing && !p.errand?.mate && !(p.talk > 0) && !(p.act && ['host', 'inside'].includes(p.act.k)));
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+      const p = L[i], o = L[j]; if (Math.abs(p.pos.x - o.pos.x) > 3.2 || Math.abs(p.pos.z - o.pos.z) > 3.2 || Math.abs(p.pos.y - o.pos.y) > 1.5 || p.talk > 0 || o.talk > 0) continue; const k = `${this.list.indexOf(p)}+${this.list.indexOf(o)}`; if (this.now < (this.greeted.get(k) || 0)) continue; this.greeted.set(k, this.now + rnd(60, 100));
+      const known = this.ties?.get(p, o), hi = q => known && q.name ? pick([`Hey ${q.name}.`, `Hi ${q.name}!`, `${q.name}, hey.`]) : known ? pick(['Hey again.', 'Oh, hi again.']) : pick(['Hi.', 'Hey.', 'Hello.', 'How’s it going?']); p.say(hi(o), 1.8); p.wave = 1.2; this.ties?.pass(p, o); setTimeout(() => { if (o.on && !o.talking && !o.group && !(o.talk > 0)) o.say(hi(p), 1.8); }, 900);
+    }
   }
   // can you walk straight from a to b without stepping into a road, a pond or a wall?
   safe(a, b) { const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z)); for (let i = 0; i <= n; i++) { const p = { x: a.x + (b.x - a.x) * i / (n || 1), z: a.z + (b.z - a.z) * i / (n || 1) }; if (this.busy(p) || this.physics.lakeAt(p.x, p.z) || !this.open(p.x, p.z, true)) return false; } return true; }
@@ -365,6 +373,6 @@ export class People {
   drop(p) { const { a, b, s } = this.spot(), L = Math.hypot(b.x - a.x, b.z - a.z) || 1; p.pos.set(a.x + (b.x - a.x) / L * s, 0, a.z + (b.z - a.z) / L * s); p.pos.y = this.ground(p.pos.x, p.pos.z); p.h = Math.atan2(a.x - b.x, a.z - b.z); p.fresh = true; p.decide(); if (p.route[0]?.cross) p.route.shift(); }
   // 0 hides everyone; otherwise the cast plus this many people out walking.
   setCount(n) { this.count = n; while (this.list.length - this.cast.length < n) this.addWalker(); this.list.forEach((p, i) => p.show(n > 0 && i < this.cast.length + n)); }
-  update(dt, player, camera, time) { this.now += dt; this.eye.copy(camera.position); this.converse(dt, player); this.social(dt); for (const p of this.list) if (p.on) p.update(dt, player, time); this.traffic.crossing = this.list.filter(p => p.on && p.crossing);
+  update(dt, player, camera, time) { this.now += dt; this.eye.copy(camera.position); this.converse(dt, player); this.social(dt); for (const p of this.list) if (p.on) p.update(dt, player, time); this.traffic.crossing = [...this.list, ...this.others || []].filter(p => p.on && p.crossing);
     const c = this.cast[0]; this.display.visible = this.count > 0; for (const k in this.onTable) this.onTable[k].visible = !(c.held.visible && c.cast_ === k); }
 }

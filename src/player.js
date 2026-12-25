@@ -42,7 +42,7 @@ export class Player {
   }
   // Fixed 60 Hz simulation. Drawing interpolates between the last two states.
   step(h) {
-    this.prev.copy(this.cur); const i = this.input(), v = this.vel, c = this.cur, lake = this.physics.lakeAt(c.x, c.z), sub = this.sub = lake ? Math.max(0, lake.level - c.y) : 0, wet = Math.min(1, sub / 1.25);
+    this.prev.copy(this.cur); this.cur.y += this.ride || 0; const i = this.input(), v = this.vel, c = this.cur, lake = this.physics.lakeAt(c.x, c.z), sub = this.sub = lake ? Math.max(0, lake.level - c.y) : 0, wet = Math.min(1, sub / 1.25);
     if ((this.bike && sub > .5) || (this.skate && sub > .12)) this.setMode('walk');   // too deep to ride
     const wheels = this.bike || this.skate, paved = wheels && this.terrain.paved(c.x, c.z);
     if (this.skate) {
@@ -62,7 +62,8 @@ export class Player {
     }
     this.air = this.grounded ? 0 : this.air + h; let jumped = false;
     if (i.jump && !this.held && !this.bike && this.air < .12) { v.y = 4.5; jumped = true; this.air = 1; } this.held = i.jump;
-    v.y += (-9.81 + 9.81 * Math.min(1.7, sub / 1.25)) * h; v.y *= 1 - Math.min(.5, 3 * wet * h);
+    v.y += (-9.81 - (this.car ? this.push : 0) + 9.81 * Math.min(1.7, sub / 1.25)) * h;      // a jump in an elevator is heavier or lighter while it gathers or loses speed
+    v.y *= 1 - Math.min(.5, 3 * wet * h);
     const g = this.terrain.g, T = this.terrain, bx = Math.min(g.x0 + T.w - 8, Math.max(g.x0 + 8, c.x + v.x * h)) - c.x, bz = Math.min(g.z0 + T.d - 8, Math.max(g.z0 + 8, c.z + v.z * h)) - c.z, was = this.grounded, fall = v.y;
     const r = this.physics.move(c, { x: bx, y: v.y * h, z: bz }, was && !jumped && sub < 1.1); this.grounded = r.grounded && !jumped;
     if (this.grounded) { if (!was) this.land = Math.min(1, -fall / 7); if (sub < 1.1) v.y = -.1; } else if (r.m.y < v.y * h - 1e-4 && v.y > 0) v.y = 0;
@@ -109,6 +110,7 @@ export class Player {
   // Side-on stance, front foot planted; the back foot steps off to push and the hips open towards the front.
   skatePose(dt, R, sides) {
     const e = 1 - Math.exp(-9 * dt), T = this.pushT > 0 && this.grounded ? 1 : 0, w = this.pushW = (this.pushW || 0) + (T - (this.pushW || 0)) * e, q = Math.max(0, Math.min(1, 1 - (this.pushT || 0) / .9)), sw = Math.cos(q * Math.PI);
+    if (this.weight) this.land = Math.max(this.land || 0, Math.min(.55, -this.weight.x * 6));
     const J = this.fly = (this.fly || 0) + ((this.grounded || this.air < .06 ? 0 : 1) - (this.fly || 0)) * e; this.land = (this.land || 0) * Math.exp(-7 * dt); const c = .12 + J * .25 + this.land * .35 + Math.min(.1, Math.abs(this.speed) * .015);
     this.board.rotation.z = -this.lean * .75; this.board.rotation.x = J * .22; this.board.position.y = J * .05;
     const turn = -Math.PI / 2 * (1 - .62 * w); this.person.rotation.set(0, turn, 0); this.person.position.set(0, .115 - .42 * (2 - Math.cos(.25 + c) - Math.cos(.2 + c)) - .035 * w + J * .06, .05 * w);
@@ -133,11 +135,13 @@ export class Player {
   follow(camera, dt) {
     const eye = new THREE.Vector3(this.pos.x, this.pos.y + (this.bike ? 1.67 : 1.57), this.pos.z);
     // Ease the eye, not the aim: mouse look stays immediate while steps and slopes are smoothed out.
-    this.eyeY = this.eyeY === undefined || Math.abs(this.eyeY - eye.y) > 3 ? eye.y : this.eyeY + (eye.y - this.eyeY) * (1 - Math.exp(-12 * dt)); eye.y = this.eyeY;
+    if (this.car) { if (this.eyeY !== undefined && this.carAt !== undefined) this.eyeY += this.car.ry - this.carAt; this.carAt = this.car.ry; } else this.carAt = undefined;      // an elevator takes the eyes along at once; only the knees give
+    this.eyeY = this.eyeY === undefined || Math.abs(this.eyeY - eye.y) > 3 ? eye.y : this.eyeY + (eye.y - this.eyeY) * (1 - Math.exp(-12 * dt)); eye.y = this.eyeY + (this.weight?.x || 0);
     this.roll = (this.roll || 0) + ((this.bike ? this.lean || 0 : 0) * .35 - (this.roll || 0)) * (1 - Math.exp(-6 * dt));
-    const fov = (this.fov || 62) + (this.indoors?.room(eye.x, eye.z) && eye.y < 6 ? 0 : Math.min(12, Math.abs(this.speed) * 1.25));      // the rush of speed is for outdoors if (Math.abs(fov - camera.fov) > .02) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-4 * dt)); camera.updateProjectionMatrix(); }
+    const fov = (this.fov || 62) + (this.indoors?.room(eye.x, eye.z, eye.y) && eye.y < 8.2 ? 0 : Math.min(12, Math.abs(this.speed) * 1.25));      // the rush of speed is for outdoors
+    if (Math.abs(fov - camera.fov) > .02) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-4 * dt)); camera.updateProjectionMatrix(); }
     camera.rotation.set(this.pitch, this.yaw, this.roll, 'YXZ');
-    const inside = !!this.indoors?.room(eye.x, eye.z) && eye.y < 6; if ((inside ? .06 : .1) !== camera.near) { camera.near = inside ? .06 : .1; camera.updateProjectionMatrix(); }
+    const inside = !!this.indoors?.room(eye.x, eye.z, eye.y) && eye.y < 8.2; if ((inside ? .06 : .1) !== camera.near) { camera.near = inside ? .06 : .1; camera.updateProjectionMatrix(); }
     if (this.third) {
       // The camera moves as a ball, not a line, so its edges stay out of the walls.
       const I = this.indoors, back = new THREE.Vector3(0, 0, 1).applyEuler(camera.rotation), aim = new THREE.Vector3(), none = { x: 0, y: 0, z: 0 };

@@ -196,6 +196,8 @@ for y, off_ in ((-WZ+.93, 0), (-WZ-.93, 0)):
     for f_ in (0, .5, 1): tube([(SW+(LE-SW)*f_, y, HI+(UP-HI)*f_), (SW+(LE-SW)*f_, y, HI+(UP-HI)*f_+1.08)], .022)
 for h_ in (.35, .62, .88, 1.08):
     tube([(LE, -WZ+.93, UP+h_), (WX-.1, -WZ+.93, UP+h_)], .016 if h_ < 1 else .026); tube([(LE, -WZ-.93, UP+h_), (LE, -WZ-1.6, UP+h_), (WX-.1, -WZ-1.6, UP+h_)], .016 if h_ < 1 else .026)
+# North side: the stair tower's own bay of brick, standing out a little from the face behind it
+sb = ccw([(v.x, -v.y) for v in (spot_(36, 797.5), spot_(100.5, 797.5), spot_(100.5, 809), spot_(36, 809))]); prism('Brick', sb, -2, 22.3); ring('Metal', sb, 22.3, 22.45, .05, -.35)
 # A plain exit-only door in the brick to the right of the back entrance: no canopy, no path
 ex, ez = -73.97, -191.23; tx = Vector((1, 0))
 def xk(mat, x, out, w, d, z0, z1): box(mat, V(ex+x, ez+out), tx, w, d, z0, z1)
@@ -270,6 +272,17 @@ for x0, y0, x1, y1, f, c, s_ in IN['flat']:
     if x0 == 207: q = [plan(207.4, y0), plan(x1, y0), plan(x1, y1), plan(207.4, y1)]
     if y1 > 509 and y1 < 520 and y0 >= 500: q = [plan(x0, y0-2), plan(x1, y0-2), plan(x1, 520), plan(x0, 520)]
     door = y1 == 1058 or x0 == 207 or x1 > 440 and 558 < y0 < 561 or y1 == 515.5; carve(q, f-.12 if not door else f+.001, c+.15 if not door else c)
+# the second floor's hallways, but never through an outside wall
+for x0, y0, x1, y1, f, c, s_ in json.loads((R/'public/data/nsstc_floor2.json').read_text())['flat']+[[278.5, 83.6, 285.5, 92.8, 6.1, 8.3, '']]:
+    a0 = x0-(0 if x0 < 215 and y0 < 125 or x0 < -275 else 2.2); a1 = x1+(0 if 500 < (y0+y1)/2 < 616 and x1 > 435 else 2.2); b0 = y0-(0 if 828 < y0 < 834 else 2.2)
+    carve([plan(a0, b0), plan(a1, b0), plan(a1, y1+2.2), plan(a0, y1+2.2)], f-.12, c+.12)
+# the second floor's windows: the glass goes, the bars stay (src/inside.js draws clear panes); and the porch at its north entrance
+PORCH = (101, 183, 829.4, 5.2, 6.04, 8.6)      # from, to, back wall, underside, floor, ceiling
+for x, ya, yb, lo, hi, out_, along, n_bars in json.loads((R/'public/data/nsstc_floor2.json').read_text())['wins']:
+    if x < -300: carve([plan(out_-4, ya), plan(x+.5, ya), plan(x+.5, yb), plan(out_-4, yb)], lo, hi, only=('Glass', 'GlassDark'))
+carve([plan(PORCH[0], 796), plan(PORCH[1], 796), plan(PORCH[1], 831), plan(PORCH[0], 831)], PORCH[3], PORCH[5])
+# the elevator shafts (src/lift.js)
+for x0, y0, x1, y1, f in ((41.5, 902, 90.5, 925, 2.47), (386.5, 567.5, 410.5, 590.5, 1.15), (368, 532.5, 410.5, 561.5, 1.15)): carve([plan(x0, y0), plan(x1, y0), plan(x1, y1), plan(x0, y1)], f-.4, 9.1)
 for x, ya, yb, lo, hi, out_, *flat_ in IN['wins']:
     if flat_: carve([plan(ya, out_-3), plan(yb, out_-3), plan(yb, x+3), plan(ya, x+3)], lo, hi)
     else: carve([plan(x-3, ya), plan(out_+4, ya), plan(out_+4, yb), plan(x-3, yb)], lo, hi)
@@ -279,6 +292,17 @@ for mat, o0, o1, w_, z0, z1 in (('Precast', .1, 1.85, 1.9, BT-.3, BT), ('Metal',
     V_, F_ = geo[mat]; n0 = len(V_); q = [BM+en*o+e*r for o, r in ((o0, -w_), (o1, -w_), (o1, w_), (o0, w_))]
     if (q[1]-q[0]).cross(q[2]-q[1]) < 0: q.reverse()
     V_ += [(*v, z) for z in (z0, z1) for v in q]; F_ += [tuple(n0+i for i in g) for g in ((3, 2, 1, 0), (4, 5, 6, 7), *[(i, (i+1) % 4, 4+(i+1) % 4, 4+i) for i in range(4)])]
+def block_(mat, x0, y0, x1, y1, z0, z1):      # a box in plan pixels, put in after the cutting
+    V_, F_ = geo[mat]; n0 = len(V_); q = [plan(x0, y0), plan(x1, y0), plan(x1, y1), plan(x0, y1)]
+    if (q[1]-q[0]).cross(q[2]-q[1]) < 0: q.reverse()
+    V_ += [(*v, z) for z in (z0, z1) for v in q]; F_ += [tuple(n0+i for i in g) for g in ((3, 2, 1, 0), (4, 5, 6, 7), *[(i, (i+1) % 4, 4+(i+1) % 4, 4+i) for i in range(4)])]
+a_, b_, y_, u_, f_, c_ = PORCH
+block_('Landing', a_, 805.7, b_, y_, u_, f_); block_('Landing', 125, 801.7, 160, 805.7, u_-.1, f_-.16); block_('Metal', a_, 805.7, b_, y_, c_, c_+.06); block_('Metal', a_, 804.9, b_, 805.9, c_, c_+.3)
+block_('Brick', a_-.9, 805.7, a_, y_, u_, c_); block_('Brick', b_, 805.7, b_+.9, y_, u_, c_)
+for x0, x1, mat in ((a_, 131, 'Glass'), (155, 163.5, 'Precast'), (182.5, b_, 'Precast')): block_(mat, x0, y_, x1, y_+1.2, f_, c_)
+block_('Metal', 131, y_, 155, y_+.8, 8.4, c_); block_('Metal', 163.5, y_, 182.5, y_+.8, 8.4, c_)
+for x in range(7): block_('Metal', a_+x*5, y_-.5, a_+x*5+.6, y_, f_, c_)
+block_('Lamp', 138, 816, 148, 818, c_-.03, c_)
 for k, (V_, F_) in geo.items():
     old = objs[k].data; me = bpy.data.meshes.new(k); used = sorted({i for f in F_ for i in f}); ix = {i: j for j, i in enumerate(used)}
     me.from_pydata([V_[i] for i in used], [], [tuple(ix[i] for i in f) for f in F_]); me.materials.append(old.materials[0]); objs[k].data = me
