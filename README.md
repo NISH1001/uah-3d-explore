@@ -7,6 +7,7 @@ Walk, bike or skate around a 3D model of the University of Alabama in Huntsville
 ## What is in it
 
 - NSSTC / Cramer Research Hall, the campus lakes with moving water, Holmes Avenue bridge, the main entrance and the parking lots
+- The new Raymond B. Jones Engineering Building by the Duck Pond, and full parking lots with EV chargers around the Student Services Building
 - Traffic on Sparkman Drive that obeys its signals, a push-button crosswalk with a countdown, and a garbage truck that comes by now and then
 - People with their own routines: they walk, chat, cross the road, go in and out of the building and visit the skull table
 - The ground floor of NSSTC: walk in through the doors, past people working at their desks, and down the halls

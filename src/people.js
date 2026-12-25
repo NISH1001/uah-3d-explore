@@ -79,7 +79,7 @@ const SPOTS = [
 const CAR = (b => ({ k: 'phone', x: b.x + 1.75 * Math.cos(b.h) + .4 * Math.sin(b.h), z: b.z - 1.75 * Math.sin(b.h) + .4 * Math.cos(b.h), at: [b.x, b.z] }))(evBay(1));   // beside the grey Model 3 on charge
 // NSSTC staff: both doors, and the lap people take around the building to stretch their legs
 const DOORS = [{ name: 'front', x: -115.7, z: -137.2, via: [-115.4, -128] }, { name: 'back', x: -81.9, z: -186.1, via: [-78, -186] }];
-const LAP = [[-110.1, -125.8], [-67.4, -126.4], [-67.2, -174.5], [-68.6, -179], [-69.9, -184], [-69, -189.4], ...WALK.slice(1), [-119, -197.4], [-154, -200.4], [-162.6, -190], [-162.8, -134], [-160.6, -128.9], [-131.5, -128.9], [-119.5, -129], [-113.9, -128.2]];
+const LAP = [[-110.1, -125.8], [-67.4, -126.4], [-67.2, -174.5], [-68.6, -179], [-69.9, -184], [-69, -189.4], ...WALK.slice(1), [-119, -197.4], [-154, -200.4], [-162, -190], [-161.5, -172], [-161.5, -134], [-160.6, -128.9], [-131.5, -128.9], [-119.5, -129], [-113.9, -128.2]];
 const OUTING = [480, 720];   // seconds Paradox stays at the desk between walks
 const BACK = { k: 'back', x: -75.8, z: -187.2, at: [-70, -189], via: [[-78, -186]] };   // just outside the back entrance
 const HOST = { k: 'host', x: -118.6, z: -134.5, at: [-118.6, -125], via: [[-116.4, -128.6], [-116.5, -134.1]] };
@@ -93,7 +93,7 @@ class Person {
     root.traverse(m => { if (m.isSkinnedMesh) { this.mesh = m; m.material = crowd.cloth; m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .9, 0), 1.5); m.boundingBox = new THREE.Box3(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 2, 1)); } });
     if (this.name) { this.tag = card(this.name); this.tag.position.y = 1.93; this.g.add(this.tag); }
     this.phone = new THREE.Mesh(crowd.phoneG, crowd.phoneM); this.phone.visible = false; this.g.add(this.phone); if (this.atlas) { this.held = new THREE.Mesh(crowd.skulls.sapiens, crowd.plaster); this.held.castShadow = true; this.held.visible = false; this.g.add(this.held); }
-    const W = crowd.physics.world; this.body = W.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()); W.createCollider(RAPIER.ColliderDesc.capsule(.55, .27).setTranslation(0, .85, 0), this.body);
+    const W = crowd.physics.world; this.body = W.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()); crowd.physics.folk.set(W.createCollider(RAPIER.ColliderDesc.capsule(.55, .27).setTranslation(0, .85, 0), this.body).handle, this);
   }
   show(on) { this.on = on; this.g.visible = on; this.body.setEnabled(on && (!this.hidden || !!this.inn)); }
   say(text, t = 4.5) { if (this.bubble) { this.g.remove(this.bubble); this.bubble.material.map.dispose(); this.bubble.material.dispose(); } this.bubble = card(text, true); this.bubble.position.y = this.name ? 2.12 : 1.95; this.g.add(this.bubble); this.talk = t; }
@@ -163,6 +163,12 @@ class Person {
     if (g.k === 'inside' && C.indoors) return this.goIn(DOORS.reduce((a, b) => Math.hypot(a.x - g.x, a.z - g.z) < Math.hypot(b.x - g.x, b.z - g.z) ? a : b));
     this.act = { k: g.k, left: g.k === 'inside' ? rnd(8, 22) : g.k === 'host' ? rnd(70, 130) : g.k === 'ledge' ? rnd(200, 320) : g.k === 'back' ? rnd(60, 130) : this.para && g.k === 'skulls' ? 110 : rnd(9, 26), h: g.at ? face(g.x, g.z, ...g.at) : this.h }; if (g.k === 'inside') { this.hidden = true; this.body.setEnabled(false); }
   }
+  // Step round whoever is in the way: keep right when meeting head-on, otherwise pass on the side with more room.
+  around(h, reach, P) {
+    const p = this.pos, fx = -Math.sin(h), fz = -Math.cos(h); let turnBy = 0; const look = (o, oh, v) => { const x = o.x - p.x, z = o.z - p.z; if (Math.abs(x) > 2.4 || Math.abs(z) > 2.4 || Math.abs(o.y - p.y) > 1.5) return; const f = x * fx + z * fz, s = -x * fz + z * fx; if (f < 0 || f > Math.min(2.2, reach) || Math.abs(s) > .8) return;
+      const meeting = v > .3 && Math.cos(oh - h) < -.3, left = meeting ? s > .35 : s > .02; turnBy += (left ? 1 : -1) * (1 - f / 2.6) * (1.15 - Math.abs(s)); };
+    for (const o of this.crowd.list) if (o !== this && o.on && !o.hidden) look(o.pos, o.h, o.v); look(P, 0, 0); return Math.max(-1, Math.min(1, turnBy));
+  }
   update(dt, player, time) {
     if (this.inn) return this.inside(dt, player, time);
     const C = this.crowd, P = player.pos, p = this.pos, dx = P.x - p.x, dz = P.z - p.z, d = Math.hypot(dx, dz), to = Math.atan2(-dx, -dz), close = !this.talking && d < 3.4 && Math.abs(P.y - p.y) < 2 && !player.intro && player.speed < 3 && !this.crossing && !this.hidden; this.rest -= dt; this.wave -= dt; this.talk -= dt; this.cool -= dt; if (this.talking) { this.chat = 1; this.rest = 16; }
@@ -176,13 +182,13 @@ class Person {
     else if (this.act) { want = this.act.h; if (host && !C.talkAt && this.talk < -6 && d < 30 && C.list.some(q => q !== this && q.on && q.act?.k === 'skulls')) this.lecture(); if ((this.act.left -= dt) < 0) this.decide(); }
     else if (this.route.length) { if (!this.from && this.route[0].path) this.from = { x: p.x, z: p.z };   // walk the route, keeping right on the paths
       const n = this.route[0], q = this.from || p, L = Math.hypot(n.x - q.x, n.z - q.z) || 1, ux = (n.x - q.x) / L, uz = (n.z - q.z) / L, o = n.path && L > 2 ? .5 : 0, ex = n.x - uz * o, ez = n.z + ux * o, r = Math.hypot(ex - p.x, ez - p.z), s = (p.x - q.x) * ux + (p.z - q.z) * uz, ahead = Math.min(L, s + 1.2);
-      const tx = r < 1.4 || !n.path ? ex : q.x + ux * ahead - uz * o, tz = r < 1.4 || !n.path ? ez : q.z + uz * ahead + ux * o; want = face(p.x, p.z, tx, tz); stand = false;
+      const tx = r < 1.4 || !n.path ? ex : q.x + ux * ahead - uz * o, tz = r < 1.4 || !n.path ? ez : q.z + uz * ahead + ux * o; want = face(p.x, p.z, tx, tz); stand = false; want += this.around(want, n.end ? r : 9, P);
       if (n.cross && !this.crossing) { if (!C.traffic.walk) { go = 0; stand = true; C.traffic.press(); } else this.crossing = true; }
       const wait = !this.crossing && C.blocked(this, player); if (!stand) go = wait ? 0 : this.crossing ? 2.25 : this.pace; if (wait) { if ((this.stuck += dt) > 4) { this.stuck = 0; this.route.length = 0; this.out = []; this.decide(); this.from = null; } }
-      if (r < (n.end ? .22 : n.path ? .9 : .5) || (n.path && s > L)) { this.from = { x: n.x, z: n.z }; this.route.shift(); if (this.crossing && !this.route[0]?.cross) this.crossing = false; if (!this.route.length) { this.from = null; this.arrive(); } }
+      if (r < (n.end ? (r < .95 && C.list.some(q => q !== this && q.on && !q.hidden && Math.hypot(q.pos.x - n.x, q.pos.z - n.z) < .5) ? .95 : .22) : n.path ? .9 : .5) || (n.path && s > L)) { this.from = { x: n.x, z: n.z }; this.route.shift(); if (this.crossing && !this.route[0]?.cross) this.crossing = false; if (!this.route.length) { this.from = null; this.arrive(); } }
     } else this.decide();
     this.h += turn(this.h, want) * ease(stand ? 4 : 6, dt); if (go && Math.abs(turn(this.h, want)) > 1.2) go *= .3; this.v += (go - this.v) * ease(6, dt);
-    let mx = -Math.sin(this.h) * this.v * dt, mz = -Math.cos(this.h) * this.v * dt; if (!host && !this.crossing) for (const o of C.list) if (o !== this && o.on && !o.hidden) { const x = p.x - o.pos.x, z = p.z - o.pos.z, r = Math.hypot(x, z); if (r < .62 && r > .001) { const k = (.62 - r) * 1.8 * dt / r; mx += x * k - z * k * .5; mz += z * k + x * k * .5; } }
+    let mx = -Math.sin(this.h) * this.v * dt, mz = -Math.cos(this.h) * this.v * dt; if (!host && !this.crossing) for (const o of C.list) if (o !== this && o.on && !o.hidden) { const x = p.x - o.pos.x, z = p.z - o.pos.z, r = Math.hypot(x, z); if (r < .62 && r > .001) { const into = Math.min(0, (mx * x + mz * z) / r); mx -= into * x / r; mz -= into * z / r; const k = (.62 - r) * (stand ? 1.8 : 5) * dt / r; mx += x * k - z * k * .5; mz += z * k + x * k * .5; } }
     for (const t of C.trees.get(`${Math.floor(p.x / 4)},${Math.floor(p.z / 4)}`) || []) { const x = p.x - t[0], z = p.z - t[1], r = Math.hypot(x, z), R = t[2]; if (r < R && r > .001) { const k = (R - r) * 6 * dt / r; mx += x * k - z * k * .6; mz += z * k + x * k * .6; } }
     if (mx * mx + mz * mz > 1e-9 && !DOORS.some(D => Math.hypot(D.x - p.x, D.z - p.z) < 5.5)) { const m = C.slide(p, mx, mz), want = Math.hypot(mx, mz); this.jam = go > .5 && m.x * mx + m.z * mz < want * want * .25 ? (this.jam || 0) + dt : 0; mx = m.x; mz = m.z; if (this.jam > 2.5) { this.jam = 0; const D = this.goal?.door; if (D && Math.hypot(D.x - p.x, D.z - p.z) < 9) { this.route.length = 0; return this.goIn(D); }
       this.jams = this.jamAt && Math.hypot(this.jamAt.x - p.x, this.jamAt.z - p.z) < 2 ? this.jams + 1 : 1; this.jamAt = { x: p.x, z: p.z }; if (this.jams > 2 && d > 70) { const n = C.near(p.x, p.z); p.set(n.x, C.ground(n.x, n.z), n.z); mx = mz = 0; this.jams = 0; this.fresh = true; } /* wedged in a corner nobody can see: step back onto the path */  this.route.length = 0; this.out = []; this.from = null; this.decide(); } }
@@ -267,7 +273,7 @@ export class People {
   spot() { let e; do { const r = Math.random() * this.sum; e = this.edges.find(x => x.w >= r); } while (e.a.cross === e.b); return { a: e.a, b: e.b, s: Math.random() * e.L }; }
   blocked(p, player) {
     const fx = -Math.sin(p.h), fz = -Math.cos(p.h), hit = (x, z, r, side) => { const dx = x - p.pos.x, dz = z - p.pos.z, f = dx * fx + dz * fz; return f > 0 && f < r && Math.abs(dx * fz - dz * fx) < side; };
-    if (hit(player.pos.x, player.pos.z, 1.3, .5)) return true; for (const c of this.traffic.loop.cars) if (c.on && c.v > .2 && hit(c.x, c.z, 6, 3)) return true; const q = this.traffic.guest; if (q?.on && q.v > .2 && hit(q.x, q.z, 6, 3)) return true; const t = this.traffic.truck; if (t?.on && t.v > .2 && hit(t.x, t.z, 9, 3)) return true; return false;
+    for (const c of this.traffic.loop.cars) if (c.on && c.v > .2 && hit(c.x, c.z, 6, 3)) return true; const q = this.traffic.guest; if (q?.on && q.v > .2 && hit(q.x, q.z, 6, 3)) return true; const t = this.traffic.truck; if (t?.on && t.v > .2 && hit(t.x, t.z, 9, 3)) return true; return false;
   }
   // Two people meeting stop for a chat; a passer-by may join.
   gather(who) { const x = who.reduce((s, p) => s + p.pos.x, 0) / who.length, z = who.reduce((s, p) => s + p.pos.z, 0) / who.length, g = { who, x, z, r: .68, a: Math.atan2(who[0].pos.x - x, who[0].pos.z - z), t: 0, end: rnd(11, 26), say: 1 }; for (const p of who) p.group = g; this.groups.push(g); this.chats = (this.chats || 0) + 1; return g; }

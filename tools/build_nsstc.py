@@ -157,26 +157,33 @@ for (ax, az), (bx, bz) in zip(RW, RW[1:]):
     a, b = V(ax, az), V(bx, bz); L = (b-a).length; t_ = (b-a).normalized(); k = max(1, round(L/3)); nn = Vector((t_.y, -t_.x))
     for j in range(k):
         c = a+t_*L*(j+.5)/k; hs = [hgt(c.x+nn.x*q, -(c.y+nn.y*q)) for q in (-2, -1, 0, 1, 2)]; zt = max(hs)+.85; box('Stone', c, t_, L/k+.16, .42, min(hs)-.6, zt); box('Precast', c, t_, L/k+.2, .54, zt, zt+.12)
-# West side: stairs from the upper lot up to a badge door on the second floor, and a badge door below at the foot of the slope
-WZ, WX = -224.0, -106.15; ew, ns = Vector((1, 0)), Vector((0, 1)); HI, UP, NW = 4.40, 6.10, 10
-for i in range(NW): box('Landing', V(-113.0+.30*(i+.5), WZ), ew, .32, 2.3, .2, HI+(UP-HI)*(i+1)/NW)
-box('Landing', V((-110.0+WX)/2, WZ), ew, WX+110.0+.1, 2.3, .2, UP); box('Landing', V(-113.5, WZ), ew, 1.1, 2.7, HI-1, HI+.02)
-for q in (-1, 1):
-    for i in range(NW): box('Precast', V(-113.0+.30*(i+.5), WZ+q*1.24), ew, .32, .2, .2, HI+(UP-HI)*(i+1)/NW+.1)
-    box('Precast', V((-110.0+WX)/2, WZ+q*1.24), ew, WX+110.0+.1, .2, .2, UP+.1)
-box('Brick', V(WX+.55, WZ), ns, 3.5, 1.4, 0, 9.2); box('Metal', V(WX-.75, WZ), ns, 2.7, 1.3, UP+2.62, UP+2.76); box('Lamp', V(WX-.8, WZ), ns, .8, .2, UP+2.6, UP+2.625)
+# West side (visitor photo): a brick stair tower by the north corner, with stairs up to a badge door on the second floor. The first floor is below ground here.
+WZ, WX = -230.6, -106.05; ew, ns = Vector((1, 0)), Vector((0, 1)); HI, UP, NW, RN = 4.70, 6.10, 8, .30; SW = -113.0; LE = SW+RN*NW
+bt = Vector((1.37, 47.07)).normalized(); box('Brick', V(-105.35, -232.5), bt, 5.9, 1.25, 0, 19.98)
+for i in range(NW): box('Landing', V(SW+RN*(i+.5), WZ), ew, RN+.02, 1.9, 2, HI+(UP-HI)*(i+1)/NW)
+box('Landing', V((LE+WX)/2, WZ+.35), ew, WX-LE+.1, 2.6, 2, UP); box('Landing', V(SW-.5, WZ), ew, 1.1, 2.3, HI-1, HI+.02)
+box('Metal', V(-108.0, WZ+.5), ns, 3.6, 3.9, UP+2.75, UP+2.92); box('Steel', V(-109.9, WZ+.5), ns, 3.7, .06, UP+2.73, UP+2.95); box('Lamp', V(-107.2, WZ), ns, .8, .2, UP+2.72, UP+2.745)
+for z_, w_, t_ in [(-239.4, 2.8, 5.34), (-236.6, 2.8, 5.27), (-233.8, 2.8, 5.25), (-227.27, 2.87, 5.11), (-224.4, 2.87, 5.04), (-221.53, 2.87, 4.97), (-218.67, 2.87, 4.9), (-215.8, 2.87, 4.84), (-212.93, 2.87, 4.84)]: box('Landing', V(-110.72, z_), ns, w_+.02, .28, 1.5, t_)      # the low concrete wall between the lot and the drop beside the building
+for z in (WZ-.9, WZ+1.55): tube([(LE+.12, -z, UP), (LE+.12, -z, UP+2.75)], .05)
+box('Precast', V(-106.72, -197.8), bt, 9.2, .4, 6.95, 8.95)      # no windows at the south end of the lowest row
+box('Precast', V(-102.6, -236.4), bt, 3.4, 3.4, 19, 22.3); box('Metal', V(-102.6, -236.4), bt, 3.5, 3.5, 22.3, 22.42)      # on the roof: a small room in a railed platform
+for z_ in (20.35, 20.75, 21.15): tube([(-105.1, 239.3, z_), (-96.6, 239.1, z_), (-96.8, 232.6, z_), (-105.2, 232.6, z_), (-105.1, 239.3, z_)], .035, 'Steel')
+for x_, y_ in ((-105.1, 239.3), (-102.2, 239.2), (-99.4, 239.2), (-96.6, 239.1), (-96.7, 235.8), (-96.8, 232.6), (-99.6, 232.6), (-102.4, 232.6), (-105.2, 232.6), (-105.15, 236)): tube([(x_, y_, 19.8), (x_, y_, 21.15)], .035, 'Steel')
 def badge(x, z, lo):
     def k(mat, along, out, w, d, z0, z1): box(mat, V(x-out, z+along), ns, w, d, z0, z1)
     k('Metal', 0, .02, 1.24, .1, lo, lo+2.28); k('SignDark', 0, .075, 1.04, .04, lo+.02, lo+2.16); k('GlassDoor', 0, .10, .6, .02, lo+1.0, lo+1.95); k('Steel', -.40, .13, .04, .05, lo+.85, lo+1.35); k('Metal', 1.0, .03, .17, .05, lo+.95, lo+1.36); k('SignDark', 1.0, .06, .11, .03, lo+1.08, lo+1.26); k('Lamp', 1.0, .08, .05, .01, lo+1.29, lo+1.31); k('Lamp', 0, .10, .5, .16, lo+2.4, lo+2.5)
-badge(WX-.15, WZ, UP)
+badge(WX-.02, WZ, UP)
 LX, LZ, LO = -106.91, -198.0, 1.15
-box('Brick', V(LX+.72, LZ), ns, 3.5, 1.4, -.6, 4.9); box('Landing', V(LX-.65, LZ), ew, 1.5, 2.2, -.6, LO)
-for i in range(3): box('Landing', V(LX-1.4-.3*(i+.5), LZ), ew, .32, 2.2, -.6, LO-.19*(i+1))
-badge(LX, LZ, LO)
-for q in (-1, 1):
-    y = -WZ+q*1.24; tube([(-113.0, y, HI+.17), (-113.0, y, HI+1.05), (-110.0, y, UP+1.05), (WX-.3, y, UP+1.05), (WX-.3, y, UP)], .026); tube([(-113.0, y, HI+.6), (-110.0, y, UP+.6), (WX-.3, y, UP+.6)], .018)
-    for x in (-111.5, -110.0, -108.3): t0 = min(1, (x+113.0)/3.0); tube([(x, y, HI+(UP-HI)*t0), (x, y, HI+(UP-HI)*t0+1.05)], .02)
-    y = -LZ+q*1.04; tube([(LX-2.25, y, .3), (LX-2.25, y, LO+.35), (LX-1.4, y, LO+.92), (LX-.1, y, LO+.92), (LX-.1, y, LO)], .024)
+box('Brick', V(LX+.72, LZ), ns, 5.4, 1.4, -.6, 4.9)      # the loading bay: a wide roll-up door at the end of the service road, with a concrete apron up to it
+for i in range(24): box('Landing', V(LX-.125-.25*i, LZ), ew, .27, 4.8, -.8, LO-.022*i)
+box('Steel', V(LX-.16, LZ), ns, 3.9, .36, LO+3.02, LO+3.42)
+for q in (-1, 1): box('Steel', V(LX-.05, LZ+q*1.79), ns, .16, .14, LO, LO+3.1); tube([(LX-1.0, -LZ+q*2.2, LO-.3), (LX-1.0, -LZ+q*2.2, LO+.95)], .085, 'Bollard')
+box('Metal', V(LX-.03, LZ+2.2), ns, .17, .05, LO+.95, LO+1.36); box('SignDark', V(LX-.06, LZ+2.2), ns, .11, .03, LO+1.08, LO+1.26); box('Lamp', V(LX-.14, LZ), ns, .7, .2, LO+3.5, LO+3.6)
+for y, off_ in ((-WZ+.93, 0), (-WZ-.93, 0)):
+    for h_ in (.35, .62, .88, 1.08): tube([(SW, y, HI+.17+h_-.1), (LE, y, UP+h_)], .016 if h_ < 1 else .026)
+    for f_ in (0, .5, 1): tube([(SW+(LE-SW)*f_, y, HI+(UP-HI)*f_), (SW+(LE-SW)*f_, y, HI+(UP-HI)*f_+1.08)], .022)
+for h_ in (.35, .62, .88, 1.08):
+    tube([(LE, -WZ+.93, UP+h_), (WX-.1, -WZ+.93, UP+h_)], .016 if h_ < 1 else .026); tube([(LE, -WZ-.93, UP+h_), (LE, -WZ-1.6, UP+h_), (WX-.1, -WZ-1.6, UP+h_)], .016 if h_ < 1 else .026)
 # A plain exit-only door in the brick to the right of the back entrance: no canopy, no path
 ex, ez = -76.4, -191.3; tx = Vector((1, 0))
 def xk(mat, x, out, w, d, z0, z1): box(mat, V(ex+x, ez+out), tx, w, d, z0, z1)
@@ -217,7 +224,7 @@ def carve(q, z0, z1, only=None, keep=()):
                 for r_ in parts: n0 = len(V_); V_.extend(r_); out.append(tuple(range(n0, n0+len(r_))))
         F_[:] = out
 
-rgb = dict(Tan=(.5, .42, .3), Lobby=(.62, .45, .25), Stone=(.33, .31, .28), Steps=(.37, .32, .26), SignBlue=(.03, .25, .62), SignDark=(.045, .055, .065), Landing=(.40, .385, .35), Steel=(.5, .51, .52), Lamp=(1, .86, .62), Mat=(.03, .03, .032), GlassDoor=(.05, .08, .1), Precast=(.47, .385, .28), Joint=(.17, .14, .11), Metal=(.035, .038, .042), Glass=(.03, .07, .13), GlassDark=(.012, .025, .07), Brick=(.19, .105, .07), Paver=(.15, .085, .065), Roof=(.6, .59, .56), Letters=(.86, .88, .88))
+rgb = dict(Bollard=(.8, .5, .02), Tan=(.5, .42, .3), Lobby=(.62, .45, .25), Stone=(.33, .31, .28), Steps=(.37, .32, .26), SignBlue=(.03, .25, .62), SignDark=(.045, .055, .065), Landing=(.40, .385, .35), Steel=(.5, .51, .52), Lamp=(1, .86, .62), Mat=(.03, .03, .032), GlassDoor=(.05, .08, .1), Precast=(.47, .385, .28), Joint=(.17, .14, .11), Metal=(.035, .038, .042), Glass=(.03, .07, .13), GlassDark=(.012, .025, .07), Brick=(.235, .125, .075), Paver=(.15, .085, .065), Roof=(.6, .59, .56), Letters=(.86, .88, .88))
 objs = {}
 for name, (V, F) in geo.items():
     me = bpy.data.meshes.new(name); me.from_pydata(V, [], F); m = bpy.data.materials.new(name); m.use_nodes = True
@@ -227,7 +234,7 @@ for name, (V, F) in geo.items():
 
 # open the plinth in front of the doors
 me = bpy.data.meshes.new('cut'); q = [P(-121.5, 5), P(-101.6, 5), P(-101.6, -7), P(-121.5, -7)]
-q2 = [Vector((x, -z)) for x, z in ((-85.6, -187.9), (-65, -187.9), (-65, -193.4), (-85.6, -193.4))]; q4 = [Vector((x, -z)) for x, z in ((-111, -196.3), (-104.6, -196.3), (-104.6, -199.7), (-111, -199.7))]; q3 = [Vector((x, -z)) for x, z in ((-82.4, -180.3), (-68.2, -180.3), (-68.2, -185.4), (-82.4, -185.4))]; box8 =[(0, 3, 2, 1), (4, 5, 6, 7)]+[(i, (i+1) % 4, 4+(i+1) % 4, 4+i) for i in range(4)]
+q2 = [Vector((x, -z)) for x, z in ((-85.6, -187.9), (-65, -187.9), (-65, -193.4), (-85.6, -193.4))]; q4 = [Vector((x, -z)) for x, z in ((-111, -195.2), (-104.6, -195.2), (-104.6, -200.8), (-111, -200.8))]; q3 = [Vector((x, -z)) for x, z in ((-82.4, -180.3), (-68.2, -180.3), (-68.2, -185.4), (-82.4, -185.4))]; box8 =[(0, 3, 2, 1), (4, 5, 6, 7)]+[(i, (i+1) % 4, 4+(i+1) % 4, 4+i) for i in range(4)]
 me.from_pydata([(*v, z) for r, lo in ((q, .2), (q2, -2), (q3, -2), (q4, -2)) for z in (lo, 4.8) for v in r], [], [tuple(i+8*k for i in f) for k in range(4) for f in box8]); cut = bpy.data.objects.new('cut', me); bpy.context.collection.objects.link(cut)
 bpy.context.view_layer.objects.active = cut; bpy.ops.object.select_all(action='DESELECT'); cut.select_set(True); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
 pv = objs['Paver']; before = len(pv.data.polygons); m = pv.modifiers.new('b', 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.solver = 'EXACT'; m.object = cut; bpy.context.view_layer.objects.active = pv; bpy.ops.object.modifier_apply(modifier='b'); print('PLINTH faces', before, '->', len(pv.data.polygons)); bpy.data.objects.remove(cut)
@@ -246,7 +253,7 @@ for x0, y0, x1, y1, f, c, s_ in IN['flat']:
     door = y1 > 1050 or x0 == 207 or x1 > 440 and 558 < y0 < 561 or y1 == 515.5; carve(q, f-.12 if not door else f+.001, c+.15 if not door else c)
 for s_ in (-.975, .975): carve([P(mid+s_+q*.93, -REC+d) for q, d in ((-1, -.2), (1, -.2), (1, .2), (-1, .2))], EF+.071, HD-.001)
 carve([V(X1-.2, bm-.91), V(X1+.2, bm-.91), V(X1+.2, bm+.91), V(X1-.2, bm+.91)], BF+.019, BF+2.129)
-carve([V(ex-.52, ez-.2), V(ex+.52, ez-.2), V(ex+.52, ez+.2), V(ex-.52, ez+.2)], BF+.001, BF+2.16); carve([V(LX-.2, LZ-.52), V(LX+.3, LZ-.52), V(LX+.3, LZ+.52), V(LX-.2, LZ+.52)], LO+.001, LO+2.16)
+carve([V(ex-.52, ez-.2), V(ex+.52, ez-.2), V(ex+.52, ez+.2), V(ex-.52, ez+.2)], BF+.001, BF+2.16); carve([V(LX-.015, LZ-1.7), V(LX+.3, LZ-1.7), V(LX+.3, LZ+1.7), V(LX-.015, LZ+1.7)], LO+.001, LO+3.0)
 for k, (V_, F_) in geo.items():
     old = objs[k].data; me = bpy.data.meshes.new(k); used = sorted({i for f in F_ for i in f}); ix = {i: j for j, i in enumerate(used)}
     me.from_pydata([V_[i] for i in used], [], [tuple(ix[i] for i in f) for f in F_]); me.materials.append(old.materials[0]); objs[k].data = me

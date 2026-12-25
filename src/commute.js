@@ -5,8 +5,8 @@ import { Fleet, KEEP } from './traffic.js';
 const SPEED = 6.5, NOSE = 2.4, FAR = 60, angle = a => Math.atan2(Math.sin(a), Math.cos(a));
 export class Commuter {
   constructor(scene, world, physics, traffic, person) {
-    Object.assign(this, { traffic, person, kind: 'modely', color: 0x8a1620, on: false, state: 'away', wait: 1, s: 0, v: 0, spin: 0, x: 0, y: -60, z: 0, h: 0, pitch: 0 }); person.car = this;
-    this.fleet = new Fleet(scene, [this]); this.body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -60, 0)); physics.world.createCollider(RAPIER.ColliderDesc.cuboid(.96, .6, 2.35).setTranslation(0, .85, 0), this.body);
+    Object.assign(this, { traffic, person, kind: 'modely', color: 0x0c0d0e, on: false, state: 'away', wait: 1, s: 0, v: 0, spin: 0, x: 0, y: -60, z: 0, h: 0, pitch: 0 }); person.car = this;
+    this.fleet = new Fleet(scene, [this], true); this.body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -60, 0)); physics.world.createCollider(RAPIER.ColliderDesc.cuboid(.96, .6, 2.35).setTranslation(0, .85, 0), this.body);
     // corners rounded into a track of points a metre apart, each with a heading
     const trace = (P, r) => { const raw = []; P.forEach((p, i) => { const a = P[i - 1], b = P[i + 1]; if (!a || !b) return raw.push(p); const A = Math.hypot(a[0] - p[0], a[1] - p[1]), B = Math.hypot(b[0] - p[0], b[1] - p[1]), k = Math.min(r, A * .49, B * .49), u = [p[0] + (a[0] - p[0]) * k / A, p[1] + (a[1] - p[1]) * k / A], w = [p[0] + (b[0] - p[0]) * k / B, p[1] + (b[1] - p[1]) * k / B]; for (let j = 0; j <= 10; j++) { const t = j / 10, q = 1 - t; raw.push([q * q * u[0] + 2 * q * t * p[0] + t * t * w[0], q * q * u[1] + 2 * q * t * p[1] + t * t * w[1]]); } });
       const out = []; let left = 0; for (let i = 1; i < raw.length; i++) { const [a, b] = [raw[i - 1], raw[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); let d = left; for (; d < L; d += .5) out.push([a[0] + (b[0] - a[0]) * d / L, a[1] + (b[1] - a[1]) * d / L]); left = d - L; } out.push(raw.at(-1));

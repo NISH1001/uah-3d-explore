@@ -65,7 +65,7 @@ function paintMask(world, t, surface) {
   const path = p => { q.beginPath(); p.forEach(([x, z], i) => i ? q.lineTo(x, z) : q.moveTo(x, z)); };
   const fills = (list, col) => { q.fillStyle = col; for (const p of list) { path(p.pts); q.fill(); } };
   const isPath = r => ['footway', 'cycleway', 'steps'].includes(r.kind), cars = world.roads.filter(r => !isPath(r) && !r.bridge);
-  fills(world.parking, '#f00'); fills([LOT], '#f00'); fills(ISLANDS, '#000');
+  fills(world.cleared || [], '#000'); fills(world.parking, '#f00'); fills([LOT], '#f00'); fills(ISLANDS, '#000');
   const strokes = (list, col, w) => { q.strokeStyle = col; for (const r of list) { q.lineWidth = w(r); path(r.pts); q.stroke(); } };
   strokes(cars.filter(r => r.kind !== 'service'), '#0f0', r => r.w + .5);
   strokes(world.roads.filter(isPath), '#0f0', r => r.w);
@@ -78,6 +78,6 @@ function paintMask(world, t, surface) {
   q.strokeStyle = '#f00'; q.lineWidth = 5.4; for (const r of ROWS) if (r.fill) { q.beginPath(); q.moveTo(r.x - r.dx * 1.5, r.z - r.dz * 1.5); q.lineTo(r.x + r.dx * (BAY * r.n - 1.2), r.z + r.dz * (BAY * r.n - 1.2)); q.stroke(); } q.strokeStyle = '#f0f'; q.lineWidth = .13;
   for (const r of ROWS) for (let i = 0; i <= r.n; i++) { const x = r.x + r.dx * BAY * (i - .5), z = r.z + r.dz * BAY * (i - .5); q.beginPath(); q.moveTo(x - r.dz * 2.6, z + r.dx * 2.6); q.lineTo(x + r.dz * 2.6, z - r.dx * 2.6); q.stroke(); }
   fills([world.buildings.find(b => b.id === 87457193), { pts: [[-85, -187.7], [-82.3, -187.7], [-82.3, -184.6], [-85, -184.6]] }], '#0f0');   // no grass under the rooms you can walk into
-  strokes([{ pts: WALK }], '#0f0', () => 1.35); strokes([{ pts: STAIR_WALK }], '#0f0', () => 2.3);
+  strokes([{ pts: WALK.slice(0, 4) }], '#0f0', () => 1.35); strokes([{ pts: STAIR_WALK }], '#0f0', () => 2.3);
   const tex = new THREE.CanvasTexture(c); tex.flipY = false; tex.anisotropy = 8; return tex;
 }

@@ -8,7 +8,7 @@ const R = RAPIER, FEET = .8;   // capsule centre above the soles
 export class Physics {
   static async create(...a) { await R.init(); return new Physics(...a); }
   constructor(terrain, solids, trees, lakes, scene) {
-    Object.assign(this, { terrain, lakes, scene, items: [], soft: new Set() });
+    Object.assign(this, { terrain, lakes, scene, items: [], soft: new Set(), folk: new Map() });
     const w = this.world = new R.World({ x: 0, y: -9.81, z: 0 }); w.timestep = STEP;
     const { nx, nz, cell, x0, z0 } = terrain.g, hs = new Float32Array(nx * nz);
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) hs[i * nz + j] = terrain.h[j * nx + i];
@@ -33,7 +33,10 @@ export class Physics {
   move(feet, d, snap) {
     this.body.setTranslation({ x: feet.x, y: feet.y + FEET, z: feet.z }, true); this.world.propagateModifiedBodyPositionsToColliders();
     if (snap) this.ctl.enableSnapToGround(.35); else this.ctl.disableSnapToGround();
-    this.ctl.computeColliderMovement(this.capsule, d, R.QueryFilterFlags.EXCLUDE_DYNAMIC); const m = this.ctl.computedMovement();
+    // People are soft: you slide round them and get eased apart, so nobody can lock together.
+    for (const q of this.folk.values()) { if (!q.on || q.hidden || Math.abs(q.pos.y - feet.y) > 1.5) continue; let x = feet.x - q.pos.x, z = feet.z - q.pos.z, r = Math.hypot(x, z); if (r > .6) continue; if (r < .01) { x = .01; z = 0; r = .01; } x /= r; z /= r;
+      const into = Math.min(0, d.x * x + d.z * z), side = d.x * -z + d.z * x < 0 ? -1 : 1, out = Math.min(.03, Math.max(0, .57 - r) * .15); d = { x: d.x + x * (out - into) + z * into * side * .45, y: d.y, z: d.z + z * (out - into) - x * into * side * .45 }; }
+    this.ctl.computeColliderMovement(this.capsule, d, R.QueryFilterFlags.EXCLUDE_DYNAMIC, undefined, c => !this.folk.has(c.handle)); const m = this.ctl.computedMovement();
     feet.x += m.x; feet.y += m.y; feet.z += m.z; let wall = false; for (let i = 0; i < this.ctl.numComputedCollisions(); i++) if (Math.abs(this.ctl.computedCollision(i).normal1.y) < .55) wall = true;
     return { m, wall, grounded: this.ctl.computedGrounded() };
   }

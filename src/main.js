@@ -3,10 +3,12 @@ import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { Terrain } from './terrain.js';
 import { buildGeneric } from './buildings.js';
+import { bake, Parked } from './lean.js';
+import { newCampus, buildJones, JONES, FRONT, jonesMap } from './jones.js';
 import { buildTrees } from './trees.js';
 import { Lake, Fountain } from './water.js';
 import { Physics, soccerBall, STEP } from './physics.js';
-import { Traffic, loadCars, evBay } from './traffic.js';
+import { Traffic, loadCars, evBay, evBay2 } from './traffic.js';
 import { Crosswalk } from './crosswalk.js';
 import { GarbageTruck } from './garbage.js';
 import { buildBridge } from './bridge.js';
@@ -58,11 +60,11 @@ function setTime(n) {
 const img = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 const [world, hbuf, aerialImg, surface] = await Promise.all([
   fetch('data/world.json').then(r => r.json()), fetch('data/height.bin').then(r => r.arrayBuffer()), img('data/aerial.jpg'), img('data/surface.png')]);
-const aerial = new THREE.Texture(aerialImg); aerial.colorSpace = THREE.SRGBColorSpace; aerial.flipY = false; aerial.anisotropy = 8; aerial.needsUpdate = true;
+newCampus(world); const aerial = new THREE.Texture(aerialImg); aerial.colorSpace = THREE.SRGBColorSpace; aerial.flipY = false; aerial.anisotropy = 8; aerial.needsUpdate = true;
 const terrain = new Terrain(world, new Float32Array(hbuf), aerial, surface); scene.add(terrain.mesh);
-const NSSTC = 87457193, nsstc = await loadNSSTC(), others = buildGeneric(world.buildings, new Set([NSSTC]));
+const NSSTC = 87457193, nsstc = await loadNSSTC(), others = buildGeneric(world.buildings, new Set([NSSTC, JONES])); others.add(buildJones());
 scene.add(nsstc, others, buildTrees(world.trees, terrain, U, touch));
-const bushes = buildBushes(terrain, GATE_HEDGES), yard = buildYard(terrain), railing = buildRailing(terrain, RAIL), fence = buildRailing(terrain, NORTH_FENCE), gate = buildGate(terrain), bridge = buildBridge(terrain.deck, terrain), bins = buildDumpsters(terrain), chargers = buildChargers(terrain, [0, 1, 2].map(evBay)); scene.add(bridge, chargers, bins, yard, railing, fence, gate, bushes);
+const bushes = buildBushes(terrain, GATE_HEDGES), yard = buildYard(terrain), railing = buildRailing(terrain, RAIL), fence = buildRailing(terrain, NORTH_FENCE), gate = buildGate(terrain), bridge = buildBridge(terrain.deck, terrain), bins = buildDumpsters(terrain), chargers = buildChargers(terrain, [0, 1, 2].map(evBay)); chargers.add(buildChargers(terrain, [0, 1, 2].map(evBay2))); scene.add(bridge, chargers, bins, yard, railing, fence, gate, bushes);
 const lakes = world.water.map(w => new Lake(w, terrain, U, touch ? 512 : 1024)); lakes.forEach(l => scene.add(l.mesh));
 const duck = lakes[world.water.findIndex(w => w.name === 'Duck Pond')];
 const fountains = [[74.4, 114.4], [79.3, 252.9]].map(([x, z]) => new Fountain(duck, x, z, U)); fountains.push(new Fountain(lakes.find(l => l !== duck), 93, -228, U)); fountains.forEach(f => scene.add(f.mesh));
@@ -73,13 +75,14 @@ const physics = await Physics.create(terrain, [nsstc, others, yard, railing, fen
 await loadCars();
 const indoors = player.indoors = await Inside.load(scene, physics); lit = e => indoors.light(e); lit(TIMES[time].exp);
 const yardGate = new YardGate(yard, physics), traffic = new Traffic(world, terrain, physics, scene), crosswalk = new Crosswalk(scene, terrain, physics, traffic), truck = traffic.truck = new GarbageTruck(scene, terrain, physics, traffic, bins);
-const near = touch ? [new Near(traffic.lots.flatMap(l => [...Object.values(l.sets).flat(), ...l.wheels]), 70), new Near([shore], 50), new Near(bushes.children, 80)] : [];
 if (touch) { shore.castShadow = false; for (const f of [traffic.fleet, ...traffic.lots]) { f.wheels.forEach(m => m.castShadow = false); Object.values(f.sets).flat().forEach(m => m.castShadow &&= !!m.material.clearcoat); } }   // only car bodies cast shadows
+const near = touch ? [new Parked(traffic.lots, scene, 13, 70), new Near([shore], 50), new Near(bushes.children, 80)] : [new Parked(traffic.lots, scene, 32)];
+for (const g of [railing, fence, gate, bridge, chargers]) bake(g); bake(yard, yard.userData.gate.leaves.map(l => l.p));
 const ballAt = (x, z, y = -99) => { const m = soccerBall(); m.position.set(x, terrain.floorAt(x, z, y) + .5, z); return physics.add(m, .13, { density: 45, bounce: .62, buoy: 3, kick: true }); };
 player.setCharacter(await Character.load('figure'));
 const spawn = (...a) => player.place(...a);
 let playing = false;
-const PLACES = [['NSSTC front parking lot', -92, -116.5, -110, -138], ['UAH main entrance', 17.5, -98, 28.5, -108.5], ['Duck Pond', 20, 60, 60, 90], ['NSSTC front entrance', -114.6, -126, -115.6, -139], ['NSSTC back entrance', -70.5, -184.6, -84, -186.1], ['Generator yard gate', -56.8, -183.2, -61, -183.45], ['Skull table', -118.4, -129.6, -118.6, -134], ['SSB EV chargers', 257, -199.5, 270, -203], ['Holmes Avenue bridge', 126, -343, 160, -366], ['Turtle railing', 52.5, -63.4, 52.5, -56], ['North lake', 38, -190, 90, -190], ['Shelby Center', 205, -285, 250, -320]];
+const PLACES = [['NSSTC front parking lot', -92, -116.5, -110, -138], ['UAH main entrance', 17.5, -98, 28.5, -108.5], ['Duck Pond', 20, 60, 60, 90], ['NSSTC front entrance', -114.6, -126, -115.6, -139], ['NSSTC back entrance', -70.5, -184.6, -84, -186.1], ['Generator yard gate', -56.8, -183.2, -61, -183.45], ['Skull table', -118.4, -129.6, -118.6, -134], ['SSB EV chargers', 257, -199.5, 270, -203], ['SSB south lot', 258, -98, 268, -108], ['Jones Engineering Building', ...FRONT], ['Holmes Avenue bridge', 126, -343, 160, -366], ['Turtle railing', 52.5, -63.4, 52.5, -56], ['North lake', 38, -190, 90, -190], ['Shelby Center', 205, -285, 250, -320]];
 const inside = (p, x, z) => { let c = false; for (let i = 1; i < p.length; i++) { const [ax, az] = p[i - 1], [bx, bz] = p[i]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c; } return c; };
 const open = (x, z, path) => { const g = terrain.g; if (x < g.x0 + 10 || z < g.z0 + 10 || x > g.x0 + terrain.w - 10 || z > g.z0 + terrain.d - 10) return false;
   if (x > -130 && x < -121 && z > -137 && z < -116.5) return false;   // stairs and retaining walls
@@ -110,6 +113,7 @@ function throwStone() {
 
 const base = document.createElement('canvas'); base.width = base.height = 1080; const bq = base.getContext('2d');
 bq.drawImage(aerialImg, 0, 0, 1080, 1080); const toMap = (x, z) => [(x - terrain.g.x0) / terrain.w * 1080, (z - terrain.g.z0) / terrain.d * 1080];
+for (const [list, col] of [[world.cleared.map(c => c.pts), '#56633f'], [[jonesMap.outline, jonesMap.low], '#cfd3d4']]) for (const p of list) { bq.fillStyle = col; bq.beginPath(); p.forEach(([x, z], i) => bq[i ? 'lineTo' : 'moveTo'](...toMap(x, z))); bq.fill(); }   // the photo is older than the new building
 bq.font = '600 20px system-ui'; bq.textAlign = 'center'; bq.lineWidth = 4; bq.strokeStyle = '#000a'; bq.fillStyle = '#fff';
 const label = b => b.id === 87457193 ? 'NSSTC (Cramer Hall)' : b.id === 416214493 ? 'SWIRLL' : b.name;
 const mid = b => [b.pts.reduce((s, p) => s + p[0], 0) / b.pts.length, b.pts.reduce((s, p) => s + p[1], 0) / b.pts.length];
@@ -162,7 +166,7 @@ addEventListener('keydown', e => { if (!playing || e.repeat) return;
 addEventListener('keyup', e => player.keys.delete(e.code)); addEventListener('blur', () => player.keys.clear());
 function resize() { renderer.setSize(innerWidth, innerHeight, false); outlineRes.value.set(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; player.fov = Math.max(62, Math.min(80, 114.6 * Math.atan(.43 / camera.aspect))); camera.updateProjectionMatrix(); if (paused) renderer.render(scene, camera); } addEventListener('resize', resize); resize();
 
-const hide = [...lakes.map(l => l.mesh), grass], frustum = new THREE.Frustum(), pm = new THREE.Matrix4(); let frame = 0, drawn = 0, shown = '', free = false, acc = 0;
+const hide = [...lakes.map(l => l.mesh), grass, indoors.group], frustum = new THREE.Frustum(), pm = new THREE.Matrix4(); let frame = 0, drawn = 0, shown = '', free = false, acc = 0;
 lakes.forEach(l => { l.sphere = new THREE.Box3().setFromObject(l.mesh); });
 function tick(dt) {
   U.uTime.value += dt; acc += dt; while (acc >= STEP) { acc -= STEP; traffic.step(STEP, player); yardGate.step(STEP, player); indoors.step(STEP, player); truck.step(STEP, player); commuter.step(STEP, player); player.step(STEP); physics.step(player); } physics.render(acc / STEP); traffic.render(acc / STEP, time); truck.render(acc / STEP); commuter.render(acc / STEP, time);
@@ -171,7 +175,7 @@ function tick(dt) {
   indoors.view(camera, dt); camera.updateMatrixWorld(); bubble.update(people.talk, player, camera); fountains.forEach(f => f.update()); ducks.update(dt, U.uTime.value, player.pos); turtles.update(dt, U.uTime.value, player.pos); grass.userData.update(free ? camera.position : player.pos);
   const c = free ? camera.position : player.pos, s = 2 * REACH / SHADOW; near.forEach(n => n.update(c)); sun.target.position.set(Math.round(c.x / s) * s, c.y, Math.round(c.z / s) * s); sun.position.copy(sun.target.position).addScaledVector(U.sun.value, 300);
   sky.position.copy(camera.position); frustum.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-  for (const l of lakes) { l.step(renderer, dt); if ((!touch || drawn % 2 === 0) && frustum.intersectsBox(l.sphere)) l.reflect(renderer, scene, camera, hide); }
+  for (const l of lakes) { l.step(renderer, dt); const far = l.sphere.distanceToPoint(camera.position), every = far > 150 ? 12 : far > 70 || touch ? 2 : 1; if ((drawn + (l === duck ? 0 : 1)) % every === 0 && frustum.intersectsBox(l.sphere)) l.reflect(renderer, scene, camera, hide); }
   if (touch) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = drawn % 2 === 0; } drawn++;   // phones redraw shadows and reflections every other frame
   renderer.render(scene, camera); if (playing && frame++ % 6 === 0) drawMap();
 }

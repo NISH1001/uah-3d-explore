@@ -74,7 +74,7 @@ export class Inside {
     const add = (x, z, yaw, y, W, h, style, more = {}) => this.addDoor(x, z, yaw, y + D.base, W, h, style, mats, scene, more);
     for (const w of D.ways) { const [x0, y0, x1, y1] = w.r, ax = x1 - x0 < y1 - y0, p = this.world((x0 + x1) / 2, (y0 + y1) / 2); add(p[0], p[1], -th + (ax ? Math.PI / 2 : 0), w.f, (ax ? y1 - y0 : x1 - x0) * K - .02, 2.13, w.style); }
     for (const e of [-.975, .975]) add(-115.725 + e + .089, -137.07 + (-115.725 + 160.36) * .0288 + e * .0288 - 3.1, -th, 2.54, 1.84, 2.06, 'glass', { name: 'front' });
-    add(-82.5, -186.15, Math.PI / 2, 1.17, 1.8, 2.1, 'glass', { name: 'back', card: true }); add(-106.88, -198, Math.PI / 2, 1.15, 1.03, 2.15, 'steel', { name: 'slope', card: true }); add(-76.4, -191.27, 0, 1.15, 1.03, 2.14, 'steel', { name: 'exit', out: [0, 1] });
+    add(-82.5, -186.15, Math.PI / 2, 1.17, 1.8, 2.1, 'glass', { name: 'back', card: true }); add(-106.84, -198, Math.PI / 2, 1.15, 3.4, 3.0, 'roll', { name: 'slope', card: true, wide: 1.2 }); add(-76.4, -191.27, 0, 1.15, 1.03, 2.14, 'steel', { name: 'exit', out: [0, 1] });
     this.solid = M.solid; this.plan(); this.badgeZ = this.badge.position.z; this.light(.5);
   }
   furnish(M, X, Z) {
@@ -130,7 +130,7 @@ export class Inside {
     wall(sign('EXIT', '#b3141b'), .5, .16, 519.8, 505, 3.5, [0, -1], 1.2); wall(sign('EXIT', '#b3141b'), .5, .16, 544.7, 464, 3.5, [0, -1], 1.2); wall(sign('EXIT', '#b3141b'), .5, .16, 436, 570, 3.6, [-1, 0], 1.2);
   }
   addDoor(x, z, yaw, y, W, h, style, mats, scene, more) {
-    const two = W > 1.4, n = two ? 2 : 1, lw = W / n - .012, d = { x, z, y, yaw, open: 0, want: 0, left: 0, leaves: [], style, ...more }, w = this.physics.world;
+    if (style === 'roll') return this.addRoll(x, z, yaw, y, W, h, scene, more); const two = W > 1.4, n = two ? 2 : 1, lw = W / n - .012, d = { x, z, y, yaw, open: 0, want: 0, left: 0, leaves: [], style, ...more }, w = this.physics.world;
     for (let i = 0; i < n; i++) {
       const s = i ? -1 : 1, p = new THREE.Group(), hx = -s * W / 2, box = (m, a, b, ww, hh, t, o = 0) => { const q = new THREE.Mesh(new THREE.BoxGeometry(ww, hh, t), m); q.position.set(s * a, b, o); q.castShadow = m !== this.pane; q.receiveShadow = true; p.add(q); return q; };
       p.position.set(x + Math.cos(yaw) * hx, y, z - Math.sin(yaw) * hx); p.rotation.y = yaw;
@@ -141,16 +141,22 @@ export class Inside {
     if (d.out) { const t = tex(256, 128, (q, w, h) => { q.fillStyle = '#f2f2ee'; q.fillRect(0, 0, w, h); q.fillStyle = '#b3141b'; q.font = '800 46px Arial'; q.textAlign = 'center'; q.fillText('EXIT ONLY', w / 2, 80); }), o = new THREE.Mesh(new THREE.PlaneGeometry(.5, .25), new THREE.MeshStandardMaterial({ map: t })); o.position.set(lw * .42, 1.55, .035); d.leaves[0].p.add(o); }
     this.doors.push(d);
   }
+  // The loading door: ribbed steel that rolls up into the drum above it.
+  addRoll(x, z, yaw, y, W, h, scene, more) {
+    const ribs = tex(32, 512, (q, w, H) => { for (let i = 0; i < 32; i++) { const G = q.createLinearGradient(0, i * 16, 0, i * 16 + 16); G.addColorStop(0, '#8d949a'); G.addColorStop(.35, '#d3d7d9'); G.addColorStop(.85, '#b2b7bb'); G.addColorStop(1, '#5b6166'); q.fillStyle = G; q.fillRect(0, i * 16, w, 16); } }), geo = new THREE.BoxGeometry(W, h, .05), p = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: ribs, roughness: .5, metalness: .35 })); geo.translate(0, -h / 2, 0); p.position.set(x, y + h, z); p.rotation.y = yaw; p.castShadow = p.receiveShadow = true; scene.add(p);
+    const b = this.physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y + h / 2, z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) })); this.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(W / 2, h / 2, .03), b);
+    this.doors.push({ x, z, y, yaw, open: 0, want: 0, left: 0, leaves: [], style: 'roll', roll: { p, b, h, map: ribs }, ...more });
+  }
   light(exposure) { for (const m of this.glow) m.emissiveIntensity = .27 * .5 / exposure; }
-  near(p, r = 2.1) { let b = null, e = r; for (const d of this.doors) { const q = Math.hypot(p.x - d.x, p.z - d.z); if (q < e && Math.abs(p.y - d.y) < 1.5) { e = q; b = d; } } return b; }
+  near(p, r = 2.1) { let b = null, e = r; for (const d of this.doors) { const q = Math.hypot(p.x - d.x, p.z - d.z) - (d.wide || 0); if (q < e && Math.abs(p.y - d.y) < 1.5) { e = q; b = d; } } return b; }
   side(d, p) { return Math.sign((p.x - d.x) * Math.sin(d.yaw) + (p.z - d.z) * Math.cos(d.yaw)) || 1; }
   locked(d, p) { return d.out && !d.want && (p.x - d.x) * d.out[0] + (p.z - d.z) * d.out[1] > 0; }
   atDesk(p) { return Math.hypot(p.x - this.desk.at[0], p.z - this.desk.at[1]) < 1.1 && Math.abs(p.y - this.desk.y - this.D.base) < 1; }
   use(p) { if (this.atDesk(p)) { this.taken = !this.taken; this.slide = 1; return true; } const d = this.near(p); if (!d || this.locked(d, p)) return false; if (d.want) d.want = 0; else { d.want = this.side(d, p); d.left = CLOSE; } return true; }
   hint(p) {
-    if (Math.hypot(p.x + 107.2, p.z + 224) < 1.8 && p.y > 4) return 'Badge only: the second floor is not open yet';
+    if (Math.hypot(p.x + 107.2, p.z + 230.6) < 1.8 && p.y > 4) return 'Badge only: the second floor is not open yet';
     if (this.atDesk(p)) return this.taken ? 'Visitor badge on. O  hand it back' : 'Reception. O  take a visitor badge from the slot';
-    const d = this.near(p); if (d) return this.locked(d, p) ? 'Exit only: this door opens from the inside' : d.want ? 'O  close door' : d.card ? 'O  tap badge and open' : 'O  open door';
+    const d = this.near(p); if (d) return this.locked(d, p) ? 'Exit only: this door opens from the inside' : d.want ? 'O  close door' : d.roll ? 'Loading bay. O  tap badge and roll the door up' : d.card ? 'O  tap badge and open' : 'O  open door';
     const l = this.lifts.find(l => Math.hypot(p.x - l.p[0], p.z - l.p[1]) < 1.7 && Math.abs(p.y - l.y) < 1.5); return l ? `${l.big ? 'Freight elevator' : 'Elevator'}: the upper floors are not built yet` : '';
   }
   // ---- finding a way through the building, for the people who work here: a coarse grid over the plan
@@ -180,8 +186,9 @@ export class Inside {
     if (this.slide > 0) { this.slide -= h * 1.6; const k = Math.max(0, this.slide), out = this.taken ? 1 - k : k; this.badge.position.z = this.badgeZ + out * .42; this.badge.visible = !this.taken || k > 0; }
     for (const d of this.doors) {
       for (const v of this.visitors || []) if (v.inn && !(v.cat && d.name) && Math.hypot(v.pos.x - d.x, v.pos.z - d.z) < 1.9 && Math.abs(v.pos.y - d.y) < 1.2) { if (!d.want) d.want = this.side(d, v.pos); d.left = Math.max(d.left, 1.6); }
-      if (d.want) { const q = Math.hypot(P.x - d.x, P.z - d.z); if (q < 2) d.left = CLOSE; else if ((d.left -= h) < 0) d.want = 0; }
-      if (Math.abs(d.want - d.open) < 1e-4) continue; d.open += Math.max(-h * 1.7, Math.min(h * 1.7, d.want - d.open)); const k = Math.abs(d.open), e = k * k * (3 - 2 * k) * 1.5 * Math.sign(d.open);
+      if (d.want) { const q = Math.hypot(P.x - d.x, P.z - d.z) - (d.wide || 0); if (q < 2) d.left = CLOSE; else if ((d.left -= h) < 0) d.want = 0; }
+      if (Math.abs(d.want - d.open) < 1e-4) continue; const rate = h * (d.roll ? .75 : 1.7); d.open += Math.max(-rate, Math.min(rate, d.want - d.open)); if (d.roll) { const r = d.roll, u = Math.abs(d.open), up = u * u * (3 - 2 * u) * .97; r.p.scale.y = 1 - up; r.map.repeat.y = 1 - up; r.b.setNextKinematicTranslation({ x: d.x, y: d.y + r.h / 2 + r.h * up, z: d.z }); continue; } const k = Math.abs(d.open), e = k * k * (3 - 2 * k) * 1.5 * Math.sign(d.open);
+      const solid = k < .2; if (solid !== (d.solid ?? true)) { d.solid = solid; for (const l of d.leaves) l.b.collider(0).setEnabled(solid); }   // a door standing open never pins anyone
       for (const l of d.leaves) { const a = d.yaw + l.s * e; l.p.rotation.y = a; l.b.setNextKinematicRotation({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) }); }
     }
   }

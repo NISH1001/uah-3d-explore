@@ -28,7 +28,7 @@ AREA = [
 # doorways you can go through: x0, y0, x1, y1, floor, style, swings into (+1 / -1 along the wall normal), leaves
 WAY = [(351, 655, 354.5, 671.5, F, 'wood', -1), (432, 658.5, 434, 668, F, 'wood', 1), (117.5, 908.5, 119.5, 917.5, F, 'wood', 1), (117.5, 954.5, 119.5, 963.5, F, 'wood', 1), (377, 940, 380, 949.5, F, 'wood', -1), (271, 839, 280, 843, F, 'wood', -1), (374, 790, 376, 799, F, 'wood', 1), (502, 790, 505, 799, F, 'wood', -1),
        (307, 145.5, 312, 165, B, 'steel', -1), (540.5, 464, 549, 467, B, 'steel', 1),
-       (436, 559.5, 441, 580.5, B, 'none', 1), (207, 450.5, 232, 461.5, B, 'none', 1), (330.5, 147, 333, 166, B, 'steel', 1), (303, 407, 312, 424, B, 'steel', -1), (513.5, 505, 526, 515.5, B, 'none', 1)]
+       (436, 559.5, 441, 580.5, B, 'none', 1), (207, 438, 232, 474, B, 'none', 1), (330.5, 147, 333, 166, B, 'steel', 1), (303, 407, 312, 424, B, 'steel', -1), (513.5, 505, 526, 515.5, B, 'none', 1)]
 # where the shell has to open: the front doors, the back vestibule, the badge door, the exit door
 def lay(folder):
     A = [list(a) for a in AREA]+[[*w[:4], w[4], w[4]+D, 'tile'] for w in WAY]; S = 2; nx, ny = 600*S, 1100*S     # half-pixel cells
