@@ -6,7 +6,7 @@ const VS = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,
 
 // One lake = a wave-equation ripple field, a planar mirror, and absorption from the real bed depth.
 export class Lake {
-  constructor(def, terrain, uniforms) {
+  constructor(def, terrain, uniforms, mirror = 1024) {
     this.level = def.level; this.uniforms = uniforms; this.drops = []; this.acc = 0;
     const xs = def.pts.map(p => p[0]), zs = def.pts.map(p => p[1]), pad = 2;
     this.x0 = Math.min(...xs) - pad; this.z0 = Math.min(...zs) - pad;
@@ -30,7 +30,7 @@ for(int i=0;i<4;i++){vec2 o=i==0?vec2(1,0):i==1?vec2(-1,0):i==2?vec2(0,1):vec2(0
 float h=(2.*s.r-s.g+.36*(sum-4.*s.r))*.9925;
 for(int i=0;i<16;i++){if(i>=n)break;float d=length((vUv-drops[i].xy)*size)/drops[i].z;h+=drops[i].w*exp(-d*d);}
 gl_FragColor=vec4(clamp(h,-.6,.6)*here,s.r,0.,1.);}` }));
-    this.mirror = new THREE.WebGLRenderTarget(1024, 1024, { type: THREE.HalfFloatType, samples: 2 });
+    this.mirror = new THREE.WebGLRenderTarget(mirror, mirror, { type: THREE.HalfFloatType, samples: 2 });
     this.cam = new THREE.PerspectiveCamera(); this.cam.userData.mirror = true; this.texM = new THREE.Matrix4();
     const shape = new THREE.Shape(def.pts.map(([x, z]) => new THREE.Vector2(x, -z)));
     const geo = new THREE.ShapeGeometry(shape); geo.rotateX(-Math.PI / 2);

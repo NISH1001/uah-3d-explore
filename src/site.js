@@ -121,7 +121,7 @@ export function buildDumpsters(terrain) {
 export class YardGate {
   constructor(yard, physics) { Object.assign(this, yard.userData.gate, { open: 0, held: 0 }); for (const l of this.leaves) { l.body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(l.p.position.x, this.top, l.p.position.z)); physics.world.createCollider(RAPIER.ColliderDesc.cuboid(.04, 1.17, l.w / 2).setTranslation(0, 1.22, -l.s * l.w / 2), l.body); } }
   step(h, player) {
-    const P = player.cur, d = Math.hypot(P.x - this.x, P.z - this.z), near = Math.abs(P.y - this.top) < 1.6; if (near && d < 1.25 && player.speed > .15 || near && d < 1.25 && player.keys.size) this.held = 1; if (d > 4.5) this.held = 0;
+    const P = player.cur, d = Math.hypot(P.x - this.x, P.z - this.z), near = Math.abs(P.y - this.top) < 1.6; if (near && d < 1.25 && player.speed > .15 || near && d < 1.25 && (player.keys.size || player.stick?.f || player.stick?.s)) this.held = 1; if (d > 4.5) this.held = 0;
     this.open += Math.max(-h * .9, Math.min(h * 1.6, this.held - this.open)); const e = this.open * this.open * (3 - 2 * this.open) * 1.52; for (const l of this.leaves) { const a = l.s * e; if (a === l.a) continue; l.a = a; l.p.rotation.y = a; l.body.setNextKinematicRotation({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) }); }
   }
 }

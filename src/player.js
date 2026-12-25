@@ -35,7 +35,7 @@ export class Player {
   }
   input() {
     const k = (...c) => c.some(x => this.keys.has(x)) ? 1 : 0;
-    return { f: k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown'), s: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), fast: k('ShiftLeft', 'ShiftRight'), jump: k('Space') };
+    return { f: k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') + (this.stick?.f || 0), s: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft') + (this.stick?.s || 0), fast: k('ShiftLeft', 'ShiftRight') || this.stick?.fast || 0, jump: k('Space') };
   }
   // Fixed 60 Hz simulation. Drawing interpolates between the last two states.
   step(h) {
@@ -131,7 +131,7 @@ export class Player {
     // Ease the eye, not the aim: mouse look stays immediate while steps and slopes are smoothed out.
     this.eyeY = this.eyeY === undefined || Math.abs(this.eyeY - eye.y) > 3 ? eye.y : this.eyeY + (eye.y - this.eyeY) * (1 - Math.exp(-12 * dt)); eye.y = this.eyeY;
     this.roll = (this.roll || 0) + ((this.bike ? this.lean || 0 : 0) * .35 - (this.roll || 0)) * (1 - Math.exp(-6 * dt));
-    const fov = 62 + Math.min(12, Math.abs(this.speed) * 1.25); if (Math.abs(fov - camera.fov) > .02) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-4 * dt)); camera.updateProjectionMatrix(); }
+    const fov = (this.fov || 62) + Math.min(12, Math.abs(this.speed) * 1.25); if (Math.abs(fov - camera.fov) > .02) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-4 * dt)); camera.updateProjectionMatrix(); }
     camera.rotation.set(this.pitch, this.yaw, this.roll, 'YXZ');
     if (this.third) {
       const back = new THREE.Vector3(0, 0, 1).applyEuler(camera.rotation), side = new THREE.Vector3(this.intro ? -1.15 : .35, .15, 0).applyEuler(camera.rotation);
