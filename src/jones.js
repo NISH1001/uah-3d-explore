@@ -23,7 +23,7 @@ export function newCampus(world) {
 }
 
 const offset = (p, d) => p.map((b, i) => { const a = p[(i + p.length - 1) % p.length], c = p[(i + 1) % p.length], n = (u, v) => { const L = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1; return [(v[1] - u[1]) / L, -(v[0] - u[0]) / L]; }, [x1, z1] = n(a, b), [x2, z2] = n(b, c), k = d / Math.max(.35, 1 + x1 * x2 + z1 * z2); return [b[0] - (x1 + x2) * k, b[1] - (z1 + z2) * k]; });   // + is outwards
-const skin = (color, code, o = {}) => { const m = new THREE.MeshStandardMaterial({ color, roughness: .85, side: THREE.DoubleSide, ...o }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=uv;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vW;${noise}`).replace('#include <color_fragment>', code); }; m.customProgramCacheKey = () => 'jones' + code; m.defines = { ...m.defines, USE_UV: '' }; return m; };
+export const skin = (color, code, o = {}) => { const m = new THREE.MeshStandardMaterial({ color, roughness: .85, side: THREE.DoubleSide, ...o }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=uv;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vW;${noise}`).replace('#include <color_fragment>', code); }; m.customProgramCacheKey = () => 'jones' + code; m.defines = { ...m.defines, USE_UV: '' }; return m; };
 
 export function buildJones() {
   const g = new THREE.Group(), parts = new Map(), M = {

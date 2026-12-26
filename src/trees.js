@@ -39,9 +39,8 @@ function crown(seed, cards, size = 1) {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.normalizeNormals(); return g;
 }
 
-export function buildTrees(trees, terrain, uniforms, lite) {
-  const group = new THREE.Group(), map = leafTexture();
-  const leaf = new THREE.MeshStandardMaterial({ map, alphaTest: .45, side: THREE.DoubleSide, roughness: 1, envMapIntensity: .6 });
+export function woods(uniforms) {
+  const map = leafTexture(), leaf = new THREE.MeshStandardMaterial({ map, alphaTest: .45, side: THREE.DoubleSide, roughness: 1, envMapIntensity: .6 });
   leaf.onBeforeCompile = s => {
     s.uniforms.uTime = uniforms.uTime;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
@@ -52,14 +51,20 @@ vec3 ip=instanceMatrix[3].xyz;transformed.x+=.018*position.y*sin(uTime*1.3+ip.x*
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*.07;');
   };
   const bark = new THREE.MeshStandardMaterial({ color: 0x4a3b2e, roughness: 1 });
+  return { leaf, bark };
+}
+
+// `o`: V kinds of crown, cards in each and their size, bare: no limbs, kit: leaf and bark materials to share.
+export function buildTrees(trees, terrain, uniforms, lite, { V = 4, first = 0, cards = lite ? 330 : 760, size = lite ? 1.4 : 1, bare = false, kit = woods(uniforms) } = {}) {
+  const group = new THREE.Group(), { leaf, bark } = kit;
   const trunk = new THREE.CylinderGeometry(.45, 1, 1, 7); trunk.translate(0, .5, 0);
   const limbs = [], q0 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0); for (let i = 0; i < 7; i++) { const t = i * 2.4, g = new THREE.CylinderGeometry(.012, .045, 1, 5); g.translate(0, .5, 0); g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(0, .42 + i * .055, 0), q0.setFromUnitVectors(up, new THREE.Vector3(Math.cos(t), .75, Math.sin(t)).normalize()), new THREE.Vector3(1, 1, 1))); limbs.push(g); }
   const wood = mergeGeometries(limbs);
-  const V = 4, sets = Array.from({ length: V }, () => []); trees.forEach((t, i) => sets[i % V].push(t));
+  const sets = Array.from({ length: V }, () => []); trees.forEach((t, i) => sets[i % V].push(t));
   const o = new THREE.Object3D(), col = new THREE.Color();
   sets.forEach((set, k) => {
     if (!set.length) return;
-    const L = new THREE.InstancedMesh(crown(k * 91 + 5, lite ? 330 : 760, lite ? 1.4 : 1), leaf, set.length), T = new THREE.InstancedMesh(trunk, bark, set.length), M = new THREE.InstancedMesh(wood, bark, set.length);
+    const L = new THREE.InstancedMesh(crown((k + first) * 91 + 5, cards, size), leaf, set.length), T = new THREE.InstancedMesh(trunk, bark, set.length), M = new THREE.InstancedMesh(wood, bark, set.length);
     set.forEach(([x, z, h, r], i) => {
       const y = terrain.heightAt(x, z), q = Math.abs(Math.sin(x * 12.9 + z * 78.2)) ;
       o.position.set(x, y, z); o.rotation.y = q * 6.283; o.scale.set(r * 1.05, h, r * 1.05); o.updateMatrix(); L.setMatrixAt(i, o.matrix);
@@ -70,7 +75,7 @@ vec3 ip=instanceMatrix[3].xyz;transformed.x+=.018*position.y*sin(uTime*1.3+ip.x*
     // Cards are in random order, so shadows and reflections can use a thinner subset.
     const all = L.geometry.index.count, thin = f => L.geometry.setDrawRange(0, Math.floor(all * f / 6) * 6);
     L.onBeforeShadow = () => thin(.5); L.onBeforeRender = (r, s, cam) => thin(cam.userData.mirror ? .4 : 1);
-    for (const m of [L, T, M]) { m.castShadow = m.receiveShadow = true; group.add(m); }
+    for (const m of bare ? [L, T] : [L, T, M]) { m.castShadow = m.receiveShadow = true; group.add(m); }
   });
   return group;
 }

@@ -296,7 +296,7 @@ export class People {
   duo(g, dt) {
     if (g.who.length < 2) return; if (!g.L) { g.L = this.script(g); g.cast = [...g.who]; g.i = 0; g.say = 1.2; g.end = g.t + 40; }
     if ((g.say -= dt) > 0) return; const L = g.L[g.i]; if (!L) { g.end = Math.min(g.end, g.t + 1); g.say = 9; return; }
-    const c = g.cast.filter(p => g.who.includes(p)), sp = c[g.L.length > 2 && c.length > 2 && g.i > 1 && g.i % 2 === 0 && !g.duo && c[0].kind !== 'dot' && !c[1].atlas ? 2 : g.i % 2] || c[0], t = 1.9 + L[0].length * .05; for (const o of c) if (o !== sp && o.bubble) o.talk = Math.min(o.talk, .2);
+    const c = g.cast.filter(p => g.who.includes(p)), sp = c[g.L.length > 2 && c.length > 2 && g.i > 1 && g.i % 2 === 0 && !g.duo && c[0].kind !== 'dot' && !c[1].atlas ? 2 + (g.i / 2 - 1) % (c.length - 2) : g.i % 2] || c[0], t = 1.9 + L[0].length * .05; for (const o of c) if (o !== sp && o.bubble) o.talk = Math.min(o.talk, .2);
     if (L[1] && sp.atlas) sp.hold(L[1]); sp.say(L[0], t); this.ties?.heard(sp, c, L[0]); g.say = t + .25 + Math.random() * .5; g.i++; if (g.i === g.L.length) g.end = g.t + t + 1.5; if (g.duo) this.log.duo++;
   }
   // ---- talking with the player
@@ -328,7 +328,7 @@ export class People {
     this.stall(dt);
     for (const g of [...this.groups]) { if (g.who.some(p => p.talking)) continue; g.t += dt; g.who = g.who.filter(p => p.on); this.duo(g, dt); if (g.t > g.end || g.who.length < 2) { for (const p of g.who) { p.group = null; p.cool = rnd(35, 70); p.from = null; if (p.goal?.k === 'meet') p.decide(); } this.groups.splice(this.groups.indexOf(g), 1); } }
     if ((this.tick -= dt) > 0) return; this.tick = .4; this.hellos(); const free = this.list.filter(p => p.on && !p.errand && !p.hidden && !p.group && !p.crossing && !p.route[0]?.cross && !p.jog && p.cool < 0 && !p.talking && !(p.chat > 0) && !(p.act && ['host', 'inside'].includes(p.act.k)) && !this.busy(p.pos));
-    for (const p of free) { if (p.group) continue; const g = this.groups.find(g => g.who.length < 3 && !g.L && Math.hypot(g.x - p.pos.x, g.z - p.pos.z) < 3); if (g) { if (Math.random() < .5) { g.who.push(p); p.group = g; g.r = .62 + g.who.length * .09; g.t = Math.min(g.t, 3); } else p.cool = 15; continue; }
+    for (const p of free) { if (p.group) continue; const g = this.groups.find(g => g.who.length < 5 && (!g.L || !g.duo && g.i < g.L.length) && Math.hypot(g.x - p.pos.x, g.z - p.pos.z) < 3); if (g) { if (Math.random() < .5) { g.who.push(p); p.group = g; g.r = .62 + g.who.length * .09; if (g.cast) g.cast.push(p); else g.t = Math.min(g.t, 3); } else p.cool = 15; continue; }
       const o = free.find(o => o !== p && !o.group && Math.hypot(o.pos.x - p.pos.x, o.pos.z - p.pos.z) < 2.4); if (o) { if (Math.random() < ((p.para && o.ml) || (p.ml && o.para) ? 1 : (p.kind === 'dot' && o.kind === 'helm') || (p.kind === 'helm' && o.kind === 'dot') ? 1 : p.name || o.name || (this.cast.includes(p) && this.cast.includes(o)) ? .85 : this.ties?.get(p, o) ? .8 : .55)) this.gather([p, o]); else p.cool = o.cool = 18; } }
   }
   // People who walk past each other say hello, by name if they know each other. Once a minute or so for the same two.

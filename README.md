@@ -11,7 +11,9 @@ Walk, bike or skate around a 3D model of the University of Alabama in Huntsville
 - Traffic on Sparkman Drive that obeys its signals, a push-button crosswalk with a countdown, and a garbage truck that comes by now and then
 - People with their own routines: they walk, chat, cross the road, go in and out of the building and visit the skull table
 - Two floors of NSSTC: walk in through the doors, past people working at their desks, down the halls, and up by the stairs or an elevator
-- Free chat with everybody, if you bring your own OpenAI-style chat service (see below). They remember you, know each other, notice who is around, and do what you agree on: follow you, lead the way, or go and talk to somebody
+- People as agents: ask them to fetch somebody, phone somebody, look into a room, talk something over in a group or sit down, and they do it and tell you what came of it. They remember you, know each other, form groups of up to five, and find things to do by themselves
+- Phones: they call each other, and you can call any of them from anywhere
+- The Student Services Building's back entrance, the plaza behind it and the Charger Union
 - Nessa, the cat who runs the front lobby. Pet her, play ball with her, or be her for a while
 - A generator yard with a gate you can push open, ducks, turtles, stones to skip on the lakes
 
@@ -27,6 +29,9 @@ Walk, bike or skate around a 3D model of the University of Alabama in Huntsville
 | O | talk to someone, and again to keep talking; open a door |
 | Enter | type to the person you are talking with |
 | P, B, C | near Nessa: pet her, throw her ball, be Nessa (C again to go back) |
+| L | read along with a conversation near you: left and right choose which one, up, down or the wheel scroll |
+| R | your phone: call somebody by name |
+| K | NPC Agent Mode: chat service, model, thinking, limit, tokens and cost |
 | M | map and travel: jump to a room or place, or be walked there, with an option to show where people are |
 | T, V | time of day, camera view |
 | F | skip a stone, when you are by the water |
@@ -34,11 +39,13 @@ Walk, bike or skate around a 3D model of the University of Alabama in Huntsville
 
 On a phone or tablet, touch controls appear by themselves: the left thumb walks (push further to run, all the way out to sprint), dragging anywhere else looks around, and a button shows up to talk to someone nearby or to push the walk button at the crossing. Tap the small map to travel. Time of day and camera view are in the pause menu. To try this on a computer, add `?touch` to the address.
 
-## Chat with people
+## NPC Agent Mode
 
-Open "Chat freely with people" on the start screen and enter the address of an OpenAI-style chat completions service, your key and, if you like, a model. The key and the conversations stay in your browser tab and are forgotten when you close it; they are sent only to the address you entered. There is a limit on requests per visit, which you can change. Without a service, people use their written lines.
+Without it, people understand plain requests such as "bring Cipher here" or "call Dot", and speak written lines. To let them think for themselves, turn on NPC Agent Mode on the start screen, or press K while playing, and enter the address of an OpenAI-style chat completions service, your key and, if you like, a model. The key and the conversations stay in your browser tab and are forgotten when you close it; they are sent only to the address you entered. There is a limit on requests per visit, which you can change. Without a service, people use their written lines.
 
 The service has to accept requests from web pages. For one that does not, run the game on your own computer with `npm run dev`, which passes the requests on.
+
+What people do among themselves, unasked, may use at most 30% of the request limit you set, and never more than 150 requests. The settings show the tokens used, and the cost once you enter the price of your model.
 
 ## Run it
 

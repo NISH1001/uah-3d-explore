@@ -1,11 +1,14 @@
 // Doing what was agreed in a conversation: follow the player, walk somewhere together or alone, wait. Works for everybody, whatever their usual routine, and hands them back to it afterwards.
+import * as THREE from 'three';
 const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), ease = (r, dt) => 1 - Math.exp(-r * dt), face = (x, z, a, b) => Math.atan2(x - a, z - b), pick = a => a[Math.floor(Math.random() * a.length)];
 const STEP = .5, FAR = 9, SMALL = new Set('the a an to of at in on and uah our front near by over there'.split(' ')), key = s => s.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w && !SMALL.has(w));
 
 // How much of a will of their own somebody has, 0 to 1. Friends have a lot; strangers get a random share and keep it.
 // Under TALKS they only know their written lines; under ACTS they talk freely but do no more than wave or wait a moment.
-export const TALKS = .25, ACTS = .6, agency = p => p.agency ??= p.name || p.friend ? .85 + Math.random() * .15 : Math.random();
-export const may = (p, k) => agency(p) >= (['follow', 'go', 'talk', 'remember'].includes(k) ? ACTS : TALKS);
+// Friends always have all of it. What somebody does for a living shifts the chance: a project lead takes more on than somebody out for a run.
+const LEAN = [[/lead|manager|principal/i, .72], [/senior|scientist|engineer|administrator|associate|assistant/i, .58], [/student/i, .5], [/visitor/i, .4], [/walker/i, .32], [/runner/i, .15]];
+export const TALKS = .25, ACTS = .6, agency = p => p.agency ??= p.name ? 1 : Math.max(0, Math.min(1, (LEAN.find(([r]) => r.test(p.talkAs?.is || ''))?.[1] ?? .5) + (Math.random() - .5) * .8));
+export const may = (p, k) => agency(p) >= (['follow', 'go', 'talk', 'remember', 'bring', 'do'].includes(k) ? ACTS : TALKS);
 export const DECLINE = ['Sorry, I’ve got somewhere to be.', 'I’d better not, I’m in the middle of something.', 'Maybe another time!'];
 
 export class Errands {
@@ -28,17 +31,32 @@ export class Errands {
     const p = this.everyone.find(p => free(p) && p.name && w.includes(p.name.toLowerCase())) || this.everyone.filter(p => free(p) && !p.name && d(p) < 60 && w.some(v => v.length > 3 && (/^(somebody|someone|anybody|anyone|person|stranger)$/.test(v) || p.talkAs?.is.toLowerCase().includes(v)))).sort((a, b) => d(a) - d(b))[0]; return p ? { who: p, topic: topic || '' } : null;
   }
   // One thing to do, or several in a row.
+  take(p) { return p.errand || new Errand(this, p); }
   give(p, orders) {
-    const L = [].concat(orders).filter(o => o.k === 'home' || may(p, o.k)); if (!L.length) return false; if (L[0].k === 'home') { if (p.errand) { p.errand.queue = []; p.errand.home(); } return true; }
+    const L = [].concat(orders).filter(o => o.k === 'home' || may(p, o.k)); if (!L.length) return false; this.agents?.stop(p); p.then = null; const job = L.find(o => o.k === 'do' || o.k === 'bring'); if (job) { this.agents.run(p, job.goal || job.to, { plan: job.plan || (L.length === 1 && job.k === 'bring' ? [['bring', { people: job.to }]] : null) }); return true; } if (L[0].k === 'home') { if (p.errand) { p.errand.queue = []; p.errand.home(); } return true; }
     const E = p.errand || new Errand(this, p); E.queue = []; if (!E.start(L[0])) { if (!E.kind) E.free(); return false; } E.queue = L.slice(1); return true;
   }
   // Two people talk: both stop and face each other until it is over.
   async meet(a, b, topic) {
-    if (this.meeting) { a.say('I’ll catch them later.', 3); return a.errand.done(); } this.meeting = true; try { await this.meet_(a, b, topic); } finally { this.meeting = false; }
+    const A = a.errand; A.wait(120); for (let i = 0; i < 45 && (b.errand?.kind === 'meet' || b.talking); i++) { if (!i) a.say('I’ll wait until they’re done.', 3); await new Promise(r => setTimeout(r, 1000)); } if (a.errand !== A || A.kind !== 'wait') return; if (b.errand?.kind === 'meet' || b.talking || Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z) > 5) { a.say('They’re busy. Another time.', 3); return A.done(); } await this.meet_(a, b, topic);
+  }
+  // Two to five people talk with each other: they come together, face whoever speaks, and take turns. Somebody near may join; whoever is called away leaves, and the rest go on.
+  // o.own: their own idea. o.keep: the one whose agent started it and goes on afterwards. Gives what was said.
+  async discuss(list, topic, o = {}) {
+    list = [...list]; const a = list[0], all = [...list], E = new Map(), was = new Map(), ctl = new AbortController(), flat = (p, q) => Math.hypot(p.pos.x - q.pos.x, p.pos.z - q.pos.z);
+    const add = p => { was.set(p, p.errand?.kind); if (p !== o.keep) this.agents?.stop(p); const e = this.take(p); E.set(p, e); e.queue = []; e.told = null; e.wait(90); return e; }, face_ = p => { const e = E.get(p); e.told = null; e.meet(p === a ? list[1] : a); e.left = 300; };
+    const come = async p => { const e = E.get(p); if (flat(p, a) > 2.4 || Math.abs(p.pos.y - a.pos.y) > 1) if (e.goTo({ name: a.name || 'them', who: a, x: a.pos.x, z: a.pos.z, indoor: true, f: this.floor(a.pos) }, true)) await Promise.race([e.report(ctl.signal).catch(() => {}), new Promise(r => setTimeout(r, 25000))]); return p.errand === e && flat(p, a) < 5; };
+    list.forEach(add); const there = await Promise.all(list.map(p => p === a || come(p))); for (let k = list.length - 1; k > 0; k--) if (!there[k]) { const [p] = list.splice(k, 1); if (p.errand === E.get(p)) p.errand.wait(5); } if (list.length < 2) return { said: [], list }; list.forEach(face_);
+    const on = () => { if (o.signal?.aborted) return false; for (let k = list.length - 1; k >= 0; k--) { const p = list[k], e = E.get(p); if (p.errand === e && e.kind === 'meet' && !p.talking) continue; list.splice(k, 1); if (p.errand === e && e.kind === 'meet') { e.mate = null; e.wait(15); } } return list.length > 1; };
+    let coming = 0; const join = () => { if (list.length + coming >= 5 || Math.random() > .45) return; const q = this.everyone.filter(q => !E.has(q) && q.on && !q.car && !q.jog && !q.talking && !q.crossing && !q.errand && !q.group && (!q.hidden || q.inn) && q.act?.k !== 'host' && agency(q) >= ACTS && Math.abs(q.pos.y - a.pos.y) < 1 && flat(q, a) < 6).sort((x, y) => flat(x, a) - flat(y, a))[0]; if (!q) return; coming++; add(q); come(q).then(ok => { coming--; if (ok && !over && list.includes(a)) { list.push(q); all.push(q); face_(q); } else if (q.errand === E.get(q)) q.errand.home(); }); };
+    let over = false, res = null; const look = (sp, to) => { for (const p of list) E.get(p).mate = p === sp ? to : sp || (p === a ? list[1] : a); };
+    try { res = await this.converse?.(list, topic, on, look, { own: o.own, join }); } catch { /* they just part */ } over = true;
+    for (const [p, e] of E) { if (p.errand !== e || e.kind !== 'meet') continue; e.mate = null; if (p === o.keep) { e.wait(600); continue; } const next = res?.acts.get(p) || []; if (next.length && next[0].k !== 'home' && may(p, next[0].k) && e.start(next[0])) { e.queue = next.slice(1); continue; } if (was.get(p) === 'follow') { e.follow(); continue; } e.wait(12); this.agents?.after(p, `talking with ${all.filter(q => q !== p).map(q => q.name || q.talkAs.is.toLowerCase()).join(' and ')}${topic ? ` about ${topic}` : ''}`, res?.said.slice(-6)); }
+    return { said: res?.said || [], list: all };
   }
   async meet_(a, b, topic) {
     const A = a.errand, B = b.errand || new Errand(this, b), was = B.kind, seat = !was && B.s; Object.assign(A, { kind: 'meet', mate: b, pts: [], left: 150 }); Object.assign(B, { kind: 'meet', mate: a, pts: [], left: 150 }); B.queue ||= []; let more = null;
-    try { more = await this.converse?.(a, b, topic, () => a.errand === A && b.errand === B && A.kind === 'meet' && B.kind === 'meet' && !a.talking && !b.talking); } catch { /* they just part */ }
+    try { const R = await this.converse?.([a, b], topic, () => a.errand === A && b.errand === B && A.kind === 'meet' && B.kind === 'meet' && !a.talking && !b.talking, null, { sent: true }); more = R?.acts; if (R) for (const p of [a, b]) this.agents?.after(p, `talking with ${(p === a ? b : a).name || 'somebody'}${topic ? ` about ${topic}` : ''}`, R.said.slice(-6)); } catch { /* they just part */ }
     for (const [p, E] of [[a, A], [b, B]]) { if (p.errand !== E || E.kind !== 'meet') continue; E.mate = null; const next = more?.get(p) || []; if (next.length && next[0].k !== 'home' && may(p, next[0].k) && E.start(next[0])) { E.queue = next.slice(1); continue; } if (p === b && was === 'follow') E.follow(); else if (p === b && seat) E.free(); else E.done(); }
   }
   // What somebody knows about the others: whoever they have ties with, what was last said, and who is in sight. With what the visitor just said, also who could help with a name they do not know.
@@ -49,7 +67,7 @@ export class Errands {
     const near = L.filter(here), rest = L.filter(q => !here(q)), others = this.everyone.filter(q => q !== p && q.on && !q.car && !T.get(p, q)), strange = others.filter(here).sort((a, b) => far(a) - far(b)).slice(0, 8), ask = others.filter(q => q.name && said(q) && !here(q)).map(q => { const m = T.through(p, q); return `You do not know ${q.name} yourself${m ? `, but ${m.name}, whom you know, does` : ''}.`; });
     return `\n${near.length ? `Here with you now, people you know:\n${near.map(line).join('\n')}` : 'Nobody you know is here right now.'}${strange.length ? `\nAlso here, not met yet: ${strange.map(q => `${q.name || `a ${q.talkAs.is.toLowerCase()}`} (${place(q)})`).join('; ')}.` : ''}${rest.length ? `\nOther people you know:\n${rest.map(line).join('\n')}` : ''}${ask.length ? `\n${ask.join(' ')}` : ''}\nWhen somebody comes up in conversation, use this and what you have been told. If they are here, you can see them: say so. Do not invent facts about them; if you do not know somebody, say so.`;
   }
-  doing(p) { const E = p.errand; if (E) return E.kind === 'follow' ? 'walking along with the visitor' : E.kind === 'go' ? `walking to ${E.talkTo ? E.talkTo.name || 'somebody' : E.to.name}${E.alone ? '' : ' together with the visitor'}` : E.kind === 'meet' ? `talking with ${E.mate?.name || 'somebody'}` : E.kind === 'wait' ? 'waiting here because the visitor asked you to' : 'on your way back to what you were doing'; if (p.seat || p.inn?.seat) return 'working at your desk'; const k = p.act?.k || p.goal?.k; return { host: 'showing casts of ancient skulls at your table', skulls: 'looking at the skull table', lap: 'taking a walk around the building', phone: 'looking at your phone', look: 'looking at the view', inside: 'inside the building between two things' }[k] || (p.jog ? 'out for a run' : 'walking across campus'); }
+  doing(p) { const E = p.errand, J = this.agents?.tasks.get(p); if (J && !J.own && E?.kind !== 'meet') return `busy with what the visitor asked: ${J.goal}`; if (E) return p.calling ? `on the phone with ${p.calling.name || 'somebody'}` : E.kind === 'sit' ? 'sitting on a chair' : E.kind === 'follow' ? 'walking along with the visitor' : E.kind === 'go' ? `walking to ${E.talkTo ? E.talkTo.name || 'somebody' : E.to.name}${E.alone ? '' : ' together with the visitor'}` : E.kind === 'meet' ? `talking with ${E.mate?.name || 'somebody'}` : E.kind === 'wait' ? 'waiting here because the visitor asked you to' : 'on your way back to what you were doing'; if (p.seat || p.inn?.seat) return 'working at your desk'; const k = p.act?.k || p.goal?.k; return { host: 'showing casts of ancient skulls at your table', skulls: 'looking at the skull table', lap: 'taking a walk around the building', phone: 'looking at your phone', look: 'looking at the view', inside: 'inside the building between two things' }[k] || (p.jog ? 'out for a run' : 'walking across campus'); }
 }
 
 class Errand {
@@ -65,24 +83,31 @@ class Errand {
     if (o.k === 'talk') { const w = this.M.whom(o.to, this.p); if (!w) return false; const q = w.who; if (!this.goTo({ name: q.name || 'somebody', who: q, x: q.pos.x, z: q.pos.z, indoor: true, f: this.M.floor(q.pos) }, true)) return false; this.talkTo = q; this.topic = w.topic; } return true;
   }
   // Finished with this: on to the next thing that was asked, or back to the usual life.
+  // For a plan: how the present step ended, once it does.
+  report(signal) { return new Promise((res, rej) => { this.told = res; signal.addEventListener('abort', () => { this.told = null; rej(Error('stopped')); }, { once: true }); }); }
+  settle(ok, text) { const f = this.told; this.told = null; f?.({ ok, text }); return !!f; }
+  meet(q) { Object.assign(this, { kind: 'meet', mate: q, pts: [], left: 150 }); }
+  sit(s) { this.land({ x: s.at[0], y: s.y, z: s.at[1] }); Object.assign(this, { kind: 'sit', chair: s, left: 120 }); }
   done() { while (this.queue?.length) if (this.start(this.queue.shift())) return; this.home(); }
-  follow() { this.kind = 'follow'; this.n = this.M.n - 1; this.lost = 0; this.pts = []; }
+  follow() { this.chair = null; this.kind = 'follow'; this.n = this.M.n - 1; this.lost = 0; this.pts = []; }
   wait(t) { this.kind = 'wait'; this.left = t; this.pts = []; }
-  goTo(to, alone) { const e = this.end(to), w = e && this.plan(e, to); if (!w) return false; Object.assign(this, { kind: 'go', to, alone, stop: e, pts: w, left: 90, tries: 0 }); return true; }
+  goTo(to, alone) { const e = this.end(to), w = e && this.plan(e, to); if (!w) return false; Object.assign(this, { chair: null, kind: 'go', to, alone, stop: e, pts: w, left: 90, tries: 0 }); return true; }
   end(to) { return to.who ? [to.who.pos.x, to.who.pos.z] : to.indoor ? [to.x, to.z] : to.landing(to.x, to.z); }
   plan(e, to) { const p = this.p.pos; this.prev = null; try { return this.M.guide.plan({ x: p.x, y: p.y, z: p.z }, e, to); } catch { return null; } }
   // Back to the usual life. Desk workers and drivers walk back to where they came from; everybody else carries on from here.
   home() {
-    const { p } = this; if (!p.indoor && !p.car || Math.hypot(this.from.x - p.pos.x, this.from.z - p.pos.z) < .5 && Math.abs(this.from.y - p.pos.y) < .5) return this.free(); this.kind = 'home'; this.tries = 0; this.back = { f: this.M.floor(this.from) }; this.pts = this.plan([this.from.x, this.from.z], this.back) || []; if (!this.pts.length) this.land(this.from);
+    this.settle(false, 'You were called away.'); this.chair = null; const { p } = this; if (!p.indoor && !p.car || Math.hypot(this.from.x - p.pos.x, this.from.z - p.pos.z) < .5 && Math.abs(this.from.y - p.pos.y) < .5) return this.free(); this.kind = 'home'; this.tries = 0; this.back = { f: this.M.floor(this.from) }; this.pts = this.plan([this.from.x, this.from.z], this.back) || []; if (!this.pts.length) this.land(this.from);
   }
   land(q) { const { p } = this; p.pos.set(q.x, q.y, q.z); this.pts = []; }
-  free() {
+  free() { this.p.calling = null; this.p.ear = 0; if (this.p.cell) this.p.cell.visible = false;
+    this.settle(false, 'You were called away.'); this.chair = null;
     const { p, M } = this, I = M.indoors, V = I.visitors, i = V.indexOf(p); p.errand = null; M.list.delete(this); p.crossing = false;
     if (p.indoor) { if (i >= 0) V.splice(i, 1); p.inn = null; Object.assign(p, this.desk); p.pos.set(this.from.x, this.from.y, this.from.z); p.h = this.from.h; p.v = 0; return; }
     p.rest = 12; p.cool = 12; if (this.inside) { p.inn = { seat: null, s: 0, path: [], to: null, y: p.pos.y }; p.hidden = true; p.act = { k: 'inside', left: 12 + Math.random() * 20 }; if (i < 0) V.push(p); } else { if (i >= 0) V.splice(i, 1); p.inn = null; p.hidden = false; p.act = null; p.decide(); }
   }
   arrived() {
-    const { p, to } = this; if (this.kind === 'home') return this.free(); if (to.who && Math.hypot(to.who.pos.x - p.pos.x, to.who.pos.z - p.pos.z) > 3 && this.tries++ < 4) { const w = this.plan(this.end(to), to); if (w) { this.pts = w; return; } }
+    const { p, to } = this; if (this.kind === 'home') return this.free(); const off = to.who && Math.hypot(to.who.pos.x - p.pos.x, to.who.pos.z - p.pos.z); if (to.who && Math.hypot(to.who.pos.x - p.pos.x, to.who.pos.z - p.pos.z) > 3 && this.tries++ < 4) { const w = this.plan(this.end(to), to); if (w) { this.pts = w; return; } }
+    if (this.told) { this.wait(600); this.settle(!(off > 4), `${to.who === this.M.player ? 'The visitor' : to.name} moved away before you got there.`); return; }
     if (this.talkTo) { const q = this.talkTo; this.talkTo = null; if (q.errand?.kind === 'meet' || Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z) > 4) { p.say('They’re busy. Never mind.', 3); return this.done(); } this.M.meet(p, q, this.topic); return; }
     if (to.who === this.M.player) { p.say(pick(['You wanted to see me?', 'Hey, here I am.', 'I heard you were looking for me.']), 4); return this.wait(60); }
     p.say(to.who ? pick([`Hey ${to.who.name}!`, `${to.who.name}, got a minute?`]) : this.alone ? pick(['Right, this is the place.', 'Made it.']) : pick([`Here we are, ${to.name}.`, 'And we’re here.', 'This is it.']), 4); if (to.who?.say && !to.who.talking) setTimeout(() => !to.who.talking && to.who.say(pick(['Hey! What’s up?', 'Oh, hi!', 'Hello, you.']), 3), 1800); this.wait(this.queue?.length ? 4 : this.alone ? 25 : 60);
@@ -91,8 +116,9 @@ class Errand {
   ahead(P) { for (let i = 0; i < this.pts.length; i++) { const a = this.pts[i], b = this.pts[i + 1] || a, x = b.x - a.x, z = b.z - a.z, t = Math.max(0, Math.min(1, ((P.x - a.x) * x + (P.z - a.z) * z) / (x * x + z * z || 1))); if (Math.hypot(a.x + x * t - P.x, a.z + z * t - P.z) < 5) return true; } return false; }
   step(dt, player, time) {
     const { p, M } = this, C = M.people, I = M.indoors, P = player.pos, q = p.pos, d = Math.hypot(P.x - q.x, P.z - q.z), to = face(q.x, q.z, P.x, P.z); let go = 0, want = p.h, tight = true, high = null; p.talk -= dt; p.wave -= dt; p.rest = 5; p.cool = 5; p.chat = 0;
-    if (this.s > 0 && !p.talking && this.kind !== 'meet') this.s = Math.max(0, this.s - dt * 1.1);
-    if (p.talking) want = to;
+    if (this.kind === 'sit') this.s = Math.min(1, this.s + dt * 1.2); else if (this.s > 0 && !p.talking && this.kind !== 'meet') this.s = Math.max(0, this.s - dt * 1.1);
+    if (this.kind === 'sit') { want = this.chair.h; if ((this.left -= dt) < 0 && !p.talking) return this.done(); }
+    else if (p.talking) want = to;
     else if (this.kind === 'meet') { const o = this.mate?.pos; if (o && !this.s) want = face(q.x, q.z, o.x, o.z); if ((this.left -= dt) < 0) return this.done(); }
     else if (this.s > 0) want = p.h;
     else if (this.kind === 'follow') {
@@ -105,23 +131,36 @@ class Errand {
     } else if (this.pts.length) {
       const n = this.pts[0], last = this.pts.length === 1, r = Math.hypot(n.x - q.x, n.z - q.z), L = this.kind === 'go' && !this.alone, past = L && this.ahead(P); tight = !!n.tight; if (n.h !== undefined && this.prev?.h !== undefined) { const s = Math.hypot(n.x - this.prev.x, n.z - this.prev.z) || 1; high = I.D.base + this.prev.h + (n.h - this.prev.h) * Math.max(0, Math.min(1, 1 - r / s)); } want = face(q.x, q.z, n.x, n.z);
       if (L && d > FAR && !past && !p.crossing) { want = to; if ((this.left -= dt) < 0) { p.say('Lost you there. Another time.', 4); this.home(); } }
-      else { this.left = Math.max(this.left ?? 0, 60); if (n.cross && !p.crossing) { if (L && d > 5 && !past) want = to; else if (C.traffic.walk) p.crossing = true; else C.traffic.press(); } if (!n.cross && p.crossing && r < .7) p.crossing = false; if (!n.cross || p.crossing) go = p.crossing ? 2.25 : L ? Math.max(past && d > 4 ? 3.2 : 1.5, Math.min(4.6, player.speed * 1.02)) : 1.6; if (last) go = Math.min(go, .3 + r * 1.6); }
-      if (r < (last ? (this.to?.who && this.kind === 'go' ? 1.3 : .3) : n.tight ? .4 : .8) && (last || !n.tight || r < .12 || M.guide.clearTo(q, this.pts[1]))) { if (n.cross && !this.pts[1]?.cross) p.crossing = false; this.prev = n; this.pts.shift(); if (last) return this.arrived(); }
+      else { this.left = Math.max(this.left ?? 0, 60); if (n.cross && !p.crossing) { if (L && d > 5 && !past) want = to; else if (C.traffic.walk) p.crossing = true; else C.traffic.press(); } if (!n.cross && p.crossing && r < .7) p.crossing = false; if (!n.cross || p.crossing) go = p.crossing ? 2.25 : L ? Math.max(past && d > 4 ? 3.2 : 1.5, Math.min(4.6, player.speed * 1.02)) : this.fast || 1.6; if (last) go = Math.min(go, .3 + r * 1.6); }
+      if (r < (last ? (this.to?.who && this.kind === 'go' ? 1.6 : .3) : n.tight ? .4 : .8) && (last || !n.tight || r < .12 || M.guide.clearTo(q, this.pts[1]))) { if (n.cross && !this.pts[1]?.cross) p.crossing = false; this.prev = n; this.pts.shift(); if (last) return this.arrived(); }
     } else if (this.kind === 'wait') { if (d < 6) want = to; if ((this.left -= dt) < 0) return this.done(); } else return this.kind === 'home' ? this.free() : this.home();
     if (go && !p.crossing && !this.inside && C.blocked(p, player)) go = 0;
-    p.h += turn(p.h, want) * ease(go ? 8 : 4, dt); if (go && Math.abs(turn(p.h, want)) > 1) go *= .25; p.v += (go - p.v) * ease(6, dt); let mx = -Math.sin(p.h) * p.v * dt, mz = -Math.cos(p.h) * p.v * dt;
+    p.h += turn(p.h, want) * ease(go ? 8 : 4, dt); if (go && Math.abs(turn(p.h, want)) > 1) go *= .25; p.v += (go - p.v) * ease(6, dt); let mx = -Math.sin(p.h) * p.v * dt, mz = -Math.cos(p.h) * p.v * dt; const wx = mx, wz = mz;
     for (const o of M.everyone) if (o !== p && o.on && o.g.visible && !o.seat && !(o.inn?.s > 0) && Math.abs(o.pos.y - q.y) < 1) { const x = q.x - o.pos.x, z = q.z - o.pos.z, r = Math.hypot(x, z); if (r < .6 && r > .001) { const k = (.6 - r) * 4 * dt / r; mx += x * k - z * k * .5; mz += z * k + x * k * .5; } }
+    if (this.kind !== 'sit' && !this.s && d < 1.15 && d > .01 && Math.abs(P.y - q.y) < 1) { const k = (1.15 - d) * 2.5 * dt / d; mx += (q.x - P.x) * k; mz += (q.z - P.z) * k; }      // not on the player's toes
+    // Making room never pushes anybody into a wall or the furniture; whoever ended up in it steps out.
+    if (this.inside && this.kind !== 'sit' && !this.s && high === null) { const f = M.floor(q), ok = (x, z) => I.free(...I.toPlan(x, z), f); if (this.kind === 'go' || this.kind === 'home' || this.kind === 'follow') { if (!ok(q.x + mx, q.z + mz) && ok(q.x + wx, q.z + wz)) { mx = wx; mz = wz; } } else if (!ok(q.x, q.z)) { const b = this.from && Math.hypot(this.from.x - q.x, this.from.z - q.z) < .4 ? null : I.spot(...I.toPlan(q.x, q.z), f); /* their own desk is fine */ if (b) { const [x, z] = I.world(...b), r = Math.hypot(x - q.x, z - q.z) || 1, k = Math.min(r, dt * 1.3) / r; mx = (x - q.x) * k; mz = (z - q.z) * k; } } else if (!ok(q.x + mx, q.z + mz)) { if (ok(q.x + mx, q.z)) mz = 0; else if (ok(q.x, q.z + mz)) mx = 0; else mx = mz = 0; } }
     if (!this.inside && !tight && mx * mx + mz * mz > 1e-9) { const m = C.slide(q, mx, mz); mx = m.x; mz = m.z; }
     q.x += mx; q.z += mz; this.jam = go > .5 && Math.hypot(mx, mz) < go * dt * .2 ? this.jam + dt : Math.max(0, this.jam - dt);
-    if (this.jam > 2 && this.kind !== 'follow') { this.jam = 0; if (++this.tries > 3) { if (this.kind === 'home') this.land(this.from); else { p.say('I can’t find a way through.', 4); this.home(); } } else this.pts = (this.kind === 'home' ? this.plan([this.from.x, this.from.z], this.back) : this.plan(this.end(this.to), this.to)) || []; }
+    if (this.jam > 2 && this.kind !== 'follow') { this.jam = 0; if (++this.tries > 3) { if (this.kind === 'home') this.land(this.from); else if (this.told) { this.wait(600); this.settle(false, `The way to ${this.to.name} is blocked.`); } else { p.say('I can’t find a way through.', 4); this.home(); } } else this.pts = (this.kind === 'home' ? this.plan([this.from.x, this.from.z], this.back) : this.plan(this.end(this.to), this.to)) || []; }
     const f = this.inside, y = high !== null && Math.abs(high - q.y) < 1.2 ? high : f ? f[4] + I.D.base : Math.abs(C.ground(q.x, q.z) - q.y) < 1.5 ? C.ground(q.x, q.z) : q.y; q.y += (y - q.y) * ease(12, dt);
     const door = f || I.doors.some(D => Math.hypot(D.x - q.x, D.z - q.z) < 2.6 && Math.abs(D.y - q.y) < 1.5), V = I.visitors, i = V.indexOf(p); if (door && !p.inn) p.inn = { s: 0, path: [], y: q.y }; if (door && i < 0) V.push(p); if (!door && (p.inn || i >= 0)) { p.inn = null; if (i >= 0) V.splice(i, 1); } p.hidden = p.indoor ? false : !!f; if (p.inn) p.inn.s = this.s;
     // what it looks like
-    p.phase += p.v * dt * (p.v > 2.2 ? 2.75 : 3.5); const rel = turn(p.h, to), see = this.kind !== 'meet' && d < 7 && Math.abs(rel) < 1.9, e = ease(5, dt); p.lookY += ((see ? Math.max(-1.05, Math.min(1.05, rel)) : 0) - p.lookY) * e; p.lookX -= p.lookX * e; p.g.position.copy(q); p.g.rotation.y = p.h; p.g.visible = p.on && d < (f ? 60 : 250); if (p.body) { p.body.setEnabled(p.on); p.body.setTranslation(q, false); }
+    p.phase += p.v * dt * (p.v > 2.2 ? 2.75 : 3.5); const rel = turn(p.h, to), see = this.kind !== 'meet' && d < 7 && Math.abs(rel) < 1.9, e = ease(5, dt); p.lookY += ((see ? Math.max(-1.05, Math.min(1.05, rel)) : 0) - p.lookY) * e; p.lookX -= p.lookX * e; p.g.position.copy(q); p.g.rotation.y = p.h; if (p.move) { const m = p.move; m.t += dt; if (m.k === 'jump') { p.g.position.y += Math.max(0, Math.sin(m.t * 5)) * .35; if (m.t > 1.25) p.move = null; } else if (m.k === 'spin') { p.g.rotation.y += m.t * 4.2; if (m.t > 1.5) p.move = null; } else { p.g.position.y += Math.abs(Math.sin(m.t * 6.5)) * .11; p.g.rotation.y += Math.sin(m.t * 3.2) * .7; p.wave = .5; if (m.t > 5) p.move = null; } } p.g.visible = p.on && d < (f ? 60 : 250); if (p.body) { p.body.setEnabled(p.on); p.body.setTranslation(q, false); }
     const up = p.indoor ? 1.95 : p.name ? 2.12 : 1.95; if (p.bubble) { p.bubble.visible = p.talk > 0 && d < 22 && !p.quiet; p.bubble.position.y = up - this.s * .42; } if (p.tag) { p.tag.visible = d < 22; p.tag.position.y = 1.93 - this.s * .42; } if (p.phone) p.phone.visible = false; if (p.held) p.held.visible = false; p.ph = p.hd = 0; if (!p.g.visible) return;
     if (this.s > 0) M.sit(p.rig, this.s * this.s * (3 - 2 * this.s), time + p.seed, { lookX: p.lookX, lookY: p.lookY, talk: p.talk }); else p.indoor ? p.walk(time + p.seed) : p.pose(time);
+    ring(p, dt, M.people);
   }
 }
+
+// On the phone: it comes out, goes to the right ear, and back into the pocket. Laid over whatever the body is doing, standing, sitting or walking.
+const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), Q1 = new THREE.Quaternion(), KEEPS = ['armR', 'foreR', 'head'].map(k => [k, new THREE.Quaternion()]);
+export function ring(p, dt, C) {
+  p.ear = (p.ear || 0) + ((p.calling ? 1 : 0) - (p.ear || 0)) * Math.min(1, dt * 5); if (p.cell) p.cell.visible = p.ear > .35; if (p.ear < .02) { p.look_ = 1; return; } if (!p.cell) { p.cell = new THREE.Mesh(C.phoneG, C.phoneM); p.g.add(p.cell); }
+  const R = p.rig, B = R.bones; for (const [k, q] of KEEPS) q.copy(B[k].o.quaternion); const k_ = p.look_ = (p.look_ || 0) + ((p.dial ? 1 : 0) - (p.look_ || 0)) * Math.min(1, dt * 7), mix = i => EAR[i] + (DIAL[i] - EAR[i]) * k_; p.tap = Math.max(0, (p.tap || 0) - dt * 7); R.pose('armR', mix(0), mix(1), mix(2)); R.pose('foreR', mix(3) + p.tap * .05, mix(4), mix(5)); R.pose('head', .04 - .46 * k_, -.1 * (1 - k_), p.lookY * .5 * (1 - k_)); for (const [k, q] of KEEPS) { Q1.copy(B[k].o.quaternion); B[k].o.quaternion.copy(q).slerp(Q1, p.ear); }
+  p.g.updateMatrixWorld(true); const f = B.foreR.o; f.getWorldPosition(V1); f.getWorldQuaternion(Q1); V2.set(0, 1, 0).applyQuaternion(Q1).multiplyScalar(.33 * R.root.scale.x).add(V1); p.g.worldToLocal(V2); p.cell.position.copy(V2); p.cell.position.x -= .018 * R.root.scale.x * (1 - k_); p.cell.position.z += .015 - .025 * k_; p.cell.position.y += .01 + .04 * k_; p.cell.rotation.set(.5 - 1.25 * k_, Math.PI / 2 * (1 - k_), 0);
+}
+export const EAR = [1.6, .14, .08, 2.44, -.5, -.08], DIAL = [.42, -.12, 0, 1.5, -.25, 0];
 
 // Plain requests understood without any service. Gives [what to do, what they say], or null.
 export function command(text) {

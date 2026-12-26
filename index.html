@@ -15,6 +15,10 @@
   <canvas id="map" width="360" height="360"></canvas>
   <div id="cross" role="status" hidden></div>
   <div id="talk" aria-live="polite" hidden><div id="who"></div><p id="said"></p></div>
+  <section id="listen" aria-label="Conversations near you" hidden><div class="tabs"></div><ol></ol><p class="mouse"><span class="pickone"><b>← →</b> who </span><b>↑ ↓</b> or wheel scroll <b>L</b> close</p><button type="button" class="shut">Close</button></section>
+  <div id="oops" role="status" hidden></div>
+  <button type="button" id="note" hidden></button>
+  <section id="phone" role="dialog" aria-label="Your phone" hidden><header><button type="button" class="back" aria-label="All contacts">‹</button><div><h2>Phone</h2><p class="sub"></p></div><button type="button" class="hang">Call</button><button type="button" class="shut" aria-label="Put the phone away"><span class="mouse">Esc </span>×</button></header><input class="find" type="search" placeholder="Find somebody" aria-label="Find somebody"><div class="list" aria-live="polite"></div><form autocomplete="off"><input type="text" maxlength="300" enterkeyhint="send" aria-label="What you say"><button>Say</button></form></section>
   <div id="busy" aria-hidden="true" hidden><span></span><i></i><i></i><i></i></div>
   <form id="say" autocomplete="off" hidden><input id="sayline" type="text" maxlength="300" enterkeyhint="send" aria-label="What you say"><button>Say</button></form>
   <div id="cat" hidden><h2>You are Nessa</h2><ul></ul><p class="mouse"><b>WASD</b> prowl <b>Shift</b> zoomies <b>Space</b> hop <b>O</b> meow <b>B</b> ball <b>C</b> be yourself again</p></div>
@@ -22,34 +26,46 @@
     <button id="menu" aria-label="Pause and settings"><i></i><i></i></button>
     <div id="stick" aria-hidden="true"><i></i></div>
     <button id="act" hidden></button><button id="type" hidden>Type</button>
-    <button id="toss" hidden>Stone</button><button id="ball" hidden>Play</button><button id="pet" hidden>Pet</button><button id="be" hidden>Be Nessa</button><button id="jump">Jump</button>
+    <button id="toss" hidden>Stone</button><button id="ball" hidden>Play</button><button id="pet" hidden>Pet</button><button id="hear" hidden>Listen</button><button id="ring">Phone</button><button id="be" hidden>Be Nessa</button><button id="jump">Jump</button>
   </div>
-  <div id="keys"><b>WASD</b> move <b>Shift</b> run <b id="sprint">Shift+Control</b> sprint <b>Space</b> jump <b>1 2 3</b> walk, bicycle, skateboard <b>V</b> view <span id="kstone" hidden><b>F</b> skip a stone</span> <span id="kball" hidden><b>P</b> pet Nessa <b>B</b> play ball <b>C</b> be Nessa</span> <b>O</b> talk, open door <b>Enter</b> type to them <b>G</b> walk button <b>T</b> time <b>M</b> map and travel <b>Esc</b> pause</div>
+  <div id="keys"><b>WASD</b> move <b>Shift</b> run <b id="sprint">Shift+Control</b> sprint <b>Space</b> jump <b>1 2 3</b> walk, bicycle, skateboard <b>V</b> view <span id="kstone" hidden><b>F</b> skip a stone</span> <span id="kball" hidden><b>P</b> pet Nessa <b>B</b> play ball <b>C</b> be Nessa</span> <b>O</b> talk, open door <b>Enter</b> type to them <b>L</b> listen in <b>R</b> your phone <b>K</b> agent mode <b>G</b> walk button <b>T</b> time <b>M</b> map and travel <b>Esc</b> pause</div>
 </div>
 <div id="pause" role="dialog" aria-modal="true" aria-labelledby="paused" hidden>
   <h2 id="paused">Paused</h2>
   <button id="resume">Resume</button>
   <button id="pausemap">Map and travel</button>
+  <button id="pausephone">Phone somebody</button>
   <button id="ptime"></button>
   <button id="pview"></button>
   <label class="people">People around campus <input type="range" min="0" step="4"><output></output></label>
-  <button id="paiset">AI conversations</button>
+  <button id="paiset">NPC Agent Mode</button>
 </div>
 <div id="start">
   <h1>UAH 3D Explore</h1>
-  <p>NSSTC and the campus lakes, Huntsville, Alabama</p>
-  <label id="at">Start at <select></select></label>
-  <label class="people">People around campus <input type="range" min="0" step="4"><output></output></label>
-  <details id="aiopen"><summary>Chat freely with people (optional)</summary><form id="ai" autocomplete="off">
-    <label>API address <input name="url" type="url" placeholder="https://api.example.com/v1" spellcheck="false"></label>
-    <label>API key <input name="key" type="password" autocomplete="off"></label>
-    <label>Model <input name="model" type="text" placeholder="chosen for you if left empty" spellcheck="false" list="aimodels"></label><datalist id="aimodels"></datalist>
-    <label>Thinking <span class="slide"><input name="think" type="range" min="0" max="3" step="1" value="0"><output id="thinkis">None, quickest</output></span></label>
-    <label>Limit <select name="limit"><option value="50">50 requests a visit</option><option value="200">200 requests a visit</option><option value="500">500 requests a visit</option><option value="0">No limit</option></select></label>
-    <p>Works with OpenAI-style chat completions. Your key and what you type go straight from this browser to that address, never to us, and are forgotten when you close this tab. Without a key, people use their written lines.</p>
-    <span><button>Connect</button><button type="button" id="aioff">Turn off</button></span><p id="aistate" role="status"></p><p id="aiused"></p>
-  </form></details>
-  <button id="go" disabled>Loading campus…</button>
+  <p>Walk, bike or skate around NSSTC and the campus lakes in Huntsville, Alabama</p>
+  <div id="setup">
+    <label id="at"><span>Start at</span><select></select></label>
+    <label class="people"><span>People around campus</span><input type="range" min="0" step="4"><output></output></label>
+    <section id="agents">
+      <label class="switch"><input id="mode" type="checkbox" role="switch" aria-describedby="modeis"><i aria-hidden="true"></i><b>NPC Agent Mode</b></label>
+      <p id="modeis">Off: people follow their routines and understand simple requests, like “bring Cipher here” or “follow me”.</p>
+      <form id="ai" autocomplete="off" hidden>
+        <label>API address <input name="url" type="url" placeholder="https://api.example.com/v1" spellcheck="false"></label>
+        <label>API key <input name="key" type="password" autocomplete="off"></label>
+        <label>Model <input name="model" type="text" placeholder="chosen for you if left empty" spellcheck="false"></label><select id="aipick" aria-label="Models of this service" hidden></select>
+        <details><summary>More settings</summary>
+          <label>Thinking <span class="slide"><input name="think" type="range" min="0" max="3" step="1" value="0"><output id="thinkis">None, quickest</output></span></label>
+          <label>Limit <select name="limit"><option value="50">50 requests a visit</option><option value="200">200 requests a visit</option><option value="500">500 requests a visit</option><option value="0">No limit</option></select></label>
+          <label>Price <span class="price">$<input name="pin" type="number" min="0" step="any" inputmode="decimal" aria-label="Dollars per million tokens sent"> sent $<input name="pout" type="number" min="0" step="any" inputmode="decimal" aria-label="Dollars per million tokens answered"> answered</span></label>
+          <p class="fine">Per million tokens of this model, from your service's price list. Enter 0 if it is free.</p>
+        </details>
+        <span><button>Connect</button><button type="button" id="aioff">Forget my key</button></span><p id="aistate" role="status"></p><p id="aiused"></p>
+        <p class="fine">Works with any OpenAI-style service. Your key goes only to that address and is forgotten when you close this tab.</p>
+      </form>
+    </section>
+  </div>
+  <div id="loading"><div id="load" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div><div><span id="loadwhat">Getting the campus map…</span><b id="loadpart">0%</b></div></div>
+  <button id="go" disabled hidden>Start walking</button>
   <small><span class="mouse">Click the scene to look with the mouse, Esc to pause.</span><span class="thumb">Left thumb walks, push further to run. Drag the other side to look.</span><br><b id="version"></b> Unofficial. Map © OpenStreetMap contributors (ODbL). Terrain and aerial imagery: USGS, USDA NAIP.</small>
 </div>
 <script type="module" src="/src/main.js"></script>

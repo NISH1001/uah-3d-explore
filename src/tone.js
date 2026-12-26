@@ -1,0 +1,7 @@
+// The sounds of a phone, made on the spot: keys, ringing at the other end, picking up and hanging up. Quieter with distance, silent beyond a few metres.
+let ctx = null; const KEYS = [[697, 1209], [697, 1336], [770, 1477], [852, 1209], [852, 1336], [941, 1336]];
+const wake = () => { try { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); } catch { ctx = null; } }; for (const e of ['pointerdown', 'keydown']) addEventListener(e, wake, { passive: true });      // browsers allow sound only after a key or a click
+function beep(freqs, t, loud) { if (!ctx || ctx.state !== 'running' || loud <= 0) return null; const g = ctx.createGain(), at = ctx.currentTime; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud * .05, at + .01); g.gain.setValueAtTime(loud * .05, at + t - .02); g.gain.linearRampToValueAtTime(0, at + t); g.connect(ctx.destination); for (const f of freqs) { const o = ctx.createOscillator(); o.frequency.value = f; o.connect(g); o.start(at); o.stop(at + t); } return () => { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setTargetAtTime(0, ctx.currentTime, .015); }; }
+const near = d => Math.max(0, Math.min(1, (9 - d) / 7));
+export const key = d => beep(KEYS[Math.floor(Math.random() * KEYS.length)], .11, near(d)), ringing = d => beep([440, 480], 1.5, near(d) * .8), click = d => beep([1250], .04, near(d)), hangup = d => beep([480, 620], .22, near(d) * .7);
+export const beep2 = () => { beep([880], .09, 1); setTimeout(() => beep([1175], .12, 1), 110); };
