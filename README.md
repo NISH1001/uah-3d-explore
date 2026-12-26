@@ -47,7 +47,7 @@ On a phone or tablet, touch controls appear by themselves. The left thumb walks 
 
 ## NPC Agent Mode
 
-Without it, people understand plain requests such as "bring Cipher here" or "call Dot", and speak written lines. To let them think for themselves, turn on NPC Agent Mode on the start screen, or press K while playing, and enter the address of an OpenAI-style chat completions service, your key and, if you like, a model. The key and the conversations stay in your browser tab and are forgotten when you close it; they are sent only to the address you entered. There is a limit on requests per visit, which you can change. Without a service, people use their written lines.
+Without it, people understand plain requests such as "bring Cipher here" or "call Dot", and speak written lines. To let them think for themselves, turn on NPC Agent Mode on the start screen, or press K while playing, and enter the address of an OpenAI-style chat completions service, your key and, if you like, a model. The key and the conversations stay in your browser tab and are forgotten when you close it; they are sent only to the address you entered. There is a limit on requests per visit, which you can change. Without a service, people use their written lines. Some services turn away requests from web pages (CORS): run the game on your own computer for those, or put `tools/relay-worker.js` on a free Cloudflare Worker and enter its address.
 
 The service has to accept requests from web pages. For one that does not, run the game on your own computer with `npm run dev`, which passes the requests on.
 
