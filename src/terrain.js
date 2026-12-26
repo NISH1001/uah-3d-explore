@@ -44,6 +44,8 @@ c=mix(c,vec3(.72),smoothstep(.4,.6,m.b)*smoothstep(.3,.6,max(m.r,m.g))*(.75+.25*
     this.mesh = new THREE.Mesh(geo, mat); this.mesh.receiveShadow = true;
   }
   paved(x, z) { const i = Math.floor((x - this.g.x0) / this.w * 1024), j = Math.floor((z - this.g.z0) / this.d * 1024), k = (j * 1024 + i) * 4; return i >= 0 && j >= 0 && i < 1024 && j < 1024 && Math.max(this.surf[k], this.surf[k + 1]) > 120; }
+  // the ground, or the pad or bank that lies on it
+  landAt(x, z) { return this.padAt?.(x, z) ?? this.heightAt(x, z); }
   // the bridge deck when standing on it (or arriving from above), otherwise the ground
   floorAt(x, z, y = 1e9) { const d = this.deck.heightAt(x, z); return d !== undefined && y > d - 1.2 ? d : this.padAt?.(x, z) ?? this.heightAt(x, z); }
   heightAt(x, z) {
@@ -69,7 +71,7 @@ function paintMask(world, t, surface) {
   const strokes = (list, col, w) => { q.strokeStyle = col; for (const r of list) { q.lineWidth = w(r); path(r.pts); q.stroke(); } };
   strokes(cars.filter(r => r.kind !== 'service'), '#0f0', r => r.w + .5);
   strokes(world.roads.filter(r => isPath(r) && !r.bare), '#0f0', r => r.w);
-  strokes(cars, '#f00', r => r.w); fills(world.tarmac || [], '#f00'); fills(world.islands || [], '#000');
+  strokes(cars, '#f00', r => r.w); strokes(cars.filter(r => world.plain?.includes(r.id)), '#f00', r => r.w + 2.3); fills(world.tarmac || [], '#f00'); fills(world.islands || [], '#000');
   q.strokeStyle = '#f0f'; q.lineCap = 'butt'; 
   // under the Holmes Avenue bridge: concrete slopes, then the campus road and its path
   q.save(); const D = t.deck; path([[Q[0], T[0] - .4], [Q[1], T[0] - .4], [Q[1], T[1] + .4], [Q[0], T[1] + .4]].map(a => D.xz(...a))); q.clip(); fills([{ pts: [[Q[0], T[0] - 1], [Q[1], T[0] - 1], [Q[1], T[1] + 1], [Q[0], T[1] + 1]].map(a => D.xz(...a)) }], '#0f0'); strokes(world.roads.filter(r => r.id === 7822547), '#f00', () => 11); strokes(world.roads.filter(r => r.id === 67056166), '#0f0', () => 2.2); q.restore();
@@ -78,6 +80,6 @@ function paintMask(world, t, surface) {
   fills([BANK], '#000'); q.save(); path(BANK.pts); q.clip(); for (const [x, z, r] of MUD) for (let i = 0; i < 9; i++) { const a = i * 2.4 + x, d = r * .3 * Math.sqrt(i), X = x + Math.cos(a) * d * .8, Z = z + Math.sin(a) * d * 1.5, R = r * (.75 - i * .045), G = q.createRadialGradient(X, Z, 0, X, Z, R); G.addColorStop(0, '#0000ff66'); G.addColorStop(1, '#0000ff00'); q.fillStyle = G; q.fillRect(X - R, Z - R, R * 2, R * 2); } q.restore();
   fills([world.buildings.find(b => b.id === 87457193), { pts: [[-85, -187.7], [-82.3, -187.7], [-82.3, -184.6], [-85, -184.6]] }], '#0f0');   // no grass under the rooms you can walk into
   strokes([{ pts: [...WALK.slice(0, 3), [-64.6, -256.8]] }], '#0f0', () => 1.35); strokes([{ pts: STAIR_WALK }], '#0f0', () => 2.3);
-  fills(world.paved || [], '#0f0'); fills(world.litter || [], '#00f');      // bare, brown ground
+  fills(world.lawn || [], '#000'); fills(world.paved || [], '#0f0'); fills(world.litter || [], '#00f');      // bare, brown ground
   const tex = new THREE.CanvasTexture(c); tex.flipY = false; tex.anisotropy = 8; return tex;
 }

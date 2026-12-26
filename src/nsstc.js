@@ -32,7 +32,7 @@ export async function loadNSSTC() {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP,vN2;varying vec2 vAO;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvP=(modelMatrix*vec4(position,1.)).xyz;vN2=normal;${useAO ? 'vAO=uv;' : ''}`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vP,vN2;varying vec2 vAO;uniform sampler2D tAO;${noise}`)
         .replace('#include <color_fragment>', `float U=dot(vP.xz,normalize(vec2(-vN2.z,vN2.x)+1e-5)),Y=vP.y;${DETAIL[n]}`)
-        .replace('#include <aomap_fragment>', useAO ? 'float occ=texture2D(tAO,vAO).r;reflectedLight.indirectDiffuse*=occ;reflectedLight.indirectSpecular*=occ;reflectedLight.directDiffuse*=mix(1.,occ,.25);' : '');
+        .replace('#include <aomap_fragment>', useAO ? 'float occ=max(texture2D(tAO,vAO).r,vP.x<-104.3&&vP.x>-111.&&vP.y<5.6&&vP.z<-206.&&vP.z>-239.?.62:0.);reflectedLight.indirectDiffuse*=occ;reflectedLight.indirectSpecular*=occ;reflectedLight.directDiffuse*=mix(1.,occ,.25);' : '');
     };
     m.customProgramCacheKey = () => 'nsstc' + n;
   });

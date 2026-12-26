@@ -31,3 +31,10 @@ export function engine(electric) {
   if (!ctx) return null; const g = ctx.createGain(), f = ctx.createBiquadFilter(), L = (electric ? [['sine', 4], ['triangle', 6]] : [['sawtooth', 1], ['triangle', 2], ['sine', .5]]).map(([type, k]) => { const o = ctx.createOscillator(); o.type = type; o.connect(f); o.start(); return [o, k]; }); f.type = 'lowpass'; g.gain.value = 0; f.connect(g); g.connect(ctx.destination); let r = 0;
   return { set(speed, gas) { const t = ctx.currentTime, gear = electric ? speed : (speed * 3.2) % 1 * .55 + Math.min(.4, speed * .9); r += ((electric ? speed : gear + gas * .12) - r) * .12; for (const [o, k] of L) o.frequency.setTargetAtTime((electric ? 24 + 95 * r : 38 + 62 * r) * k, t, .05); f.frequency.setTargetAtTime(electric ? 900 : 170 + 420 * gas + 260 * r, t, .08); g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(electric ? .010 * Math.min(1, speed * 5) + .005 * gas : .026 + .022 * gas, t, .08); g.gain.setTargetAtTime(0, t + .3, .1); }, stop() { const t = ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, .08); for (const [o] of L) o.stop(t + .6); } };
 }
+
+// The relay of a turn signal: tick when the lamp goes on, a lower tock when it goes off.
+export function tick(on, loud = 1) {
+  if (!ctx || ctx.state !== 'running' || loud <= 0) return; const t = ctx.currentTime, n = Math.floor(ctx.sampleRate * .03), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / n * 9);
+  const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = b; f.type = 'bandpass'; f.frequency.value = on ? 2600 : 1750; f.Q.value = 3.5; g.gain.value = .55 * loud; s.connect(f).connect(g).connect(ctx.destination); s.start(t);
+  const o = ctx.createOscillator(), h = ctx.createGain(); o.frequency.value = on ? 1150 : 820; h.gain.setValueAtTime(.05 * loud, t); h.gain.exponentialRampToValueAtTime(.0004, t + .035); o.connect(h).connect(ctx.destination); o.start(t); o.stop(t + .04);
+}

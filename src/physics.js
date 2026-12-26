@@ -38,7 +38,18 @@ export class Physics {
     // In a narrow hall two of them can fill the whole width: after most of a second of getting nowhere, they let you squeeze past.
     const ask = Math.hypot(d.x, d.z); let met = false; if (this.squeeze > 0) this.squeeze--; else for (const q of this.folk.values()) { if (!q.on || (q.hidden && !q.inn) || Math.abs(q.pos.y - feet.y) > 1.5) continue; let x = feet.x - q.pos.x, z = feet.z - q.pos.z, r = Math.hypot(x, z); if (r > .6) continue; met = true; if (r < .01) { x = .01; z = 0; r = .01; } x /= r; z /= r;
       const into = Math.min(0, d.x * x + d.z * z), side = d.x * -z + d.z * x < 0 ? -1 : 1, out = Math.min(.03, Math.max(0, .57 - r) * .15); d = { x: d.x + x * (out - into) + z * into * side * .45, y: d.y, z: d.z + z * (out - into) - x * into * side * .45 }; }
-    this.ctl.computeColliderMovement(this.capsule, d, R.QueryFilterFlags.EXCLUDE_DYNAMIC, undefined, c => !this.folk.has(c.handle)); const m = this.ctl.computedMovement();
+    this.ctl.computeColliderMovement(this.capsule, d, R.QueryFilterFlags.EXCLUDE_DYNAMIC, undefined, c => !this.folk.has(c.handle)); let m = this.ctl.computedMovement();
+    // Pressed against a wall or a handrail, above all on a slope, the solver loses most of the way along it. Then ask again for just the part that runs along the wall.
+    if (ask > .004) for (let i = 0, n = this.ctl.numComputedCollisions(); i < n; i++) {
+      const q = this.ctl.computedCollision(i).normal1, l = Math.hypot(q.x, q.z); if (Math.abs(q.y) > .55 || l < .1) continue; let x = q.x / l, z = q.z / l, k = d.x * x + d.z * z; if (k > 0) { x = -x; z = -z; k = -k; }
+      const tx = d.x - x * k, tz = d.z - z * k, t = Math.hypot(tx, tz); if (t < ask * .15 || (m.x * tx + m.z * tz) / t > t * .8) continue;
+      const old = { x: m.x, y: m.y, z: m.z }; this.ctl.computeColliderMovement(this.capsule, { x: tx + x * .002, y: d.y, z: tz + z * .002 }, R.QueryFilterFlags.EXCLUDE_DYNAMIC, undefined, c => !this.folk.has(c.handle)); m = this.ctl.computedMovement(); if (m.x * tx + m.z * tz < old.x * tx + old.z * tz) m = old; break;
+    }
+    // Caught on something that sticks out a little, a door frame or a corner: if there is room within a hand's width to one side, slip round it.
+    if (snap && !met && ask > .01 && m.x * d.x + m.z * d.z < ask * ask * .25) {
+      const at = this.body.translation(), go = (x, y, z, mx, my, mz) => { this.body.setTranslation({ x, y, z }, true); this.world.propagateModifiedBodyPositionsToColliders(); this.ctl.computeColliderMovement(this.capsule, { x: mx, y: my, z: mz }, R.QueryFilterFlags.EXCLUDE_DYNAMIC, undefined, c => !this.folk.has(c.handle)); const r = this.ctl.computedMovement(); return { x: r.x, y: r.y, z: r.z }; }, u = d.x / ask, w = d.z / ask, { x, y, z } = at;
+      for (const s of this.slip < 0 ? [-1, 1] : [1, -1]) { const px = -w * s, pz = u * s, a = go(x, y, z, px * .14, 0, pz * .14); if (a.x * px + a.z * pz < .12) continue; const b = go(x + a.x, y + a.y, z + a.z, u * .2, 0, w * .2); if (b.x * u + b.z * w < .15) continue; this.slip = s; m = go(x, y, z, px * ask * .7, d.y, pz * ask * .7); break; }
+    }
     feet.x += m.x; feet.y += m.y; feet.z += m.z; if (!met || ask < .008 || !this.mark || Math.hypot(feet.x - this.mark.x, feet.z - this.mark.z) > .3) { this.jam = 0; this.mark = { x: feet.x, z: feet.z }; } else this.jam++; if (this.jam > 45) { this.jam = 0; this.squeeze = 50; } let wall = false; for (let i = 0; i < this.ctl.numComputedCollisions(); i++) if (Math.abs(this.ctl.computedCollision(i).normal1.y) < .55) wall = true;
     return { m, wall, grounded: this.ctl.computedGrounded() };
   }

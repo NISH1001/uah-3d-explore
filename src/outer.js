@@ -10,6 +10,7 @@ const within = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i
 export const OLD = { x: 370, z: -400 };
 
 export function openOuter(world, old, photo, laser, o) {
+  for (const r of world.roads) if (/^Sparkman/.test(r.name)) r.w = 7.4;      // two lanes of 3.6 m each way: the lidar shows black top about 4 m either side of the dashed line
   const g = world.grid, nx = g.nx + o.east, nz = g.nz + o.north, h = new Float32Array(nx * nz), raw = atob(o.h), d = new DataView(new ArrayBuffer(raw.length)); for (let i = 0; i < raw.length; i++) d.setUint8(i, raw.charCodeAt(i));
   let at = 0, cm = 0; const next = () => { cm += d.getInt16(at, true); at += 2; return cm / 100; };
   for (let k = 0; k < o.north * nx; k++) h[k] = next(); for (let j = 0; j < g.nz; j++) for (let i = g.nx; i < nx; i++) h[(j + o.north) * nx + i] = next();

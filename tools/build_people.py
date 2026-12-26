@@ -291,15 +291,21 @@ def V_open(w0, w1, z0, z1):   # straight-edged front opening, w0 wide at the bot
     at = lambda z: w0+(w1-w0)*(z-z0)/(z1-z0)
     return [((d*w0, 0, z0), n(d)) for d in (-1, 1)], lambda c: c.y > .02 and abs(c.x) < at(c.z)
 
-def paradox(ml=False):
+def paradox():
     p = Person(name='paradox', skin='b9845f', hair='100d0c', style='short', real=True, cut=(.0125, .0055, .0), mess=.003, beardd=.60, beardc='2a201b', iris='21140d', face=.965, jaw=.93, cheek=1.25, nose=1.07, brow=.0052, fat=.94, scale=.96); p.head()
-    if ml:   # the other one: glasses, maroon sweater, gray fleece
-        p.glasses('15161a'); p.top('4a2028', 'none', collar=('4a2028', .004, False)); p.top('85888c', loose=.018, hem=.86, opening=V_open(.070, .060, .84, 1.48), shade=lambda c, f: tuple(v*(1+.30*noise.noise(c*150)) for v in f), collar=('85888c', .040, True)); p.hands(p.k['skin']); p.legs('4d5347', loose=.010); p.shoes('d8d9d6', 'f0eee8'); return p.finish('void')
     p.top('17494b', 'none', collar=('17494b', .020, True)); buttons(p); fleece = lambda c, f: tuple(v*(1+.22*noise.noise(c*150)) for v in f)
     p.top('3d62a6', loose=.017, hem=.855, opening=V_open(.062, .060, .84, 1.48), shade=fleece, collar=('3d62a6', .034, True))
     for d in (-1, 1): p.ribbon([(d*.105, 1.455), (d*.118, 1.40), (d*.128, 1.33), (d*.138, 1.25), (d*.150, 1.18)], .05, .007, '25262a', kind='spine')
     p.add([hull(((-.105, -.15, 1.40), .035), ((.105, -.15, 1.40), .035), ((-.115, -.16, 1.07), .04), ((.115, -.16, 1.07), .04), ((-.09, -.235, 1.10), .04), ((.09, -.235, 1.10), .04), ((-.08, -.2, 1.39), .035), ((.08, -.2, 1.39), .035))], '1f2023', 'spine', keep=.2)
     p.hands(p.k['skin']); p.legs('85745c', loose=.008); p.shoes('8f9296', 'eceae4'); p.finish('paradox')
+def void():   # the other one of the two: long loose curls, a light beard, a brown hooded jacket over a white T-shirt, gray sweatpants
+    p = Person(name='void', skin='b9845f', hair='100d0d', style='wavy', real=True, fine=True, cut=(.0125, .0070, .10), mess=.004, high=5, beardd=.92, cheekhair=.50, cheekline=-.010, beardc='17110e', beardn=1500, beardl=.0040, beardr=.00036, beardh='1c1411', lipgap=(.0225, .0080), smile=.26, gap=0, iris='21140d', face=.97, jaw=.95, cheek=1.25, nose=1.10, brow=.0068, browhairs=300, open=1.0, lip='a8675a', fat=.95, scale=.96,
+      brows=[(.0125, 1.6605, .80), (.021, 1.6625, 1.05), (.031, 1.6645, 1.05), (.040, 1.6640, .80), (.048, 1.6605, .5), (.054, 1.6565, .2)]); p.head(); waves(p, 1.430, part=5, n=150, r=.0062, wave=2.7, turn=12, flare=1.5, body=.013, lift=.0065, fine=70, voxel=.0029, keep=.135, front=71, seed=17)
+    B = '7a4a2e'; cotton = lambda c, f: tuple(v*(1+.16*noise.noise(c*38)+.10*noise.noise(c*170)) for v in f)
+    p.top('ece9e2', 'none'); ring(p, 'e4e0d8'); p.top(B, loose=.020, hem=.86, opening=V_open(.052, .060, .80, 1.48), shade=cotton); wings(p, '6f432a')
+    p.add([hull(((-.080, -.085, 1.475), .036), ((.080, -.085, 1.475), .036), ((0, -.128, 1.425), (.075, .034, .055)))], '744529', 'spine', bump=lambda c, n: .005*noise.noise(c*24), keep=.35, shade=cotton)
+    for d in (-1, 1): q = [p.front(p.torso, d*x, z, .021) for x, z in ((.056, 1.43), (.055, 1.30), (.053, 1.15), (.052, 1.00), (.052, .90))]; p.add(sweep([[(v, .0028) for v in q]], 6), 'b59a5a', 'spine', remesh=False, keep=1)
+    p.hands(p.k['skin']); p.legs('74767c', loose=.012); p.shoes('2a2c31', 'e6e2d8'); return p.finish('void')
 def friend_scarf():
     p = Person(name='scarf', skin='b98661', hair='13100f', style='curly', stubble=.3, fat=1.04, scale=.99); p.head()
     p.top('7ea6cf', loose=.014, puff=.016, hem=.87, collar=('7ea6cf', .04, False)); sc = '75614c'
@@ -518,14 +524,14 @@ def dot():
     p = Person(name='dot', female=True, skin='b98262', hair='17110e', style='wavy', real=True, fine=True, cut=(.010, .007, .45), mess=.003, locks=1.415, smile=.95, iris='24160e', face=.955, jaw=.85, cheek=1.2, nose=1.04, brow=.0042, lip='a8615a', open=1.06, cuff='8d9096', scale=.94); p.head(); waves(p, 1.375, wave=2.1, fine=110, r=.0060, body=.013, n=124, keep=.155); specs(p, 'c3b7a2', a=.0265, b=.0205, e=2.9, wire=.00085, taper=.06)
     p.top('KTOP', 'rolled', loose=.010, hem=.87); shirtcollar(p, 'KTOP', .1); buttons(p); p.hands(p.k['skin']); p.legs('23262e', loose=.004); p.shoes('ece8de', 'f4f1ea')
     x, y, z = p.J['wr']; p.add([hull(((x, y, z+.030), (.027, .027, .006)))], '101114', 'arm', 1, keep=.3); p.finish('dot')
-def waves(p, end, part=14, n=120, r=.0060, wave=2.1, fine=110, body=.012, seed=9, voxel=.0030, keep=.18, front=74, turn=11, flare=1):   # shoulder-length wavy hair: thin locks fall from a parting, over the ears, and curl loosely
+def waves(p, end, part=14, n=120, r=.0060, wave=2.1, fine=110, body=.012, seed=9, voxel=.0030, keep=.18, front=74, turn=11, flare=1, lift=.014):   # shoulder-length wavy hair: thin locks fall from a parting, over the ears, and curl loosely
     k = p.k; w = k.get('face', 1.0); rnd = random.Random(seed); C = Vector((0, -.014, 1.668)); P0 = math.radians(part); skull = lambda d: C+d/math.sqrt((d.x/(.0775*w))**2+(d.y/.096)**2+(d.z/.097)**2)
     def lock(i, m, thin):
         sd = 1 if i % 2 else -1; q = (i//2+.5)/(m//2); along = q*150+rnd.uniform(-3, 3)      # how far back along the parting it starts, 0 at the forehead
         a = math.radians(43+along*.92) if along < 90 else math.radians(125+(along-90)*.9); s0 = Vector((math.sin(P0)*math.cos(a)*.9, math.cos(a), math.sin(a))).normalized() if along < 90 else Vector((math.sin(P0)*.3, math.cos(a), math.sin(a))).normalized()
         b = math.radians(front+along*(180-front)/150); e1 = Vector((sd*math.sin(b), math.cos(b), -.10)).normalized(); ph = i*.7+rnd.uniform(-.6, .6); am = wave*rnd.uniform(.7, 1.3); fin = end+rnd.uniform(-.035, .025)+.012*abs(math.cos(b)); ex = rnd.uniform(0, body)+(.002 if thin else 0); P = []
         for j in range(9):
-            t = j/8; d = s0.slerp(e1, smooth(t*.98)) if s0.dot(e1) > -.99 else e1; P.append((skull(d)+d*(.003+.014*math.sin(t*2.3)+ex*min(1, .3+t*2)+am*.0032*t*math.sin(ph-(1-t)*7)), r*(.65+.35*min(1, t*3))))
+            t = j/8; d = s0.slerp(e1, smooth(t*.98)) if s0.dot(e1) > -.99 else e1; P.append((skull(d)+d*(.003+lift*math.sin(t*2.3)+ex*min(1, .3+t*2)+am*.0032*t*math.sin(ph-(1-t)*7)), r*(.65+.35*min(1, t*3))))
         s = P[-1][0].copy(); o = Vector((s.x, s.y+.012, 0)).normalized(); side = Vector((-o.y, o.x, 0))
         for j in range(1, 15):
             t = j/14; wv = am*(.003+.0135*t**.9); tw = ph+t*turn; P.append((Vector((s.x, s.y, s.z+(fin-s.z)*t))+o*(flare*.012*math.sin(t*2.4)-.012*t*t+wv*math.sin(tw))+side*(wv*.9*math.cos(tw))+Vector((0, -.010*t, 0)), r*(1.05-.62*t**2)))
@@ -616,7 +622,7 @@ def coder(n, out, glasses=None, lanyard=False, pack=False, **k):
     p.hands('KSKIN'); p.shoes(); p.finish(n)
 ALL = {'lambda': lambda_} | dict(munim=munim, orbit=orbit, cipher=cipher, kernel=kernel, raster=raster, tensor=tensor, quasar=quasar, vertex=vertex, dot=dot, helm=helm, nexus=nexus, token=token, ember=ember, vortex=vortex, widget=widget, m_shirt=lambda: coder('m_shirt', 'shirt', ('17130f', False), True, style='quiff', stubble=.3), m_sweater=lambda: coder('m_sweater', 'sweater', ('6d6a64', True), style='recede', fat=1.1), m_blazer=lambda: coder('m_blazer', 'blazer', style='short'),
   f_shirt=lambda: coder('f_shirt', 'shirt', ('17130f', True), True, pack=True, female=True, style='bun'), f_cardigan=lambda: coder('f_cardigan', 'cardigan', ('8a5a3a', False), female=True, style='wavy'), f_dress=lambda: coder('f_dress', 'dress', female=True, style='long'),
-  atlas=atlas, volt=volt, paradox=paradox, void=lambda: paradox(True), pixel=pixel, friend_scarf=friend_scarf, friend_brown=friend_brown, friend_red=friend_red, friend_black=friend_black,
+  atlas=atlas, volt=volt, paradox=paradox, void=void, pixel=pixel, friend_scarf=friend_scarf, friend_brown=friend_brown, friend_red=friend_red, friend_black=friend_black,
   m_tee=lambda: student('m_tee', style='short', out='tee'), m_polo=lambda: student('m_polo', style='short', out='polo', pack=True), m_hoodie=lambda: student('m_hoodie', style='curly', out='hoodie', stubble=.2),
   f_tee=lambda: student('f_tee', female=True, style='pony', out='tee', pack=True), f_polo=lambda: student('f_polo', female=True, style='long', out='polo'), f_hoodie=lambda: student('f_hoodie', female=True, style='bun', out='hoodie'))
 if __name__ == '__main__':

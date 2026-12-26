@@ -1,4 +1,5 @@
 // Sitting under the tree together: Paradox offers it, you decide, he leads the way, and you sit down beside him. Sitting on a bench or at a table (src/picnic.js) works the same way, without him. Any movement key gets you up again.
+import { seated } from './picnic.js';
 import { along, calm, upright, lie, DROP, still } from './calm.js';
 import { TREE } from './talk.js';
 import { sit } from './sit.js';
@@ -70,7 +71,7 @@ export class Company {
       player.auto = null; const k = 1 - Math.exp(-5 * dt); P.x += x * k; P.z += z * k; player.heading += turn(player.heading, this.spot.h) * k; if (r > .03 || Math.abs(turn(player.heading, this.spot.h)) > .06) return;
       this.start(); if (calm_) p.errand.over = pick(TREE.first);
     }
-    if (this.state === 'sit') { this.c = Math.min(1, this.c + dt / (B ? 1.5 : DOWN)); if (wants || this.guide.on || this.cat()) this.stand(); } else if ((this.c -= dt / (B ? 1.2 : UP)) <= 0) { if (B) { this.c = player.seat.c = 0; player.rig.root.position.y = 0; this.state = 'out'; this.pts = [...[...B.in].reverse(), B.by]; } else this.leave(); return; }
+    if (this.state === 'sit') { this.c = Math.min(1, this.c + dt / (B ? B.over ? 2.6 : 1.5 : DOWN)); if (wants || this.guide.on || this.cat()) this.stand(); } else if ((this.c -= dt / (B ? B.over ? 2.2 : 1.2 : UP)) <= 0) { if (B) { this.c = player.seat.c = 0; player.rig.root.position.y = 0; this.state = 'out'; this.pts = [...[...B.in].reverse(), B.by]; } else this.leave(); return; }
     player.seat.c = this.c; if (B) { B.along(soft(this.c), P); player.heading = P.h; } else { along(this.c, this.spot, P); player.heading = this.spot.h; } player.prev.x = P.x; player.prev.z = P.z; player.speed = 0;
     // the view: from behind, a little to the side, so that he is in it as well. The first move of the mouse and it is yours.
     if (this.view > 0 && this.state === 'sit') { if (this.yaw !== undefined && Math.abs(turn(this.yaw, player.yaw)) > .004 || T) this.view = 0; else { this.view -= dt; const k = still.matches ? 1 : 1 - Math.exp(-2.2 * dt); player.yaw += turn(player.yaw, this.spot.h + this.spot.side * .5) * k; player.pitch += (-.1 - player.pitch) * k; this.yaw = player.yaw; } } else this.yaw = undefined;
@@ -78,7 +79,7 @@ export class Company {
   }
   start() { const { player } = this; this.was = player.third; this.state = 'sit'; this.c = 0; player.third = true; player.vel.set(0, 0, 0); this.view = 2.2; player.seat = this.hold(); }
   // Laid over the player's own standing pose.
-  pose(t, talking) { const { player } = this; if (!player.seat) return; if (this.bench) { if (this.c > 0) sit(player.rig, soft(this.c), t, { lookX: player.lookX * .8, lookY: player.lookY, ...this.bench.hands }); return; } calm(player.rig, this.c, t + 1.3, { lookY: 0, awake: talking ? 1 : 0, fall: this.spot.fall }); }
+  pose(t, talking) { const { player } = this; if (!player.seat) return; if (this.bench) { if (this.c > 0) { const o = seated(this.bench, soft(this.c)); sit(player.rig, o.s, t, { lookX: player.lookX * .8, lookY: player.lookY, ...o }); } return; } calm(player.rig, this.c, t + 1.3, { lookY: 0, awake: talking ? 1 : 0, fall: this.spot.fall }); }
   hint(touch) { return this.state === 'sit' ? touch ? 'Use the stick to stand up.' : 'Move to stand up.' : this.state === 'lead' ? 'Walk with Paradox to his tree' : this.state === 'wait' ? 'Come closer to sit down beside Paradox' : ''; }
 }
 const V = { x: 0, z: 0 }, soft = c => c * c * (3 - 2 * c);

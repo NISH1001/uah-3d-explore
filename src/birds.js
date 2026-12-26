@@ -33,18 +33,20 @@ function song(kind) {
   return { body: mergeGeometries(parts), wings: [-1, 1].map(s => wing(SPAN.map(([x, z]) => [x * .42, z * .5]), back, s)), shoulder: [.02, .065, -.025], size, r: .06 * size };
 }
 
-const O = new THREE.Object3D(), M = new THREE.Matrix4(), N = new THREE.Matrix4(), E = new THREE.Euler(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0); O.rotation.order = 'YXZ';
+const O = new THREE.Object3D(), M = new THREE.Matrix4(), N = new THREE.Matrix4(), E = new THREE.Euler(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0), N3 = new THREE.Vector3(), UP3 = new THREE.Vector3(0, 1, 0), Q3 = new THREE.Quaternion(), Q4 = new THREE.Quaternion(), P3 = new THREE.Vector3(), S3 = new THREE.Vector3(), M3 = new THREE.Matrix4(); O.rotation.order = 'YXZ';
 const part = (x, y, z, rx, ry, rz) => N.makeRotationFromEuler(E.set(rx, ry, rz)).setPosition(x, y, z).premultiply(M);
 
 export class Birds {
   // open(x, z): dry, free ground. people(): who else walks about. haunts: where people like to look at the water.
-  constructor({ scene, terrain, lakes, trees, open, roof, people, touch, haunts, groves }) {
+  constructor({ sun, scene, terrain, lakes, trees, open, roof, people, touch, haunts, groves }) {
     Object.assign(this, { terrain, roof, people, list: [], sets: {}, open }); const few = touch ? .6 : 1;
     this.lakes = lakes.map((lake, li) => ({ lake, shore: this.banks(lake, haunts.filter(([x, z]) => x > lake.x0 - 9 && x < lake.x0 + lake.w + 9 && z > lake.z0 - 9 && z < lake.z0 + lake.d + 9)) })).filter(l => l.shore.length > 3); for (const L of this.lakes) L.near = L.shore.near;
     for (const L of this.lakes) { const big = L.lake === lakes.reduce((a, b) => a.d * a.w > b.d * b.w ? a : b), add = (kind, n, dry) => { for (let i = 0; i < Math.round(n * few); i++) this.water(kind, L, i < Math.round(n * few * dry)); }; add('drake', big ? 9 : 4, .3); add('hen', big ? 9 : 4, .4); add('goose', big ? 7 : 4, .7); }
     this.trees = trees.filter(t => t[2] > 4 && groves.some(([x, z, r]) => Math.hypot(t[0] - x, t[1] - z) < r));
     if (this.trees.length) for (const [kind, n] of [['robin', 12], ['sparrow', 12], ['cardinal', 6], ['crow', 5]]) for (let i = 0; i < Math.round(n * few); i++) { const b = { kind, song: true, seed: rnd(0, 9), a: rnd(0, 6.28), h: 0, t: rnd(1, 12), flap: 0, home: groves[i % groves.length] }, s = i % 5 < 3 ? this.ground(b) : this.top(b); Object.assign(b, { x: s[0], y: s[1], z: s[2], state: s[3] }); this.list.push(b); }
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72 }), thin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: THREE.DoubleSide });
+    // The shadow map is too coarse for something this small, so each bird has a soft patch of shade of its own, drawn out away from the sun.
+    this.sun = sun; { const n = 32, D = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { const r = Math.hypot(i % n - 15.5, Math.floor(i / n) - 15.5) / 15.5, k = Math.max(0, Math.min(1, (1 - r) / .55)); D[i * 4 + 3] = 255 * k * k * (3 - 2 * k); } const map = new THREE.DataTexture(D, n, n); map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true; const k = this.shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map, color: 0x05070a, transparent: true, opacity: .55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), this.list.length); k.frustumCulled = false; k.renderOrder = 2; k.name = 'bird shade'; scene.add(k); }
     for (const kind of new Set(this.list.map(b => b.kind))) { const g = SMALL[kind] ? song(kind) : fowl(kind), all = this.list.filter(b => b.kind === kind), mesh = (geo, n, m = mat, shade = true) => { const k = new THREE.InstancedMesh(geo, m, n); k.frustumCulled = false; k.castShadow = shade; k.receiveShadow = true; scene.add(k); return k; }; all.forEach((b, i) => { b.i = i; b.g = g; b.r = g.r; b.s = g.size * rnd(.93, 1.07); }); this.sets[kind] = { g, all, body: mesh(g.body, all.length), head: g.head && mesh(g.head, all.length), leg: g.leg && mesh(g.leg, all.length * 2, mat, false), wings: g.wings.map(w => mesh(w, all.length, thin)) }; }
   }
   // Dry places close to the water, each with the water next to it. Most of them where people come.
@@ -66,7 +68,7 @@ export class Birds {
       let d = Math.hypot(b.x - player.x, b.z - player.z), T = player; if (Math.abs(b.y - player.y) > 4) d = 99; for (const p of this.crowd || []) { const e = Math.hypot(b.x - p.pos.x, b.z - p.pos.z) * 1.7; if (e < d) { d = e; T = p.pos; } } b.scare = d; b.from = T;
       if (b.state === 'fly') this.flying(b, dt); else if (b.song) this.songs(b, dt); else this.fowls(b, dt, time);
     }
-    this.apart(player); for (const k in this.sets) this.draw(this.sets[k], time);
+    this.apart(player); for (const k in this.sets) this.draw(this.sets[k], time); this.shades();
   }
   // Nobody stands inside a bird, and birds do not stand in each other.
   apart(player) {
@@ -103,8 +105,15 @@ export class Birds {
       b.v += (go - b.v) * Math.min(1, dt * 5);
     }
     if (want !== null) b.a += clamp(turn(b.a, want), -1, 1) * Math.min(1, dt * (fear ? 5 : 2)); const x = b.x - Math.sin(b.a) * b.v * dt, z = b.z - Math.cos(b.a) * b.v * dt; if (this.roof(x, z)) b.a += 2 * dt; else { b.x = x; b.z = z; } b.step += b.v * dt * (goose ? 13 : 20);
-    const g = this.terrain.heightAt(b.x, b.z), low = b.state === 'rest' ? 1 : 0, ease = 1 - Math.exp(-5 * dt); b.sit += (low - b.sit) * ease; b.dip += (((b.state === 'graze' ? 1 : 0) || (wet && b.dab && !fear ? 1.15 : 0)) - b.dip) * ease * .7; b.land = (b.land ?? (wet ? 0 : 1)) + ((wet ? 0 : 1) - (b.land ?? 0)) * ease;
+    const g = this.terrain.landAt(b.x, b.z), low = b.state === 'rest' ? 1 : 0, ease = 1 - Math.exp(-5 * dt); b.sit += (low - b.sit) * ease; b.dip += (((b.state === 'graze' ? 1 : 0) || (wet && b.dab && !fear ? 1.15 : 0)) - b.dip) * ease * .7; b.land = (b.land ?? (wet ? 0 : 1)) + ((wet ? 0 : 1) - (b.land ?? 0)) * ease;
     b.y = Math.max(lake.level + .01 * Math.sin(time * 2.1 + b.seed), g + (LEG - .055 * b.sit) * b.s * b.land + .012); b.run = (b.run || 0) + ((fear && !wet && b.v > 1 ? 1 : 0) - (b.run || 0)) * ease; if (b.run > .05) b.flap += dt * 30;
+  }
+  // On the lawn it lies along the slope, on a lake flat on the water. Far above the ground it fades.
+  shades() {
+    const s = this.sun?.value, k = this.shade, up = s ? Math.max(.25, s.y) : 1, sx = s ? s.x / up : 0, sz = s ? s.z / up : 0, T = this.terrain, on = !s || s.y > .02; k.visible = on; if (!on) return; k.material.opacity = .55 * Math.min(1, s ? s.y * 4 : 1);
+    this.list.forEach((b, i) => { const lake = b.L?.lake, L = lake?.level ?? -1e9, wet = lake && (b.land ?? 1) < .5 && b.state !== 'fly', g = wet ? L : T.landAt(b.x, b.z), h = Math.max(0, b.y - g), far = Math.max(0, 1 - h / 9); if (!far || b.state === 'perch') { k.setMatrixAt(i, ZERO); return; }
+      const c = Math.min(h + b.r * .6, 9), x = b.x - sx * c, z = b.z - sz * c, y = (wet ? L + .03 : T.landAt(x, z) + .025), e = .3; N3.set(wet ? 0 : (T.landAt(x - e, z) - T.landAt(x + e, z)) / (2 * e), 1, wet ? 0 : (T.landAt(x, z - e) - T.landAt(x, z + e)) / (2 * e)).normalize(); const w = b.r * 2.5 * (1 + h * .25) * far, l = w * (1.25 + Math.min(1.2, Math.hypot(sx, sz) * .6)); Q3.setFromUnitVectors(UP3, N3); Q4.setFromAxisAngle(UP3, Math.hypot(sx, sz) > .05 ? Math.atan2(sx, sz) : b.a); M3.compose(P3.set(x, y, z), Q3.multiply(Q4), S3.set(w, 1, l)); k.setMatrixAt(i, M3); });
+    k.instanceMatrix.needsUpdate = true;
   }
   draw(S, time) {
     const { g } = S; let open = false; S.all.forEach((b, i) => {

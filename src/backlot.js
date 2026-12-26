@@ -1,18 +1,22 @@
 // Behind the NSSTC. East side: a weathered blue-green picnic table on pine straw under the oak beside the parked cars, and crape myrtles along the building. North-west side: the yard under the big trees,
 // a grass strip and two long concrete retaining walls with the ramp to the loading dock sunk between them, dividing islands and light poles in the car park beyond. After photos taken there and the aerial photo.
+import { over } from './picnic.js';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import noise from './noise.glsl.js';
 import { touch } from './lite.js';
+import { LOT, SEATS, LAMP, newNorthlot, northlot } from './northlot.js';
 
 const sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, rnd = (a, b) => a + Math.random() * (b - a), flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const dice = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 // The walls: x from west to east, where they stand and how far they rise above the ground they hold back.
 const NEAR = { x0: -141, x1: -107.6, z: x => -189.85 - 4.4 * Math.max(0, (-132 - x) / 9) ** 2, rise: x => .34 + .42 * (1 - sm((x + 127) / 9)) }, FAR = { x0: -147.6, x1: -118.3, z: () => -204.15, rise: x => .5 * sm((x + 147.6) / 1.6) + .06 };
 const PAD = [-119.6, -110.4, -188.1, -184.3], YARD = 3.9;
-const TABLES = [{ x: -45.1, z: -222.4, a: 1.5, look: 'teal', book: true }, { x: -117.3, z: -186.3, a: .04, look: 'grey' }, { x: -113.3, z: -186.2, a: -.05, look: 'grey' }];
-const BOX = { x: -119.5, z: -178.4, a: .08, w: 2.3, h: 1.2, d: 1.15 }, ISLES = [[-150.3, -139.7, -222.8, -220], [-132.7, -122.1, -222.8, -220]], POLES = [[-145.2, -221.4, 0], [-127.4, -221.4, 0], [-143.8, -267.6, Math.PI], [-134.4, -267.6, Math.PI], [-139.6, -190.4, 0]];
+const TABLES = [{ x: -45.1, z: -222.4, a: 1.5, look: 'teal', book: true }, { x: -117.3, z: -186.3, a: .04, look: 'grey' }, { x: -113.3, z: -186.2, a: -.05, look: 'grey' }, ...SEATS, { x: 121.6, z: 88.2, a: 1.1, look: 'steel' }, { x: 128.4, z: 97.2, a: .5, look: 'steel' }];      // the last two stand under the pines on the east bank of the Duck Pond
+// The raised slab in front of the NSSTC's upper entrance, and the round steel table in its corner: far enough from the doors, with room to walk round it.
+const SLAB = { x: -118.444, z: -163.877, c: .99959, s: .0288, w: 8.07, d: 2.33, y: 5.252 }, ROUND = { x: -111.644, z: -162.528, a: .0288 + Math.PI / 4, r: .46, seat: .8 };
+const BOX = { x: -119.5, z: -178.4, a: .08, w: 2.3, h: 1.2, d: 1.15 }, ISLES = [[-150.3, -139.7, -222.8, -220], [-132.7, -122.1, -222.8, -220]], POLES = [[-145.2, -221.4, 0], [-127.4, -221.4, 0], [-143.8, -267.6, Math.PI], [-134.4, -267.6, Math.PI], [-139.6, -190.4, 0], LAMP];
 const MYRTLES = [-236.4, -231, -225.6, -220.4, -215.4, -210, -204.6, -199.2].map((z, i) => [-65.95 - .045 * (z + 240) * .4, z, i]);
 const GROVE = [[-51.6, -237.2], [-37.5, -237.2], [-37.5, -219.7], [-47, -219.7], [-47.2, -221.4], [-51.6, -222.4]], LEN = 1.2, TOP = .37, OFF = .7, SIT = .75, END = 1.62;
 const box = ([a, b, c, d]) => [[a, c], [b, c], [b, d], [a, d], [a, c]], steps = (w, n) => Array.from({ length: n + 1 }, (_, i) => { const x = w.x0 + (w.x1 - w.x0) * i / n; return [x, w.z(x)]; });
@@ -26,9 +30,9 @@ export function newBacklot(world, H) {
   world.trees = world.trees.filter(([x, z]) => Math.hypot(x + 120.5, z + 174.5) > .6 && Math.hypot(x + 131.5, z + 189.5) > .6 && !(x > -66 && x < -64 && z > -237 && z < -197));      // one wide crown in the photo, taken for two; one stood in the wall; and the myrtles grow along the building
   const near = steps(NEAR, 16), far = steps(FAR, 2);
   world.cleared = [...(world.cleared || []), { pts: [[-141, -194.4], ...near.slice(1), [-107.6, -166], [-141, -166], [-141, -194.4]] }, { pts: [[-118.2, -213], [-109.5, -213], [-109.5, -205.6], [-118.2, -204.4]] }];
-  world.tarmac = [...(world.tarmac || []), { pts: [[-146, -187.4], [-141, -186.3], [-111.2, -186.3], [-111.2, -178.2], [-116, -177.2], [-126.4, -176.6], [-130.8, -171.6], [-137, -170], [-146, -171]] }, { pts: [...far, [-110.6, -204.6], [-108.4, -201], [-108.4, -196], [-109.5, -190.1], ...near.slice().reverse().slice(1), [-147.6, -197]] }];
+  world.tarmac = [...(world.tarmac || []), { pts: LOT }, { pts: [...far, [-110.6, -204.6], [-108.4, -201], [-108.4, -196], [-109.5, -190.1], ...near.slice().reverse().slice(1), [-147.6, -197]] }];
   world.islands = [...(world.islands || []), ...ISLES.map(b => ({ pts: box(b) })), { pts: GROVE }, { pts: [[-118.2, -205], [-112.4, -205.4], [-109.4, -207.6], [-109.4, -214], [-118.2, -211.6]] }];
-  world.paved = [...(world.paved || []), { pts: box(PAD) }]; world.litter = [...(world.litter || []), { pts: blob(-45.1, -222.4, 2.3, 2.6) }];
+  newNorthlot(world); world.paved = [...(world.paved || []), { pts: box(PAD) }]; world.litter = [...(world.litter || []), { pts: blob(-45.1, -222.4, 2.3, 2.6) }];
 }
 
 const stuff = (color, code, o) => { const m = new THREE.MeshStandardMaterial({ color, ...o }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP,vO;varying vec2 vH;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position;vO=normal;vH=uv;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vP,vO;varying vec2 vH;${noise}`).replace('#include <color_fragment>', code); }; m.customProgramCacheKey = () => 'backlot' + code; return m; };
@@ -44,6 +48,7 @@ vec3 dirt=mix(vec3(.075,.062,.04),vec3(.115,.108,.07),e);diffuseColor.rgb*=.82+.
 float moss=smoothstep(.62,.74,d*.55+e*.6)*f;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.31,.23),moss*(up*.6+(1.-up)*.3*smoothstep(.45,.6,n)));
 float chip=smoothstep(.645,.66,c+.13*(1.-up)-.12*up*smoothstep(.0,.04,vH.y));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.71,.69),chip*(1.-up*.75));`, { roughness: .62 }),
   grey: stuff(0x4b5054, 'float up=smoothstep(.6,.9,vO.y),n=fbm(vP.xz*6.);vec2 h=abs(fract(vP.xz*22.)-.5);diffuseColor.rgb*=(.75+.5*n)*(1.-.45*up*clamp(1.-fwidth(vP.x)*30.,0.,1.)*(1.-smoothstep(.2,.3,length(h))));', { roughness: .6, metalness: .2 }),
+  steel: stuff(0x24272a, 'float up=smoothstep(.6,.9,abs(vO.y)),n=fbm(vP.xz*5.);vec2 h=abs(fract(vec2(vP.x+vP.z,vP.x-vP.z)*24.)-.5);float f=clamp(1.-fwidth(vP.x)*30.,0.,1.);diffuseColor.rgb*=(.82+.3*n)*(1.-.72*up*mix(.45,1.-smoothstep(.27,.34,max(h.x,h.y)),f));', { roughness: .5, metalness: .3 }),
   tube: stuff(0xb4b7bd, 'diffuseColor.rgb*=.8+.3*fbm(vP.xz*9.+vP.y*7.);diffuseColor.rgb*=1.-.35*smoothstep(.12,.0,vH.y);', { roughness: .42, metalness: .35 }),
   dark: new THREE.MeshStandardMaterial({ color: 0x17191b, roughness: .5, metalness: .4 }), pole: new THREE.MeshStandardMaterial({ color: 0xa9adb0, roughness: .45, metalness: .5 }), kerb: stuff(0x8b8475, 'diffuseColor.rgb*=.7+.5*fbm(vP.xz*3.);', { roughness: .95 }) });
 const clean = g => { g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); return g; };
@@ -103,16 +108,24 @@ export class Backlot {
         const X = e * .78; for (const v of [-1, 1]) { put(F, pipe([[X, .72, v * .13], [X, .02, v * .13]], r * 1.25)); put(F, pipe([[X, .41, v * (OFF + .06)], [X, .3, v * (OFF + .05)], [X, .1, v * (OFF - .04)], [X, .035, v * (OFF - .16)], [X, .03, v * .1]], r)); put(F, pipe([[X, .4, v * (OFF + .1)], [X, .4, v * .13]], r * .8)); }
         put(F, pipe([[X, .705, -TOP + .05], [X, .705, TOP - .05]], r * .8)); put(F, pipe([[X, .1, 0], [e * .08, .7, 0]], r * .8));
       }
-      for (const v of [-1, 1]) for (const k of [-1, 1]) { const S = { bench: P, k: (v > 0 ? 0 : 2) + (k > 0 ? 1 : 0), y, by: W(k * END, v * (SIT + .05)), in: [W(k * (LEN + .16), v * SIT)], at: W(k * .52, v * SIT), hands: { arm: .72, fore: .74, in: .12, lean: -.13 }, side: 1 }, o = W(0, v); S.h = Math.atan2(o[0] - t.x, o[1] - t.z); S.along = (q, out) => { [out.x, out.z] = W(k * (LEN + .16 + (.52 - LEN - .16) * sm(q * 1.25)), v * SIT); out.h = S.h; return out; }; S.x = S.at[0]; S.z = S.at[1]; if (!(t.book && v > 0 && k > 0)) P.seats.push(S); }      // where the book lies nobody sits
+      for (const v of [-1, 1]) for (const k of [-1, 1]) { const s = W(k * .52, v * SIT), o = W(k * .52, 0), S = { ...over(P, s, Math.atan2(s[0] - o[0], s[1] - o[1])), bench: P, k: (v > 0 ? 0 : 2) + (k > 0 ? 1 : 0), y, side: 1 }; S.x = S.at[0]; S.z = S.at[1]; if (!(t.book && v > 0 && k > 0)) P.seats.push(S); }      // where the book lies nobody sits
       this.solids.push([t.x, y + .39, t.z, LEN * 2, .78, .7, t.a]); for (const v of [-1, 1]) { const q = W(0, v * OFF); this.solids.push([q[0], y + .23, q[1], LEN * 2, .46, .25, t.a]); }
       if (t.book) this.group.add(this.book(...W(.62, OFF - .01), y + .456, t.a + .22));
     }
+    // the round one of black steel by the upper entrance: a top of steel mesh with a rolled edge, and four round seats on arms from the same foot
+    { const t = ROUND, y = SLAB.y, put = (k, g) => add(k, g.translate(t.x, y, t.z)), N = touch ? 20 : 36, disc = (r, h) => new THREE.CylinderGeometry(r - .008, r - .008, .012, N).translate(0, h, 0), ring = (r, h, q) => new THREE.TorusGeometry(r, q, 6, N).rotateX(Math.PI / 2).translate(0, h, 0), P = { kind: 'table', back: true, round: true, near: 1.26, x: t.x, z: t.z, y, r: 1.2, seats: [], cool: 4 }; this.places.push(P);
+      put('steel', disc(t.r, .755)); put('dark', ring(t.r, .752, .016)); put('dark', pipe([[0, .02, 0], [0, .75, 0]], .042)); put('dark', new THREE.CylinderGeometry(.2, .22, .022, N).translate(0, .011, 0)); this.solids.push([t.x, y + .39, t.z, .7, .78, .7, t.a]);
+      for (let k = 0; k < 4; k++) {
+        const m = t.a + k * Math.PI / 2, c = Math.cos(m), s = Math.sin(m), at = (r, h) => [c * r, h, s * r], q = [t.x + c * t.seat, t.z + s * t.seat]; put('dark', pipe([at(.03, .05), at(.45, .05), at(t.seat - .1, .06), at(t.seat, .14), at(t.seat, .45)], .021)); put('steel', disc(.17, .452).translate(c * t.seat, 0, s * t.seat)); put('dark', ring(.17, .449, .013).translate(c * t.seat, 0, s * t.seat)); put('dark', pipe([at(.05, .5), at(t.r - .06, .74)], .012));
+        const h = Math.atan2(c, s), S = { ...over(P, q, h), bench: P, k, y, side: 1 }; S.by = [q[0] + c * .46, q[1] + s * .46]; S.x = S.at[0]; S.z = S.at[1]; P.seats.push(S); this.solids.push([q[0], y + .23, q[1], .28, .46, .28, t.a]);
+      } }
     { const m = new THREE.MeshStandardMaterial({ map: litter(77), transparent: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false }), drape = (x, z, w, d, a) => { const g = new THREE.PlaneGeometry(w, d, 12, 12).rotateX(-Math.PI / 2).rotateY(a).translate(x, 0, z), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, this.ground(p.getX(i), p.getZ(i)) + .018); g.computeVertexNormals(); return g; }, L = new THREE.Mesh(mergeGeometries([drape(-45.1, -222.4, 7.4, 8.2, .4), drape(-49.2, -227.6, 5.2, 7.5, 0), drape(-123.4, -170.8, 7, 6, 2.6), drape(-116.6, -175.2, 6, 5, .9), drape(-128, -187.4, 9, 2.4, 0)]), m); L.receiveShadow = true; L.renderOrder = 1; this.group.add(L); }
     // ---- the dark cabinet in the yard, the railing over the ramp, and the light poles
     { const b = BOX, y = Math.min(...[[-1, -.5], [1, -.5], [1, .5], [-1, .5]].map(([u, v]) => G(b.x + u, b.z + v))), put = (k, g) => add(k, g.rotateY(b.a).translate(b.x, y, b.z)); put('kerb', new THREE.BoxGeometry(b.w + .24, .4, b.d + .24).translate(0, -.08, 0)); put('dark', new THREE.BoxGeometry(b.w, b.h, b.d).translate(0, b.h / 2 + .12, 0)); put('grey', new THREE.BoxGeometry(b.w + .08, .05, b.d + .08).translate(0, b.h + .145, 0)); for (const u of [-1, 1]) { put('grey', new THREE.BoxGeometry(.02, .22, .03).translate(u * .1, .8, b.d / 2 + .025)); put('dark', new THREE.BoxGeometry(b.w * .47, b.h * .9, .02).translate(u * b.w * .245, b.h / 2 + .12, b.d / 2 + .008)); } this.solids.push([b.x, y + .65, b.z, b.w + .1, 1.4, b.d + .1, b.a]); }
     { const z = -188.9, A = -119.4, B = -108.6, n = 6, y = x => this.ground(x, z); for (let i = 0; i <= n; i++) { const x = A + (B - A) * i / n; add('dark', pipe([[x, y(x) - .1, z], [x, y(x) + 1.07, z]], .026)); if (i) { const w = x - (B - A) / n; for (const h of [.42, .74, 1.07]) add('dark', pipe([[w, y(w) + h, z], [x, y(x) + h, z]], h > 1 ? .026 : .018)); } } this.solids.push([(A + B) / 2, y(-114) + .55, z, B - A, 1.1, .07, 0]); }
     for (const [x, z, h] of POLES) { const y = this.ground(x, z), put = g => add('pole', g.rotateY(h).translate(x, y, z)); add('kerb', new THREE.CylinderGeometry(.24, .24, .7, 14).translate(x, y + .1, z)); put(new THREE.CylinderGeometry(.055, .095, 8.6, 10).translate(0, 4.6, 0)); put(new THREE.BoxGeometry(.07, .07, .7).translate(0, 8.85, .3)); put(new THREE.BoxGeometry(.3, .09, .56).translate(0, 8.85, .82)); this.solids.push([x, y + 2, z, .36, 4, .36, 0]); }
     for (const m of myrtles(terrain)) this.group.add(m); for (const [x, z] of MYRTLES) this.solids.push([x, G(x, z) + 1, z, .3, 2, .3, 0]);
+    northlot(this, add);
     for (const k in parts) { const m = new THREE.Mesh(mergeGeometries(parts[k]), M[k]); m.name = 'Backlot ' + k; m.castShadow = k !== 'kerb'; m.receiveShadow = true; this.group.add(m); }
     // ---- fallen leaves on the grass strip, along the kerb and round the table
     { const n = touch ? 260 : 700, g = new THREE.PlaneGeometry(.085, .055, 2, 1).rotateX(-Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.abs(p.getX(i)) * .35); g.computeVertexNormals(); const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 1 }), n), o = new THREE.Object3D(), c = new THREE.Color(); for (let i = 0; i < n; i++) { const [x, z] = i % 5 < 3 ? [rnd(-139, -109.5), -186.1 - 3.2 * Math.random() ** 1.7] : i % 5 < 4 ? [-45.1 + rnd(-4, 4), -222.4 + rnd(-4, 4)] : [rnd(-131, -112), rnd(-185, -170)]; o.position.set(x, this.ground(x, z) + .02, z); o.rotation.set(rnd(-.2, .2), rnd(0, 6.3), rnd(-.2, .2)); o.scale.setScalar(rnd(.6, 1.35)); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.setHSL(rnd(.05, .11), rnd(.35, .6), rnd(.16, .36))); } m.receiveShadow = true; m.computeBoundingSphere(); this.group.add(m); }
@@ -127,21 +140,22 @@ export class Backlot {
   }
   // The level ground behind a wall lies over the slope of the height map.
   fill(x, z) { for (const { w, outer, P } of this.fills) if (x > w.x0 && x < w.x1) { const d = (z - w.z(x)) * Math.sign(outer); if (d > -.05 && d < Math.abs(outer)) { const k = (x - w.x0) / (w.x1 - w.x0) * (P.length - 1), i = Math.min(P.length - 2, Math.floor(k)); return P[i].y + (P[i + 1].y - P[i].y) * (k - i) + .006; } } }
+  slab(x, z) { const S = SLAB, a = x - S.x, b = z - S.z, u = a * S.c + b * S.s, v = b * S.c - a * S.s; if (u > 0 && u < S.w && v > 0 && v < S.d) return S.y; }
   ground(x, z) { return this.fill(x, z) ?? this.terrain.heightAt(x, z); }
   // Too close to something to stand here.
-  hit(x, z, m = .35) { if (!(x > -152 && x < -106 && z > -270 && z < -168) && !(x > -49 && x < -41 && z > -227 && z < -218)) return false; return this.solids.some(([a, , b, w, , d, r]) => { const X = x - a, Z = z - b, c = Math.cos(r), s = Math.sin(r); return Math.abs(X * c - Z * s) < w / 2 + m && Math.abs(X * s + Z * c) < d / 2 + m; }); }
+  hit(x, z, m = .35) { if (!(x > -152 && x < -106 && z > -270 && z < -160) && !(x > -49 && x < -41 && z > -227 && z < -218)) return false; return this.solids.some(([a, , b, w, , d, r]) => { const X = x - a, Z = z - b, c = Math.cos(r), s = Math.sin(r); return Math.abs(X * c - Z * s) < w / 2 + m && Math.abs(X * s + Z * c) < d / 2 + m; }); }
   solid(physics) {
     const W = physics.world, C = RAPIER.ColliderDesc; for (const [x, y, z, w, h, d, r] of this.solids) W.createCollider(C.cuboid(w / 2, h / 2, d / 2).setTranslation(x, y, z).setRotation({ x: 0, y: Math.sin(r / 2), z: 0, w: Math.cos(r / 2) }).setFriction(.8));
     for (const f of this.fills) W.createCollider(C.trimesh(f.fp, f.fi).setFriction(.9));
   }
   // These tables work like the ones by the pond for everybody who asks for a seat, but nobody strolls over from the paths just to sit here.
   join() {
-    const N = this.picnic, T = this.terrain, pad = T.padAt, block = T.block, pond = N.places, hit = N.hit, visit = N.visit, tell = N.tell; T.padAt = (x, z) => this.fill(x, z) ?? pad(x, z); T.block = (x, z) => block(x, z) || this.hit(x, z); N.hit = (x, z) => hit.call(N, x, z) || this.hit(x, z, .8);
+    const N = this.picnic, T = this.terrain, pad = T.padAt, block = T.block, pond = N.places, hit = N.hit, visit = N.visit, tell = N.tell; T.padAt = (x, z) => this.fill(x, z) ?? this.slab(x, z) ?? pad(x, z); T.block = (x, z) => block(x, z) || this.hit(x, z); N.hit = (x, z) => hit.call(N, x, z) || this.hit(x, z, .8);
     this.ready = () => { N.places = [...pond, ...this.places]; }; N.visit = p => { const L = N.places; N.places = pond; try { return visit.call(N, p); } finally { N.places = L; } };
-    N.tell = p => { const t = tell.call(N, p); return p.errand.bench.bench.back ? t.replace(/at an? .*? by the Duck Pond/, 'at a picnic table outside the NSSTC').replace('looking at the water', 'looking at the parked cars') : t; };
+    N.tell = p => { const t = tell.call(N, p); return p.errand.bench.bench.back ? t.replace(/at an? .*? by the Duck Pond/, p.errand.bench.bench.round ? 'at the round steel table by the NSSTC northwest entrance' : 'at a picnic table outside the NSSTC').replace('looking at the water', 'looking at the parked cars') : t; };
   }
   actions(p) {
     let b = null, m = 2.3; for (const P of this.places) if (flat(P, p) < 4 && Math.abs(p.y - P.y) < 1.5) for (const s of P.seats) { const d = Math.hypot(s.x - p.x, s.z - p.z), e = d + Math.abs(turn(this.picnic.company.player.yaw, Math.atan2(p.x - s.x, p.z - s.z))) * .45; if (d < 2.1 && e < m && !this.picnic.taken(s)) { m = e; b = s; } }
-    return b && { title: 'Picnic table', at: { x: b.x, y: b.y + .5, z: b.z }, r: .5, actions: [{ label: 'Sit down', run: () => this.picnic.company.take(b) }] };
+    return b && { title: b.bench.round ? 'Table' : 'Picnic table', at: { x: b.x, y: b.y + .5, z: b.z }, r: .5, actions: [{ label: 'Sit down', run: () => this.picnic.company.take(b) }] };
   }
 }

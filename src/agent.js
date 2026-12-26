@@ -6,6 +6,7 @@ import * as tone from './tone.js';
 import { lie } from './calm.js';
 import { TREE } from './talk.js';
 import { mine } from './owner.js';
+import { wanted } from './chat.js';
 import { MORE, did, ideas as whims, steps as steps_, deskLine } from './say.js';
 const STEPS = 8, OWN = 150, pick = a => a[Math.floor(Math.random() * a.length)], rest = ms => new Promise(r => setTimeout(r, ms)), call = nick;
 export const TOOLS = {
@@ -63,8 +64,12 @@ Work toward the goal with as few steps as possible, one tool at a time, and read
   _give_ride(T, a) { return this.rides.give(T, a); }
   // To their own desk: they sit down there and stay a while.
   async walk(T, to, hurry, by) { const r = await this.walk_(T, to, hurry, by); if (r.ok && to.seat) { this.errands.take(T.p).sit(to.seat, 300); T.stay = 300; await this.sleep(T, 800); } return r; }
+  // Somebody still on the road finishes the drive first, and gets out of the car.
+  async arrive_(T) { for (let i = 0; i < 300 && T.p.car && ['drive', 'away', 'back'].includes(T.p.car.state); i++) await this.sleep(T, 700); }
   async walk_(T, to, hurry, by) {
+    await this.arrive_(T);
     const { p } = T, E = this.errands.take(p); if (T.stop.signal.aborted) throw Error('stopped'); if (to.who && this.near(p, to.who) || !to.who && Math.hypot(to.x - p.pos.x, to.z - p.pos.z) < 1 && this.errands.floor(p.pos) === (to.f || 0)) return { ok: true }; if (this.rides?.far(p, to, by)) await this.rides.self(T, to);
+    if (!T.own && !to.who && wanted(p, 420) && MORE.come && Math.hypot(to.x - this.errands.player.pos.x, to.z - this.errands.player.pos.z) < 90) return MORE.come.call(this, T);      // asked to come: to you, not to the door of the place you named
     if (!E.goTo(to, true)) return { ok: false, text: `There is no way to walk to ${to.name}.` }; E.fast = hurry === true || hurry === 'true' ? 3.8 : T.own ? 0 : E.pts.reduce((n, q, i, L) => n + (i ? Math.hypot(q.x - L[i - 1].x, q.z - L[i - 1].z) : 0), 0) > 30 ? 3.6 : 2.5; const r = await E.report(T.stop.signal); E.fast = 0; return r;
   }
   near(p, q, d = 2.2) { return Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z) < d && Math.abs(q.pos.y - p.pos.y) < 1; }
@@ -116,7 +121,7 @@ Work toward the goal with as few steps as possible, one tool at a time, and read
   }
   async answer(q, p, message, asks, signal, phone) {
     if (this.live(q)) try {
-      const m = await this.chat.reply(q, p, message, this.scene(q, message), signal, phone); if (m.line) return m; } catch (e) { if (signal.aborted) throw e; this.chat.error = e.message; }
+      const m = await this.chat.reply(q, p, message, `${this.scene(q, message)}${this.rides?.of(q) ? ` If ${call(p)} asks you for a lift, for themselves or for the visitor, you can do it: agree, and you will get your car and drive there.` : ''}`, signal, phone); if (m.line) return m; } catch (e) { if (signal.aborted) throw e; this.chat.error = e.message; }
     await this.sleep({ stop: { signal } }, 900); const yes = Math.random() < agency(q); return { yes, line: asks ? yes ? pick(['Sure, I’m coming.', 'Okay, let’s go.', 'Oh, now? Alright.', 'Yeah, give me a second.']) : pick(DECLINE) : planFor(message) ? yes ? pick(['Sure, I can do that.', 'Okay, on it.']) : pick(DECLINE) : /\?$/.test(message) ? this.chat.written(q, message) : pick(['Okay, thanks for telling me.', 'Good to know.', 'Huh. Thanks.']) };
   }
   async _phone(T, { person, message, then }) {
@@ -126,13 +131,13 @@ Work toward the goal with as few steps as possible, one tool at a time, and read
       await this.sleep(T, 700); for (let i = 0; i < 7; i++) { p.tap = 1; tone.key(far()); await this.sleep(T, 170 + Math.random() * 90); } await this.sleep(T, 250); p.dial = false; for (let i = 0; i < (away ? 3 : 2) || i < 12 && free() && !away; i++) { p.say(`Calling ${call(q)}…`, 3.4); quiet = tone.ringing(far()); if (i === 1 && !free() && !away) { await this.sleep(T, 900); quiet?.(); } else await this.sleep(T, 3000); } if (away) { quiet?.(); p.say('No answer.', 2.5); await this.sleep(T, 1600); return { ok: false, text: `${call(q)} did not pick up: they are in a meeting room.`, tell: `${call(q)} didn’t pick up. Probably in a meeting.` }; } if (free()) return { ok: false, text: `The line of ${call(q)} is busy.`, tell: `${call(q)} was on another call.` };
       was = q.errand?.kind; const job = this.tasks.has(q); B = M.take(q); held = was && B.hold(); sat = B.s; const old = job && { kind: B.kind, left: B.left, pts: B.pts }; q.calling = p; if (!job) { B.queue ||= []; B.meet(null); } tone.click(far()); q.say('Hello?', 1.6); speaker('Hello?', 1.6); await this.sleep(T, 1500);
       p.say(s, 3 + s.length * .05); this.ties.heard(p, [q], s); await this.sleep(T, 1300 + s.length * 45); q.thinks = true; let r, w_ = setInterval(() => speaker('…', 1.2), 1000); try { r = await this.answer(q, p, s, !!then, T.stop.signal, true); } finally { clearInterval(w_); q.thinks = false; } T.stop.signal.throwIfAborted(); q.say(r.line, 3 + r.line.length * .05); speaker(r.line, 2 + r.line.length * .055); this.ties.heard(q, [p], r.line); await this.sleep(T, 1700 + r.line.length * 50);
-      const bye = pick(['Okay, thanks. Bye!', 'Great. Talk to you later.', 'All right, bye.']); p.say(bye, 2.2); this.ties.heard(p, [q], bye); await this.sleep(T, 1500); tone.hangup(far()); const does = then || r.does || s, plan = r.yes && !old && T.depth < 1 && planFor(does); if (plan) setTimeout(() => this.run(q, does, { plan: mine(plan.steps, p), depth: 1 }), 900); else if (!job) this.after(q, `a phone call with ${call(p)}`, [[p, s], [q, r.line]]);
+      const bye = pick(['Okay, thanks. Bye!', 'Great. Talk to you later.', 'All right, bye.']); p.say(bye, 2.2); this.ties.heard(p, [q], bye); await this.sleep(T, 1500); tone.hangup(far()); const does = then || r.does || s, plan = r.yes && !old && T.depth < 1 && (!then && this.rides?.asked(q, p, s) || planFor(does)); if (plan) setTimeout(() => this.run(q, does, { plan: mine(plan.steps, p), depth: 1 }), 900); else if (!job) this.after(q, `a phone call with ${call(p)}`, [[p, s], [q, r.line]]);
       return { ok: true, text: `On the phone, ${call(q)} answered: "${r.line}"${plan ? ' and is doing it now.' : ''}`, tell: `${call(q)} said on the phone: “${r.line}”` };
     } finally { quiet?.(); p.calling = null; p.dial = false; if (B) { q.calling = null; q.thinks = false; if (q.errand === B && B.kind === 'meet') { if (B.resume(held)) { /* on with it */ } else if (sat || !was) B.free(); else B.done(); } } }
   }
   async _talk_to(T, { person, message }) {
     const w = this.errands.whom(String(person || ''), T.p), s = String(message || '').slice(0, 260); if (!w) return { ok: false, text: `You cannot find ${person}.`, tell: `I couldn’t find ${person}.` }; if (!s) return { ok: false, text: 'You have to say something to them.' }; const quiet = this.hush(T, w.who); if (quiet) return quiet; const q = w.who, r = await this.walk(T, { name: call(q), who: q, x: q.pos.x, z: q.pos.z, indoor: true, f: this.errands.floor(q.pos) }); if (!r.ok) return { ...r, tell: `I couldn’t get to ${call(q)}.` };
-    const a = await this.exchange(T, q, s); if (a.busy) return { ok: false, text: `${call(q)} is busy talking.`, tell: `${call(q)} was busy.` }; const job = a.yes && T.depth < 1 && planFor(a.does || s); if (job) this.run(q, a.does || s, { plan: mine(job.steps, T.p), depth: 1 }); return { ok: true, text: `${call(q)} answered: "${a.line}"${job ? ' and is doing it now.' : ''}`, tell: `${call(q)} said: “${a.line}”` };
+    const a = await this.exchange(T, q, s); if (a.busy) return { ok: false, text: `${call(q)} is busy talking.`, tell: `${call(q)} was busy.` }; const job = a.yes && T.depth < 1 && (this.rides?.asked(q, T.p, s) || planFor(a.does || s)); if (job) this.run(q, a.does || s, { plan: mine(job.steps, T.p), depth: 1 }); return { ok: true, text: `${call(q)} answered: "${a.line}"${job ? ' and is doing it now.' : ''}`, tell: `${call(q)} said: “${a.line}”` };
   }
   async _discuss_with(T, { people, topic, list }) {
     const { p } = T, W = this.aware, t = String(people || ''), free = q => q !== p && q.on && !q.car && !q.talking && q.errand?.kind !== 'meet' && !this.hush(T, q), all = /\b(every(one|body)|all|people|here)\b/i.test(t); topic = String(topic || '').slice(0, 160);

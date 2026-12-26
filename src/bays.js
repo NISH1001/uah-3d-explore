@@ -4,7 +4,9 @@ import { ROWS, BAY } from './traffic.js';
 // Paint on the ground: the lines between parking bays, lane lines, crosswalks and stop lines, as thin strips laid on it in one mesh.
 // In the ground picture (terrain.js) one dot is wider than a line, so they faded there more and more as the map grew.
 // stop lines at Knowledge Drive and at Bradford/Holmes, from the lidar (the one on the way out of the campus is a guess)
-const STOPS = [[-26.3, -69.8, -26.3, -64.3, .28], [4.3, -77.4, 4.3, -73.2, .28], [-9.7, -56.2, 1.2, -55.9, .28], [-20.2, -86.8, -5.6, -85.9, .22], [-25.3, -322.4, -25.3, -312.3, .28], [22.2, -329.6, 22.5, -323.2, .28], [25.8, -322.6, 25.9, -316.3, .28], [3, -301.2, 10.2, -300.8, .28], [-11.5, -342.8, 2.8, -342.8, .28]];
+const STOPS = [[-26.3, -69.8, -26.3, -64.3, .28], [4.3, -76.4, 4.3, -72.6, .28], [-9.7, -56.2, 1.2, -55.9, .28], [-20.2, -86.8, -5.6, -85.9, .22], [22.2, -329.6, 22.5, -323.2, .28], [25.8, -322.6, 25.9, -316.3, .28], [3, -301.2, 10.2, -300.8, .28], [-11.5, -342.8, 2.8, -342.8, .28]];
+// between the lanes for turning, on the side streets there
+const SPLIT = [[48, -80, 32, -76.9, .08], [32, -76.9, 27.8, -76.4, .08]];
 const W = .055, L = 2.6, UP = .015;
 export function bayLines(terrain, world) {
   const pos = [], idx = [], done = new Set(), g = terrain.g, inside = (x, z) => x > g.x0 + 2 && z > g.z0 + 2 && x < g.x0 + terrain.w - 2 && z < g.z0 + terrain.d - 2;
@@ -17,7 +19,8 @@ export function bayLines(terrain, world) {
   for (const r of world.roads) if (['secondary', 'tertiary', 'trunk'].includes(r.kind) && !r.bridge && !r.lines) for (let i = 1, s = 0; i < r.pts.length; i++) { const [a, b] = [r.pts[i - 1], r.pts[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), at = t => [a[0] + (b[0] - a[0]) * t / l, a[1] + (b[1] - a[1]) * t / l];
     for (let d = -(s % 9); d < l; d += 9) { const p = at(Math.max(0, d)), q = at(Math.min(l, d + 3)); if (d + 3 > .2 && !(world.junctions || []).some(j => p[0] > j[0] && p[0] < j[2] && q[1] > j[1] && p[1] < j[3])) strip(...p, ...q, .1); } s += l; }
   for (let x = -17.4; x < .4; x += 1.25) strip(x, -85.5, x, -82.5, .31);          // crossing at Knowledge Drive
-  for (const l of [...STOPS, ...world.lines || []]) strip(...l);
+  for (let x = 148.75; x < 155.8; x += 1.12) strip(x, 201.1, x, 204.1, .28); for (const z of [199.4, 205.8]) strip(z < 202 ? 148.5 : 152.3, z, z < 202 ? 151.8 : 155.6, z, .16);          // crossing by the pond on John Wright Drive, with its stop lines
+  for (const l of [...STOPS, ...SPLIT, ...world.lines || []]) strip(...l);
   const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setIndex(idx); o.computeVertexNormals();
   const m = new THREE.Mesh(o, new THREE.MeshStandardMaterial({ color: 0xd2d2cc, roughness: .9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.receiveShadow = true; m.name = 'bay lines'; return m;
 }

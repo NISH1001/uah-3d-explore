@@ -32,13 +32,13 @@ vG=mix(vec3(.045,.08,.018),mix(vec3(.13,.2,.05),vec3(.24,.24,.09),step(.86,r.w))
 
 export function buildShore(waters, terrain) {
   const spots = [];
-  for (const w of waters) for (let i = 1; i < w.pts.length; i++) {
+  for (const w of waters) if (!w.small) for (let i = 1; i < w.pts.length; i++) {
     const [ax, az] = w.pts[i - 1], [bx, bz] = w.pts[i], L = Math.hypot(bx - ax, bz - az);
-    for (let d = 0; d < L; d += .38) for (let k = 0; k < 2; k++) { const t = d / L, o = (Math.random() - .5) * 1.5; spots.push([ax + (bx - ax) * t - (bz - az) / L * o, az + (bz - az) * t + (bx - ax) / L * o, w.level]); }
+    for (let d = 0; d < L; d += .38) for (let k = 0; k < 2; k++) { const t = d / L, o = (Math.random() - .5) * 1.5; if (!w.far || w.name === 'Duck Pond' && az < -42) spots.push([ax + (bx - ax) * t - (bz - az) / L * o, az + (bz - az) * t + (bx - ax) / L * o, w.level]); }
   }
   const g = new THREE.IcosahedronGeometry(1, 1), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i), n = 1 + .22 * Math.sin(x * 5 + y * 7) * Math.cos(z * 6 - y * 3); a.setXYZ(i, x * n, y * n, z * n); } g.computeVertexNormals();
   const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ roughness: .95, flatShading: true }), spots.length), o = new THREE.Object3D(), c = new THREE.Color();
-  spots.forEach(([x, z, y], i) => { const s = .1 + Math.random() ** 2 * .22; o.position.set(x, Math.max(terrain.heightAt(x, z), y - .25) + s * .15, z); o.rotation.set(Math.random() * 3, Math.random() * 6, 0); o.scale.set(s * 1.3, s * .8, s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); const v = .3 + Math.random() * .22; m.setColorAt(i, c.setRGB(v, v * .95, v * .87)); });
+  spots.forEach(([x, z, y], i) => { const s = .1 + Math.random() ** 2 * .22; o.position.set(x, Math.max(terrain.heightAt(x, z), y - .25) + s * .15, z); o.rotation.set(Math.random() * 3, Math.random() * 6, 0); o.scale.set(s * 1.3, s * .8, s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); const v = .3 + Math.random() * .22; m.setColorAt(i, c.setRGB(v * 1.12, v * .9, v * .66)); });
   m.castShadow = m.receiveShadow = true; return m;
 }
 

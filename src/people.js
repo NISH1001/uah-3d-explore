@@ -1,3 +1,4 @@
+import { GATE, VIA, overWall } from './sunken.js';
 import { hand, tapping } from './hands.js';
 import { Scooter } from './scoot.js';
 import { RACK } from './okt.js';
@@ -202,16 +203,16 @@ export class Person {
     else if (this.act) { want = this.act.h; if (host && !C.talkAt && this.talk < -6 && d < 30 && C.list.some(q => q !== this && q.on && q.act?.k === 'skulls')) this.lecture(); if ((this.act.left -= dt) < 0) this.decide(); }
     else if (this.route.length) { if (!this.from && this.route[0].path) this.from = { x: p.x, z: p.z };   // walk the route, keeping right on the paths
       const n = this.route[0], q = this.from || p, L = Math.hypot(n.x - q.x, n.z - q.z) || 1, ux = (n.x - q.x) / L, uz = (n.z - q.z) / L, o = n.path && L > 2 ? .5 : 0, ex = n.x - uz * o, ez = n.z + ux * o, r = Math.hypot(ex - p.x, ez - p.z), s = (p.x - q.x) * ux + (p.z - q.z) * uz, ahead = Math.min(L, s + 1.2);
-      const tx = r < 1.4 || !n.path ? ex : q.x + ux * ahead - uz * o, tz = r < 1.4 || !n.path ? ez : q.z + uz * ahead + ux * o; want = face(p.x, p.z, tx, tz); stand = false; want += this.around(want, n.end ? r : 9, P);
+      const tx = r < 1.4 || !n.path ? ex : q.x + ux * ahead - uz * o, tz = r < 1.4 || !n.path ? ez : q.z + uz * ahead + ux * o; want = face(p.x, p.z, tx, tz); stand = false; const k = this.crossing ? null : C.skirt(this, p, ex, ez), parked = k?.on && r < 5; if (k) want = face(p.x, p.z, k.x, k.z); want += this.around(want, n.end ? r : 9, P);
       if (n.cross && !this.crossing) { if (!n.cross.walk) { go = 0; stand = true; if (!this.pushing) n.cross.ask(this); } else this.crossing = true; }
       const wait = !this.crossing && C.blocked(this, player); if (!stand) go = wait ? 0 : this.crossing ? 2.25 : this.pace; if (wait) { if ((this.stuck += dt) > 4) { this.stuck = 0; this.route.length = 0; this.out = []; this.decide(); this.from = null; } }
-      if (r < (n.end ? (r < .95 && C.list.some(q => q !== this && q.on && !q.hidden && Math.hypot(q.pos.x - n.x, q.pos.z - n.z) < .5) ? .95 : .22) : n.path ? .9 : .5) || (n.path && s > L)) { this.from = { x: n.x, z: n.z }; this.route.shift(); if (this.crossing && !this.route[0]?.cross) this.crossing = false; if (!this.route.length) { this.from = null; this.arrive(); } }
+      if (r < (n.end ? (r < .95 && C.list.some(q => q !== this && q.on && !q.hidden && Math.hypot(q.pos.x - n.x, q.pos.z - n.z) < .5) ? .95 : .22) : n.path ? .9 : .5) || (n.path && s > L) || parked) { this.from = { x: n.x, z: n.z }; this.route.shift(); if (this.crossing && !this.route[0]?.cross) this.crossing = false; if (!this.route.length) { this.from = null; this.arrive(); } }
     } else this.decide();
     { const k = tapping(this, dt); if (k) { want = k.want; go = k.go; stand = !go; } }
     this.h += turn(this.h, want) * ease(stand ? 4 : 6, dt); if (go && Math.abs(turn(this.h, want)) > 1.2) go *= .3; this.v += (go - this.v) * ease(6, dt);
     let mx = -Math.sin(this.h) * this.v * dt, mz = -Math.cos(this.h) * this.v * dt; if (!host && !this.crossing) for (const o of C.all) if (o !== this && o.on && !o.hidden) { const x = p.x - o.pos.x, z = p.z - o.pos.z, r = Math.hypot(x, z); if (r < .62 && r > .001) { const into = Math.min(0, (mx * x + mz * z) / r); mx -= into * x / r; mz -= into * z / r; const k = (.62 - r) * (stand ? 1.8 : 5) * dt / r; mx += x * k - z * k * .5; mz += z * k + x * k * .5; } }
     for (const t of C.trees.get(`${Math.floor(p.x / 4)},${Math.floor(p.z / 4)}`) || []) { const x = p.x - t[0], z = p.z - t[1], r = Math.hypot(x, z), R = t[2]; if (r < R && r > .001) { const k = (R - r) * 6 * dt / r; mx += x * k - z * k * .6; mz += z * k + x * k * .6; } }
-    if (mx * mx + mz * mz > 1e-9 && !DOORS.some(D => Math.hypot(D.x - p.x, D.z - p.z) < 5.5)) { const m = C.slide(p, mx, mz), want = Math.hypot(mx, mz); this.jam = go > .5 && m.x * mx + m.z * mz < want * want * .25 ? (this.jam || 0) + dt : 0; mx = m.x; mz = m.z; if (this.jam > 2.5) { this.jam = 0; const D = this.goal?.door; if (D && Math.hypot(D.x - p.x, D.z - p.z) < 9) { this.route.length = 0; return this.goIn(D); }
+    if (mx * mx + mz * mz > 1e-9 && !DOORS.some(D => Math.hypot(D.x - p.x, D.z - p.z) < 5.5)) { const m = C.slide(p, mx, mz), want = Math.hypot(mx, mz); this.jam = go > .5 && m.x * mx + m.z * mz < want * want * .25 ? (this.jam || 0) + dt : 0; mx = m.x; mz = m.z; if (this.jam > 1.2 && this.side && !this.shun) { this.jam = 0; this.shun = this.side; this.side = null; } if (this.jam > 2.5) { this.jam = 0; this.shun = null; const D = this.goal?.door; if (D && Math.hypot(D.x - p.x, D.z - p.z) < 9) { this.route.length = 0; return this.goIn(D); }
       this.jams = this.jamAt && Math.hypot(this.jamAt.x - p.x, this.jamAt.z - p.z) < 2 ? this.jams + 1 : 1; this.jamAt = { x: p.x, z: p.z }; if (this.jams > 2 && d > 70) { const n = C.near(p.x, p.z); p.set(n.x, C.ground(n.x, n.z), n.z); mx = mz = 0; this.jams = 0; this.fresh = true; } /* wedged in a corner nobody can see: step back onto the path */  this.route.length = 0; this.out = []; this.from = null; this.decide(); } }
     p.x += mx; p.z += mz; const y = C.ground(p.x, p.z); p.y = this.fresh ? y : p.y + (y - p.y) * ease(12, dt); this.fresh = false; this.g.position.copy(p); this.g.rotation.y = this.h; this.body.setTranslation(p, false);
     if (this.bubble) this.bubble.visible = this.talk > 0 && d < 22 && !this.quiet; if (this.tag) this.tag.visible = d < 22;
@@ -261,6 +262,16 @@ export class People {
     this.trees = new Map(); for (const [x, z, h] of world.trees) for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) { const k = `${Math.floor(x / 4) + i},${Math.floor(z / 4) + j}`; if (!this.trees.has(k)) this.trees.set(k, []); this.trees.get(k).push([x, z, trunkRadius(h) + .42]); }
     this.tree = shade(world, (x, z) => this.ground(x, z)); this.graph(world); this.table(); this.addCast();
   }
+  // Cars left on somebody's way: which corner to head for, or null when the way to (x, z) is clear. Which side they chose is kept in q.side.
+  skirt(q, p, x, z) {
+    const L = this.standing?.(); if (!L) return null; for (const { c, W, L: len } of L) {
+      if (Math.abs(c.x - p.x) > 9 || Math.abs(c.z - p.z) > 9 || Math.abs((c.y ?? p.y) - p.y) > 1.6) continue; const S = Math.sin(c.h), C = Math.cos(c.h), to = (x, z) => [(x - c.x) * C - (z - c.z) * S, (x - c.x) * S + (z - c.z) * C], a = to(p.x, p.z); let b = to(x, z); const far = Math.hypot(b[0] - a[0], b[1] - a[1]); if (far > 7) b = [a[0] + (b[0] - a[0]) * 7 / far, a[1] + (b[1] - a[1]) * 7 / far];
+      const hit = (a, b, m) => { let lo = 0, hi = 1; for (const [i, h] of [[0, W / 2 + m], [1, len / 2 + m]]) { const d = b[i] - a[i]; if (Math.abs(d) < 1e-6) { if (Math.abs(a[i]) >= h) return false; continue; } const s = (-h - a[i]) / d, t = (h - a[i]) / d; lo = Math.max(lo, Math.min(s, t)); hi = Math.min(hi, Math.max(s, t)); } return hi - lo > 1e-3; };
+      if (!hit(a, b, .42)) continue; const w = W / 2 + .75, l = len / 2 + .75; let best = null, m = 1e9; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const k = [i * w, j * l], r = Math.hypot(k[0] - a[0], k[1] - a[1]); if (r < .35 || hit(a, k, .1)) continue; const s = r + Math.hypot(b[0] - k[0], b[1] - k[1]) + (hit(k, b, .42) ? 3 : 0) - (q.side?.c === c && q.side.i === i && q.side.j === j ? 1.6 : 0) + (q.shun?.c === c && q.shun.i === i ? 9 : 0); if (s < m) { m = s; best = { c, i, j, k }; } }
+      if (!best) continue; q.side = best; return { x: c.x + best.k[0] * C + best.k[1] * S, z: c.z - best.k[0] * S + best.k[1] * C, on: Math.abs(b[0]) < W / 2 + .42 && Math.abs(b[1]) < len / 2 + .42 };
+    }
+    q.side = null; return null;
+  }
   // The same collide-and-slide the player uses, with the probe lifted clear of kerbs and floors.
   slide(p, x, z) {
     const W = this.physics.world; if (!this.probe) { this.probe = W.createCollider(RAPIER.ColliderDesc.capsule(.35, .24).setSensor(true).setTranslation(0, 500, 0)); this.ctl = W.createCharacterController(.02); this.ctl.disableAutostep(); this.ctl.disableSnapToGround(); }
@@ -294,7 +305,7 @@ export class People {
     const at = []; for (const { a, b: c } of this.edges) { if (a.cross === c) continue; const ux = c.x - a.x, uz = c.z - a.z, t = Math.min(1, Math.max(0, ((x - a.x) * ux + (z - a.z) * uz) / (ux * ux + uz * uz || 1))), px = a.x + ux * t, pz = a.z + uz * t; at.push({ n: t < .5 ? a : c, x: px, z: pz, d: Math.hypot(px - x, pz - z) }); }
     at.sort((p, q) => p.d - q.d); for (let i = 0; i < Math.min(160, at.length) && at[i].d > .8; i += 2) if (this.safe({ x, z }, at[i])) return at[i]; return at[0];
   }
-  get doorways() { return DOORS; }
+  get doorways() { return [...DOORS, { name: 'west', x: GATE.in[0][0], z: GATE.in[0][1], via: VIA }]; }
   // Shortest walk between two path corners, or a wander of a few hundred metres when there is no goal.
   way(a, b) {
     const D = new Map([[a, 0]]), from = new Map(), open = [a], done = new Set(); let far = null; const limit = rnd(90, 260);
@@ -332,7 +343,7 @@ export class People {
   stop(line) { const { p } = this.talk; for (const q of this.talk.group || []) if (q !== p) { q.talking = false; q.quiet = false; } this.talk = null; this.onStop?.(); p.talking = false; p.quiet = false; p.chat = .8; p.show_ = Math.min(p.show_ || 0, 2); p.rest = 25; p.cool = Math.max(p.cool, 12); p.say(line, 2.6); if (!p.atlas) p.wave = 1.6; }
   // Turn to face each other at the start; walking away ends it.
   converse(dt, player) {
-    const T = this.talk; if (!T) return; const { p } = T, dx = p.pos.x - player.pos.x, dz = p.pos.z - player.pos.z, d = Math.hypot(dx, dz), to = Math.atan2(-dx, -dz); if (!p.on || d > (T.group?.size > 1 ? 7 : 3.8) || player.mode !== 'walk') return this.stop(T.walkOff());
+    const T = this.talk; if (!T) return; const { p } = T, dx = p.pos.x - player.pos.x, dz = p.pos.z - player.pos.z, d = Math.hypot(dx, dz), to = Math.atan2(-dx, -dz); if (!p.on || d > (player.wheel ? 9.5 : T.group?.size > 1 ? 7 : 3.8) || player.mode !== 'walk' && !player.wheel) return this.stop(T.walkOff()); if (player.wheel) { this.aim = 0; if (p.errand?.kind === 'follow' && !T.live && !T.typing && !T.q && T.idle > 1.6) return this.stop('Coming.'); }      // through the car window
     if (T.typing || T.live) T.idle = 0; if (T.q) { if ((T.wait -= dt) < 0) { T.answer(); this.speak(); } } else if ((T.idle += dt) > 14 + T.line.length * .08) return this.stop(T.walkOff());
     if ((this.aim -= dt) > 0) { const e = ease(7, dt); player.yaw += turn(player.yaw, to + (player.third ? .22 : 0)) * e; player.pitch += ((p.errand?.low || 0) > .3 && !player.seat ? -.32 - player.pitch : -.04 - player.pitch) * e; if (player.speed < .3 && !player.seat) player.heading += turn(player.heading, to) * e; }
   }
@@ -362,7 +373,7 @@ export class People {
     }
   }
   // can you walk straight from a to b without stepping into a road, a pond or a wall?
-  safe(a, b) { const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z)); for (let i = 0; i <= n; i++) { const p = { x: a.x + (b.x - a.x) * i / (n || 1), z: a.z + (b.z - a.z) * i / (n || 1) }; if (this.busy(p) || this.physics.lakeAt(p.x, p.z) || !this.open(p.x, p.z, true)) return false; } return true; }
+  safe(a, b) { if (overWall(a, b)) return false; const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z)); for (let i = 0; i <= n; i++) { const p = { x: a.x + (b.x - a.x) * i / (n || 1), z: a.z + (b.z - a.z) * i / (n || 1) }; if (this.busy(p) || this.physics.lakeAt(p.x, p.z) || !this.open(p.x, p.z, true)) return false; } return true; }
   busy(p) { return this.traffic.lanes.some(l => Math.abs(l.pts[0][0] - p.x) < 45 && l.pts.some((q, i) => i % 6 === 0 && Math.hypot(q[0] - p.x, q[1] - p.z) < 6)) || (p.x > -174 && p.x < -50 && this.traffic.loop.pts.some((q, i) => i % 4 === 0 && Math.hypot(q[0] - p.x, q[1] - p.z) < 3)); }
   // Atlas's display: a cloth-covered table with a riser, white casts and a few small shiny ones.
   table() {

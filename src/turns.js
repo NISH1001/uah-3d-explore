@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { specOf } from './traffic.js';
+import { TECH_IN, TECH_OUT } from './lanes.js';
 
 // Traffic signals share one clock; each junction has its own offset. The side street gets its green while Sparkman waits,
 // unless somebody pushed the button: then everybody waits, and people walk. Walkers and waiting cars take turns, so a steady stream of one never keeps the other there.
@@ -23,8 +24,8 @@ export class Signal {
 
 // ---- cars that turn right between Technology Drive and Sparkman Drive. Each drives a round: in from the side street, along Sparkman to the
 // edge of the map and round again from the other end, and back into the side street. Streets from OpenStreetMap, corners and lanes from the lidar.
-const WEST = [[-402, 401], [-399.2, 400.4], [-267.1, 370.4], [-237.8, 369], [-195.4, 368.8], [-142.7, 370], [-60, 372.6], [-44, 373], [-39.5, 373], [-36, 373.8], [-32.6, 376.5], [-30.4, 381.5], [-29.7, 388], [-29.8, 396]];
-const WESTWARD = [[-28.2, 350.5], [-29.8, 353.6], [-33.5, 355.7], [-38, 356.2], [-45, 356.1], [-68, 356.3], [-102.9, 355.9], [-140.7, 355.4], [-190, 353.7], [-242.4, 351.9], [-265.8, 353.2], [-328.6, 368.2], [-402, 384.4]];
+const WEST = [[-402, 401.8], ...TECH_IN.filter(p => p[0] > -400 && p[0] < -60), [-60, 372.7], [-44, 373], [-39.5, 373], [-36, 373.8], [-32.6, 376.5], [-30.4, 381.5], [-29.7, 388], [-29.8, 396]];
+const WESTWARD = [[-28.2, 350.5], [-29.8, 353.6], [-33.5, 355.7], [-38, 356.2], [-45, 356.1], ...TECH_OUT.filter(p => p[0] > -400 && p[0] < -60), [-402, 384.6]];
 const EAST = [[563.2, 310.5], [556.9, 334.4], [551.8, 346.8], [541, 361.8], [523.2, 376.3], [503, 386.5], [474.3, 395.5], [441.7, 401.8], [403.4, 406], [366, 408.1], [324.3, 407.4], [280.2, 402], [250.9, 396], [228.7, 388.9], [208.7, 378.9], [190.5, 365.5], [166.5, 356.6], [143.4, 350.2], [120.1, 346.6], [88.8, 347.4], [78.4, 349.3]];
 const beside = (l, d) => l.map((p, i) => { const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0] - (b[1] - a[1]) / L * d, p[1] + (b[0] - a[0]) / L * d]; });   // d metres to the right
 const WESTIN = [...beside(EAST, 1.9), [40, 354.6], [10, 360], [3, 361.4], [-2, 361.3], [-6.5, 360], [-9.6, 356.5], [-11.2, 351], [-11.4, 344]];

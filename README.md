@@ -10,12 +10,13 @@ Walk, bike or skate around a 3D model of the University of Alabama in Huntsville
 - The new Raymond B. Jones Engineering Building by the Duck Pond, and full parking lots with EV chargers around the Student Services Building
 - Traffic on Sparkman Drive that obeys its signals, a push-button crosswalk with a countdown, and a garbage truck that comes by now and then
 - People with their own routines: they walk, chat, cross the road, go in and out of the building and visit the skull table
-- Two floors of NSSTC: walk in through the doors, past people working at their desks, down the halls, straight in on the second floor from the west yard, and up by the stairs or an elevator
+- Two floors of NSSTC: walk in through the doors, past people working at their desks, down the halls, straight in on the second floor from the west yard or the northwest entrance, and up by the stairs or an elevator
 - People as agents: ask them to fetch somebody, phone somebody, look into a room, talk something over in a group or sit down, and they do it and tell you what came of it. They remember you, know each other, form groups of up to five, and find things to do by themselves
 - Phones: they call each other, and you can call any of them from anywhere
 - Olin B. King Technology Hall across Sparkman Drive, with its bike rack and parking lots
 - Traffic lights and crosswalks where Sparkman Drive meets Technology Drive, Knowledge Drive and Bradford Drive, with walk buttons and a flashing no-right-turn sign
 - Cars you can drive, sit in and honk, with Full Self-Driving (FSD): pick a place and the car takes you there, signals, gets into the turn lane, stops at the lights and parks
+- Friends ride along: phone them or say “come with me” from the car, and they get in, talk on the way and tell you when there is no seat left
 - People own things: ask to borrow a car or a scooter, or ask a friend with a car to come and pick you up
 - Students who come and go at Technology Hall, cross with the walk signal and ride bicycles to the lake
 - Computers at the desks: a real small Linux system that runs in the page, and a simple web browser

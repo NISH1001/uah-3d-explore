@@ -7,12 +7,23 @@ import noise from './noise.glsl.js';
 import { newGrove } from './grove.js';
 import { touch } from './lite.js';
 
-const TABLES = [[108.25, 24, .35], [106.46, 33.14, .95], [114.86, 37.81, .1]], BENCHES = [[99.6, 27.2, 1.5], [98.4, 33.9, 1.62], [104.2, 40.2, 1.95], [115.9, 28.9, 0.5]], LONG = [[122.1, 37.9, 0.6], [114.6, 44.2, 1.25]], BINS = [[123.9, 29.6], [104.6, 27.4]];      // x, z and which way it faces. The round tables stand where the paved patches already were, the rest straight on the pine needles
-const PAD = 1.95, RIM = .62, SEAT = 1, IN = .83, OUT = 1.16, HALF = .52, WAY = 1.78, HIP = .09, BACK = .43, BL = 1.85, BT = .5, TL = 1.85, SIDE = .78, GAP = 1.3;
+const TABLES = [[108.25, 24, .35], [106.46, 33.14, .95], [114.86, 37.81, .1]], BENCHES = [[99.6, 27.2, 1.5], [98.4, 33.9, 1.62], [104.2, 40.2, 1.95], [115.9, 28.9, 0.5], [118.6, 94.6, 1.95]], LONG = [[122.1, 37.9, 0.6], [114.6, 44.2, 1.25], [133.4, 95.4, .6]], BINS = [[123.9, 29.6], [104.6, 27.4], [132, 92.6]];      // x, z and which way it faces. The round tables stand where the paved patches already were, the rest straight on the pine needles
+const PAD = 1.95, RIM = .62, SEAT = 1, IN = .83, OUT = 1.16, HALF = .52, HIP = .03, BACK = .43, BL = 1.85, BT = .5, TL = 1.85, SIDE = .78;
 const sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), pick = a => a[Math.floor(Math.random() * a.length)], rnd = (a, b) => a + Math.random() * (b - a), flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const ring = (x, z, r, n = 24) => { const p = Array.from({ length: n + 1 }, (_, i) => [x + Math.cos(i / n * 6.2832) * r, z + Math.sin(i / n * 6.2832) * r]); return { pts: p }; };
 // A point beside a bench: a to the right, b behind it.
 const beside = ([x, z, h], a, b) => [x + Math.cos(h) * a + Math.sin(h) * b, z - Math.sin(h) * a + Math.cos(h) * b];
+
+// A seat at a table with a bench in front of it: sit down with your back to the table, then turn round on the bench, legs lifted over it, and put them under the table. So nobody walks through the bench.
+// at: the seat, h: the way you look in the end. sit(q) says how far you sit, 0 to 1, and how far the legs are lifted.
+const LAP = { arm: .27, fore: .86, in: .28, lean: 0 }, TOP = { arm: .72, fore: .74, in: .12, lean: -.13 };
+export function over(P, at, h) {
+  const f = [Math.sin(h), Math.cos(h)], out = d => [at[0] + f[0] * d, at[1] + f[1] * d], side = (P.x - at[0]) * Math.cos(h) - (P.z - at[1]) * Math.sin(h) > .05 ? -1 : 1, part = q => [Math.min(1, q / .45), sm((q - .45) / .55)];
+  return { over: true, by: out(.97), in: [out(BACK)], at, h, hands: TOP, along(q, o) { const [a, b] = part(q), d = BACK * (1 - Math.sin(1.5 * a) / Math.sin(1.5)); [o.x, o.z] = out(d); o.h = h + side * Math.PI * (1 - b); return o; },
+    pose(q) { const [a, b] = part(q), k = sm(b * 2.2), o = { s: a, kick: Math.sin(Math.PI * b) }; for (const n in TOP) o[n] = LAP[n] + (TOP[n] - LAP[n]) * k; return o; } };
+}
+// How somebody on a seat sits, q from 0 to 1: how far down, and what sit() has to know.
+export const seated = (S, q) => S.pose ? S.pose(q) : { s: q, ...S.hands };
 
 // Before the ground is made: the old asphalt patches become lawn again, with a pad in the middle. No grass grows on the pads.
 export function newPicnic(world) {
@@ -64,14 +75,12 @@ export class Picnic {
     for (const k in parts) { const L = parts[k].map(g => { for (const n of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(n)) g.deleteAttribute(n); return g; }), m = new THREE.Mesh(mergeGeometries(L), M[k]); m.name = 'Picnic ' + k; m.castShadow = m.receiveShadow = true; this.group.add(m); }
     scene.add(this.group); terrain.padAt = (x, z) => this.pad(x, z); terrain.block = (x, z) => this.hit(x, z);
   }
-  // One place to sit. `by` is where to walk to, `in` the way from there to the seat, along(c) where somebody is between standing, 0, and sitting, 1. At a table that is a slide along the bench, coming from the gap beside it.
+  // One place to sit. `by` is where to walk to, `in` the way from there to the seat, along(c) where somebody is between standing, 0, and sitting, 1. At a table see over().
   seat(P, k, m) {
     let S; if (P.long) {      // in from the open end, along the slab
-      const u = k % 2 ? -.44 : .44, e = Math.sign(u) * GAP, v = k < 2 ? SIDE : -SIDE, at = beside(P.b, u, v), end = beside(P.b, e, v), h = k < 2 ? P.h : P.h + Math.PI;
-      S = { by: beside(P.b, e * 1.12, v), in: [end], at, h, hands: { arm: .72, fore: .74, in: .12, lean: -.13 }, along(c, o) { const t = sm(c * 1.25); o.x = end[0] + (at[0] - end[0]) * t; o.z = end[1] + (at[1] - end[1]) * t; o.h = h; return o; } };
+      const u = k % 2 ? -.44 : .44, v = k < 2 ? SIDE : -SIDE; S = over(P, beside(P.b, u, v), k < 2 ? P.h : P.h + Math.PI);
     } else if (P.kind === 'table') {
-      const at = (a, r) => [P.x + Math.cos(a) * r, P.z + Math.sin(a) * r], gap = m + Math.PI / 4, face = a => Math.atan2(Math.cos(a), Math.sin(a));
-      S = { by: at(gap, WAY), in: [at(gap, SEAT)], at: at(m, SEAT), h: face(m), hands: { arm: .72, fore: .74, in: .12, lean: -.13 }, along(c, o) { const a = gap + (m - gap) * sm(c * 1.25); [o.x, o.z] = at(a, SEAT); o.h = face(a); return o; } };
+      S = over(P, [P.x + Math.cos(m) * SEAT, P.z + Math.sin(m) * SEAT], Math.atan2(Math.cos(m), Math.sin(m)));
     } else {
       const u = k * .42, stand = beside(P.b, u, HIP - BACK), at = beside(P.b, u, HIP), h = P.h; S = { by: beside(P.b, u, -1.25), in: [stand], at, h, hands: { arm: .27, fore: .86, in: .28 }, along(c, o) { const t = Math.sin(1.5 * c) / Math.sin(1.5); o.x = stand[0] + (at[0] - stand[0]) * t; o.z = stand[1] + (at[1] - stand[1]) * t; o.h = h; return o; } };      // the feet stay where they are and the hips go back
     }
@@ -100,7 +109,7 @@ export class Picnic {
   look(s) { const P = this.company.player; return Math.abs(turn(P.yaw, Math.atan2(P.pos.x - s.x, P.pos.z - s.z))); }
   // The way to `by` for somebody who comes from there: round the furniture, not through it.
   round(from, s) {
-    const [x, z] = s.by, P = s.bench, a0 = Math.atan2(from.z - P.z, from.x - P.x), a1 = Math.atan2(z - P.z, x - P.x), d = turn(a0, a1), R = P.kind === 'table' ? 2.1 : 1.9, out = [], n = Math.floor(Math.abs(d) / .7); if (Math.hypot(from.x - P.x, from.z - P.z) < R) return out; for (let i = 1; i <= n; i++) { const a = a0 + d * i / (n + 1); out.push([P.x + Math.cos(a) * R, P.z + Math.sin(a) * R]); } return out;
+    const [x, z] = s.by, P = s.bench, a0 = Math.atan2(from.z - P.z, from.x - P.x), a1 = Math.atan2(z - P.z, x - P.x), d = turn(a0, a1), R = P.near ?? (P.kind === 'table' ? 2.1 : 1.9), out = [], n = Math.floor(Math.abs(d) / .7); if (Math.hypot(from.x - P.x, from.z - P.z) < R) return out; for (let i = 1; i <= n; i++) { const a = a0 + d * i / (n + 1); out.push([P.x + Math.cos(a) * R, P.z + Math.sin(a) * R]); } return out;
   }
   // And away again, towards the paths.
   off(p, s) { const J = p.crowd.join(...s.by); return this.round(J, s).reverse(); }

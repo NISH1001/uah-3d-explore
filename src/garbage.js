@@ -28,10 +28,16 @@ export class GarbageTruck {
     if (this.state === 'lift') { this.lift += h; if (this.lift > 1 && !this.held) { this.held = true; this.g.updateMatrixWorld(true); this.arm.attach(this.bin); } if (this.lift > 15 && this.held) { this.held = false; this.arm.rotation.x = 0; this.g.updateMatrixWorld(true); this.bins.attach(this.bin); this.bin.position.copy(this.home.p); this.bin.quaternion.copy(this.home.q); this.bin.scale.copy(this.bin.userData.size); } if (this.lift > 16) { this.state = 'drive'; this.done = true; } }
     else {
       const rev = this.done && this.s > this.stop && this.s < this.stop + 8, dir = rev ? -1 : 1, fx = -Math.sin(this.h) * dir, fz = -Math.cos(this.h) * dir; let gap = 1e3; const see = (x, z, r) => { const rx = x - this.x, rz = z - this.z, f = rx * fx + rz * fz; if (f > 0 && f < 24 && Math.abs(rx * fz - rz * fx) < r) gap = Math.min(gap, f - LEN / 2 - 1.3); };
-      see(P.x, P.z, 1.9); for (const q of this.traffic.others || []) see(q.x, q.z, 1.4); for (const q of this.traffic.people?.list || []) if (q.on && !q.hidden) see(q.pos.x, q.pos.z, 1.8); for (const c of this.traffic.loop.cars) if (c.on) see(c.x, c.z, 2.4); const q = this.traffic.guest; if (q?.on) see(q.x, q.z, 2.4);
+      see(P.x, P.z, 1.9); for (const q of this.traffic.others || []) see(q.x, q.z, 1.4); const mine = this.traffic.others?.length ? gap : 1e3; for (const q of this.traffic.people?.list || []) if (q.on && !q.hidden) see(q.pos.x, q.pos.z, 1.8); for (const c of this.traffic.loop.cars) if (c.on) see(c.x, c.z, 2.4); const q = this.traffic.guest; if (q?.on) see(q.x, q.z, 2.4);
+      // nose to nose with a car somebody drives, which waits as well: the truck backs up along its way and lets it through
+      this.jam = !rev && mine < 7 && gap >= mine && this.v < .3 ? (this.jam || 0) + h : 0; if (this.jam > 2.5 && !(this.give > 0) && !(this.hold > 0) && this.s > 14 && !this.traffic.loop.cars.some(c => { if (!c.on) return false; const x = c.x - this.x, z = c.z - this.z, f = x * fx + z * fz; return f < 0 && f > -22 && Math.abs(x * fz - z * fx) < 3; })) this.give = 9;
+      if (this.give > 0) { const b = Math.min(this.give, 1.7 * h); this.give -= b; this.s = Math.max(1, this.s - b); this.v = 0; for (const w of this.wheels) w.rotation.x += b / .52; if (this.give <= 0) this.hold = 9; this.put(this.at(this.s)); return this.move(); } if (this.hold > 0) { this.hold -= h; gap = Math.min(gap, 0); }
       const a = this.at(this.s + 5), bend = Math.abs(Math.atan2(Math.sin(a.h - this.h), Math.cos(a.h - this.h))), left = this.done ? 1e3 : this.stop - this.s, v0 = rev ? 1.4 : Math.min(SPEED / (1 + bend * 2), Math.sqrt(Math.max(0, 1.6 * left)) + .12, Math.sqrt(Math.max(0, 3 * gap))); this.v += Math.max(-4 * h, Math.min(1.1 * h, v0 - this.v)); this.s += this.v * h; if (!this.done && this.s >= this.stop - .02) { this.s = this.stop; this.v = 0; this.lift = 0; this.state = 'lift'; }
       for (const w of this.wheels) w.rotation.x -= this.v * dir * h / .52; this.put(this.at(this.s)); if (this.s > this.track.length - 2 && d(this) > FAR || this.s > this.track.length + 40) { this.state = 'away'; this.on = this.done = false; this.wait = 110 + Math.random() * 150; this.y = -60; } this.s = Math.min(this.s, this.track.length - 1.01);
     }
+    this.move();
+  }
+  move() {
     this.body.setNextKinematicTranslation({ x: this.x, y: this.y, z: this.z }); this.body.setNextKinematicRotation({ x: 0, y: Math.sin(this.h / 2), z: 0, w: Math.cos(this.h / 2) });
   }
   render(alpha) {
