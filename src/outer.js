@@ -38,7 +38,7 @@ export function treeBlocks(trees, terrain, U, touch, size = touch ? [115, 120] :
   }
   return g;
 }
-export const inOld = t => t[0] <= OLD.x && t[1] >= OLD.z;
+export const inOld = t => t[0] <= OLD.x && t[1] >= OLD.z && t[1] <= 410;
 
 // Paving: the terrain's own triangles cut to a convex outline, so it lies exactly on the ground. `coord` gives each corner what the shader needs.
 export function drape(terrain, poly, coord, out) {

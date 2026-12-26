@@ -18,6 +18,7 @@ export class Physics {
       if (!o.isMesh || o.material.name === 'nocollide') return; const p = o.geometry.attributes.position, V = new Float32Array(p.count * 3);
       for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).toArray(V, i * 3);
       if (o.name.startsWith('Steps')) {   // walk stairs as a ramp over the nosings, easing in from the ground
+        if (o.userData.foot) { w.createCollider(R.ColliderDesc.convexHull(Float32Array.from([...V, ...o.userData.foot])).setFriction(.8)); return; }   // stairs that say themselves where they meet the ground
         const b = new THREE.Box3().setFromArray(V), x = b.max.x + .36, y = terrain.heightAt(x, (b.min.z + b.max.z) / 2) + .01;
         w.createCollider(R.ColliderDesc.convexHull(Float32Array.from([...V, x, y, b.min.z, x, y, b.max.z])).setFriction(.8)); return;
       }

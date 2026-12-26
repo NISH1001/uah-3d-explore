@@ -12,7 +12,7 @@ export class Aware {
     n = t ? /stair/i.test(t.name) ? 'on the stairs' : `in the ${tidy(t.name).replace(/^The /, '')}` : r[6] === 'tile' || Math.max(w, h) > 5 * Math.min(w, h) ? 'in a hallway' : 'in an office area'; this.names.set(id, n); return n;
   }
   update(dt) {
-    this.now += dt; if ((this.t -= dt) > 0) return; this.t = EVERY; const L = this.errands.everyone.filter(q => q.on && !q.car); this.at.clear(); for (const q of L) this.at.set(q, this.space(q.pos)); if (!this.desk.size) for (const q of this.errands.office.list) if (q.seat) this.desk.set(q, this.space(q.pos).name);
+    this.now += dt; if ((this.t -= dt) > 0) return; this.t = EVERY; const L = this.errands.everyone.filter(q => q.on && !q.car); this.at.clear(); for (const q of L) this.at.set(q, this.space(q.pos)); if (!this.desk.size) for (const q of this.errands.office.list) if (q.seat) this.desk.set(q, this.space(q.pos).name); for (const q of this.errands.people.cast) if (q.haunt) this.desk.set(q, 'in Technology Hall');
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) if (this.sees(L[i], L[j])) { this.saw(L[i], L[j]); this.saw(L[j], L[i]); }
   }
   saw(a, b) { let m = this.seen.get(a); if (!m) this.seen.set(a, m = new Map()); m.set(b, { name: this.at.get(b).name, t: this.now }); }

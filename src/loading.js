@@ -1,5 +1,5 @@
 // How far along loading is, from what has really arrived and which steps are done. Imported first, so that it sees every file.
-const $ = id => document.getElementById(id), TOTAL = 59.5e6, STAGES = 8, real = window.fetch.bind(window); let got = 0, done = 0, shown = 0, what = 'Getting the campus map', over = false;
+const $ = id => document.getElementById(id), TOTAL = 61.94e6, STAGES = 9, real = window.fetch.bind(window); let got = 0, done = 0, shown = 0, what = 'Getting the campus map', over = false;
 const draw = () => { if (over) return; const p = Math.min(99, Math.floor(75 * Math.min(1, got / TOTAL) + 25 * Math.min(1, done / STAGES))); shown = Math.max(shown, p); const e = $('load'); e.style.setProperty('--p', shown / 100); e.setAttribute('aria-valuenow', shown); $('loadwhat').textContent = `${what}…`; $('loadpart').textContent = `${shown}%`; };
 window.fetch = async (u, o) => {
   const r = await real(u, o), s = typeof u === 'string' ? u : u.url || ''; if (over || !r.ok || !r.body || !/(^|\/)(models|data)\//.test(s) || /^blob:/.test(s)) return r;

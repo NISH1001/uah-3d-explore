@@ -45,7 +45,7 @@ c=mix(c,vec3(.72),smoothstep(.4,.6,m.b)*smoothstep(.3,.6,max(m.r,m.g))*(.75+.25*
   }
   paved(x, z) { const i = Math.floor((x - this.g.x0) / this.w * 1024), j = Math.floor((z - this.g.z0) / this.d * 1024), k = (j * 1024 + i) * 4; return i >= 0 && j >= 0 && i < 1024 && j < 1024 && Math.max(this.surf[k], this.surf[k + 1]) > 120; }
   // the bridge deck when standing on it (or arriving from above), otherwise the ground
-  floorAt(x, z, y = 1e9) { const d = this.deck.heightAt(x, z); return d !== undefined && y > d - 1.2 ? d : this.heightAt(x, z); }
+  floorAt(x, z, y = 1e9) { const d = this.deck.heightAt(x, z); return d !== undefined && y > d - 1.2 ? d : this.padAt?.(x, z) ?? this.heightAt(x, z); }
   heightAt(x, z) {
     const { x0, z0, cell, nx, nz } = this.g;
     const u = Math.min(Math.max((x - x0) / cell, 0), nx - 1.001), v = Math.min(Math.max((z - z0) / cell, 0), nz - 1.001);
@@ -68,15 +68,13 @@ function paintMask(world, t, surface) {
   fills(world.cleared || [], '#000'); fills(world.parking, '#f00'); fills([LOT], '#f00'); fills(ISLANDS, '#000');
   const strokes = (list, col, w) => { q.strokeStyle = col; for (const r of list) { q.lineWidth = w(r); path(r.pts); q.stroke(); } };
   strokes(cars.filter(r => r.kind !== 'service'), '#0f0', r => r.w + .5);
-  strokes(world.roads.filter(isPath), '#0f0', r => r.w);
-  strokes(cars, '#f00', r => r.w);
-  q.setLineDash([3, 6]); strokes(cars.filter(r => ['secondary', 'tertiary', 'trunk'].includes(r.kind)), '#f0f', () => .22); q.setLineDash([]);
-  q.strokeStyle = '#f0f'; q.lineCap = 'butt'; q.lineWidth = .62; for (let x = -17.4; x < .4; x += 1.25) { q.beginPath(); q.moveTo(x, -85.5); q.lineTo(x, -82.5); q.stroke(); }   // crossing at Knowledge Drive
+  strokes(world.roads.filter(r => isPath(r) && !r.bare), '#0f0', r => r.w);
+  strokes(cars, '#f00', r => r.w); fills(world.tarmac || [], '#f00'); fills(world.islands || [], '#000');
+  q.strokeStyle = '#f0f'; q.lineCap = 'butt'; 
   // under the Holmes Avenue bridge: concrete slopes, then the campus road and its path
   q.save(); const D = t.deck; path([[Q[0], T[0] - .4], [Q[1], T[0] - .4], [Q[1], T[1] + .4], [Q[0], T[1] + .4]].map(a => D.xz(...a))); q.clip(); fills([{ pts: [[Q[0], T[0] - 1], [Q[1], T[0] - 1], [Q[1], T[1] + 1], [Q[0], T[1] + 1]].map(a => D.xz(...a)) }], '#0f0'); strokes(world.roads.filter(r => r.id === 7822547), '#f00', () => 11); strokes(world.roads.filter(r => r.id === 67056166), '#0f0', () => 2.2); q.restore();
   q.strokeStyle = '#f0f'; q.lineWidth = .13; q.lineCap = 'butt';
   q.strokeStyle = '#f00'; q.lineWidth = 5.4; for (const r of ROWS) if (r.fill) { q.beginPath(); q.moveTo(r.x - r.dx * 1.5, r.z - r.dz * 1.5); q.lineTo(r.x + r.dx * (BAY * r.n - 1.2), r.z + r.dz * (BAY * r.n - 1.2)); q.stroke(); } q.strokeStyle = '#f0f'; q.lineWidth = .13;
-  for (const r of ROWS) for (let i = 0; i <= r.n; i++) { const x = r.x + r.dx * BAY * (i - .5), z = r.z + r.dz * BAY * (i - .5); q.beginPath(); q.moveTo(x - r.dz * 2.6, z + r.dx * 2.6); q.lineTo(x + r.dz * 2.6, z - r.dx * 2.6); q.stroke(); }
   fills([BANK], '#000'); q.save(); path(BANK.pts); q.clip(); for (const [x, z, r] of MUD) for (let i = 0; i < 9; i++) { const a = i * 2.4 + x, d = r * .3 * Math.sqrt(i), X = x + Math.cos(a) * d * .8, Z = z + Math.sin(a) * d * 1.5, R = r * (.75 - i * .045), G = q.createRadialGradient(X, Z, 0, X, Z, R); G.addColorStop(0, '#0000ff66'); G.addColorStop(1, '#0000ff00'); q.fillStyle = G; q.fillRect(X - R, Z - R, R * 2, R * 2); } q.restore();
   fills([world.buildings.find(b => b.id === 87457193), { pts: [[-85, -187.7], [-82.3, -187.7], [-82.3, -184.6], [-85, -184.6]] }], '#0f0');   // no grass under the rooms you can walk into
   strokes([{ pts: [...WALK.slice(0, 3), [-64.6, -256.8]] }], '#0f0', () => 1.35); strokes([{ pts: STAIR_WALK }], '#0f0', () => 2.3);

@@ -13,6 +13,11 @@ Walk, bike or skate around a 3D model of the University of Alabama in Huntsville
 - Two floors of NSSTC: walk in through the doors, past people working at their desks, down the halls, and up by the stairs or an elevator
 - People as agents: ask them to fetch somebody, phone somebody, look into a room, talk something over in a group or sit down, and they do it and tell you what came of it. They remember you, know each other, form groups of up to five, and find things to do by themselves
 - Phones: they call each other, and you can call any of them from anywhere
+- Olin B. King Technology Hall across Sparkman Drive, with its bike rack and parking lots
+- Traffic lights and crosswalks where Sparkman Drive meets Technology Drive, Knowledge Drive and Bradford Drive, with walk buttons and a flashing no-right-turn sign
+- Cars you can drive, sit in and honk
+- Computers at the desks: a real small Linux system that runs in the page, and a simple web browser
+- Benches and tables by the lake, and a tree to meditate under, alone or with somebody
 - The Student Services Building's back entrance, the plaza behind it and the Charger Union
 - Nessa, the cat who runs the front lobby. Pet her, play ball with her, or be her for a while
 - A generator yard with a gate you can push open, ducks, turtles, stones to skip on the lakes
@@ -26,7 +31,8 @@ Walk, bike or skate around a 3D model of the University of Alabama in Huntsville
 | Shift+Control (Mac), or tap Shift twice and hold | sprint |
 | 1 2 3 | walk, bicycle, skateboard |
 | G or click | push the walk button at the crossing |
-| O | talk to someone, and again to keep talking; open a door |
+| O | talk to someone, and again to keep talking; open a door; use a car, a computer or a seat; with nothing near, a small menu (meditate, phone, bicycle, map) |
+| H | honk, while driving |
 | Enter | type to the person you are talking with |
 | P, B, C | near Nessa: pet her, throw her ball, be Nessa (C again to go back) |
 | L | read along with a conversation near you: left and right choose which one, up, down or the wheel scroll |
@@ -46,6 +52,10 @@ Without it, people understand plain requests such as "bring Cipher here" or "cal
 The service has to accept requests from web pages. For one that does not, run the game on your own computer with `npm run dev`, which passes the requests on.
 
 What people do among themselves, unasked, may use at most 30% of the request limit you set, and never more than 150 requests. The settings show the tokens used, and the cost once you enter the price of your model.
+
+## Computers at the desks
+
+The Linux system is fetched only when somebody first opens it, and everything in it is forgotten when the page closes. It has no network. The browser next to it searches Wikipedia and Mwmbl, and shows sites that allow being shown inside another page. Those requests go straight from your browser to the sites you open. Sites that do not allow it open in a real tab.
 
 ## Run it
 
@@ -74,5 +84,7 @@ The game is a static site: no server code and no database. `npm run build` write
 - `tools/`: Blender and Python scripts that generated the models and map data. Some of their source data, such as the lidar scan, is not in this repo; it is only needed to regenerate the map, not to build or run the game.
 
 ## Credits
+
+The Linux system in `public/vm/` is other people's free software (unkernel, Linux, BusyBox, Alpine Linux) under its own licences, listed with links to the source code in `public/vm/LICENSES.txt`.
 
 Map © OpenStreetMap contributors (ODbL). Terrain and aerial imagery: USGS, USDA NAIP. Not affiliated with or endorsed by UAH.

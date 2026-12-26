@@ -1,0 +1,31 @@
+// A real Linux inside the game: unkernel, a Linux kernel compiled to WebAssembly, with Alpine Linux on top. It lives in public/vm/, is fetched only when somebody first uses a computer, and runs on a thread of its own.
+import { Term } from './term.js';
+import { touch } from './lite.js';
+const HOME = () => new URL('vm/', document.baseURI).href, KERNEL = 4043306;
+export class Machine {
+  constructor(o = {}) { Object.assign(this, o); this.state = 'off'; this.part = 0; this.error = ''; this.term = new Term(d => this.send(d)); this.log = []; this.enc = new TextEncoder(); }
+  tell(s) { this.state = s; this.onState?.(); }
+  // What this browser lacks, in words, or ''.
+  static lacks() { if (typeof WebAssembly !== 'object') return 'This browser cannot run WebAssembly.'; if (!('Suspending' in WebAssembly)) return 'This browser is too old for the Linux machine. It needs Chrome or Edge 137, Firefox 153 or Safari 27, or newer.'; return typeof DecompressionStream === 'function' ? '' : 'This browser cannot unpack the Linux machine.'; }
+  async start() {
+    if (this.state === 'on' || this.state === 'loading') return; const me = this.run = {}, on = () => this.run === me, bad = Machine.lacks(); this.error = bad; if (bad) return this.tell('bad'); this.part = 0; this.tell('loading'); this.t0 = performance.now(); let vm = null; this.log = [];
+    try {
+      const U = this.U ||= await import(/* @vite-ignore */ HOME() + 'web.js'); if (!on()) return; if (!this.mod) { const r = await fetch(HOME() + 'kernel.bin'); if (!r.ok) throw Error(`The machine could not be fetched (${r.status})`); let n = 0; const count = new TransformStream({ transform: (c, out) => { n += c.length; const p = Math.min(99, Math.round(n / KERNEL * 100)); if (p !== this.part) { this.part = p; if (on()) this.onState?.(); } out.enqueue(c); } }); this.mod = await WebAssembly.compileStreaming(new Response(r.body.pipeThrough(count).pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': 'application/wasm' } })); } if (!on()) return;
+      const o = { kernel: this.mod, distro: HOME() + 'alpine.erofs', memoryMiB: touch ? 64 : 128, disks: [{ kind: 'data', template: 'bundled', backend: 'opfs', name: 'uah-pond' }], commands: this.commands || {}, log: m => { this.log.push(String(m)); if (this.log.length > 60) this.log.shift(); } };
+      const boot = async () => { vm = await U.createKernel({ ...o, worker: true }); this.where = 'worker'; }; try { try { await boot(); } catch (e) { if (!/range/i.test(e.message)) throw e; o.distro = this.whole ||= URL.createObjectURL(await (await fetch(o.distro)).blob()); this.log = []; await boot(); } } catch (e) {      // a server that cannot send parts of a file: take the disk image whole
+        this.log.push('worker: ' + e.message); vm = await U.createKernel({ ...o, disks: [{ kind: 'data', template: 'bundled', backend: 'idb', name: 'uah-pond' }] }); this.where = 'page'; }
+      if (!on()) return vm.stop?.(); this.vm = vm; this.saved = !this.log.some(l => /not attached persistently|in memory/.test(l)); this.term.reset(); this.term.past = []; this.term.write(this.hello()); await this.helpers(vm); await this.shell(); if (!on()) return; this.ms = Math.round(performance.now() - this.t0); this.tell('on');
+      vm.exited.then(r => { if (this.vm !== vm) return; this.vm = this.sh = null; this.why = r?.reason || ''; this.tell('off'); }, () => {});
+    } catch (e) { if (!on()) return; try { vm?.stop?.(); } catch { /* it never ran */ } this.vm = null; this.error = /memory|allocat/i.test(e.message) ? 'There is not enough memory for the Linux machine right now.' : /fetch|import|network/i.test(e.message) ? 'The Linux machine could not be downloaded.' : 'The Linux machine did not start.'; this.log.push(String(e.stack || e)); this.tell('bad'); }
+  }
+  hello() { return `\x1b[1;32mWelcome to Pond.\x1b[0m This is a real Linux, running inside the game.\r\nThe terminal itself has no internet.${this.saved ? '' : 'What you save here is gone when the page closes: another tab may have the disk.\r\n'}\r\nFor the web, use the \x1b[1mBrowser\x1b[0m tab above, or type \x1b[1mfirefox\x1b[0m or \x1b[1mopen uah.edu\x1b[0m.\r\nTry \x1b[1mls /\x1b[0m, \x1b[1mvi story.txt\x1b[0m, \x1b[1mtop\x1b[0m, \x1b[1mfriends\x1b[0m or \x1b[1mturtles\x1b[0m. Type \x1b[1mleave\x1b[0m to get up.\r\n\r\n`; }
+  // Names people type out of habit. vi is the editor there is.
+  async helpers(vm) { const f = (n, ...l) => `printf '%s\\n' ${['#!/bin/sh', ...l].map(x => `'${x}'`).join(' ')} > /usr/local/bin/${n}; chmod 755 /usr/local/bin/${n}; `; try { await vm.exec('sudo', ['sh', '-c', 'mkdir -p /usr/local/bin; ' + f('vim', 'exec vi "$@"') + f('nano', 'echo "There is no nano here, so this opens vi: i to type, then Esc and :wq to save and leave."', 'sleep 2', 'exec vi "$@"') + f('ping', 'echo "ping cannot work in here: this Linux lives inside a web page. For the web, type: firefox"', 'exit 1')]); } catch (e) { this.log.push('helpers: ' + e.message); } }
+  async shell() { const vm = this.vm, sh = this.sh = await vm.spawn(undefined, [], { cols: this.term.cols, rows: this.term.rows, env: { TERM: 'xterm-256color' } }); (async () => { try { for await (const b of sh.output) if (this.sh === sh) { this.term.write(b); this.ondata?.(); } } catch { /* it ended */ } if (this.sh === sh && this.vm === vm) { this.term.write('\r\n\x1b[2m(a new shell)\x1b[0m\r\n'); setTimeout(() => this.vm === vm && this.shell().catch(() => {}), 400); } })(); }
+  send(d) { this.sh?.write(typeof d === 'string' ? this.enc.encode(d) : d)?.catch?.(() => {}); }
+  resize() { try { this.sh?.resize(this.term.cols, this.term.rows); } catch { /* next time */ } }
+  save() { this.vm?.sync?.().catch?.(() => {}); }
+  async stop() { const vm = this.vm; this.run = null; this.vm = this.sh = null; if (vm) { try { await Promise.race([vm.sync(), new Promise(r => setTimeout(r, 1500))]); } catch { /* going anyway */ } try { vm.stop(); await Promise.race([vm.exited, new Promise(r => setTimeout(r, 1500))]); } catch { /* gone */ } } this.tell('off'); }
+  async restart() { await this.stop(); await this.start(); }
+  async erase() { await this.stop(); for (const backend of ['opfs', 'idb']) try { await this.U?.resetDataDisk({ name: 'uah-pond', backend }); } catch { /* there was none */ } await this.start(); }
+}

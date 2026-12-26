@@ -1,3 +1,5 @@
+import { Scooter } from './scoot.js';
+import { RACK } from './okt.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -6,15 +8,16 @@ import { Rig } from './character.js';
 import { trunkRadius } from './trees.js';
 import { evBay, WALK, KEEP } from './traffic.js';
 import { sit } from './sit.js';
-import { Talk, CAMPUS, WORK, COUPLE, HUB, MODELS, passing, brief, role } from './talk.js';
+import { Talk, TREE, CAMPUS, WORK, COUPLE, HUB, MODELS, passing, brief, role } from './talk.js';
 import { dissolve, mood } from './cave.js';
+import { shade } from './calm.js';
 
 const KEY = { top: 0xff00ff, leg: 0x00ffff, hair: 0xffff00, skin: 0x00ff00, shoe: 0x0000ff };
 const SKIN = [0xf0c9ab, 0xe3b28f, 0xd39f78, 0xb98361, 0x94603f, 0x6d452e, 0x4f3324], HAIR = [0x15110f, 0x15110f, 0x2c1d14, 0x4a3222, 0x7a5532, 0xb08a52, 0x6e2f1c],
   TOP = [0x0077c8, 0x0077c8, 0xf0efec, 0x1d1f24, 0x7f1d2d, 0x37563f, 0xc9a13b, 0x6b7280, 0x8fb3d1, 0xc56a3d, 0x5b4a7d, 0xd9a5ae, 0x1f4e5f, 0xb5543a, 0x5f7a4a, 0x3a4a78, 0xe3c4a0, 0x4d2f45], LEG = [0x2b3d57, 0x1e2633, 0x4a5f7d, 0x8b7a5e, 0x23252a, 0x6c7075, 0x5a4a3a, 0xa79a83, 0x3f4a3a], SHOE = [0xf2f0ea, 0x1b1c1f, 0x8e9298, 0x9b2f2f, 0x2f4f7d];
-const KINDS = ['m_tee', 'm_polo', 'm_hoodie', 'f_tee', 'f_polo', 'f_hoodie', 'm_shirt', 'f_cardigan', 'm_sweater', 'f_shirt', 'm_blazer', 'f_dress'], CODERS = new Set(['m_shirt', 'm_sweater', 'm_blazer', 'f_shirt', 'f_cardigan', 'f_dress']), CAST = ['atlas', 'volt', 'paradox', 'void', 'pixel', 'dot', 'helm', 'nexus', 'token', 'vortex', 'ember', 'widget', 'friend_scarf', 'friend_brown', 'friend_red', 'friend_black'];
+const KINDS = ['m_tee', 'm_polo', 'm_hoodie', 'f_tee', 'f_polo', 'f_hoodie', 'm_shirt', 'f_cardigan', 'm_sweater', 'f_shirt', 'm_blazer', 'f_dress'], CODERS = new Set(['m_shirt', 'm_sweater', 'm_blazer', 'f_shirt', 'f_cardigan', 'f_dress']), CAST = ['atlas', 'volt', 'paradox', 'void', 'pixel', 'dot', 'helm', 'nexus', 'token', 'vortex', 'ember', 'widget', 'friend_scarf', 'friend_brown', 'friend_red', 'friend_black', 'munim'];
 // fabric patterns drawn on the shirts: id, then the odds per outfit
-const PLAIN = 1, PLAID = 2, STRIPES = 3, DOTS = 4, PIN = 5, WEAVE = { m_shirt: [PLAID, PLAID, PIN, PLAIN], f_shirt: [DOTS, PLAID, PIN, PLAIN], m_sweater: [STRIPES, PLAIN, PLAIN], m_tee: [STRIPES, PLAIN, PLAIN], f_tee: [STRIPES, PLAIN, PLAIN], f_dress: [DOTS, PLAIN, STRIPES], m_polo: [STRIPES, PLAIN, PLAIN], f_polo: [STRIPES, PLAIN, PLAIN] };
+const PLAIN = 1, PLAID = 2, STRIPES = 3, DOTS = 4, PIN = 5, TARTAN = 6, WEAVE = { m_shirt: [PLAID, PLAID, PIN, PLAIN], f_shirt: [DOTS, PLAID, PIN, PLAIN], m_sweater: [STRIPES, PLAIN, PLAIN], m_tee: [STRIPES, PLAIN, PLAIN], f_tee: [STRIPES, PLAIN, PLAIN], f_dress: [DOTS, PLAIN, STRIPES], m_polo: [STRIPES, PLAIN, PLAIN], f_polo: [STRIPES, PLAIN, PLAIN] };
 export const MAX_PEOPLE = 60;
 const pick = a => a[Math.floor(Math.random() * a.length)], turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), ease = (r, dt) => 1 - Math.exp(-r * dt);
 
@@ -83,6 +86,8 @@ const DOORS = [{ name: 'front', x: -115.7, z: -137.2, via: [-115.4, -128] }, { n
 const LAP = [[-110.1, -125.8], [-67.4, -126.4], [-67.2, -174.5], [-68.6, -179], [-69.9, -184], [-69, -189.4], ...WALK.slice(1), [-119, -197.4], [-154, -200.4], [-162, -190], [-161.5, -172], [-161.5, -134], [-160.6, -128.9], [-131.5, -128.9], [-119.5, -129], [-113.9, -128.2]];
 const OUTING = [480, 720];   // seconds Paradox stays at the desk between walks
 const BACK = { k: 'back', x: -75.8, z: -187.2, at: [-70, -189], via: [[-78, -186]] };   // just outside the back entrance
+// Munim's patch: beside the walk to the front doors of Technology Hall, clear of the steps and the ramp. The first one is where he mostly is.
+const HAUNT = [{ k: 'phone', x: -203.9, z: 485.9, at: [-200, 489] }, { k: 'look', x: -201.4, z: 485.2, at: [-196, 478] }, { k: 'look', x: -200.6, z: 480.6, at: [-204, 470] }, { k: 'phone', x: -201.2, z: 490.9, at: [-207, 488.5] }];
 const HOST = { k: 'host', x: -118.6, z: -134.5, at: [-118.6, -125], via: [[-116.4, -128.6], [-116.5, -134.1]] };
 
 // Where the one who drives in gets out, and where he likes to stand: beside the car, at the edge of the small lot above the slope.
@@ -105,16 +110,22 @@ class Person {
   hold(k) { this.cast_ = k; this.held.geometry = this.crowd.skulls[k]; this.show_ = 9; }
   decide() {
     const C = this.crowd; if (this.car) { if (this.act) this.leaving = true; const L = this.leaving, P = [...PATH]; this.act = null; this.from = null; this.stuck = 0; this.goal = L ? { k: 'car' } : LEDGE; this.pace = 1.3; this.scroll = false; this.route = [...(L ? P.reverse() : P).map(([x, z]) => ({ x, z })), { x: L ? DOOR[0] : LEDGE.x, z: L ? DOOR[1] : LEDGE.z, end: true }]; return; }
+    if (this.haunt) return this.linger();
     this.act = null; const here = this.out; this.out = []; let goal; if (this.shift) { this.shift = false; if (this.office(here, .6)) return; }   // off to work
-    if (this.para) { const next = this.plan?.shift(); if (next === 'skulls') { this.visit = C.spots.filter(q => q.k === 'skulls').find(q => !C.list.some(p => p !== this && p.goal === q)); C.callAtlas(); } else if (this.office(here, next ? 0 : .6)) return; }
-    if (this.ml && Math.random() < .5) { const o = C.cast.find(p => p.para); if (o && !o.hidden && !o.act && C.safe(o.pos, C.join(o.pos.x, o.pos.z))) this.visit = { k: 'meet', who: o, x: o.pos.x, z: o.pos.z }; }
+    if (this.para) { const next = this.plan?.shift(); if (next === 'skulls') { this.visit = C.spots.filter(q => q.k === 'skulls').find(q => !C.list.some(p => p !== this && p.goal === q)); C.callAtlas(); } else if (next === 'calm') { const [x, z] = C.tree.spots[0].by, J = C.join(x, z); this.visit = { k: 'calm', x, z, via: [[J.x, J.z]] }; } else if (this.office(here, next ? 0 : .6)) return; }
+    if (this.ml && Math.random() < .5) { const o = C.cast.find(p => p.para); if (o && !o.hidden && !o.act && !o.errand?.still && C.safe(o.pos, C.join(o.pos.x, o.pos.z))) this.visit = { k: 'meet', who: o, x: o.pos.x, z: o.pos.z }; }
     if (this.kind === 'dot' || this.kind === 'helm') { const o = C.cast.find(p => p !== this && (p.kind === 'dot' || p.kind === 'helm')); if (o && !o.hidden && Math.random() < .3 && C.safe(o.pos, C.join(o.pos.x, o.pos.z))) this.visit = { k: 'meet', who: o, x: o.pos.x, z: o.pos.z }; else if (this.kind === 'dot' && Math.random() < .2) this.visit = SPOTS[4]; }
     if (this.kind === 'pixel' && this.goal !== BACK && Math.random() < .55) this.visit = BACK;
-    if (this.kind === 'nexus' && Math.random() < .5) { const o = pick(C.cast.filter(p => p !== this && !p.hidden && !p.car)); if (o && C.safe(o.pos, C.join(o.pos.x, o.pos.z))) this.visit = { k: 'meet', who: o, x: o.pos.x, z: o.pos.z }; }
-    const visit = this.visit; this.visit = null; if (this.staff && !this.para && !visit && this.office(here)) return; const r = Math.random(); if (visit) goal = visit; else if (this.atlas && !this.wasHost && r < .8) goal = HOST; else if (this.owner && this.goal !== CAR && r < .45) goal = CAR; else if (this.jog) goal = null; else if (C.cast.includes(this) && r < .3) { const o = pick(C.cast.filter(p => p !== this && !p.hidden)); goal = { k: 'meet', who: o, x: o.pos.x, z: o.pos.z }; } else if (r < .72) { const free = C.spots.filter(s => !C.list.some(p => p !== this && p.goal === s)); if (free.length) goal = pick(free); }
-    this.wasHost = goal === HOST; this.goal = goal; const from = here.length ? here.at(-1) : [this.pos.x, this.pos.z], J = C.join(...from), b = goal ? C.near(...(goal.via?.[0] || [goal.x, goal.z])) : null, way = C.way(J.n, b); this.from = null; if (goal && way.at(-1) && Math.hypot(way.at(-1).x - b.x, way.at(-1).z - b.z) > .1) goal = this.goal = null;   // no path leads there: just stroll
+    if (this.kind === 'nexus' && Math.random() < .5) { const o = pick(C.cast.filter(p => p !== this && !p.hidden && !p.car && !p.haunt && !p.errand?.still)); if (o && C.safe(o.pos, C.join(o.pos.x, o.pos.z))) this.visit = { k: 'meet', who: o, x: o.pos.x, z: o.pos.z }; }
+    this.visit ||= C.picnic?.visit(this); const visit = this.visit; this.visit = null; if (this.staff && !this.para && !visit && this.office(here)) return; const r = Math.random(); if (visit) goal = visit; else if (this.atlas && !this.wasHost && r < .8) goal = HOST; else if (this.owner && this.goal !== CAR && r < .45) goal = CAR; else if (this.jog) goal = null; else if (C.cast.includes(this) && r < .3) { const o = pick(C.cast.filter(p => p !== this && !p.hidden && !p.haunt && !p.errand?.still)); goal = { k: 'meet', who: o, x: o.pos.x, z: o.pos.z }; } else if (r < .72) { const free = C.spots.filter(s => !C.list.some(p => p !== this && p.goal === s)); if (free.length) goal = pick(free); }
+    this.wasHost = goal === HOST; this.goal = goal; const from = here.length ? here.at(-1) : [this.pos.x, this.pos.z], J = C.join(...from), b = goal ? C.near(...(goal.via?.[0] || [goal.x, goal.z])) : null, way = C.way(J.n, b); this.from = null; if (goal && way.at(-1) && Math.hypot(way.at(-1).x - b.x, way.at(-1).z - b.z) > .1) { if (goal.k === 'calm') this.plan.push('calm'); goal = this.goal = null; }   // no path leads there: just stroll
     this.route = [...here.map(([x, z]) => ({ x, z })), { x: J.x, z: J.z }, ...way]; if (goal) { this.route.push(...(goal.via || []).map(([x, z]) => ({ x, z })), { x: goal.x, z: goal.z, end: true }); this.out = goal.via ? [...goal.via].reverse() : []; if (goal.k === 'meet' && !C.safe(b, goal)) { this.route.pop(); if (!this.route.length) { this.goal = null; this.route = C.way(J.n, null); } } }
     this.pace = this.jog ? 2.9 : rnd(1.15, 1.55); this.scroll = !this.jog && Math.random() < .18; this.stuck = 0;
+  }
+  // Munim stays in front of his building: a few steps up and down, and back to his place. From further off he walks home.
+  linger() {
+    const H = this.haunt, p = this.pos, C = this.crowd; this.act = null; this.out = []; this.from = null; this.stuck = 0; if (Math.hypot(p.x - H[0].x, p.z - H[0].z) > 25 && C.errands) return C.errands.take(this).home();
+    const free = H.filter(q => q !== this.goal && !C.list.some(o => o !== this && o.on && !o.hidden && Math.hypot(o.pos.x - q.x, o.pos.z - q.z) < .8)), g = this.goal = this.goal !== H[0] && free.includes(H[0]) ? H[0] : pick(free.length ? free : H); this.route = [{ x: g.x, z: g.z, end: true }]; this.pace = rnd(.95, 1.25); this.scroll = false;
   }
   // Staff come and go through either door, take a lap around the building, or wander off like everyone else.
   office(here, r = Math.random()) {
@@ -164,12 +175,12 @@ class Person {
     if (C.now < free || (!this.inn && Math.hypot(player.pos.x - D.x, player.pos.z - D.z) < 1.4)) { this.act.left = rnd(5, 40); return; } C.door[D.name] = C.now + rnd(9, 26);   // one at a time, never a crowd at the door
     if (this.inn) this.leaveDesk(D); else this.out_(D); }
   out_(D, walked) {
-    this.hidden = false; this.body.setEnabled(this.on); if (!walked) { this.pos.set(D.x, this.crowd.ground(D.x, D.z), D.z); this.fresh = true; this.h = face(D.x, D.z, ...D.via); this.v = 0; } this.out = [D.via]; this.from = null; this.cool = rnd(4, 15); this.cameOut = true; this.crowd.log[D.name + 'Out']++; if (this.para) { this.plan = Math.random() < .5 ? ['skulls', 'lap'] : ['lap', 'skulls']; this.crowd.log.outings++; } this.decide(); }
+    this.hidden = false; this.body.setEnabled(this.on); if (!walked) { this.pos.set(D.x, this.crowd.ground(D.x, D.z), D.z); this.fresh = true; this.h = face(D.x, D.z, ...D.via); this.v = 0; } this.out = [D.via]; this.from = null; this.cool = rnd(4, 15); this.cameOut = true; this.crowd.log[D.name + 'Out']++; if (this.para) { this.plan = Math.random() < .5 ? ['skulls', 'lap'] : ['lap', 'skulls']; const n = this.crowd.log.outings++; if (!n || Math.random() < (this.crowd.hour === 1 ? .55 : .8)) this.plan.splice(n && Math.floor(Math.random() * 3), 0, 'calm'); } /* a while under the tree on most walks, above all in the morning and the evening */ this.decide(); }
   arrive() {
-    const g = this.goal, C = this.crowd; if (!g) return this.decide(); if (g.k === 'lap') { C.log.laps++; return this.decide(); } if (g.door) return this.goIn(g.door); if (g.k === 'car') { this.hidden = true; this.body.setEnabled(false); this.g.visible = false; this.act = { k: 'inside', left: 1e9 }; this.goal = null; return this.car.leave(); }
-    if (g.k === 'meet') { const o = g.who, d = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z); if (d < 2.4 || o.hidden || (this.tries = (this.tries || 0) + 1) > 4) { this.tries = 0; if (d < 3 && !o.errand && !o.group && !o.crossing && !o.hidden) return C.gather([this, o]); return this.decide(); } if (d < 18 && !o.crossing && C.safe(this.pos, o.pos)) { this.route = [{ x: o.pos.x, z: o.pos.z, end: true }]; return; } return this.decide(); }
+    const g = this.goal, C = this.crowd; if (!g) return this.decide(); if (g.k === 'lap') { C.log.laps++; return this.decide(); } if (g.door) return this.goIn(g.door); if (g.k === 'bench') { this.goal = null; return C.picnic.arrive(this, g.seat); } if (g.k === 'calm') { C.errands.take(this).calm(C.tree.spots[0], C.hour === 1 ? rnd(90, 170) : rnd(130, 240)); this.errand.over = pick(TREE.end); C.log.calm = (C.log.calm || 0) + 1; return this.say(pick(TREE.start), 4); } if (g.k === 'car') { this.hidden = true; this.body.setEnabled(false); this.g.visible = false; this.act = { k: 'inside', left: 1e9 }; this.goal = null; return this.car.leave(); }
+    if (g.k === 'meet') { const o = g.who, d = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z); if (o.errand?.still) return this.decide(); if (d < 2.4 || o.hidden || (this.tries = (this.tries || 0) + 1) > 4) { this.tries = 0; if (d < 3 && !o.errand && !o.group && !o.crossing && !o.hidden) return C.gather([this, o]); return this.decide(); } if (d < 18 && !o.crossing && C.safe(this.pos, o.pos)) { this.route = [{ x: o.pos.x, z: o.pos.z, end: true }]; return; } return this.decide(); }
     if (g.k === 'inside' && C.indoors) return this.goIn(DOORS.reduce((a, b) => Math.hypot(a.x - g.x, a.z - g.z) < Math.hypot(b.x - g.x, b.z - g.z) ? a : b));
-    this.act = { k: g.k, left: g.k === 'inside' ? rnd(8, 22) : g.k === 'host' ? rnd(70, 130) : g.k === 'ledge' ? rnd(200, 320) : g.k === 'back' ? rnd(60, 130) : this.para && g.k === 'skulls' ? 110 : rnd(9, 26), h: g.at ? face(g.x, g.z, ...g.at) : this.h }; if (g.k === 'inside') { this.hidden = true; this.body.setEnabled(false); }
+    this.act = { k: g.k, left: g.k === 'inside' ? rnd(8, 22) : g.k === 'host' ? rnd(70, 130) : g.k === 'ledge' ? rnd(200, 320) : g.k === 'back' ? rnd(60, 130) : this.para && g.k === 'skulls' ? 110 : this.haunt ? g === this.haunt[0] ? rnd(35, 80) : rnd(10, 24) : rnd(9, 26), h: g.at ? face(g.x, g.z, ...g.at) : this.h }; if (g.k === 'inside') { this.hidden = true; this.body.setEnabled(false); }
   }
   // Step round whoever is in the way: keep right when meeting head-on, otherwise pass on the side with more room.
   around(h, reach, P) {
@@ -191,7 +202,7 @@ class Person {
     else if (this.route.length) { if (!this.from && this.route[0].path) this.from = { x: p.x, z: p.z };   // walk the route, keeping right on the paths
       const n = this.route[0], q = this.from || p, L = Math.hypot(n.x - q.x, n.z - q.z) || 1, ux = (n.x - q.x) / L, uz = (n.z - q.z) / L, o = n.path && L > 2 ? .5 : 0, ex = n.x - uz * o, ez = n.z + ux * o, r = Math.hypot(ex - p.x, ez - p.z), s = (p.x - q.x) * ux + (p.z - q.z) * uz, ahead = Math.min(L, s + 1.2);
       const tx = r < 1.4 || !n.path ? ex : q.x + ux * ahead - uz * o, tz = r < 1.4 || !n.path ? ez : q.z + uz * ahead + ux * o; want = face(p.x, p.z, tx, tz); stand = false; want += this.around(want, n.end ? r : 9, P);
-      if (n.cross && !this.crossing) { if (!C.traffic.walk) { go = 0; stand = true; C.traffic.press(); } else this.crossing = true; }
+      if (n.cross && !this.crossing) { if (!n.cross.walk) { go = 0; stand = true; n.cross.press(); } else this.crossing = true; }
       const wait = !this.crossing && C.blocked(this, player); if (!stand) go = wait ? 0 : this.crossing ? 2.25 : this.pace; if (wait) { if ((this.stuck += dt) > 4) { this.stuck = 0; this.route.length = 0; this.out = []; this.decide(); this.from = null; } }
       if (r < (n.end ? (r < .95 && C.list.some(q => q !== this && q.on && !q.hidden && Math.hypot(q.pos.x - n.x, q.pos.z - n.z) < .5) ? .95 : .22) : n.path ? .9 : .5) || (n.path && s > L)) { this.from = { x: n.x, z: n.z }; this.route.shift(); if (this.crossing && !this.route[0]?.cross) this.crossing = false; if (!this.route.length) { this.from = null; this.arrive(); } }
     } else this.decide();
@@ -218,7 +229,11 @@ class Person {
       R.pose('arm' + s, m(-Math.sin(a) * A * .85 + g * .22, .35, .42, .62 + .05 * Math.sin(t * 1.3)), m(-d * .05, d * 2.15, -.12 * d, -.05)); R.pose('fore' + s, m(.12 + A * .35 + run * .9 + g * (.95 + .25 * Math.sin(t * 2.1 + i * 2)), .2, 1.5, .98), m(0, .38 * Math.sin(time * 9), -.25 * d, -.1));
     }
     this.phone.visible = ph > .5 && hd < .3; if (this.held) this.held.visible = hd > .25;
-    if (this.phone.visible || this.held?.visible) { this.g.updateMatrixWorld(true); const f = this.rig.bones.foreR.o; f.getWorldPosition(V); f.getWorldQuaternion(Q); W1.set(0, 1, 0).applyQuaternion(Q).multiplyScalar(.335 * R.root.scale.x).add(V); this.g.worldToLocal(W1);
+    this.grip(t);
+  }
+  // The phone or the cast goes where the right hand is.
+  grip(t) {
+    const R = this.rig; if (this.phone.visible || this.held?.visible) { this.g.updateMatrixWorld(true); const f = this.rig.bones.foreR.o; f.getWorldPosition(V); f.getWorldQuaternion(Q); W1.set(0, 1, 0).applyQuaternion(Q).multiplyScalar(.335 * R.root.scale.x).add(V); this.g.worldToLocal(W1);
       if (this.held?.visible) { this.held.position.copy(W1); this.held.position.y += .035; this.held.rotation.y = -.25 + .55 * Math.sin(t * .8); } else { this.phone.position.copy(W1); this.phone.position.y += .05; this.phone.position.z -= .01; this.phone.rotation.set(-.75, 0, 0); } }
   }
 }
@@ -236,10 +251,13 @@ export class People {
         if(id<2.5){vec2 a=f/.085;k=.42*band(p.x/.085,.42,a.x)+.42*band(p.y/.085,.42,a.y)+.3*max(band(p.x/.085+.5,.05,a.x),band(p.y/.085+.5,.05,a.y));}
         else if(id<3.5)k=band(p.y/.062,.42,f.y/.062);
         else if(id<4.5){vec2 q=p/.034;q.x+=.5*mod(floor(q.y),2.);float a=length(f)/.034;k=mix(1.-smoothstep(.17-a*.5,.17+a*.5,length(fract(q)-.5)),.09,smoothstep(.35,.9,a));}
-        else k=.6*band(p.x/.022,.16,f.x/.022);
+        else if(id<5.5)k=.6*band(p.x/.022,.16,f.x/.022);
+        else{vec2 q=p/.074,a=f/.074;vec3 g=diffuseColor.rgb,n=vec3(.010,.014,.034),b=vec3(.004,.005,.007);      // flannel: green, navy and black threads crossing, thin tan lines on top
+          vec3 u=mix(mix(g,n,band(q.x,.5,a.x)),b,band(q.x+.25,.13,a.x)+band(q.x-.25,.13,a.x)),v=mix(mix(g,n,band(q.y,.5,a.y)),b,band(q.y+.25,.13,a.y)+band(q.y-.25,.13,a.y));
+          diffuseColor.rgb=(u+v)*.5;k=.5*(band(q.x+.5,.055,a.x)+band(q.y+.5,.055,a.y))+.2*(band(q.x,.035,a.x)+band(q.y,.035,a.y));}
         diffuseColor.rgb=mix(diffuseColor.rgb,vPat.rgb,clamp(k,0.,1.));}}`); }; this.plaster = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75 }); this.phoneG = new THREE.BoxGeometry(.072, .15, .009); this.phoneM = new THREE.MeshStandardMaterial({ color: 0x0b0d10, roughness: .15, metalness: .4 });
     this.trees = new Map(); for (const [x, z, h] of world.trees) for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) { const k = `${Math.floor(x / 4) + i},${Math.floor(z / 4) + j}`; if (!this.trees.has(k)) this.trees.set(k, []); this.trees.get(k).push([x, z, trunkRadius(h) + .42]); }
-    this.graph(world); this.table(); this.addCast();
+    this.tree = shade(world, (x, z) => this.ground(x, z)); this.graph(world); this.table(); this.addCast();
   }
   // The same collide-and-slide the player uses, with the probe lifted clear of kerbs and floors.
   slide(p, x, z) {
@@ -251,15 +269,17 @@ export class People {
     if (x > -119.2 && x < -112.2 && z > -141.5 && z < -133.8) return Math.max(1.7, this.ground_(x, z)); return this.ground_(x, z);   // the paved porch at the front doors is higher than the land under it
   }
   ground_(x, z) {
-    const y = this.terrain.heightAt(x, z); if (x < -119 && x > -131.5 && z > -132 && z < -126) { const r = this.stair ||= new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }); r.origin.x = x; r.origin.y = 6; r.origin.z = z; const h = this.physics.world.castRay(r, 9, true, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC | RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC, undefined, undefined, undefined, c => !this.physics.soft.has(c.handle)); if (h) return 6 - h.timeOfImpact + .01; }
+    const y = this.terrain.padAt?.(x, z) ?? this.terrain.heightAt(x, z); if (x < -119 && x > -131.5 && z > -132 && z < -126) { const r = this.stair ||= new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }); r.origin.x = x; r.origin.y = 6; r.origin.z = z; const h = this.physics.world.castRay(r, 9, true, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC | RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC, undefined, undefined, undefined, c => !this.physics.soft.has(c.handle)); if (h) return 6 - h.timeOfImpact + .01; }
+    if (x > -211.6 && x < -198.9 && z > 484.7 && z < 494.8) { const r = this.stair ||= new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }); r.origin.x = x; r.origin.y = 1.4; r.origin.z = z; const h = this.physics.world.castRay(r, 9, true, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC | RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC, undefined, undefined, undefined, c => !this.physics.soft.has(c.handle)); if (h) return Math.max(y, 1.4 - h.timeOfImpact) + .01; }      // the steps, ramp and landing of Technology Hall
     return y + .01;
   }
   // Footpaths as a graph. Anything that would lead across Sparkman, into a building or into water is left out.
   graph(world) {
     const N = new Map(), node = ([x, z]) => { const k = `${x.toFixed(1)},${z.toFixed(1)}`; if (!N.has(k)) N.set(k, { x, z, to: [] }); return N.get(k); }, g = this.terrain.g, lanes = this.traffic.lanes.map(l => l.pts.filter((_, i) => i % 3 === 0));
     const ok = (x, z) => x > g.x0 + 14 && z > g.z0 + 14 && x < g.x0 + this.terrain.w - 14 && z < g.z0 + this.terrain.d - 14 && !(x > -131 && x < -119 && z > -137 && z < -116) && !this.physics.lakeAt(x, z) && !world.trees.some(t => Math.hypot(t[0] - x, t[1] - z) < .7) && !lanes.some(l => l.some(p => Math.hypot(p[0] - x, p[1] - z) < 5)) && this.open(x, z, true);
-    for (const r of world.roads) if (r.kind === 'footway') for (let i = 1; i < r.pts.length; i++) { const [a, b] = [r.pts[i - 1], r.pts[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2) || 1; let good = true; for (let k = 0; k <= n && good; k++) good = ok(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n); if (good) { const A = node(a), B = node(b); if (A !== B) { A.to.push(B); B.to.push(A); } } }
-    const W = node([-22.13, -83.94]), K = [node([-22.13, -83.94]), node([5.5, -84]), node([14.59, -94.04])]; W.to.push(K[1]); K[1].to.push(W, K[2]); K[2].to.push(K[1]); K[0].cross = K[1]; K[1].cross = K[0];
+    for (const r of world.roads) if (r.kind === 'footway' && !r.signal) for (let i = 1; i < r.pts.length; i++) { const [a, b] = [r.pts[i - 1], r.pts[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2) || 1; let good = true; for (let k = 0; k <= n && good; k++) good = ok(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n); if (good) { const A = node(a), B = node(b); if (A !== B) { A.to.push(B); B.to.push(A); } } }
+    const W = node([-22.13, -83.94]), K = [node([-22.13, -83.94]), node([5.5, -84]), node([14.59, -94.04])]; W.to.push(K[1]); K[1].to.push(W, K[2]); K[2].to.push(K[1]); K[0].cross = K[1]; K[1].cross = K[0]; K[0].sig = K[1].sig = this.traffic.know;
+    for (const r of world.roads) if (r.signal) { const a = node(r.pts[0]), b = node(r.pts.at(-1)); a.to.push(b); b.to.push(a); a.cross = b; b.cross = a; a.sig = b.sig = this.traffic.tech; }   // both crosswalks at Technology Drive
     for (const [a, b] of [[[-22.13, -83.94], [-46, -82]]]) { const A = node(a), B = this.closest(N, b, A); if (B) { A.to.push(B); B.to.push(A); } }
     this.comps = 0; const seen = new Set(); this.edges = []; for (const s of N.values()) { if (seen.has(s)) continue; const q = [s], comp = []; seen.add(s); while (q.length) { const n = q.pop(); comp.push(n); for (const m of n.to) if (!seen.has(m)) { seen.add(m); q.push(m); } } const e = comp.flatMap(a => a.to.map(b => ({ a, b, L: Math.hypot(a.x - b.x, a.z - b.z) }))); if (e.reduce((t, x) => t + x.L, 0) > 90) { comp.forEach(n => n.id = this.comps); this.comps++; this.edges.push(...e); } }
     const hot = [[20, 60], [-90, -125], [40, -190], [15, -60], [200, -260]]; let sum = 0; for (const e of this.edges) { const d = Math.min(...hot.map(h => Math.hypot(h[0] - e.a.x, h[1] - e.a.z))); e.w = sum += e.L / (1 + (d / 60) ** 2); } this.sum = sum; this.nodes = [...new Set(this.edges.map(e => e.a))]; this.spots = SPOTS.filter(s => Math.hypot(...(n => [n.x - s.x, n.z - s.z])(this.near(...(s.via?.[0] || [s.x, s.z])))) < 60);
@@ -277,7 +297,7 @@ export class People {
   way(a, b) {
     const D = new Map([[a, 0]]), from = new Map(), open = [a], done = new Set(); let far = null; const limit = rnd(90, 260);
     while (open.length) { let k = 0; for (let i = 1; i < open.length; i++) if (D.get(open[i]) < D.get(open[k])) k = i; const n = open.splice(k, 1)[0]; if (done.has(n)) continue; done.add(n); if (n === b) break; if (!b && D.get(n) > limit) { far = n; break; } far = n; for (const m of n.to) { const e = D.get(n) + Math.hypot(m.x - n.x, m.z - n.z) * (m.cross === n ? 1.6 : 1); if (e < (D.get(m) ?? 1e9)) { D.set(m, e); from.set(m, n); open.push(m); } } }
-    const out = []; let n = b && done.has(b) ? b : far; while (n) { out.unshift({ x: n.x, z: n.z, path: true, cross: from.get(n)?.cross === n }); n = from.get(n); } return out;
+    const out = []; let n = b && done.has(b) ? b : far; while (n) { out.unshift({ x: n.x, z: n.z, path: true, cross: from.get(n)?.cross === n && n.sig }); n = from.get(n); } return out;
   }
   spot() { let e; do { const r = Math.random() * this.sum; e = this.edges.find(x => x.w >= r); } while (e.a.cross === e.b); return { a: e.a, b: e.b, s: Math.random() * e.L }; }
   blocked(p, player) {
@@ -301,10 +321,10 @@ export class People {
   }
   // ---- talking with the player
   nearby(player) {
-    if (player.intro || player.bike || player.skate) return null; const P = player.pos; let b = null, m = 2.7; for (const p of [...this.list, ...this.others || []]) { if (!p.on || (p.hidden && !p.inn) || p.crossing || ((p.indoor || p.inn) && !p.g.visible) || Math.abs(p.pos.y - P.y) > 1.5) continue; const dx = p.pos.x - P.x, dz = p.pos.z - P.z, d = Math.hypot(dx, dz), off = Math.abs(turn(player.yaw, Math.atan2(-dx, -dz))), s = d + off * .8; if (off < 1.25 && d < 2.7 && s < m + 1) { m = s - 1; b = p; } } return b;
+    if (player.intro || player.bike || player.skate) return null; const P = player.pos; let b = null, m = 2.7; for (const p of [...this.list, ...this.others || []]) { if (!p.on || (p.hidden && !p.inn) || p.crossing || ((p.indoor || p.inn) && !p.g.visible) || Math.abs(p.pos.y - P.y) > 1.5) continue; const dx = p.pos.x - P.x, dz = p.pos.z - P.z, d = Math.hypot(dx, dz), off = Math.abs(turn(player.yaw, Math.atan2(-dx, -dz))), s = d + off * .8; if (off < (player.seat ? 3.2 : 1.25) && d < 2.7 && s < m + 1) { m = s - 1; b = p; } } return b;
   }
-  hint(player) { const T = this.talk; if (T) return T.q || T.live || T.typing ? '' : this.chatty && this.canChat() ? 'O  say something' : (T.asks.length ? 'O  keep talking' : 'O  say bye') + (document.body.classList.contains('touch') ? '' : ', Enter to type'); const p = this.nearby(player); return p ? `O  talk to ${p.name || 'the ' + p.talkAs.is.toLowerCase()}` : ''; }
-  start(player) { const p = this.nearby(player); if (!p) return false; this.talk = new Talk(p, this.hour || 0); p.talking = true; p.jamAt = null; this.log.talks = (this.log.talks || 0) + 1; this.aim = .9; this.speak(); this.chatty?.(); return true; }
+  hint(player) { const T = this.talk; if (T) return T.offer && !T.q && !T.live ? '' : T.q || T.live || T.typing ? '' : this.chatty && this.canChat() ? 'O  say something' : (T.asks.length ? 'O  keep talking' : 'O  say bye') + (document.body.classList.contains('touch') ? '' : ', Enter to type'); const p = this.nearby(player); return p ? `O  talk to ${p.name || 'the ' + p.talkAs.is.toLowerCase()}` : ''; }
+  start(player) { const p = this.nearby(player); if (!p) return false; this.talk = new Talk(p, this.hour || 0); p.talking = true; p.jamAt = null; this.onTalk?.(this.talk); this.log.talks = (this.log.talks || 0) + 1; this.aim = .9; this.speak(); this.chatty?.(); return true; }
   speak() { const { p, line, hold } = this.talk; if (p.bubble) p.bubble.visible = false; p.talk = 1 + line.length * .045; p.quiet = true; if (hold && p.atlas) { p.hold(hold); p.show_ = 30; } }
   next() { const T = this.talk; if (!T || T.live || T.typing || this.chatty?.()) return; if (T.q) { T.answer(); this.speak(); } else if (T.ask()) T.p.talk = 0; else this.stop(T.line); }
   stop(line) { const { p } = this.talk; for (const q of this.talk.group || []) if (q !== p) { q.talking = false; q.quiet = false; } this.talk = null; this.onStop?.(); p.talking = false; p.quiet = false; p.chat = .8; p.show_ = Math.min(p.show_ || 0, 2); p.rest = 25; p.cool = Math.max(p.cool, 12); p.say(line, 2.6); if (!p.atlas) p.wave = 1.6; }
@@ -312,7 +332,7 @@ export class People {
   converse(dt, player) {
     const T = this.talk; if (!T) return; const { p } = T, dx = p.pos.x - player.pos.x, dz = p.pos.z - player.pos.z, d = Math.hypot(dx, dz), to = Math.atan2(-dx, -dz); if (!p.on || d > (T.group?.size > 1 ? 7 : 3.8) || player.mode !== 'walk') return this.stop(T.walkOff());
     if (T.typing || T.live) T.idle = 0; if (T.q) { if ((T.wait -= dt) < 0) { T.answer(); this.speak(); } } else if ((T.idle += dt) > 14 + T.line.length * .08) return this.stop(T.walkOff());
-    if ((this.aim -= dt) > 0) { const e = ease(7, dt); player.yaw += turn(player.yaw, to + (player.third ? .22 : 0)) * e; player.pitch += (-.04 - player.pitch) * e; if (player.speed < .3) player.heading += turn(player.heading, to) * e; }
+    if ((this.aim -= dt) > 0) { const e = ease(7, dt); player.yaw += turn(player.yaw, to + (player.third ? .22 : 0)) * e; player.pitch += ((p.errand?.low || 0) > .3 && !player.seat ? -.32 - player.pitch : -.04 - player.pitch) * e; if (player.speed < .3 && !player.seat) player.heading += turn(player.heading, to) * e; }
   }
   callAtlas() { const A = this.list.find(p => p.atlas); if (!A || A.errand || A.goal === HOST || A.hidden || A.group || A.crossing || A.route[0]?.cross) return; if (!A.act) A.out = []; A.visit = HOST; A.route = []; A.from = null; A.decide(); }
   // Visitors come to the skull table, and talk with Atlas about human evolution.
@@ -326,14 +346,14 @@ export class People {
   }
   social(dt) {
     this.stall(dt);
-    for (const g of [...this.groups]) { if (g.who.some(p => p.talking)) continue; g.t += dt; g.who = g.who.filter(p => p.on); this.duo(g, dt); if (g.t > g.end || g.who.length < 2) { for (const p of g.who) { p.group = null; p.cool = rnd(35, 70); p.from = null; if (p.goal?.k === 'meet') p.decide(); } this.groups.splice(this.groups.indexOf(g), 1); } }
+    for (const g of [...this.groups]) { if (g.who.some(p => p.talking)) continue; g.t += dt; g.who = g.who.filter(p => p.on); this.duo(g, dt); if (g.t > g.end || g.who.length < 2) { for (const p of g.who) { p.group = null; if (g.sat) continue; p.cool = rnd(35, 70); p.from = null; if (p.goal?.k === 'meet') p.decide(); } this.groups.splice(this.groups.indexOf(g), 1); } }
     if ((this.tick -= dt) > 0) return; this.tick = .4; this.hellos(); const free = this.list.filter(p => p.on && !p.errand && !p.hidden && !p.group && !p.crossing && !p.route[0]?.cross && !p.jog && p.cool < 0 && !p.talking && !(p.chat > 0) && !(p.act && ['host', 'inside'].includes(p.act.k)) && !this.busy(p.pos));
     for (const p of free) { if (p.group) continue; const g = this.groups.find(g => g.who.length < 5 && (!g.L || !g.duo && g.i < g.L.length) && Math.hypot(g.x - p.pos.x, g.z - p.pos.z) < 3); if (g) { if (Math.random() < .5) { g.who.push(p); p.group = g; g.r = .62 + g.who.length * .09; if (g.cast) g.cast.push(p); else g.t = Math.min(g.t, 3); } else p.cool = 15; continue; }
       const o = free.find(o => o !== p && !o.group && Math.hypot(o.pos.x - p.pos.x, o.pos.z - p.pos.z) < 2.4); if (o) { if (Math.random() < ((p.para && o.ml) || (p.ml && o.para) ? 1 : (p.kind === 'dot' && o.kind === 'helm') || (p.kind === 'helm' && o.kind === 'dot') ? 1 : p.name || o.name || (this.cast.includes(p) && this.cast.includes(o)) ? .85 : this.ties?.get(p, o) ? .8 : .55)) this.gather([p, o]); else p.cool = o.cool = 18; } }
   }
   // People who walk past each other say hello, by name if they know each other. Once a minute or so for the same two.
   hellos() {
-    this.greeted ||= new Map(); const L = this.list.filter(p => p.on && !p.hidden && !p.car && !p.group && !p.talking && !p.crossing && !p.errand?.mate && !(p.talk > 0) && !(p.act && ['host', 'inside'].includes(p.act.k)));
+    this.greeted ||= new Map(); const L = this.list.filter(p => p.on && !p.hidden && !p.car && !p.group && !p.talking && !p.crossing && !p.errand?.mate && !p.errand?.still && !(p.talk > 0) && !(p.act && ['host', 'inside'].includes(p.act.k)));
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
       const p = L[i], o = L[j]; if (Math.abs(p.pos.x - o.pos.x) > 3.2 || Math.abs(p.pos.z - o.pos.z) > 3.2 || Math.abs(p.pos.y - o.pos.y) > 1.5 || p.talk > 0 || o.talk > 0) continue; const k = `${this.list.indexOf(p)}+${this.list.indexOf(o)}`; if (this.now < (this.greeted.get(k) || 0)) continue; this.greeted.set(k, this.now + rnd(60, 100));
       const known = this.ties?.get(p, o), hi = q => known && q.name ? pick([`Hey ${q.name}.`, `Hi ${q.name}!`, `${q.name}, hey.`]) : known ? pick(['Hey again.', 'Oh, hi again.']) : pick(['Hi.', 'Hey.', 'Hello.', 'How’s it going?']); p.say(hi(o), 1.8); p.wave = 1.2; this.ties?.pass(p, o); setTimeout(() => { if (o.on && !o.talking && !o.group && !(o.talk > 0)) o.say(hi(p), 1.8); }, 900);
@@ -353,10 +373,12 @@ export class People {
     this.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(1.25, .5, .43).setTranslation(TABLE.x, y + .5, TABLE.z));
   }
   addCast() {
-    this.dress(this.models.dot, { top: 0x0d0e12 }, DOTS, 0xf4f1ea); this.dress(this.models.helm, { top: 0x4b546b }, PLAIN); this.dress(this.models.pixel, { top: 0x3f4044 }, PIN, 0x17181b);
-    const at = [['atlas', 'Atlas', HOST], ['pixel', 'Pixel', BACK], ['volt', 'Volt', CAR], ['dot', 'Dot', SPOTS[4]], ['helm', 'Helm', null], ['nexus', 'Nexus', null], ['token', 'Token', null], ['vortex', 'Vortex', null], ['ember', 'Ember', null], ['widget', 'Widget', null], ['friend_scarf', null, SPOTS[5]], ['friend_brown', null, SPOTS[7]], ['friend_red', null, null], ['friend_black', null, null], ['paradox', 'Paradox', null], ['void', 'Void', null]];
-    for (const [k, name, spot] of at) { const p = new Person(this, this.models[k], { kind: k, talkAs: role(k), name, para: k === 'paradox', ml: k === 'void', geek: !k.startsWith('friend'), staff: ['paradox', 'void', 'pixel', 'dot', 'helm', 'nexus', 'vortex', 'ember', 'widget'].includes(k), shift: k === 'dot', atlas: k === 'atlas', owner: spot === CAR }); this.cast.push(p); this.list.push(p); if (spot) { p.goal = spot; p.pos.set(spot.x, this.ground(spot.x, spot.z), spot.z); p.out = spot.via ? [...spot.via].reverse() : []; p.h = face(spot.x, spot.z, ...spot.at); p.act = { k: spot.k, left: spot === HOST || spot === CAR || spot === BACK ? 90 : rnd(12, 30), h: p.h }; p.wasHost = spot === HOST; p.fresh = true; } else this.drop(p); const desk = { void: 9, paradox: 22, helm: 5, nexus: 15, token: 1e9, vortex: 38, ember: 60, widget: 85 }[k]; if (desk) { p.goIn(); p.act.left = desk; } }
+    this.dress(this.models.dot, { top: 0x0d0e12 }, DOTS, 0xf4f1ea); this.dress(this.models.helm, { top: 0x4b546b }, PLAIN); this.dress(this.models.pixel, { top: 0x3f4044 }, PIN, 0x17181b); this.dress(this.models.munim, { top: 0x1f4a45 }, TARTAN, 0xb08a66);
+    const at = [['atlas', 'Atlas', HOST], ['pixel', 'Pixel', BACK], ['volt', 'Volt', CAR], ['dot', 'Dot', SPOTS[4]], ['helm', 'Helm', null], ['nexus', 'Nexus', null], ['token', 'Token', null], ['vortex', 'Vortex', null], ['ember', 'Ember', null], ['widget', 'Widget', null], ['friend_scarf', null, SPOTS[5]], ['friend_brown', null, SPOTS[7]], ['friend_red', null, null], ['friend_black', null, null], ['paradox', 'Paradox', null], ['void', 'Void', null], ['munim', 'Munim', HAUNT[0]]];
+    for (const [k, name, spot] of at) { const p = new Person(this, this.models[k], { kind: k, talkAs: role(k), name, para: k === 'paradox', ml: k === 'void', geek: !k.startsWith('friend'), staff: ['paradox', 'void', 'pixel', 'dot', 'helm', 'nexus', 'vortex', 'ember', 'widget'].includes(k), shift: k === 'dot', atlas: k === 'atlas', owner: spot === CAR, haunt: spot === HAUNT[0] ? HAUNT : null }); if (p.haunt) { p.phone.material = p.case = this.sleeve(); p.scoot = new Scooter(p, this.scene, (x, z) => this.ground(x, z), RACK.slot, RACK.by); } this.cast.push(p); this.list.push(p); if (spot) { p.goal = spot; p.pos.set(spot.x, this.ground(spot.x, spot.z), spot.z); p.out = spot.via ? [...spot.via].reverse() : []; p.h = face(spot.x, spot.z, ...spot.at); p.act = { k: spot.k, left: spot === HOST || spot === CAR || spot === BACK ? 90 : rnd(12, 30), h: p.h }; p.wasHost = spot === HOST; p.fresh = true; } else this.drop(p); const desk = { void: 9, paradox: 22, helm: 5, nexus: 15, token: 1e9, vortex: 38, ember: 60, widget: 85 }[k]; if (desk) { p.goIn(); p.act.left = desk; } }
   }
+  // A phone case in dark red and orange; the screen side stays black.
+  sleeve() { const c = document.createElement('canvas'); c.width = 48; c.height = 96; const q = c.getContext('2d'); [['#c9622f', 0], ['#a93a30', 34], ['#5a2128', 58]].forEach(([f, y], i) => { q.fillStyle = f; q.beginPath(); q.moveTo(0, y); q.lineTo(16, y - 8 * i); q.lineTo(30, y + 5 * i); q.lineTo(48, y - 6 * i); q.lineTo(48, 96); q.lineTo(0, 96); q.fill(); }); q.fillStyle = '#17181b'; q.beginPath(); q.roundRect(4, 4, 24, 13, 5); q.fill(); const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; const side = new THREE.MeshStandardMaterial({ color: 0x5a2128, roughness: .7 }); return [side, side, side, side, this.phoneM, new THREE.MeshStandardMaterial({ map, roughness: .7 })]; }
   // Swap the key colours of a model for real ones and weave a pattern into the shirt.
   dress(root, want, weave = PLAIN, second = 0xffffff) {
     const c = new THREE.Color(), two = new THREE.Color(second); root.traverse(m => { if (!m.isSkinnedMesh) return; m.geometry = m.geometry.clone(); const a = m.geometry.attributes.color, out = new Float32Array(a.count * 3), pat = new Float32Array(a.count * 4), keys = Object.entries(KEY).filter(([k]) => want[k] !== undefined).map(([k, v]) => { const q = new THREE.Color(v); return [q.r, q.g, q.b, new THREE.Color(want[k]), k === 'top']; });

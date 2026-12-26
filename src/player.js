@@ -11,8 +11,10 @@ export class Player {
     this.body.traverse(o => { if (o.isMesh) o.castShadow = true; });
   }
   setCharacter(c) { if (this.rig) this.person.remove(this.rig.root); this.rig = c; this.person.add(c.root); c.root.scale.multiplyScalar(.9716); }   // 5 ft 5.5
-  get mode() { return this.bike ? 'bike' : this.skate ? 'skate' : 'walk'; }
+  get mode() { return this.wheel ? 'drive' : this.bike ? 'bike' : this.skate ? 'skate' : 'walk'; }
   setMode(m) {
+    if (this.seat && m !== 'walk') return this.seat.stand();      // on the ground: get up first
+    if (this.wheel) return;      // in a car: src/drive.js
     if (m === this.mode || (m !== 'walk' && this.sub > .15)) return; const u = Math.min(Math.hypot(this.vel.x, this.vel.z), 6);
     if (this.mode === 'walk') this.heading = this.yaw; this.bike = m === 'bike'; this.skate = m === 'skate'; this.steer = this.pushT = 0; this.speed = u; this.onMode?.(m);
   }
@@ -32,17 +34,21 @@ export class Player {
     return g;
   }
   place(x, z, yaw, pitch = -.06) {
+    this.seat?.leave();
+    this.wheel?.drop();
     this.cur.set(x, this.terrain.floorAt(x, z) + .05, z); this.prev.copy(this.cur); this.pos.copy(this.cur); this.vel.set(0, 0, 0); this.eyeY = undefined; this.yaw = this.heading = yaw; this.pitch = pitch; this.speed = this.steer = this.sub = this.swim = this.crawl = this.tilt = this.lean = 0;
   }
   input() {
-    if (this.frozen) return { f: 0, s: 0, fast: 0, jump: 0 };
+    if (this.frozen || this.seat) return { f: 0, s: 0, fast: 0, jump: 0 };
     const k = (...c) => c.some(x => this.keys.has(x)) ? 1 : 0;
     if (this.auto) { const { x, z } = this.auto, S = Math.sin(this.yaw), C = Math.cos(this.yaw); return { f: -S * x - C * z, s: C * x - S * z, fast: k('ShiftLeft', 'ShiftRight'), jump: 0 }; }   // being walked somewhere
     return { f: k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') + (this.stick?.f || 0), s: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft') + (this.stick?.s || 0), fast: k('ShiftLeft', 'ShiftRight') ? (this.burst || MAC && k('ControlLeft', 'ControlRight') ? 2 : 1) : this.stick?.fast || 0, jump: k('Space') };
   }
   // Fixed 60 Hz simulation. Drawing interpolates between the last two states.
   step(h) {
-    this.prev.copy(this.cur); this.cur.y += this.ride || 0; const i = this.input(), v = this.vel, c = this.cur, lake = this.physics.lakeAt(c.x, c.z), sub = this.sub = lake ? Math.max(0, lake.level - c.y) : 0, wet = Math.min(1, sub / 1.25);
+    if (this.wheel) return this.wheel.step(h);
+    if (this.seat?.fixed) { this.prev.copy(this.cur); return; }      // on a bench: src/company.js moves you
+    this.prev.copy(this.cur); if (this.sat) { this.vel.set(0, 0, 0); this.speed = 0; return; } this.cur.y += this.ride || 0; const i = this.input(), v = this.vel, c = this.cur, lake = this.physics.lakeAt(c.x, c.z), sub = this.sub = lake ? Math.max(0, lake.level - c.y) : 0, wet = Math.min(1, sub / 1.25);
     if ((this.bike && sub > .5) || (this.skate && sub > .12)) this.setMode('walk');   // too deep to ride
     const wheels = this.bike || this.skate, paved = wheels && this.terrain.paved(c.x, c.z);
     if (this.skate) {
@@ -72,6 +78,7 @@ export class Player {
     if (lake && sub > .03 && Math.abs(this.speed) > .3 && (this.splash -= h) < 0) { this.splash = .14; if (this.swim > .5) { const k = (this.stroke % 6.283 < 3.14 ? 1 : -1) * .3, q = this.speed > .4 ? .75 : .3, S = Math.sin(this.heading), C = Math.cos(this.heading); lake.drop(c.x - S * q + C * k, c.z - C * q - S * k, .4, -.09); lake.drop(c.x + S * .8, c.z + C * .8, .4, -.07); } else lake.drop(c.x, c.z, .5, -.05 - .02 * Math.min(3, Math.abs(this.speed))); }
   }
   update(dt, camera, alpha) {
+    if (this.wheel) return this.wheel.follow(camera, dt, alpha);
     const i = this.input();
     if (this.bike || this.skate) { const lim = this.skate ? .45 : .62; this.steer += (-i.s * lim - this.steer) * (1 - Math.exp(-5 * dt)); const u = this.speed, rate = Math.sign(u) * Math.min(Math.abs(u * Math.tan(Math.abs(this.steer)) / 1.04), 4.6 / Math.max(Math.abs(u), .8)) * Math.sign(this.steer); this.heading += rate * dt; this.yaw += rate * dt; this.wantLean = Math.atan(u * rate / 9.81); }
     else { this.wantLean = 0; if (this.speed > .25 && (i.f || i.s)) { const t = Math.atan2(-this.vel.x, -this.vel.z), d = Math.atan2(Math.sin(t - this.heading), Math.cos(t - this.heading)); this.heading += d * (1 - Math.exp(-11 * dt)); } }
@@ -90,7 +97,7 @@ export class Player {
     this.tilt = (this.tilt || 0) + (slope - (this.tilt || 0)) * (1 - Math.exp(-10 * dt)); this.body.rotation.order = 'YXZ'; this.body.rotation.x = this.tilt; this.body.rotation.z = this.lean;
     const dash = this.bike || this.skate ? 0 : Math.min(1, Math.max(0, (this.speed - 5.7) / 2.2));      // flat out
     this.phase += this.speed * dt * (this.bike ? 1.5 : this.speed > 3 ? 2.3 - .45 * dash : 3.4); const p = this.phase;
-    const R = this.rig; if (!R) return; const sides = ['L', 'R'], ease = 1 - Math.exp(-10 * dt);
+    const R = this.rig; if (!R) return; if (this.sat) return this.sat(dt, R); const sides = ['L', 'R'], ease = 1 - Math.exp(-10 * dt);
     this.person.rotation.y = 0; if (this.skate) return this.skatePose(dt, R, sides);
     const swimTo = !this.bike && this.sub > 1.05 ? 1 : 0; this.swim = (this.swim || 0) + (swimTo - (this.swim || 0)) * (1 - Math.exp(-5 * dt));
     if (this.swim > .02 && !this.bike) return this.swimPose(dt, R, sides);
@@ -133,7 +140,7 @@ export class Player {
     });
   }
   follow(camera, dt) {
-    const eye = new THREE.Vector3(this.pos.x, this.pos.y + (this.bike ? 1.67 : 1.57), this.pos.z);
+    const eye = new THREE.Vector3(this.pos.x, this.pos.y + (this.bike ? 1.67 : 1.57) - (this.seat?.c || 0) * (this.third ? this.seat?.fixed ? .3 : .55 : this.seat?.fixed ? .42 : .8), this.pos.z);
     // Ease the eye, not the aim: mouse look stays immediate while steps and slopes are smoothed out.
     if (this.car) { if (this.eyeY !== undefined && this.carAt !== undefined) this.eyeY += this.car.ry - this.carAt; this.carAt = this.car.ry; } else this.carAt = undefined;      // an elevator takes the eyes along at once; only the knees give
     this.eyeY = this.eyeY === undefined || Math.abs(this.eyeY - eye.y) > 3 ? eye.y : this.eyeY + (eye.y - this.eyeY) * (1 - Math.exp(-12 * dt)); eye.y = this.eyeY + (this.weight?.x || 0);

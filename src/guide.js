@@ -2,6 +2,8 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { UP, WELLS } from './upper.js';
 // Going somewhere by name: land there at once, or be walked there along the paths, over the crossing, through the doors, down the hallways, and up the stairs or the elevator to the second floor.
 const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), STEER = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
+// On the steps or the ramp of Technology Hall, which lie above the land the ways are looked for on: the spot at the foot of them.
+const FOOT = [-204.9, 488.5], RAMP = [-198.2, 493.6], step = ([x, z]) => x < -211.7 || x > -199 ? null : z > 492.3 && z < 494.9 ? RAMP : x < -205.9 && z > 485.3 && z < 491.8 ? FOOT : null;
 export class Guide {
   constructor(player, people, indoors, traffic, places, landing) {
     Object.assign(this, { player, people, I: indoors, traffic, note: '', left: 0 });
@@ -30,7 +32,7 @@ export class Guide {
   stop(text) { if (this.to && text) this.say(text); this.to = null; this.path = null; this.player.auto = null; }
   // Room for a person to stand here: nothing solid at chest height, and no water.
   clear(i, j) {
-    const k = i * 1e5 + j, C = this.cells ||= new Map(); let v = C.get(k); if (v === undefined) { const x = i * .8, z = j * .8, T = this.player.terrain; this.ball ||= new RAPIER.Ball(.42); v = !this.player.physics.lakeAt(x, z) && !this.player.physics.world.intersectionWithShape({ x, y: T.floorAt(x, z) + .95, z }, { x: 0, y: 0, z: 0, w: 1 }, this.ball, RAPIER.QueryFilterFlags.ONLY_FIXED | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS); C.set(k, v); } return v;
+    const k = i * 1e5 + j, C = this.cells ||= new Map(); let v = C.get(k); if (v === undefined) { const x = i * .8, z = j * .8, T = this.player.terrain; this.ball ||= new RAPIER.Ball(.42); v = !this.player.physics.lakeAt(x, z) && !T.block?.(x, z) && !this.player.physics.world.intersectionWithShape({ x, y: T.floorAt(x, z) + .95, z }, { x: 0, y: 0, z: 0, w: 1 }, this.ball, RAPIER.QueryFilterFlags.ONLY_FIXED | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS); C.set(k, v); } return v;
   }
   // Round whatever stands in the way, over ground without a mapped path. Looks at real walls, cars and trees; good for a hundred metres or so.
   round(a, b, max = 45000) {
@@ -42,9 +44,20 @@ export class Guide {
   }
   // Over open ground: straight if nothing is in the way, otherwise along the campus paths.
   outdoors(a, b) {
-    const C = this.people, A = { x: a[0], z: a[1] }, B = { x: b[0], z: b[1] }; if (Math.hypot(A.x - B.x, A.z - B.z) < 45 && C.safe(A, B)) return [B]; const p = C.join(A.x, A.z), q = C.join(B.x, B.z), D = Math.hypot(A.x - B.x, A.z - B.z); if (!p || !q || D < 25) return this.round(A, B);
+    const A = step(a), B = step(b); if (!A && !B) return this.across(a, b); if (A && B && A === B) return [{ x: b[0], z: b[1] }]; const w = this.across(A || a, B || b); return w && [...(A ? [{ x: A[0], z: A[1], tight: true }] : []), ...w, ...(B ? [{ x: b[0], z: b[1], tight: true }] : [])];
+  }
+  across(a, b) {
+    const C = this.people, A = { x: a[0], z: a[1] }, B = { x: b[0], z: b[1] }; if (Math.hypot(A.x - B.x, A.z - B.z) < 45 && C.safe(A, B)) return [B]; const p = C.join(A.x, A.z), q = C.join(B.x, B.z), D = Math.hypot(A.x - B.x, A.z - B.z); if (this.side(A) !== this.side(B) && (!p || !q || D < 25 || !this.linked(p.n, q.n))) return this.over(A, B); if (!p || !q || D < 25) return this.round(A, B); if (D < p.d + q.d) { const r = this.round(A, B); if (r) return r; }      // the paths are further away than the place itself
     const leg = (u, v) => this.round(u, v) || [v], w = C.way(p.n, q.n); if (!w.length || Math.hypot(w.at(-1).x - q.n.x, w.at(-1).z - q.n.z) > .1) return this.gap(A, B, p, q);
     while (w.length > 1 && !w[1].cross && C.safe(p, w[1])) w.shift(); while (w.length > 1 && !w.at(-1).cross && C.safe(w.at(-2), q)) w.pop(); const P = { x: p.x, z: p.z }, Q = { x: q.x, z: q.z }; return [...leg(A, P), ...w, Q, ...leg(Q, B)];
+  }
+  // Which side of Sparkman Drive, and whether the mapped paths alone lead from one corner to another.
+  side(p) { let s = 0; for (const l of this.traffic.lanes) { let b = l.pts[0]; for (const q of l.pts) if (Math.abs(q[1] - p.z) < Math.abs(b[1] - p.z)) b = q; s += b[0]; } return p.x > s / this.traffic.lanes.length; }
+  linked(a, b) { const s = new Set([a]); for (const m of s) for (const o of m.to) s.add(o); return s.has(b); }
+  // To the other side of it without a mapped path all the way: always over the crossing with the signal.
+  over(A, B) {
+    const far = n => Math.hypot(n.x - A.x, n.z - A.z) + Math.hypot(n.cross.x - B.x, n.cross.z - B.z), u = this.people.edges.filter(e => e.a.cross === e.b && this.side(e.a) === this.side(A) && this.side(e.b) !== this.side(A)).map(e => e.a).sort((m, n) => far(m) - far(n))[0], v = u.cross, a = this.across([A.x, A.z], [u.x, u.z]), b = a && this.across([v.x, v.z], [B.x, B.z]);
+    return b ? [...a, { x: v.x, z: v.z, path: true, cross: v.sig }, ...b] : null;
   }
   // The mapped paths do not join up: follow the ones on this side as near as they get, then cross the rest on open ground.
   gap(A, B, p, q) {
@@ -94,7 +107,7 @@ export class Guide {
     if (this.left > 0) this.left -= h; if (!this.to) return; const P = this.player, c = P.cur, held = STEER.some(k => P.keys.has(k)) || Math.hypot(P.stick?.f || 0, P.stick?.s || 0) > .2;
     if (held || P.mode !== 'walk' || P.frozen) return this.stop('Stopped'); const wait = () => { P.auto = { x: 0, z: 0 }; this.still = 0; this.mark = [c.x, c.z]; }; if (this.people.talk) return wait();
     let n = this.path[this.i], dx, dz, r; for (;;) { dx = n.x - c.x; dz = n.z - c.z; r = Math.hypot(dx, dz); const last = this.i === this.path.length - 1; if (r > (last ? .3 : n.tight ? .4 : .7) || n.tight && !last && r > .12 && !this.clearTo(c, this.path[this.i + 1])) break; if (n.lift && !this.board(n)) return wait(); if (last) { const t = this.to; this.stop(); this.aim = null; return this.say(`You are at ${t.name}`, 4); } n = this.path[++this.i]; }
-    if (n.cross && !this.cross) { if (!this.traffic.walk) { this.traffic.press(); this.why = 'Waiting for the walk signal'; return wait(); } this.cross = true; } if (!n.cross) this.cross = false; this.why = '';
+    if (n.cross && !this.cross) { if (!n.cross.walk) { n.cross.press(); this.why = 'Waiting for the walk signal'; return wait(); } this.cross = true; } if (!n.cross) this.cross = false; this.why = '';
     const d = this.I.ahead(c, dx / r, dz / r); if (d === 'wait') return wait(); if (d === 'no') return this.stop('That door does not open from here');
     // no progress: look for another way from here, and give up politely after a few tries
     if ((this.still += h) > 2.5) { if (Math.hypot(c.x - this.mark[0], c.z - this.mark[1]) < .7) { if (this.i === this.path.length - 1 && r < 1.6) { this.say(`You are at ${this.to.name}`, 4); this.to = this.path = P.auto = null; return; } if (++this.tries > 4) return this.stop('Something is in the way'); // outdoors, first look for a way round to a point further along the same route
