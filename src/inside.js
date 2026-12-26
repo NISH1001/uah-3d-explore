@@ -12,7 +12,7 @@ export const TINT = new THREE.MeshStandardMaterial({ color: 0x0c1319, roughness:
 // Room numbers and names live in rooms.local.json, which stays on this computer; everybody else sees what kind of room it is.
 const ROOMS = import.meta.env.DEV ? Object.values(import.meta.glob('../rooms.local.json', { eager: true, import: 'default' }))[0] || {} : {};
 const ROOMS2 = import.meta.env.DEV ? Object.values(import.meta.glob('../rooms2.local.json', { eager: true, import: 'default' }))[0] || {} : {};      // the same for the second floor: numbers only
-const CLOSE = 7;   // seconds a door stays open once nobody is near
+const CLOSE = 7, SOON = 1.2;   // seconds a door stays open once nobody is near: opened by hand, and by walking up to it
 
 class Mesher {   // quads and boxes, gathered by material; what is solid also goes to the physics
   constructor() { this.b = {}; this.sv = []; this.si = []; this.solid = []; this.things = []; }
@@ -295,7 +295,17 @@ export class Inside {
   side(d, p) { return Math.sign((p.x - d.x) * Math.sin(d.yaw) + (p.z - d.z) * Math.cos(d.yaw)) || 1; }
   locked(d, p) { return d.out && !d.want && (p.x - d.x) * d.out[0] + (p.z - d.z) * d.out[1] > 0; }
   atDesk(p) { return Math.hypot(p.x - this.desk.at[0], p.z - this.desk.at[1]) < 1.1 && Math.abs(p.y - this.desk.y - this.D.base) < 1; }
-  use(p) { if (this.atDesk(p)) { this.taken = !this.taken; this.slide = 1; return true; } const d = this.near(p); if (!d || this.lifts.first(p, d)) return this.lifts.use(p); if (this.locked(d, p)) return false; if (d.want) d.want = 0; else { d.want = this.side(d, p); d.left = CLOSE; } return true; }
+  use(p) { if (this.atDesk(p)) { this.taken = !this.taken; this.slide = 1; return true; } const d = this.near(p); if (!d || this.lifts.first(p, d)) return this.lifts.use(p); if (this.locked(d, p)) return false; d.auto = false; if (d.want) d.want = 0; else { d.want = this.side(d, p); d.left = CLOSE; } return true; }
+  // The player walks up to a door to go through it: it opens, and closes soon after. Walking past along the hall leaves it alone.
+  approach(P) {
+    if (!this.group.visible || P.frozen || P.wheel) return; const i = P.input(), h = P.mode === 'walk' ? P.yaw : P.heading, S = Math.sin(h), C = Math.cos(h), s = P.mode === 'walk' ? i.s : 0, f = P.mode === 'walk' ? i.f : Math.abs(P.speed) > .2 ? Math.sign(P.speed) : i.f, x = -S * f + C * s, z = -C * f - S * s, r = Math.hypot(x, z); if (r < .2) return; const p = P.cur, ux = x / r, uz = z / r, far = 1.5 + Math.abs(P.speed) * .3;
+    for (const d of this.doors) { if (d.want || Math.abs(p.y - d.y) > 1.5) continue; const dx = d.x - p.x, dz = d.z - p.z, on = dx * ux + dz * uz; if (on < -.1 || on > far + (d.wide || 0) || Math.abs(ux * Math.sin(d.yaw) + uz * Math.cos(d.yaw)) < .6) continue; const n = [Math.sin(d.yaw), Math.cos(d.yaw)], k = (dx * n[0] + dz * n[1]) / (ux * n[0] + uz * n[1]), off = Math.hypot(dx - ux * k, dz - uz * k); if (off > (d.wide || 0) + .75 || this.locked(d, p)) continue; d.want = d.hold ?? this.side(d, p); d.auto = true; d.left = SOON; }
+  }
+  // The doors that never open: offices, labs and closets. The one right in front of p.
+  shutDoor(p) {
+    this.fast ||= [...this.D.doors.map(([ax, w, q, , f]) => [...(ax ? this.world(w, q) : this.world(q, w)), f]), ...(this.D.sdoors || []).map(([x, y, , f]) => [...this.world(x, y), f])].map(([x, z, f]) => ({ x, y: this.D.base + f + 1.2, z }));
+    let b = null, m = 1.25; for (const d of this.fast) { const r = Math.hypot(d.x - p.x, d.z - p.z); if (r < m && Math.abs(d.y - 1.2 - p.y) < 1) { m = r; b = d; } } return b;
+  }
   // For somebody being walked along: opens the door right in front of them. 'wait' while it swings, 'no' if it will not open from this side.
   ahead(p, ux, uz) {
     for (const d of this.doors) { const x = d.x - p.x, z = d.z - p.z, on = x * ux + z * uz; if (Math.abs(p.y - d.y) > 1.5 || on < -.1 || on > 1.7 || Math.abs(x * uz - z * ux) > Math.max(.75, (d.wide || 0) + .5) || Math.abs(ux * Math.sin(d.yaw) + uz * Math.cos(d.yaw)) < .5) continue; if (this.locked(d, p)) return 'no'; if (!d.want) { d.want = this.side(d, p); d.left = CLOSE; } if (Math.abs(d.open) < .6 && on < 1.2) return 'wait'; } return '';
@@ -340,12 +350,12 @@ export class Inside {
   within(x, z, y) { if (y !== undefined) return !!this.room(x, z, y); const [ox, oz, th] = this.D.origin, c = Math.cos(th), s = Math.sin(th), a = x - ox, b = z - oz, K = this.D.k; return !!this.at((a * c + b * s) / K + this.D.px[0], (b * c - a * s) / K + this.D.px[1]); }
   view(camera, dt) { const want = this.within(camera.position.x, camera.position.z, camera.position.y) && camera.position.y < 8.2 ? .38 : .9; TINT.opacity += (want - TINT.opacity) * (1 - Math.exp(-6 * dt)); }
   step(h, player) {
-    this.lifts.step(h, player); const P = player.cur; this.group.visible = Math.hypot(P.x + 90, P.z + 185) < 110;
+    this.lifts.step(h, player); this.approach(player); const P = player.cur; this.group.visible = Math.hypot(P.x + 90, P.z + 185) < 110;
     if (this.slide > 0) { this.slide -= h * 1.6; const k = Math.max(0, this.slide), out = this.taken ? 1 - k : k; this.badge.position.z = this.badgeZ + out * .42; this.badge.visible = !this.taken || k > 0; }
     { const b = this.phone ||= this.doors.find(d => d.name === 'booth'), on = b.want || Math.abs(b.open) > .05 || Math.hypot(P.x - this.boothAt[0], P.z - this.boothAt[1]) < .75 && Math.abs(P.y - b.y) < 1.5; booth.value += ((on ? 1 : 0) - booth.value) * Math.min(1, h * 9); this.boothLamp.emissiveIntensity = booth.value * 2.4; }   // the booth light comes on with the door, and stays on while somebody is in there
     for (const d of this.doors) {
       for (const v of this.visitors || []) if (v.inn && !(v.cat && d.name) && Math.hypot(v.pos.x - d.x, v.pos.z - d.z) < 1.9 && Math.abs(v.pos.y - d.y) < 1.2) { if (!d.want) d.want = this.side(d, v.pos); d.left = Math.max(d.left, 1.6); }
-      if (d.want) { const q = Math.hypot(P.x - d.x, P.z - d.z) - (d.wide || 0); if (q < 2) d.left = CLOSE; else if ((d.left -= h) < 0) d.want = 0; }
+      if (d.want) { const q = Math.hypot(P.x - d.x, P.z - d.z) - (d.wide || 0); if (q < 2) d.left = d.auto ? SOON : CLOSE; else if ((d.left -= h) < 0) d.want = 0; }
       if (Math.abs(d.want - d.open) < 1e-4) continue; const rate = h * (d.roll ? .75 : 1.7); d.open += Math.max(-rate, Math.min(rate, d.want - d.open)); if (d.roll) { const r = d.roll, u = Math.abs(d.open), up = u * u * (3 - 2 * u) * .97; r.p.scale.y = 1 - up; r.map.repeat.y = 1 - up; r.b.setNextKinematicTranslation({ x: d.x, y: d.y + r.h / 2 + r.h * up, z: d.z }); continue; } const k = Math.abs(d.open), e = k * k * (3 - 2 * k) * 1.5 * Math.sign(d.open);
       const solid = k < .2; if (solid !== (d.solid ?? true)) { d.solid = solid; for (const l of d.leaves) l.b.collider(0).setEnabled(solid); }   // a door standing open never pins anyone
       for (const l of d.leaves) { const a = d.yaw + l.s * e; l.p.rotation.y = a; l.b.setNextKinematicRotation({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) }); }

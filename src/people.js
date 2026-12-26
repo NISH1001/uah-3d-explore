@@ -15,7 +15,7 @@ import { shade } from './calm.js';
 const KEY = { top: 0xff00ff, leg: 0x00ffff, hair: 0xffff00, skin: 0x00ff00, shoe: 0x0000ff };
 const SKIN = [0xf0c9ab, 0xe3b28f, 0xd39f78, 0xb98361, 0x94603f, 0x6d452e, 0x4f3324], HAIR = [0x15110f, 0x15110f, 0x2c1d14, 0x4a3222, 0x7a5532, 0xb08a52, 0x6e2f1c],
   TOP = [0x0077c8, 0x0077c8, 0xf0efec, 0x1d1f24, 0x7f1d2d, 0x37563f, 0xc9a13b, 0x6b7280, 0x8fb3d1, 0xc56a3d, 0x5b4a7d, 0xd9a5ae, 0x1f4e5f, 0xb5543a, 0x5f7a4a, 0x3a4a78, 0xe3c4a0, 0x4d2f45], LEG = [0x2b3d57, 0x1e2633, 0x4a5f7d, 0x8b7a5e, 0x23252a, 0x6c7075, 0x5a4a3a, 0xa79a83, 0x3f4a3a], SHOE = [0xf2f0ea, 0x1b1c1f, 0x8e9298, 0x9b2f2f, 0x2f4f7d];
-const KINDS = ['m_tee', 'm_polo', 'm_hoodie', 'f_tee', 'f_polo', 'f_hoodie', 'm_shirt', 'f_cardigan', 'm_sweater', 'f_shirt', 'm_blazer', 'f_dress'], CODERS = new Set(['m_shirt', 'm_sweater', 'm_blazer', 'f_shirt', 'f_cardigan', 'f_dress']), CAST = ['atlas', 'volt', 'paradox', 'void', 'pixel', 'dot', 'helm', 'nexus', 'token', 'vortex', 'ember', 'widget', 'friend_scarf', 'friend_brown', 'friend_red', 'friend_black', 'munim'];
+export const KINDS = ['m_tee', 'm_polo', 'm_hoodie', 'f_tee', 'f_polo', 'f_hoodie', 'm_shirt', 'f_cardigan', 'm_sweater', 'f_shirt', 'm_blazer', 'f_dress'], CODERS = new Set(['m_shirt', 'm_sweater', 'm_blazer', 'f_shirt', 'f_cardigan', 'f_dress']), CAST = ['atlas', 'volt', 'paradox', 'void', 'pixel', 'dot', 'helm', 'nexus', 'token', 'vortex', 'ember', 'widget', 'friend_scarf', 'friend_brown', 'friend_red', 'friend_black', 'munim'];
 // fabric patterns drawn on the shirts: id, then the odds per outfit
 const PLAIN = 1, PLAID = 2, STRIPES = 3, DOTS = 4, PIN = 5, TARTAN = 6, WEAVE = { m_shirt: [PLAID, PLAID, PIN, PLAIN], f_shirt: [DOTS, PLAID, PIN, PLAIN], m_sweater: [STRIPES, PLAIN, PLAIN], m_tee: [STRIPES, PLAIN, PLAIN], f_tee: [STRIPES, PLAIN, PLAIN], f_dress: [DOTS, PLAIN, STRIPES], m_polo: [STRIPES, PLAIN, PLAIN], f_polo: [STRIPES, PLAIN, PLAIN] };
 export const MAX_PEOPLE = 60;
@@ -93,7 +93,7 @@ const HOST = { k: 'host', x: -118.6, z: -134.5, at: [-118.6, -125], via: [[-116.
 // Where the one who drives in gets out, and where he likes to stand: beside the car, at the edge of the small lot above the slope.
 const DOOR = [KEEP.x - 1.55, KEEP.z + .3], PATH = [[KEEP.x - 1.6, KEEP.z + 3.9], [KEEP.x + 2.6, KEEP.z + 4]], LEDGE = { k: 'ledge', x: KEEP.x + 4.7, z: KEEP.z + 2.3, at: [-126, -206] };
 
-class Person {
+export class Person {
   constructor(crowd, root, o) {
     Object.assign(this, { crowd, h: 0, v: 0, pace: 1.35, phase: Math.random() * 6, seed: Math.random() * 100, lookX: 0, lookY: 0, wave: 0, chat: 0, rest: 0, talk: 0, cool: rnd(4, 20), act: null, route: [], out: [], pos: new THREE.Vector3(), on: true, ...o }); this.g = new THREE.Group(); this.g.add(root); this.rig = new Rig(root); crowd.scene.add(this.g);
     root.traverse(m => { if (m.isSkinnedMesh) { this.mesh = m; m.material = crowd.cloth; m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .9, 0), 1.5); m.boundingBox = new THREE.Box3(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 2, 1)); } });
@@ -186,7 +186,7 @@ class Person {
   around(h, reach, P) {
     const p = this.pos, fx = -Math.sin(h), fz = -Math.cos(h); let turnBy = 0; const look = (o, oh, v) => { const x = o.x - p.x, z = o.z - p.z; if (Math.abs(x) > 2.4 || Math.abs(z) > 2.4 || Math.abs(o.y - p.y) > 1.5) return; const f = x * fx + z * fz, s = -x * fz + z * fx; if (f < 0 || f > Math.min(2.2, reach) || Math.abs(s) > .8) return;
       const meeting = v > .3 && Math.cos(oh - h) < -.3, left = meeting ? s > .35 : s > .02; turnBy += (left ? 1 : -1) * (1 - f / 2.6) * (1.15 - Math.abs(s)); };
-    for (const o of this.crowd.list) if (o !== this && o.on && !o.hidden) look(o.pos, o.h, o.v); look(P, 0, 0); return Math.max(-1, Math.min(1, turnBy));
+    for (const o of this.crowd.all) if (o !== this && o.on && !o.hidden) look(o.pos, o.h, o.v); look(P, 0, 0); return Math.max(-1, Math.min(1, turnBy));
   }
   update(dt, player, time) {
     if (this.errand) return this.errand.step(dt, player, time); if (this.inn) return this.inside(dt, player, time);
@@ -207,7 +207,7 @@ class Person {
       if (r < (n.end ? (r < .95 && C.list.some(q => q !== this && q.on && !q.hidden && Math.hypot(q.pos.x - n.x, q.pos.z - n.z) < .5) ? .95 : .22) : n.path ? .9 : .5) || (n.path && s > L)) { this.from = { x: n.x, z: n.z }; this.route.shift(); if (this.crossing && !this.route[0]?.cross) this.crossing = false; if (!this.route.length) { this.from = null; this.arrive(); } }
     } else this.decide();
     this.h += turn(this.h, want) * ease(stand ? 4 : 6, dt); if (go && Math.abs(turn(this.h, want)) > 1.2) go *= .3; this.v += (go - this.v) * ease(6, dt);
-    let mx = -Math.sin(this.h) * this.v * dt, mz = -Math.cos(this.h) * this.v * dt; if (!host && !this.crossing) for (const o of C.list) if (o !== this && o.on && !o.hidden) { const x = p.x - o.pos.x, z = p.z - o.pos.z, r = Math.hypot(x, z); if (r < .62 && r > .001) { const into = Math.min(0, (mx * x + mz * z) / r); mx -= into * x / r; mz -= into * z / r; const k = (.62 - r) * (stand ? 1.8 : 5) * dt / r; mx += x * k - z * k * .5; mz += z * k + x * k * .5; } }
+    let mx = -Math.sin(this.h) * this.v * dt, mz = -Math.cos(this.h) * this.v * dt; if (!host && !this.crossing) for (const o of C.all) if (o !== this && o.on && !o.hidden) { const x = p.x - o.pos.x, z = p.z - o.pos.z, r = Math.hypot(x, z); if (r < .62 && r > .001) { const into = Math.min(0, (mx * x + mz * z) / r); mx -= into * x / r; mz -= into * z / r; const k = (.62 - r) * (stand ? 1.8 : 5) * dt / r; mx += x * k - z * k * .5; mz += z * k + x * k * .5; } }
     for (const t of C.trees.get(`${Math.floor(p.x / 4)},${Math.floor(p.z / 4)}`) || []) { const x = p.x - t[0], z = p.z - t[1], r = Math.hypot(x, z), R = t[2]; if (r < R && r > .001) { const k = (R - r) * 6 * dt / r; mx += x * k - z * k * .6; mz += z * k + x * k * .6; } }
     if (mx * mx + mz * mz > 1e-9 && !DOORS.some(D => Math.hypot(D.x - p.x, D.z - p.z) < 5.5)) { const m = C.slide(p, mx, mz), want = Math.hypot(mx, mz); this.jam = go > .5 && m.x * mx + m.z * mz < want * want * .25 ? (this.jam || 0) + dt : 0; mx = m.x; mz = m.z; if (this.jam > 2.5) { this.jam = 0; const D = this.goal?.door; if (D && Math.hypot(D.x - p.x, D.z - p.z) < 9) { this.route.length = 0; return this.goIn(D); }
       this.jams = this.jamAt && Math.hypot(this.jamAt.x - p.x, this.jamAt.z - p.z) < 2 ? this.jams + 1 : 1; this.jamAt = { x: p.x, z: p.z }; if (this.jams > 2 && d > 70) { const n = C.near(p.x, p.z); p.set(n.x, C.ground(n.x, n.z), n.z); mx = mz = 0; this.jams = 0; this.fresh = true; } /* wedged in a corner nobody can see: step back onto the path */  this.route.length = 0; this.out = []; this.from = null; this.decide(); } }
@@ -244,7 +244,7 @@ export class People {
     return new People(Object.fromEntries(names.map((n, i) => [n, g[i].scene])), skulls, ...a); }
   constructor(models, skulls, scene, world, terrain, physics, traffic, open, indoors) {
     this.indoors = indoors; if (indoors) indoors.visitors = [];
-    Object.assign(this, { models, skulls, door: {}, now: 0, groups: [], parts: { staff: 0, jog: 0, student: 0 }, tick: 0, log: { frontIn: 0, frontOut: 0, backIn: 0, backOut: 0, laps: 0, stall: 0, deep: 0, outings: 0, duo: 0 }, scene, terrain, physics, traffic, open, list: [], cast: [], eye: new THREE.Vector3(), count: 0 }); this.cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82, side: THREE.DoubleSide, shadowSide: THREE.BackSide, envMapIntensity: .8 }); dissolve(mood(this.cloth), .25, .45); this.cloth.onBeforeCompile = s => {
+    Object.assign(this, { models, skulls, door: {}, now: 0, groups: [], parts: { staff: 0, jog: 0, student: 0 }, tick: 0, log: { frontIn: 0, frontOut: 0, backIn: 0, backOut: 0, laps: 0, stall: 0, deep: 0, outings: 0, duo: 0 }, scene, terrain, physics, traffic, open, list: [], all: [], cast: [], eye: new THREE.Vector3(), count: 0 }); this.cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82, side: THREE.DoubleSide, shadowSide: THREE.BackSide, envMapIntensity: .8 }); dissolve(mood(this.cloth), .25, .45); this.cloth.onBeforeCompile = s => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aPat;varying vec4 vPat;varying vec3 vRest,vRn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPat=aPat;vRest=position;vRn=normal;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vPat;varying vec3 vRest,vRn;float band(float x,float w,float a){float d=abs(fract(x)-.5);return mix(1.-smoothstep(w*.5-a,w*.5+a,d),w,smoothstep(.25,.7,a));}').replace('#include <color_fragment>', `#include <color_fragment>
         {float id=floor(vPat.w+.5);if(id>1.5){vec2 p=vec2(abs(vRn.x)>.75?vRest.z:vRest.x,vRest.y);float k=0.;vec2 f=fwidth(p);
@@ -321,7 +321,7 @@ export class People {
   }
   // ---- talking with the player
   nearby(player) {
-    if (player.intro || player.bike || player.skate) return null; const P = player.pos; let b = null, m = 2.7; for (const p of [...this.list, ...this.others || []]) { if (!p.on || (p.hidden && !p.inn) || p.crossing || ((p.indoor || p.inn) && !p.g.visible) || Math.abs(p.pos.y - P.y) > 1.5) continue; const dx = p.pos.x - P.x, dz = p.pos.z - P.z, d = Math.hypot(dx, dz), off = Math.abs(turn(player.yaw, Math.atan2(-dx, -dz))), s = d + off * .8; if (off < (player.seat ? 3.2 : 1.25) && d < 2.7 && s < m + 1) { m = s - 1; b = p; } } return b;
+    if (player.intro || player.bike || player.skate) return null; const P = player.pos; let b = null, m = 2.7; for (const p of [...this.all, ...this.others || []]) { if (!p.on || p.riding || (p.hidden && !p.inn) || p.crossing || ((p.indoor || p.inn) && !p.g.visible) || Math.abs(p.pos.y - P.y) > 1.5) continue; const dx = p.pos.x - P.x, dz = p.pos.z - P.z, d = Math.hypot(dx, dz), off = Math.abs(turn(player.yaw, Math.atan2(-dx, -dz))), s = d + off * .8; if (off < (player.seat ? 3.2 : 1.25) && d < 2.7 && s < m + 1) { m = s - 1; b = p; } } return b;
   }
   hint(player) { const T = this.talk; if (T) return T.offer && !T.q && !T.live ? '' : T.q || T.live || T.typing ? '' : this.chatty && this.canChat() ? 'O  say something' : (T.asks.length ? 'O  keep talking' : 'O  say bye') + (document.body.classList.contains('touch') ? '' : ', Enter to type'); const p = this.nearby(player); return p ? `O  talk to ${p.name || 'the ' + p.talkAs.is.toLowerCase()}` : ''; }
   start(player) { const p = this.nearby(player); if (!p) return false; this.talk = new Talk(p, this.hour || 0); p.talking = true; p.jamAt = null; this.onTalk?.(this.talk); this.log.talks = (this.log.talks || 0) + 1; this.aim = .9; this.speak(); this.chatty?.(); return true; }
@@ -387,14 +387,19 @@ export class People {
   async fetch(n) { return this.models[n] ||= (await new GLTFLoader().loadAsync(`models/people/${n}.glb`)).scene; }
   // Somebody for the desks indoors: a dressed figure and something to talk about.
   extra(i, set, look, weave, second) { const kinds = KINDS.filter(k => !k.endsWith('tee')), kind = set || kinds[(i * 5 + Math.floor(i / kinds.length)) % kinds.length], want = look || { top: pick(TOP), leg: pick(LEG), hair: pick(HAIR), skin: pick(SKIN), shoe: pick(SHOE) }; if (!look && want.skin < 0x950000) want.hair = pick(HAIR.slice(0, 3)); const root = this.dress(clone(this.models[kind]), want, weave, second); if (KINDS.includes(kind)) root.scale.multiplyScalar(.95 + Math.random() * .1); root.traverse(m => { if (m.isSkinnedMesh) m.material = this.cloth; }); return { root, kind, talkAs: role(kind, i, false, true) }; }
-  addWalker() {
-    const i = this.list.length - this.cast.length, n = KINDS.length, kind = KINDS[(i * 7 + Math.floor(i / n)) % n], want = { top: pick(TOP), leg: pick(LEG), hair: pick(HAIR), skin: pick(SKIN), shoe: pick(SHOE) }, coder = CODERS.has(kind), weave = pick(WEAVE[kind] || [PLAIN]);
+  // One of the generic figures in clothes picked at random; with `no`, no two in a row wear the same colour.
+  figure(kind, no) {
+    const want = { top: no === undefined ? pick(TOP) : TOP[(no * 5 + 1) % TOP.length], leg: pick(LEG), hair: pick(HAIR), skin: pick(SKIN), shoe: pick(SHOE) }, weave = pick(WEAVE[kind] || [PLAIN]);
     if (want.skin < 0x950000) want.hair = pick(HAIR.slice(0, 3)); const t = new THREE.Color(want.top), light = t.r * .3 + t.g * .6 + t.b * .1 > .22, root = this.dress(clone(this.models[kind]), want, weave, weave === PLAID ? pick(light ? [0x1d2a44, 0x4a1f24, 0x26352a] : [0xe9e2d0, 0xc9b68c, 0x0c0d10]) : light ? pick([0x22304d, 0x6b2430, 0x2d2d30]) : 0xf1ede2);
-    const jog = kind.endsWith('tee') && i % 4 === 0, p = new Person(this, root, { jog, kind, staff: coder, geek: coder, talkAs: role(kind, this.parts[coder && !jog ? 'staff' : jog ? 'jog' : 'student']++, jog, coder) }); root.scale.multiplyScalar(.95 + Math.random() * .1); this.drop(p); if (coder && i % 3) { p.goIn(); p.act.left = rnd(1, 50); } this.list.push(p); return p;
+    root.scale.multiplyScalar(.95 + Math.random() * .1); return root;
+  }
+  addWalker() {
+    const i = this.list.length - this.cast.length, n = KINDS.length, kind = KINDS[(i * 7 + Math.floor(i / n)) % n], coder = CODERS.has(kind), root = this.figure(kind);
+    const jog = kind.endsWith('tee') && i % 4 === 0, p = new Person(this, root, { jog, kind, staff: coder, geek: coder, talkAs: role(kind, this.parts[coder && !jog ? 'staff' : jog ? 'jog' : 'student']++, jog, coder) }); this.drop(p); if (coder && i % 3) { p.goIn(); p.act.left = rnd(1, 50); } this.list.push(p); return p;
   }
   drop(p) { const { a, b, s } = this.spot(), L = Math.hypot(b.x - a.x, b.z - a.z) || 1; p.pos.set(a.x + (b.x - a.x) / L * s, 0, a.z + (b.z - a.z) / L * s); p.pos.y = this.ground(p.pos.x, p.pos.z); p.h = Math.atan2(a.x - b.x, a.z - b.z); p.fresh = true; p.decide(); if (p.route[0]?.cross) p.route.shift(); }
   // 0 hides everyone; otherwise the cast plus this many people out walking.
-  setCount(n) { this.count = n; while (this.list.length - this.cast.length < n) this.addWalker(); this.list.forEach((p, i) => p.show(n > 0 && i < this.cast.length + n)); }
-  update(dt, player, camera, time) { this.now += dt; this.eye.copy(camera.position); this.converse(dt, player); this.social(dt); for (const p of this.list) if (p.on) p.update(dt, player, time); this.traffic.crossing = [...this.list, ...this.others || []].filter(p => p.on && p.crossing);
+  setCount(n) { this.count = n; while (this.list.length - this.cast.length < n) this.addWalker(); this.list.forEach((p, i) => p.show(n > 0 && i < this.cast.length + n)); this.passing?.setCount(n); this.all = [...this.list, ...this.passing?.on || []]; }
+  update(dt, player, camera, time) { this.now += dt; this.eye.copy(camera.position); this.converse(dt, player); this.social(dt); for (const p of this.list) if (p.on) p.update(dt, player, time); this.passing?.update(dt, player, camera, time); this.traffic.crossing = [...this.all, ...this.others || []].filter(p => p.on && p.crossing);
     const c = this.cast[0]; this.display.visible = this.count > 0; for (const k in this.onTable) this.onTable[k].visible = !(c.held.visible && c.cast_ === k); }
 }

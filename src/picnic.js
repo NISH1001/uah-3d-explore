@@ -79,7 +79,7 @@ export class Picnic {
 
   // ---- who sits where
   // Somebody still on the way does not keep the player from sitting down; they take another seat.
-  taken(s, me) { return this.company?.bench === s && me !== this.company || this.errands.everyone.some(q => q !== me && q.on && (q.errand?.bench === s || q.errand?.chair === s || me && (q.goal?.seat === s || q.visit?.seat === s))); }
+  taken(s, me) { return this.guests?.has(s) || this.company?.bench === s && me !== this.company || this.errands?.everyone.some(q => q !== me && q.on && (q.errand?.bench === s || q.errand?.chair === s || me && (q.goal?.seat === s || q.visit?.seat === s))); }
   free(P, me) { return P.seats.filter(s => !this.taken(s, me)); }
   // For the player: the free seat you look at.
   actions(p) {

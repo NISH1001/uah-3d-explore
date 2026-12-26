@@ -15,7 +15,8 @@ Walk, bike or skate around a 3D model of the University of Alabama in Huntsville
 - Phones: they call each other, and you can call any of them from anywhere
 - Olin B. King Technology Hall across Sparkman Drive, with its bike rack and parking lots
 - Traffic lights and crosswalks where Sparkman Drive meets Technology Drive, Knowledge Drive and Bradford Drive, with walk buttons and a flashing no-right-turn sign
-- Cars you can drive, sit in and honk
+- Cars you can drive, sit in and honk, with Full Self-Driving (FSD): pick a place and the car takes you there, stops at the lights and parks
+- Students who come and go at Technology Hall, cross with the walk signal and ride bicycles to the lake
 - Computers at the desks: a real small Linux system that runs in the page, and a simple web browser
 - Benches and tables by the lake, and a tree to meditate under, alone or with somebody
 - The Student Services Building's back entrance, the plaza behind it and the Charger Union
@@ -28,22 +29,18 @@ Walk, bike or skate around a 3D model of the University of Alabama in Huntsville
 | --- | --- |
 | W A S D, mouse | move, look |
 | Shift, Space | faster, jump |
-| Shift+Control (Mac), or tap Shift twice and hold | sprint |
-| 1 2 3 | walk, bicycle, skateboard |
-| G or click | push the walk button at the crossing |
-| O | talk to someone, and again to keep talking; open a door; use a car, a computer or a seat; with nothing near, a small menu (meditate, phone, bicycle, map) |
+| O | use or talk: a small menu for whatever is in front of you, such as a person, a car or a computer |
+| C | self: where you are, who is near, your last talks and calls, and what you can do |
+| M | map and travel |
+| P | pet Nessa, when she is near |
+| F | in a car: Full Self-Driving; by the water: skip a stone |
 | H | honk, while driving |
-| Enter | type to the person you are talking with |
-| P, B, C | near Nessa: pet her, throw her ball, be Nessa (C again to go back) |
-| L | read along with a conversation near you: left and right choose which one, up, down or the wheel scroll |
-| R | your phone: call somebody by name |
-| K | NPC Agent Mode: chat service, model, thinking, limit, tokens and cost |
-| M | map and travel: jump to a room or place, or be walked there, with an option to show where people are |
-| T, V | time of day, camera view |
-| F | skip a stone, when you are by the water |
+| ? | all keys |
 | Esc | pause |
 
-On a phone or tablet, touch controls appear by themselves: the left thumb walks (push further to run, all the way out to sprint), dragging anywhere else looks around, and a button shows up to talk to someone nearby or to push the walk button at the crossing. Tap the small map to travel. Time of day and camera view are in the pause menu. To try this on a computer, add `?touch` to the address.
+"What they remember" in a person's menu shows their talks, what they keep in mind and who they know. Doors open by themselves as you walk up to them.
+
+On a phone or tablet, touch controls appear by themselves. The left thumb walks (push past the ring to run), the view follows you, and dragging on the right looks around. Tap the ground to walk there. One large button does whatever fits the moment. In a car there are Go and Brake pedals. To try this on a computer, add `?touch` to the address.
 
 ## NPC Agent Mode
 
@@ -55,7 +52,7 @@ What people do among themselves, unasked, may use at most 30% of the request lim
 
 ## Computers at the desks
 
-The Linux system is fetched only when somebody first opens it, and everything in it is forgotten when the page closes. It has no network. The browser next to it searches Wikipedia and Mwmbl, and shows sites that allow being shown inside another page. Those requests go straight from your browser to the sites you open. Sites that do not allow it open in a real tab.
+The Linux system is fetched only when somebody first opens it, and everything in it is forgotten when the page closes. On this website it has no network. When you run the game on your own computer with `npm run dev` and open it at `localhost`, you can switch the internet on for it, and `wget` and `apk` reach public websites through the small helper in `linux-net.js`. The browser next to it searches Wikipedia and Mwmbl, and shows sites that allow being shown inside another page. Those requests go straight from your browser to the sites you open. Sites that do not allow it open in a real tab.
 
 ## Run it
 

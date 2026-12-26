@@ -8,11 +8,12 @@ export class Charger {
   other(p) { const b = p.bay; return this.traffic.parked.find(c => c.col.isEnabled() && Math.hypot(c.x - b.x, c.z - b.z) < 2.4); }
   show(p) { p.plug.visible = !!p.car; p.hook.visible = !p.car; }
   kwh(p) { return Math.min(FULL * .9, p.from + (performance.now() - p.since) / 1000 * RATE); }
-  leave(c) { for (const p of this.posts) if (p.car === c) { p.car = null; this.show(p); } }      // driving off takes the plug out first
+  pull(p) { p.car.kwh = this.kwh(p); p.car = null; this.show(p); }
+  leave(c) { for (const p of this.posts) if (p.car === c) this.pull(p); }      // driving off takes the plug out first
   read(p) { const k = this.kwh(p), left = FULL * .9 - k, n = carName(p.car); this.say(`${n[0].toUpperCase() + n.slice(1)}: ${Math.floor(k / FULL * 100)}%, about ${Math.round(k * MILES)} miles. ${left > .05 ? `${Math.ceil(left / 11 * 60)} minutes to 90%.` : 'Charged to 90%.'}`); }
   actions(P) {
-    const p = this.posts.find(p => Math.hypot(p.x - P.x, p.z - P.z) < 1.5 && Math.abs(p.y - P.y) < 1.5); if (!p) return null; const o = { title: 'Charging post', at: { x: p.x, y: P.y + 1.1, z: p.z }, r: .5 }, c = !p.car && this.at(p);
-    if (p.car) return { ...o, actions: [{ label: 'Read the display', run: () => this.read(p) }, { label: 'Unplug the car', run: () => { p.car = null; this.show(p); this.say('Unplugged.'); } }] };
+    const p = this.posts.find(p => Math.hypot(p.x - P.x, p.z - P.z) < 1.5 && Math.abs(p.y - P.y) < 1.5); if (!p) return null; const o = { title: 'Charging post', at: { x: p.x, y: P.y + 1.1, z: p.z }, r: .5, first: .6 }, c = !p.car && this.at(p);
+    if (p.car) return { ...o, actions: [{ label: 'Read the display', run: () => this.read(p) }, { label: 'Unplug the car', run: () => { this.pull(p); this.say('Unplugged.'); } }] };
     if (c) return { ...o, actions: [{ label: 'Plug in the car', run: () => { Object.assign(p, { car: c, since: performance.now(), from: c.kwh ??= 18 + Math.random() * 26 }); this.show(p); this.read(p); } }] };
     const q = this.other(p); return { ...o, actions: [{ label: 'Read the display', run: () => this.say(!q ? 'Ready. Back an electric car into this bay to charge it.' : electric(q) ? 'The cable does not reach. Park with the tail to the post.' : 'Electric vehicles only.') }] };
   }

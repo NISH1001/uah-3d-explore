@@ -11,9 +11,12 @@ const colorName = h => { const c = x => [x >> 16, x >> 8 & 255, x & 255], a = c(
 export const carName = c => `${colorName(c.color)} ${LOOKS[c.kind] || 'sedan'}`, electric = c => c.kind === 'model3' || c.kind === 'modely';
 // foot and top edge of the windscreen, for the cabin: z, y, z, y
 const CAB = { model3: [-1.28, .95, -.32, 1.41], modely: [-1.36, 1.03, -.42, 1.58], accord: [-1, .95, -.05, 1.43], accord07: [-1.12, .95, -.18, 1.43], camry: [-1.06, .94, -.1, 1.42], cx5: [-1.1, 1.07, -.28, 1.64], rav4: [-1.08, 1.09, -.34, 1.66], f150: [-1.42, 1.32, -.7, 1.91], sierra: [-1.46, 1.46, -.74, 2.04], explorer: [-1.2, 1.13, -.42, 1.75] };
+const STEP = .17, CLOSED = [[-121, -143, -105.5, -132]];      // stairs, ramps and stoops are higher than this; and paved ground that is not for cars: the porch at the NSSTC front doors (x, z to x, z)
 const HEY = ['Hey!', 'Okay, okay!', 'I’m moving, I’m moving.', 'Nice horn.', 'Whoa!', 'Good morning to you too.'];
 
 export class Drive {
+  shapes = R;
+  tilt(pitch, h, roll) { return (this.tq ||= new THREE.Quaternion()).setFromEuler((this.te ||= new THREE.Euler(0, 0, 0, 'YXZ')).set(pitch, h, roll)); }
   constructor(o) {
     Object.assign(this, o); this.car = null; for (const e of ['keyup', 'blur']) addEventListener(e, k => { if (e === 'blur' || k.code === 'KeyH') { this.unhorn?.(); this.unhorn = null; } }); this.rigs = new Map(); this.left = new Set(); this.shade = 0; this.x = this.y = this.z = this.h = this.u = this.w = 0; this.at = -1e4; const W = this.physics.world;
     this.body = W.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -80, 0)); this.hull = W.createCollider(R.ColliderDesc.cuboid(.9, .55, 2.3).setTranslation(0, .9, 0), this.body); this.traffic.others = []; this.cols = new Set(this.traffic.parked.map(c => c.col.handle));
@@ -24,18 +27,18 @@ export class Drive {
   // How far p is from the side of a car, and the nearest point on it.
   gap(c, p) { const s = specOf(c.kind), S = Math.sin(c.h), C = Math.cos(c.h), x = p.x - c.x, z = p.z - c.z, a = clamp(x * C - z * S, -s.W / 2, s.W / 2), b = clamp(x * S + z * C, -s.L / 2, s.L / 2), X = c.x + a * C + b * S, Z = c.z - a * S + b * C; return { d: Math.hypot(p.x - X, p.z - Z), x: X, z: Z }; }
   near(p) {
-    if (this.on || this.fading || this.player.seat) return null; let b = null, m = 1.25; const look = c => { if (Math.abs(c.x - p.x) > 5 || Math.abs(c.z - p.z) > 5 || Math.abs((c.y ?? this.terrain.heightAt(c.x, c.z)) - p.y) > 1.6 || c.kind === 'police' || c.kind === 'parking') return; const g = this.gap(c, p); if (g.d < m) { m = g.d; b = { c, g }; } };
+    if (this.on || this.fading || this.soon || this.player.seat) return null; let b = null, m = 1.25; const look = c => { if (Math.abs(c.x - p.x) > 5 || Math.abs(c.z - p.z) > 5 || Math.abs((c.y ?? this.terrain.heightAt(c.x, c.z)) - p.y) > 1.6 || c.kind === 'police' || c.kind === 'parking') return; const g = this.gap(c, p); if (g.d < m) { m = g.d; b = { c, g }; } };
     for (const c of this.traffic.parked) look(c); if (this.commuter.on && this.commuter.state === 'parked') look(this.commuter); return b;
   }
   // What O offers beside a car.
   actions(p) {
     const n = this.near(p); if (!n) return null; const { c, g } = n, name = c.owner ? `${c.owner}’s Tesla` : carName(c), y = p.y + .8, o = { title: name[0].toUpperCase() + name.slice(1), at: { x: g.x, y, z: g.z }, top: { x: c.x, y, z: c.z }, r: 2.3 };
     if (c === this.commuter && !this.lent) { const q = c.person, here = q.on && !q.hidden && !q.leaving && Math.hypot(q.pos.x - p.x, q.pos.z - p.z) < 14; return { ...o, actions: [here ? { label: `Ask ${q.name} for the keys`, run: () => this.ask(q, c) } : { label: 'Try the door', run: () => { tone.thud(.25); this.say(`Locked. This is ${q.name}’s car.${q.leaving || q.hidden ? '' : ' Ask when he is beside it.'}`); } }] }; }
-    return { ...o, hint: name + ': drive, sit inside', actions: [{ label: 'Drive', run: () => this.enter(c) }, { label: 'Sit inside', run: () => this.enter(c, true) }, { label: 'Honk', run: () => this.honk(c) }] };
+    return { ...o, hint: name + ': drive, sit inside', actions: [{ label: 'Drive', run: () => this.enter(c) }, { label: 'Full Self-Driving (FSD)', when: () => !!this.fsd, run: () => { this.enter(c); this.fsd.start = !!this.fading; } }, { label: 'Sit inside', run: () => this.enter(c, true) }, { label: 'Honk', run: () => this.honk(c) }] };
   }
   ask(q, c) { q.say(pick(['Sure, take it. Bring it back in one piece.', 'Okay, but no racing. I know where you park.', 'Go ahead. It drives itself, mostly. Well, no. You drive it.']), 3); q.wave = 1.6; this.lent = true; this.soon = { t: 1.3, c }; }
   say(t, s = 4) { this.note = t; this.noteLeft = s; }
-  honk(at = this, held) { if (this.beep > 0) return; this.beep = .5; this.unhorn?.(); const kind = (at.kind ? at : this.car).kind, stop = this.unhorn = tone.horn(Math.hypot(at.x - this.player.pos.x, at.z - this.player.pos.z), kind === 'f150' || kind === 'sierra' ? 1 : ['explorer', 'rav4', 'cx5'].includes(kind) ? .6 : .3); if (!held) setTimeout(() => stop?.(), 420); let n = 0; for (const q of this.people.list) if (q.on && !q.hidden && !q.inn && !q.talking && Math.hypot(q.pos.x - at.x, q.pos.z - at.z) < 9) { q.peek = 1.6; if (n++ < 1) q.say(pick(HEY), 1.8); } }
+  honk(at = this, held) { if (this.beep > 0) return; this.beep = .5; this.unhorn?.(); const kind = (at.kind ? at : this.car).kind, stop = this.unhorn = tone.horn(Math.hypot(at.x - this.player.pos.x, at.z - this.player.pos.z), kind === 'f150' || kind === 'sierra' ? 1 : ['explorer', 'rav4', 'cx5'].includes(kind) ? .6 : .3); if (!held) setTimeout(() => stop?.(), 420); let n = 0; for (const q of this.people.all) if (q.on && !q.hidden && !q.inn && !q.talking && Math.hypot(q.pos.x - at.x, q.pos.z - at.z) < 9) { q.peek = 1.6; if (n++ < 1) q.say(pick(HEY), 1.8); } }
   // ---- in and out
   fade(f) { this.fading = f; this.player.frozen = true; this.player.keys.clear(); $('fade').classList.add('on'); this.shade = .24; }
   enter(c, inside) { if (this.on || this.fading) return; const P = this.player; if (this.people.talk) this.people.stop('Drive safely.'); this.guide.stop(); P.setMode('walk'); tone.thud(.5); this.fade(() => this.take(c, inside)); }
@@ -48,7 +51,7 @@ export class Drive {
     this.sound = tone.engine(electric(c)); this.cabin(c.kind); this.at = performance.now(); this.left.delete(c); this.marks();
   }
   out() {
-    if (!this.on || this.fading) return; if (Math.abs(this.u) > .4) { this.leaving = true; return; } this.leaving = false; const s = this.exit(); if (!s) return this.rescue(); tone.thud(.5); this.fade(() => { this.drop(); this.player.place(s.x, s.z, s.h); this.player.pitch = this.was.pitch; });
+    if (!this.on || this.fading) return; if (Math.abs(this.u) > .4) { this.leaving = true; return; } this.leaving = false; const s = this.exit(); if (!s) return this.rescue(); tone.thud(.5); this.fade(() => { const t = this.fsd?.left(); this.drop(); this.player.place(s.x, s.z, s.h); this.player.pitch = this.was.pitch; if (t) this.walk?.(t); });
   }
   // Wedged in, with no way forward, back or out: the car goes back along its own track to the last place with room.
   trace(dt, f) {
@@ -82,8 +85,9 @@ export class Drive {
   // ---- the rules of the road
   world(a, b, x = this.x, z = this.z, h = this.h) { const S = Math.sin(h), C = Math.cos(h); return [x + a * C + b * S, z - a * S + b * C]; }      // a to the right, b to the back
   counts(c) { return c.shapeType() !== R.ShapeType.HeightField && !this.physics.folk.has(c.handle); }
-  solid(shape, p, q) { let hit = false; this.physics.world.intersectionsWithShape(p, q, shape, () => { hit = true; return false; }, R.QueryFilterFlags.EXCLUDE_DYNAMIC | R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, this.body, c => this.counts(c)); return hit; }
+  solid(shape, p, q, still) { let hit = false; this.physics.world.intersectionsWithShape(p, q, shape, () => { hit = true; return false; }, (still ? R.QueryFilterFlags.ONLY_FIXED : R.QueryFilterFlags.EXCLUDE_DYNAMIC) | R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, this.body, c => this.counts(c)); return hit; }
   outside(x, z) { const T = this.terrain, g = T.g; return x < g.x0 + 9 || z < g.z0 + 9 || x > g.x0 + T.w - 9 || z > g.z0 + T.d - 9; }
+  closed(x, z) { return CLOSED.some(([a, b, c, d]) => x > a && x < c && z > b && z < d) || this.floor(x, z, this.y) > this.terrain.floorAt(x, z, this.y + .6) + STEP; }
   wet(x, z) { const l = this.physics.lakeAt(x, z); return l ? l.depthAt(x, z) : 0; }
   // The ground under a wheel: the land, the bridge, or anything low enough to roll onto.
   floor(x, z, y) { const T = this.terrain, g = T.floorAt(x, z, y + .6); Object.assign(this.ray.origin, { x, y: y + 1, z }); const h = this.physics.world.castRay(this.ray, 1 + Math.max(0, y - g), true, R.QueryFilterFlags.ONLY_FIXED | R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, undefined, c => this.counts(c) && !this.cols.has(c.handle) && !this.physics.soft.has(c.handle)), t = h ? y + 1 - h.timeOfImpact : -99; return t > g && t < y + .34 ? t : g; }
@@ -92,11 +96,11 @@ export class Drive {
   touching(x, z, h) {
     const c = { x, y: this.y + .92, z }, q = this.quat ||= new THREE.Quaternion(), E = this.eul ||= new THREE.Euler(0, 0, 0, 'YXZ'), out = []; q.setFromEuler(E.set(this.pitch, h, this.roll)); this.physics.world.intersectionsWithShape(c, q, this.box, o => { out.push(o); return true; }, R.QueryFilterFlags.EXCLUDE_DYNAMIC | R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, this.body, o => this.counts(o));
     const L = []; for (const o of out) { const k = o.contactShape(this.box, c, q, .01); if (!k || k.distance > -.004) continue; let { x: nx, z: nz } = k.normal1; const n = Math.hypot(nx, nz); if (n < .5) continue; nx /= n; nz /= n; L.push({ nx, nz, d: -k.distance, px: k.point2.x - x, pz: k.point2.z - z, o }); }
-    for (const [a, b] of this.corners) { const [X, Z] = this.world(a, b, x, z, h), d = this.wet(X, Z); if (d > .1) { let nx = 0, nz = 0; for (let i = 0; i < 8; i++) { const s = Math.sin(i * .785), k = Math.cos(i * .785), e = Math.max(-.5, this.physics.lakeAt(X + s, Z + k)?.depthAt(X + s, Z + k) ?? -.5); nx -= s * e; nz -= k * e; } const n = Math.hypot(nx, nz) || 1; L.push({ nx: nx / n, nz: nz / n, d: .06, px: X - x, pz: Z - z, lake: true }); } else if (this.outside(X, Z)) { const T = this.terrain, g = T.g, dx = g.x0 + T.w / 2 - X, dz = g.z0 + T.d / 2 - Z, side = Math.abs(dx) / T.w > Math.abs(dz) / T.d; L.push({ nx: side ? Math.sign(dx) : 0, nz: side ? 0 : Math.sign(dz), d: .1, px: 0, pz: 0, lake: true }); } else if (this.indoors.room(X, Z, this.y + .4) && this.y < 8) L.push({ nx: (x - X) / this.halfL, nz: (z - Z) / this.halfL, d: .06, px: 0, pz: 0, lake: true }); } return L;
+    for (const [a, b] of this.corners) { const [X, Z] = this.world(a, b, x, z, h), d = this.wet(X, Z); if (d > (this.terrain.paved(X, Z) ? .5 : .1)) { let nx = 0, nz = 0; for (let i = 0; i < 8; i++) { const s = Math.sin(i * .785), k = Math.cos(i * .785), e = Math.max(-.5, this.physics.lakeAt(X + s, Z + k)?.depthAt(X + s, Z + k) ?? -.5); nx -= s * e; nz -= k * e; } const n = Math.hypot(nx, nz) || 1; L.push({ nx: nx / n, nz: nz / n, d: .06, px: X - x, pz: Z - z, lake: true }); } else if (this.outside(X, Z)) { const T = this.terrain, g = T.g, dx = g.x0 + T.w / 2 - X, dz = g.z0 + T.d / 2 - Z, side = Math.abs(dx) / T.w > Math.abs(dz) / T.d; L.push({ nx: side ? Math.sign(dx) : 0, nz: side ? 0 : Math.sign(dz), d: .1, px: 0, pz: 0, lake: true }); } else if (this.closed(X, Z) || this.indoors.room(X, Z, this.y + .4) && this.y < 8) L.push({ nx: (x - X) / this.halfL, nz: (z - Z) / this.halfL, d: .06, px: 0, pz: 0, lake: true }); } return L;
   }
   pose() { return { x: this.x, y: this.y, z: this.z, h: this.h, pitch: this.pitch, roll: this.roll, spin: this.spin, steer: this.steer }; }
   step(dt) {
-    this.old = this.pose(); const P = this.player, s = this.s, i = P.input(), away = P.frozen || this.busy() || this.leaving || this.fading, f = away ? 0 : clamp(i.f, -1, 1), t = away ? 0 : clamp(i.s, -1, 1), hand = away || !!i.jump, T = this.terrain; let { u, w } = this; this.age += dt;
+    this.old = this.pose(); const P = this.player, s = this.s, auto = this.fsd?.on && !this.fading, i = auto ? this.fsd.input(dt) : P.input(), away = this.fading || !i.auto && (P.frozen || this.busy() || this.leaving), f = away ? 0 : clamp(i.f, -1, 1), t = away ? 0 : clamp(i.s, -1, 1), hand = away || !!i.jump, T = this.terrain; let { u, w } = this; this.age += dt;
     const [ax, az] = this.world(0, -s.wb / 2), [bx, bz] = this.world(0, s.wb / 2), paved = T.paved(ax, az) || T.paved(bx, bz), top = (paved ? TOP : GRASS) * (f > 0 && f < 1 ? .35 + .65 * f : 1), sign = Math.sign(u); this.paved = paved; this.gas = 0; this.brakes = false;
     // pedals: forward, and back for the brake first and then for reverse
     if (f > .05) { if (u < -.2) { u += 7 * dt; this.brakes = true; } else if (u < top) { u += 4.3 * Math.min(1, .3 + f) * (1 - (u / top) ** 2 * .92) * dt; this.gas = f; } } else if (f < -.05) { if (u > .2) { u = Math.max(0, u - 8 * -f * dt); this.brakes = true; } else if (u > -BACK * -f) { u -= 2.6 * dt; this.gas = -f * .7; } }
@@ -129,7 +133,7 @@ export class Drive {
     let room = 1e3; const S = Math.sin(this.h), C = Math.cos(this.h), v = Math.abs(u), k = Math.tan(this.steer) / this.s.wb, far = v * v / 13 + 3 + v * .5, W = this.halfW, L = this.halfL; const see = (p, q, r) => {
       const x = p.x - this.x, z = p.z - this.z; if (Math.abs(x) + Math.abs(z) > far + 7) return; const a = (-x * S - z * C) * dir, side = x * C - z * S, on = a - L, path = -k * Math.max(0, a) ** 2 / 2, off = side - path; if (a < -.3 && Math.abs(side) > W || a < -L - .3 || on > far) return;
       if (Math.abs(off) < W + r) room = Math.min(room, on < 0 ? Math.abs(side) > W - .1 ? 1e3 : 0 : on); if (q && Math.abs(off) < W + .75 && on < 2.5 + v * 1.7) this.aside(q, off || .01, C, S, dt, on < 0); };
-    for (const q of this.people.list) if (q.on && !q.hidden && !q.inn && Math.abs(q.pos.y - this.y) < 2) see(q.pos, q, .42); for (const p of [this.cat.pos, ...this.critters()]) if (Math.abs((p.y ?? this.y) - this.y) < 1.5) see(p, null, .15); return room;
+    for (const q of this.people.all) if (q.on && !q.hidden && !q.inn && Math.abs(q.pos.y - this.y) < 2) see(q.pos, q, .42); for (const p of [this.cat.pos, ...this.critters()]) if (Math.abs((p.y ?? this.y) - this.y) < 1.5) see(p, null, .15); return room;
   }
   aside(q, off, C, S, dt, now) { if (q.talking) return; const s = Math.sign(off), h = Math.atan2(-C * s, S * s); q.h += turn(q.h, h) * ease(9, dt); q.v = Math.max(q.v || 0, 1.5); q.slow = (q.slow || 0) + dt; if (now || q.slow > 1.2 || q.errand || q.act) { const m = this.people.slide(q.pos, C * s * 1.3 * dt, -S * s * 1.3 * dt); q.pos.x += m.x; q.pos.z += m.z; if (q.slow > 4) q.slow = 0; } if (this.age - (q.warned || -99) > 25 && !(q.chat > 0)) { q.warned = this.age; if (Math.random() < .4) q.say(pick(['Oh! Sorry.', 'After you!', 'Coming through, I see.', 'Watch the paint!']), 1.6); } }
   // Where other traffic has to stop: the outline of the car you drive, and of cars you left somewhere.
@@ -143,14 +147,14 @@ export class Drive {
   }
   // Somebody waits for his car while you have it. Left elsewhere, it is back in its bay once nobody is looking.
   fetch() { const c = this.commuter, q = c.person; if (!(c === this.car || this.lent || c.astray)) return; if (q.act && !q.hidden) q.act.left = Math.max(q.act.left, 25); const P = this.player.pos, far = p => Math.hypot(P.x - p.x, P.z - p.z) > 75; if (c.astray && c !== this.car && far(c) && far(c.bay)) { c.astray = false; this.left.delete(c); Object.assign(c, { x: c.bay.x, z: c.bay.z, h: c.bay.h, roll: 0 }, this.traffic.pose(c.bay.x, c.bay.z, c.bay.h, c.kind)); this.marks(); } }
-  hint(touch) { if (this.noteLeft > 0) return this.note; if (!this.on || this.fading) return ''; if (this.leaving) return 'Stopping'; if (this.halt && Math.abs(this.u) < .5) return 'Somebody is in the way'; return Math.abs(this.u) < 1.5 ? (touch || this.age > 12 ? '' : 'W  drive off   ') + 'O  get out' : ''; }
+  hint(touch) { if (this.noteLeft > 0) return this.note; if (!this.on || this.fading) return ''; if (this.leaving) return 'Stopping'; if (this.fsd?.on) return ''; if (this.halt && Math.abs(this.u) < .5) return 'Somebody is in the way'; return Math.abs(this.u) < 1.5 ? (touch || this.age > 12 ? '' : 'W  drive off   F  Full Self-Driving   ') + 'O  get out' : ''; }
   // Keys while driving; true for the ones that mean nothing in a car.
-  key(e) { if (['KeyL', 'KeyR', 'KeyK', 'KeyT', 'KeyM', 'KeyV'].includes(e.code)) return false; if (e.code === 'KeyO') this.out(); if (e.code === 'KeyH') this.honk(this, true); if (e.code.startsWith('Arrow') || ['Space', 'KeyO', 'KeyB'].includes(e.code)) e.preventDefault(); return true; }
+  key(e) { if (['KeyL', 'KeyR', 'KeyK', 'KeyT', 'KeyM', 'KeyV'].includes(e.code)) return false; if (e.code === 'KeyO') this.out(); if (e.code === 'KeyH') this.honk(this, true); if (e.code === 'KeyF') this.fsd?.menu(); if (e.code.startsWith('Arrow') || ['Space', 'KeyO', 'KeyB'].includes(e.code)) e.preventDefault(); return true; }
   // ---- what you see
   lerp(a) { const o = this.old, L = k => o[k] + (this[k] - o[k]) * a; return { x: L('x'), y: L('y'), z: L('z'), h: o.h + turn(o.h, this.h) * a, pitch: L('pitch'), roll: L('roll'), spin: L('spin'), steer: L('steer') }; }
   draw(p) {
     const { M, Q, s, rig } = this, k = this.car.kind; M.position.set(p.x, p.y, p.z); M.rotation.set(p.pitch, p.h, p.roll); M.updateMatrix(); let n = 0; for (const sx of [-1, 1]) for (const sz of [-1, 1]) { Q.position.set(sx * (s.W / 2 - .15), s.r, sz * s.wb / 2 - s.wx); Q.rotation.set(-p.spin / s.r, sz < 0 ? p.steer : 0, 0); Q.scale.set(.34, s.r, s.r); Q.updateMatrix(); Q.matrixWorld.multiplyMatrices(M.matrix, Q.matrix); for (const m of rig.wheels) m.setMatrixAt(n, Q.matrixWorld); n++; }
-    M.rotation.set(p.pitch + this.dip, p.h, p.roll + this.sway); M.updateMatrix(); for (const m of rig.sets[k]) m.setMatrixAt(0, M.matrix); rig.flush();
+    M.rotation.set(p.pitch + this.dip, p.h, p.roll + this.sway); M.updateMatrix(); for (const m of rig.sets[k]) m.setMatrixAt(0, M.matrix); rig.flush(); this.fsd?.roof(M.matrix, CAB[k][3], CAB[k][2]);
   }
   follow(camera, dt, a) {
     const P = this.player, p = this.lerp(a), d = this.traffic.time || 0; P.pos.lerpVectors(P.prev, P.cur, a); P.body.visible = false; this.draw(p); this.rig.tail.emissiveIntensity = this.brakes ? 4 : [.25, 1.2, 2.5][d]; this.rig.head.emissiveIntensity = [.6, 3, 7][d]; if (!P.third && this.nav && $('map').width === 360 && !(this.ticks = ((this.ticks || 0) + 1) % 6)) this.nav.needsUpdate = true; this.shine(p, d);

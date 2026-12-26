@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream';
+import { linuxNet } from './linux-net.js';      // the internet for the Linux machine on the desk
 
 // Some chat services refuse requests that come straight from a web page. While you run the game on your own computer, it can hand such a request to this
 // dev server, which passes it on and streams the answer back. Only for pages on this computer, only chat addresses, and nothing is stored or logged.
@@ -13,4 +14,4 @@ const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/, relay = (req, res) => {
     try { const r = await fetch(to, { method: req.method, headers, body: req.method === 'POST' ? Buffer.concat(parts) : undefined, signal: stop.signal, redirect: 'error' }); res.writeHead(r.status, { 'Content-Type': r.headers.get('content-type') || 'application/json', 'Cache-Control': 'no-store', 'X-Relay': '1' }); if (r.body) Readable.fromWeb(r.body).on('error', () => res.end()).pipe(res); else res.end(); } catch { if (!res.headersSent) no(502, 'Could not reach that address'); else res.end(); }
   });
 };
-export default { plugins: [{ name: 'chat-relay', apply: 'serve', configureServer(s) { s.middlewares.use('/chat-relay', relay); } }] };
+export default { plugins: [{ name: 'chat-relay', apply: 'serve', configureServer(s) { s.middlewares.use('/chat-relay', relay); } }, linuxNet] };

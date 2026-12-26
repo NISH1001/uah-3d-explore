@@ -11,6 +11,9 @@ export class Listen {
   near(d = HEAR) { const now = performance.now(); return this.ties.talks.filter(T => T.n > 1 && now - T.at < FRESH && this.dist(T) < d).sort((a, b) => b.at - a.at).slice(0, 5); }
   get hint() { return !this.on && this.here ? 'L  listen in' : ''; }
   toggle() { if (this.on) return this.shut(); const L = this.near(); if (!L.length) return; this.on = L.reduce((a, b) => this.rank(b) < this.rank(a) ? b : a); this.key = this.top = null; this.el.hidden = false; this.draw(); }
+  // The conversation somebody is in, if it can be heard from here.
+  of(p) { return this.near().find(T => T.who.includes(p)); }
+  open(T) { if (this.on !== T) { this.on = T; this.key = this.top = null; this.el.hidden = false; this.draw(); } }
   shut() { this.on = null; this.el.hidden = true; }
   key_(code) { if (!this.on) return false; if (code === 'ArrowLeft' || code === 'ArrowRight') { const L = this.shown, i = L.indexOf(this.on); this.pick(L[(i + (code === 'ArrowRight' ? 1 : L.length - 1)) % L.length]); return true; } if (code === 'ArrowUp' || code === 'ArrowDown') { this.list.scrollTop += code === 'ArrowDown' ? 60 : -60; return true; } return false; }
   wheel(d) { if (this.on) this.list.scrollTop += d; }

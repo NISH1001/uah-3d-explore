@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { spin, feet, CRANK, BB } from './pedals.js';
 
 const mat = (c, r = .8) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
 export const MAC = /Mac/.test(navigator.platform) && !navigator.maxTouchPoints;
@@ -31,6 +32,10 @@ export class Player {
     this.wheels = [-.52, .52].map(z => { const w = new THREE.Group(); w.position.set(0, .34, z); const t = new THREE.Mesh(new THREE.TorusGeometry(.32, .018, 8, 36), blk); w.add(t); for (let i = 0; i < 9; i++) { const s = new THREE.Mesh(new THREE.CylinderGeometry(.002, .002, .63, 3), st); s.rotation.z = i * Math.PI / 9; w.add(s); } const h = new THREE.Group(); h.rotation.y = Math.PI / 2; h.position.copy(w.position); w.position.set(0, 0, 0); h.add(w); g.add(h); return w; });
     const bb = [0, .3, .08], seat = [0, .86, .22], head = [0, .84, -.38], hd2 = [0, .7, -.41];
     tube(bb, seat, .016, fr); tube(seat, head, .016, fr); tube(bb, hd2, .02, fr); tube(bb, [0, .34, .52], .011, fr); tube(seat, [0, .34, .52], .011, fr); tube(hd2, [0, .34, -.52], .014, fr); tube(head, [0, 1.02, -.4], .014, st); tube([-.27, 1.03, -.38], [.27, 1.03, -.38], .013, blk); tube([0, .9, .1], [0, .92, .34], .045, blk);
+    // cranks with a chainring on the right, the left one up at first, and the chain
+    const c = this.cranks = new THREE.Group(), part = (geo, m, x, y) => { const o = new THREE.Mesh(geo.rotateZ(Math.PI / 2), m); o.position.set(x, y, 0); c.add(o); }; c.position.set(0, BB[0], BB[1]); part(new THREE.CylinderGeometry(.014, .014, .15, 8), st, 0, 0); part(new THREE.CylinderGeometry(.085, .085, .006, 24), blk, .05, 0);
+    for (const d of [-1, 1]) { part(new THREE.BoxGeometry(CRANK, .014, .024), st, d * .072, -d * CRANK / 2); part(new THREE.CylinderGeometry(.018, .018, .095, 6), blk, d * .125, -d * CRANK); } g.add(c);
+    for (const [y, r] of [[.083, .035], [-.083, -.035]]) tube([.05, BB[0] + y, BB[1]], [.05, .34 + r, .52], .005, blk);
     return g;
   }
   place(x, z, yaw, pitch = -.06) {
@@ -52,10 +57,13 @@ export class Player {
     if ((this.bike && sub > .5) || (this.skate && sub > .12)) this.setMode('walk');   // too deep to ride
     const wheels = this.bike || this.skate, paved = wheels && this.terrain.paved(c.x, c.z);
     if (this.skate) {
-      // Push off in strokes; wheels roll far on pavement and bog down on grass.
-      let u = this.speed; const top = (i.fast ? 7.5 : 4.6) * (paved ? 1 : .4); this.pushT = Math.max(0, (this.pushT || 0) - h);
-      if (this.grounded) { if (i.f > 0 && u < top && this.pushT === 0) this.pushT = i.fast ? .7 : .9; if (this.pushT > .3 && i.f > 0 && u < top) u += (i.fast ? 4.2 : 2.6) * h; if (i.f < 0) u = u > .1 ? Math.max(0, u - 4 * h) : Math.max(-.8, u - 1.5 * h);
-        u -= 9.81 * Math.sin(this.tilt || 0) * h * (Math.abs(u) > .05 || i.f ? 1 : 0); u -= Math.sign(u) * Math.min(Math.abs(u), ((paved ? .1 : 1.3) + .006 * u * u) * h); }
+      // Hold W: a few strokes, then the speed stays. Let go and it rolls out, S puts a foot down. Grass is slower, not a wall; a slope only pulls a little.
+      let u = this.speed; const top = (i.fast ? 8 : 5) * (paved ? 1 : .6), go = i.f > .2, brake = i.f < -.2; this.pushT = Math.max(0, (this.pushT || 0) - h); this.foot = brake && u > .1; if (Math.abs(this.steer) > .5) this.pushT = 0;
+      if (this.grounded) {
+        if (go) { if (u < top) u = Math.min(top, u + (i.fast ? 4 : 3) * (this.pushT > .3 ? 1.3 : .7) * h); else u = Math.max(top, u - 1.5 * h); this.idle = (this.idle || 0) + h; if (this.pushT === 0 && Math.abs(this.steer) < .5 && (u < top - .3 || this.idle > 2.8)) { this.pushT = .9; this.idle = 0; } }
+        else if (brake) u = u > 0 ? Math.max(0, u - 5.5 * h) : this.rest ? Math.max(-1, u - 2 * h) : 0;
+        else u -= Math.sign(u) * Math.min(Math.abs(u), ((paved ? .4 : 1.1) + .02 * u * u) * h);
+        if (Math.abs(u) > .3 && !brake) { const w = u - 9.81 * Math.sin(this.tilt || 0) * (go ? .2 : .6) * h; u = go ? Math.max(w, Math.min(u, top * .6)) : w; } u = Math.min(u, 9.5); if (!brake) this.rest = Math.abs(u) < .1; else if (u > 0) this.rest = false; }      // a new press of S at a standstill rolls back
       this.speed = u; v.x = -Math.sin(this.heading) * u; v.z = -Math.cos(this.heading) * u;
     } else if (this.bike) {
       let u = this.speed; const power = i.fast ? 6.2 : 2.3;
@@ -67,20 +75,31 @@ export class Player {
       const g = 1 - Math.exp(-h * (this.grounded ? (i.f || i.s ? 9 : 13) : sub > .8 ? 4 : 1.6)); v.x += (tx - v.x) * g; v.z += (tz - v.z) * g;
     }
     this.air = this.grounded ? 0 : this.air + h; let jumped = false;
-    if (i.jump && !this.held && !this.bike && this.air < .12) { v.y = 4.5; jumped = true; this.air = 1; } this.held = i.jump;
+    if (i.jump && !this.held && !this.bike && this.air < .12) { v.y = this.skate ? 3.9 : 4.5; jumped = true; this.air = 1; } this.held = i.jump;
     v.y += (-9.81 - (this.car ? this.push : 0) + 9.81 * Math.min(1.7, sub / 1.25)) * h;      // a jump in an elevator is heavier or lighter while it gathers or loses speed
     v.y *= 1 - Math.min(.5, 3 * wet * h);
     const g = this.terrain.g, T = this.terrain, bx = Math.min(g.x0 + T.w - 8, Math.max(g.x0 + 8, c.x + v.x * h)) - c.x, bz = Math.min(g.z0 + T.d - 8, Math.max(g.z0 + 8, c.z + v.z * h)) - c.z, was = this.grounded, fall = v.y;
     const r = this.physics.move(c, { x: bx, y: v.y * h, z: bz }, was && !jumped && sub < 1.1); this.grounded = r.grounded && !jumped;
     if (this.grounded) { if (!was) this.land = Math.min(1, -fall / 7); if (sub < 1.1) v.y = -.1; } else if (r.m.y < v.y * h - 1e-4 && v.y > 0) v.y = 0;
     if (lake && !was && sub > 0 && fall < -2 && !this.dunk) { this.dunk = true; lake.drop(c.x, c.z, .9, -.45); } if (!sub) this.dunk = false;
-    const real = Math.hypot(r.m.x, r.m.z) / h, want = Math.hypot(v.x, v.z); if (r.wall && want > .3 && real < want * .7) { const q = real / want; v.x *= q; v.z *= q; if (wheels) this.speed *= q; } if (!wheels) this.speed = Math.hypot(v.x, v.z);
+    const real = Math.hypot(r.m.x, r.m.z) / h, want = Math.hypot(v.x, v.z); if (r.wall && want > .3 && real < want * .7) { const q = real / want; if (this.skate) this.along(r.m, real, q, h); else { v.x *= q; v.z *= q; if (this.bike) this.speed *= q; } } else this.bump = 0; if (!wheels) this.speed = Math.hypot(v.x, v.z);
     if (lake && sub > .03 && Math.abs(this.speed) > .3 && (this.splash -= h) < 0) { this.splash = .14; if (this.swim > .5) { const k = (this.stroke % 6.283 < 3.14 ? 1 : -1) * .3, q = this.speed > .4 ? .75 : .3, S = Math.sin(this.heading), C = Math.cos(this.heading); lake.drop(c.x - S * q + C * k, c.z - C * q - S * k, .4, -.09); lake.drop(c.x + S * .8, c.z + C * .8, .4, -.07); } else lake.drop(c.x, c.z, .5, -.05 - .02 * Math.min(3, Math.abs(this.speed))); }
+  }
+  // On the board, a kerb or a bump that holds it for a moment does not stop it, and a wall met at an angle turns it along the wall.
+  along(m, real, q, h) {
+    if ((this.bump = (this.bump || 0) + h) < .1) return; if (real > .4 && this.speed > 0) { const t = Math.atan2(-m.x, -m.z), d = Math.atan2(Math.sin(t - this.heading), Math.cos(t - this.heading)) * (1 - Math.exp(-6 * h)); this.heading += d; this.yaw += d; } this.speed *= Math.max(q, 1 - 6 * h);
+  }
+  // Steering the board: at once, tight when slow, on the spot when standing. Without A or D it carves to where you look.
+  carve(i, dt) {
+    const u = this.speed, w = Math.abs(u), most = Math.min(2.4, 7 / Math.max(w, .1)) * (.8 + .2 * Math.min(1, w)) * (this.grounded ? 1 : .5); let to = -Math.sign(i.s) * Math.min(1, Math.abs(i.s)) ** 1.3;
+    const d = Math.atan2(Math.sin(this.yaw - this.heading), Math.cos(this.yaw - this.heading)), follow = Math.abs(i.s) < .1 && i.f > .2 && Math.abs(d) < 2.2; if (follow) to = Math.max(-.9, Math.min(.9, d * 3 / most));
+    this.steer += (to - this.steer) * (1 - Math.exp(-(to ? 11 : 14) * dt)); const rate = this.steer * most; this.heading += rate * dt; if (!follow) this.yaw += rate * dt; this.wantLean = Math.max(-.42, Math.min(.42, Math.atan(u * rate / 9.81)));
   }
   update(dt, camera, alpha) {
     if (this.wheel) return this.wheel.follow(camera, dt, alpha);
     const i = this.input();
-    if (this.bike || this.skate) { const lim = this.skate ? .45 : .62; this.steer += (-i.s * lim - this.steer) * (1 - Math.exp(-5 * dt)); const u = this.speed, rate = Math.sign(u) * Math.min(Math.abs(u * Math.tan(Math.abs(this.steer)) / 1.04), 4.6 / Math.max(Math.abs(u), .8)) * Math.sign(this.steer); this.heading += rate * dt; this.yaw += rate * dt; this.wantLean = Math.atan(u * rate / 9.81); }
+    if (this.skate) this.carve(i, dt);
+    else if (this.bike) { const lim = .62; this.steer += (-i.s * lim - this.steer) * (1 - Math.exp(-5 * dt)); const u = this.speed, rate = Math.sign(u) * Math.min(Math.abs(u * Math.tan(Math.abs(this.steer)) / 1.04), 4.6 / Math.max(Math.abs(u), .8)) * Math.sign(this.steer); this.heading += rate * dt; this.yaw += rate * dt; this.wantLean = Math.atan(u * rate / 9.81); }
     else { this.wantLean = 0; if (this.speed > .25 && (i.f || i.s)) { const t = Math.atan2(-this.vel.x, -this.vel.z), d = Math.atan2(Math.sin(t - this.heading), Math.cos(t - this.heading)); this.heading += d * (1 - Math.exp(-11 * dt)); } }
     this.pos.lerpVectors(this.prev, this.cur, alpha); this.animate(dt); this.follow(camera, dt);
   }
@@ -96,15 +115,15 @@ export class Player {
     const fx = -Math.sin(this.heading), fz = -Math.cos(this.heading), T = this.terrain, slope = this.bike || this.skate ? Math.atan2(T.floorAt(this.pos.x + fx * .52, this.pos.z + fz * .52, this.pos.y) - T.floorAt(this.pos.x - fx * .52, this.pos.z - fz * .52, this.pos.y), 1.04) : 0;
     this.tilt = (this.tilt || 0) + (slope - (this.tilt || 0)) * (1 - Math.exp(-10 * dt)); this.body.rotation.order = 'YXZ'; this.body.rotation.x = this.tilt; this.body.rotation.z = this.lean;
     const dash = this.bike || this.skate ? 0 : Math.min(1, Math.max(0, (this.speed - 5.7) / 2.2));      // flat out
-    this.phase += this.speed * dt * (this.bike ? 1.5 : this.speed > 3 ? 2.3 - .45 * dash : 3.4); const p = this.phase;
+    this.phase += this.speed * dt * (this.speed > 3 ? 2.3 - .45 * dash : 3.4); const p = this.phase;
     const R = this.rig; if (!R) return; if (this.sat) return this.sat(dt, R); const sides = ['L', 'R'], ease = 1 - Math.exp(-10 * dt);
     this.person.rotation.y = 0; if (this.skate) return this.skatePose(dt, R, sides);
     const swimTo = !this.bike && this.sub > 1.05 ? 1 : 0; this.swim = (this.swim || 0) + (swimTo - (this.swim || 0)) * (1 - Math.exp(-5 * dt));
     if (this.swim > .02 && !this.bike) return this.swimPose(dt, R, sides);
     if (this.bike) {
-      this.person.position.set(0, .045, .2); this.person.rotation.x = 0; this.wheels.forEach(w => w.rotation.z += this.speed * dt / .34);
-      R.pose('hips', -.18); const [lx, ly] = this.look(dt, -.6); R.pose('spine', -.42 + lx * .4, 0, ly);
-      sides.forEach((s, i) => { const a = p + i * Math.PI, d = i ? 1 : -1; R.pose('thigh' + s, 1.2 + .36 * Math.sin(a)); R.pose('shin' + s, -1.25 + .42 * Math.cos(a)); R.pose('arm' + s, 1.67, -d * .22); R.pose('fore' + s, .12, 0); });
+      this.person.position.set(0, .045, .2); this.person.rotation.x = 0; this.wheels.forEach(w => w.rotation.z -= this.speed * dt / .34); const a = spin(this, this.speed, this.input().f > 0 && this.grounded, dt); this.cranks.rotation.x = -a;
+      feet(R, a, -.18, .045, .2); const [lx, ly] = this.look(dt, -.6); R.pose('spine', -.42 + lx * .4, 0, ly);
+      sides.forEach((s, i) => { const d = i ? 1 : -1; R.pose('arm' + s, 1.67, -d * .22); R.pose('fore' + s, .12, 0); });
     } else {
       const run = Math.min(1, Math.max(0, (this.speed - 2) / 2.5)), A = Math.min(1, Math.abs(this.speed) / 1.7) * (.46 + .46 * run + .14 * dash), breathe = Math.sin(performance.now() * .0016) * .012;
       this.person.position.set(0, (Math.abs(Math.cos(p)) - 1) * .05 * A, 0); this.person.rotation.x = -.13 * run - .12 * dash;
@@ -116,10 +135,10 @@ export class Player {
   }
   // Side-on stance, front foot planted; the back foot steps off to push and the hips open towards the front.
   skatePose(dt, R, sides) {
-    const e = 1 - Math.exp(-9 * dt), T = this.pushT > 0 && this.grounded ? 1 : 0, w = this.pushW = (this.pushW || 0) + (T - (this.pushW || 0)) * e, q = Math.max(0, Math.min(1, 1 - (this.pushT || 0) / .9)), sw = Math.cos(q * Math.PI);
+    const e = 1 - Math.exp(-9 * dt), T = (this.pushT > 0 || this.foot) && this.grounded ? 1 : 0, w = this.pushW = (this.pushW || 0) + (T - (this.pushW || 0)) * e, q = Math.max(0, Math.min(1, 1 - (this.pushT || 0) / .9)), sw = this.drag = (this.drag || 0) + ((this.foot ? -.25 : Math.cos(q * Math.PI)) - (this.drag || 0)) * (1 - Math.exp(-22 * dt));
     if (this.weight) this.land = Math.max(this.land || 0, Math.min(.55, -this.weight.x * 6));
     const J = this.fly = (this.fly || 0) + ((this.grounded || this.air < .06 ? 0 : 1) - (this.fly || 0)) * e; this.land = (this.land || 0) * Math.exp(-7 * dt); const c = .12 + J * .25 + this.land * .35 + Math.min(.1, Math.abs(this.speed) * .015);
-    this.board.rotation.z = -this.lean * .75; this.board.rotation.x = J * .22; this.board.position.y = J * .05;
+    this.board.rotation.z = -this.lean * .75; this.board.rotation.x = J * .22 + .14 * Math.abs(this.steer) * Math.max(0, 1 - Math.abs(this.speed)); this.board.position.y = J * .05;
     const turn = -Math.PI / 2 * (1 - .62 * w); this.person.rotation.set(0, turn, 0); this.person.position.set(0, .115 - .42 * (2 - Math.cos(.25 + c) - Math.cos(.2 + c)) - .035 * w + J * .06, .05 * w);
     const [lx, ly] = this.look(dt, -.12 - c * .4, -turn); R.pose('hips', -.1 - c * .3); R.pose('spine', -.12 - c * .3 + lx, 0, ly);
     sides.forEach((s, i) => { const d = i ? 1 : -1, back = i ? w : 0;
