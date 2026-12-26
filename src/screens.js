@@ -1,4 +1,5 @@
 // The screens on the desks. All of them share one picture (an atlas) and one draw call: whoever sits there gets a small piece of it, redrawn now and then while you are near and looking. See shows.js for what they show.
+import { wallpaper, terminals } from './mydesk.js';
 import * as THREE from 'three';
 import { touch } from './lite.js';
 import { W, H, SHOWS, pickShow, lock, dark, busy } from './shows.js';
@@ -6,13 +7,13 @@ const TW = touch ? 336 : W, TH = touch ? 200 : H, COLS = touch ? 3 : 4, ROWS = t
 export class Screens {
   constructor(o) {
     Object.assign(this, o); const I = this.indoors, G = I.group, n = I.faces.length, pos = new Float32Array(n * 12), idx = []; this.uv = new THREE.BufferAttribute(new Float32Array(n * 8), 2); G.updateMatrixWorld(true);
-    this.list = I.faces.map((p, i) => { const { x, y, z, u, seat, side } = p, w = WIDE / 2, h = HIGH / 2; [[-w, h], [w, h], [-w, -h], [w, -h]].forEach(([a, b], k) => pos.set([x + u[0] * a, y + b, z + u[1] * a], i * 12 + k * 3)); const o = i * 4; idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); (seat.panes ||= [])[side] = i; return { i, seat, side, at: new THREE.Vector3(x, y, z).applyMatrix4(G.matrixWorld), out: new THREE.Vector3(-u[1], 0, u[0]).transformDirection(G.matrixWorld), slot: 0, due: 0, s: { n: Math.floor(rnd(0, 60)), typed: Math.floor(rnd(60, 300)) }, was: '' }; });
+    this.list = I.faces.map((p, i) => { const { x, y, z, u, seat, side, lean = 0, tall } = p, w = (p.w || WIDE) / 2, h = (p.h || HIGH) / 2, co = Math.cos(lean), si = Math.sin(lean); [[-w, h], [w, h], [-w, -h], [w, -h]].forEach(([a, b], k) => pos.set([x + u[0] * a + u[1] * b * si, y + b * co, z + u[1] * a - u[0] * b * si], i * 12 + k * 3)); const o = i * 4; idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); (seat.panes ||= [])[side] = i; return { i, seat, side, tall, at: new THREE.Vector3(x, y, z).applyMatrix4(G.matrixWorld), out: new THREE.Vector3(-u[1], 0, u[0]).transformDirection(G.matrixWorld), slot: 0, due: 0, s: { n: Math.floor(rnd(0, 60)), typed: Math.floor(rnd(60, 300)) }, was: '' }; });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', this.uv); g.setIndex(idx);
     const t = this.atlas = new THREE.DataTexture(null, SIZE, SIZE); t.source.dataReady = false; t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = touch ? 2 : 8; t.needsUpdate = true;
     this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, color: 0xe6e6e6, toneMapped: false, fog: false })); this.mesh.name = 'screens'; G.add(this.mesh);
     const c = document.createElement('canvas'); c.width = TW; c.height = TH; this.q = c.getContext('2d'); this.src = new THREE.CanvasTexture(c); this.where = new THREE.Vector2(); this.dir = new THREE.Vector3(); this.v = new THREE.Vector3(); this.free = Array.from({ length: COLS * ROWS - 1 }, (_, i) => i + 1); this.tokens = 0; this.think = 0; this.count = 0; this.fresh = true; for (const p of this.list) this.point(p, 0);
   }
-  point(p, slot) { p.slot = slot; const x = slot % COLS * TW, y = Math.floor(slot / COLS) * TH, a = (x + 1) / SIZE, b = (x + TW - 1) / SIZE, c = (y + 1) / SIZE, d = (y + TH - 1) / SIZE; this.uv.array.set([a, c, b, c, a, d, b, d], p.i * 8); this.uv.needsUpdate = true; }
+  point(p, slot) { p.slot = slot; const x = slot % COLS * TW, y = Math.floor(slot / COLS) * TH, a = (x + 1) / SIZE, b = (x + TW - 1) / SIZE, c = (y + 1) / SIZE, d = (y + TH - 1) / SIZE; this.uv.array.set(p.tall ? [a, d, a, c, b, d, b, c] : [a, c, b, c, a, d, b, d], p.i * 8); this.uv.needsUpdate = true; }
   // Who really sits (or stands, at a raised desk) there now.
   sitter(seat) { const ok = p => p?.pos && Math.hypot(p.pos.x - seat.at[0], p.pos.z - seat.at[1]) < .55 && Math.abs(p.pos.y - seat.y) < 1 && (p.seat === seat || p.inn?.seat === seat && p.inn.s > .7 || p.errand && (p.errand.s > .7 || seat.stand)); return ok(seat.who) ? seat.who : ok(seat.now?.last) ? seat.now.last : null; }
   // Who is there, who left, and what they have open.
@@ -24,18 +25,18 @@ export class Screens {
     }
   }
   types(p) { return !p.talking && !p.mate && (p.inn ? p.inn.typing : p.typing); }
-  glance(p, seat, i) { const a = seat.panes.length > 1 ? i ? -.36 : .36 : 0; if (p.inn) { p.inn.glance = a; p.inn.next = Math.max(p.inn.next || 0, 2.5); } else { p.glance = a; p.next = Math.max(p.next || 0, 2.5); } }
+  glance(p, seat, i) { const a = seat.panes.length > 2 ? [0, .5, -.5][i] : seat.panes.length > 1 ? i ? -.36 : .36 : 0; if (p.inn) { p.inn.glance = a; p.inn.next = Math.max(p.inn.next || 0, 2.5); } else { p.glance = a; p.next = Math.max(p.next || 0, 2.5); } }
   // In words, for what people know about themselves and each other.
   about(p) { const N = p.showing, [a, b] = (N?.show || []).map(k => SHOWS[k].is); return a ? `. On your screen right now: ${a}${b ? `; on the screen next to it: ${b}` : ''}` : ''; }
   say(p) { const N = p.showing; return N?.show[0] ? SHOWS[N.show[0]].say : ''; }
   // Which picture belongs on a screen, and how soon the next one is due.
-  want(p) { const N = p.seat.now, own = this.mine?.(p.seat, p.side); if (own) return own; if (!N) return ['dark', 0]; if (N.on) { if (N.woke > 0) return [p.side ? 'dark' : 'lock', 0]; const k = N.show[p.side]; return [k, SHOWS[k].every]; } const P = this.player.pos, by = Math.hypot(P.x - p.at.x, P.z - p.at.z) < 3 && Math.abs(P.y - p.seat.y) < 1; return !p.side && (N.left > 0 || by) ? ['lock', 20] : ['dark', 0]; }
+  want(p) { const N = p.seat.now, own = this.mine?.(p.seat, p.side); if (own) return own; if (!N) return p.seat.own === 'paradox' ? ['lock', 20] : ['dark', 0]; if (N.on) { if (N.woke > 0) return [p.side ? 'dark' : 'lock', 0]; const k = N.show[p.side]; return [k, SHOWS[k].every]; } const P = this.player.pos, by = Math.hypot(P.x - p.at.x, P.z - p.at.z) < 3 && Math.abs(P.y - p.seat.y) < 1; return p.seat.own === 'paradox' || !p.side && (N.left > 0 || by) ? ['lock', 20] : ['dark', 0]; }
   update(dt, camera, renderer) {
     if (!this.indoors.group.visible) return; if ((this.think -= dt) < 0) { this.think = .5; this.life(.5); this.share(camera); } if (this.fresh) { this.fresh = false; this.q.setTransform(TW / W, 0, 0, TH / H, 0, 0); busy(this.q); this.upload(renderer, 0); }
     this.tokens = Math.min(2, this.tokens + dt * RATE); if (this.tokens < 1) return; camera.getWorldDirection(this.dir); let best = null, worst = 0;
     for (const p of this.near || []) { p.due -= dt * 1; const d = this.v.copy(p.at).sub(camera.position).length(); if (this.v.dot(this.dir) < d * .35 || this.v.dot(p.out) > 0) continue; const [k, every] = this.want(p), N = p.seat.now; if (k !== p.was) { best = p; break; } if (!every || p.due > 0 || SHOWS[k]?.every <= .5 && !this.types(N.last)) continue; const late = (1 - p.due) / (1 + d / 4); if (late > worst) { worst = late; best = p; } }
-    if (!best) return; this.tokens--; const p = best, [k, every] = this.want(p), { q } = this, N = p.seat.now, d = p.at.distanceTo(camera.position); if (k === p.was) { p.s.n++; p.s.typed += 2 + Math.floor(Math.random() * 6); } p.was = k; p.due = every * (1 + d / 7) * (touch ? 1.6 : 1); q.setTransform(TW / W, 0, 0, TH / H, 0, 0); q.globalAlpha = 1; q.textBaseline = 'alphabetic';
-    if (this.paint?.(q, p.seat, p.side, k)) { /* the player's own */ } else if (k === 'dark') dark(q); else if (k === 'lock') { const own = p.seat.own, name = N?.last?.name || (own && own !== 'nobody' ? own[0].toUpperCase() + own.slice(1) : ''); lock(q, own, name, this.clock(), p.seat.note); } else SHOWS[k].draw(q, p.s); this.upload(renderer, p.slot);
+    if (!best) return; this.tokens--; const p = best, [k, every] = this.want(p), { q } = this, N = p.seat.now, d = p.at.distanceTo(camera.position); if (k === p.was) { p.s.n++; p.s.typed += 2 + Math.floor(Math.random() * 6); } p.was = k; p.due = every * (1 + d / 7) * (touch ? 1.6 : 1); q.setTransform(TW / W, 0, 0, TH / H, 0, 0); q.globalAlpha = 1; q.textBaseline = 'alphabetic'; if (p.tall) q.setTransform(0, -TH / H, TW / W, 0, 0, TH);
+    if (p.tall) k === 'lock' ? wallpaper(q, H, W) : k === 'dark' ? dark(q) : terminals(q, p.s); else if (this.paint?.(q, p.seat, p.side, k)) { /* the player's own */ } else if (k === 'dark') dark(q); else if (k === 'lock' && p.seat.own === 'paradox') wallpaper(q, W, H); else if (k === 'lock') { const own = p.seat.own, name = N?.last?.name || (own && own !== 'nobody' ? own[0].toUpperCase() + own.slice(1) : ''); lock(q, own, name, this.clock(), p.seat.note); } else SHOWS[k].draw(q, p.s); this.upload(renderer, p.slot);
   }
   upload(renderer, slot) { this.count++; this.where.set(slot % COLS * TW, Math.floor(slot / COLS) * TH); renderer.copyTextureToTexture(this.src, this.atlas, null, this.where); }
   // The nearest screens get a piece of the picture each; the rest show the same bright something.

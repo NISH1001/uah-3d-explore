@@ -42,32 +42,6 @@ export function buildShore(waters, terrain) {
   m.castShadow = m.receiveShadow = true; return m;
 }
 
-export class Ducks {
-  constructor(lake, scene, n = 9) {
-    this.lake = lake; const M = (c, r = .8) => new THREE.MeshStandardMaterial({ color: c, roughness: r }), sp = new THREE.SphereGeometry(1, 16, 12);
-    this.list = Array.from({ length: n }, (_, i) => {
-      const g = new THREE.Group(), drake = i % 2, add = (m, x, y, z, a, b, c, rx = 0) => { const o = new THREE.Mesh(sp, m); o.position.set(x, y, z); o.scale.set(a, b, c); o.rotation.x = rx; o.castShadow = true; g.add(o); };
-      const body = M(drake ? 0x8d8a84 : 0x7a5c3e), head = M(drake ? 0x0d4a35 : 0x6b4e33, .35), wing = M(drake ? 0x5b5148 : 0x553d29);
-      add(body, 0, .06, 0, .115, .095, .21); add(M(drake ? 0x4a2a1c : 0x7a5c3e), 0, .09, -.13, .085, .085, .1); add(wing, .085, .1, .03, .04, .06, .16); add(wing, -.085, .1, .03, .04, .06, .16); add(M(drake ? 0x15171a : 0x553d29), 0, .11, .2, .045, .03, .08, -.4);
-      add(head, 0, .18, -.18, .035, .085, .038, .25); add(head, 0, .265, -.2, .05, .048, .058); add(M(drake ? 0xc9a227 : 0xa86b2a, .5), 0, .252, -.27, .022, .011, .042); if (drake) add(M(0xeeeeea), 0, .155, -.17, .04, .012, .042);
-      scene.add(g); let x, z; do { x = lake.x0 + Math.random() * lake.w; z = lake.z0 + Math.random() * lake.d; } while (lake.depthAt(x, z) < .7);
-      return { g, x, z, a: Math.random() * 6.28, v: .25, t: 0, turn: 0, wake: 0 };
-    });
-  }
-  update(dt, time, player) {
-    this.list.forEach((d, i) => {
-      if ((d.t -= dt) < 0) { d.t = 2 + Math.random() * 5; d.turn = (Math.random() - .5) * .7; d.want = Math.random() < .25 ? .04 : .2 + Math.random() * .3; }
-      const near = Math.hypot(d.x - player.x, d.z - player.z) < 7; let want = near ? 1.1 : d.want, turn = d.turn;
-      const probe = s => this.lake.depthAt(d.x - Math.sin(d.a + s) * 4, d.z - Math.cos(d.a + s) * 4);
-      if (probe(0) < .55) turn = probe(.7) > probe(-.7) ? 1.6 : -1.6;
-      else if (near) { const t = Math.atan2(player.x - d.x, player.z - d.z); turn = Math.sin(t - d.a) * 2; }
-      d.v += (want - d.v) * Math.min(1, dt * 1.5); d.a += turn * dt; d.x -= Math.sin(d.a) * d.v * dt; d.z -= Math.cos(d.a) * d.v * dt;
-      d.g.position.set(d.x, this.lake.level + .012 * Math.sin(time * 2.1 + i * 2), d.z); d.g.rotation.set(.03 * Math.sin(time * 1.7 + i), d.a, .04 * Math.sin(time * 1.9 + i * 3));
-      if ((d.wake -= dt) < 0) { d.wake = .1; this.lake.drop(d.x, d.z, .42, -.035 * Math.min(1, d.v * 2)); }
-    });
-  }
-}
-
 // Planting beds beside the NSSTC doors: burgundy shrubs and feathery grasses, as in the visitor photo.
 export function buildBeds(terrain) {
   const group = new THREE.Group(), o = new THREE.Object3D(), c = new THREE.Color();
@@ -102,18 +76,22 @@ export class Turtles {
     const { o, lake, terrain } = this;
     this.list.forEach((t, i) => {
       const near = Math.hypot(t.x - player.x, t.z - player.z); t.away = Math.max(0, (t.away || 0) - dt);
-      if (t.dry && near < 2.1) { t.dry = false; t.away = 25 + Math.random() * 25; t.want = .5; }
-      let d = lake.depthAt(t.x, t.z), wet = d > .12;
+      if (t.dry && near < 3.6) { t.dry = false; t.away = 25 + Math.random() * 25; t.want = .5; }
+      let d = lake.depthAt(t.x, t.z), wet = d > .12; const level = Math.abs(player.y - lake.level) < 3.5; if (wet && near < 5.5 && level) t.under = Math.max(t.under || 0, 5 + Math.random() * 7); t.under = Math.max(0, (t.under || 0) - dt);
       if (!t.dry) {
         const back = t.home && t.away === 0 && Math.hypot(player.x - t.home[0], player.z - t.home[1]) > 3.4; let go = wet ? .22 : .16, turn;
         if ((t.t -= dt) < 0) { t.t = 2 + Math.random() * 5; t.turn = (Math.random() - .5) * .6; t.rest = Math.random() < .3; }
         const to = (x, z) => 2 * Math.sin(Math.atan2(t.x - x, t.z - z) - t.a);
         if (back) { turn = to(...t.home); if (Math.hypot(t.x - t.home[0], t.z - t.home[1]) < .12) { t.dry = true; } } else if (!wet || t.away > 20) { turn = to(t.x, t.z + 5); go = .45; }
         else { const p = s => lake.depthAt(t.x - Math.sin(t.a + s) * 1.6, t.z - Math.cos(t.a + s) * 1.6); turn = p(0) < .3 ? (p(.8) > p(-.8) ? 1.5 : -1.5) : Math.hypot(t.x - 53, t.z + 47) > 15 ? to(53, -47) : t.turn; if (t.rest) go = .03; }
-        t.v += (go - t.v) * Math.min(1, dt * 2); t.a += turn * dt; t.x -= Math.sin(t.a) * t.v * dt; t.z -= Math.cos(t.a) * t.v * dt; if (wet && (t.wake -= dt) < 0) { t.wake = .16; lake.drop(t.x, t.z, .3, -.018 * Math.min(1, t.v * 4)); }
+        // close by: on land it scrambles for the water, in the water it dives and darts off along the bottom
+        if (near < 7 && level && t.away !== 0 || t.under > 0) { if (wet) { const flee = Math.atan2(player.x - t.x, player.z - t.z), p = s => lake.depthAt(t.x - Math.sin(t.a + s) * 2, t.z - Math.cos(t.a + s) * 2), off = Math.atan2(Math.sin(flee - t.a), Math.cos(flee - t.a)); go = near < 9 ? 2.3 : .9; turn = p(0) < .35 ? (p(.8) > p(-.8) ? 4 : -4) : near < 9 ? Math.max(-4.5, Math.min(4.5, off * 5)) : t.turn; } else if (near < 5) go = .85; }
+        t.v += (go - t.v) * Math.min(1, dt * (go > 1 ? 5 : 2)); t.a += turn * dt; t.x -= Math.sin(t.a) * t.v * dt; t.z -= Math.cos(t.a) * t.v * dt; if (wet && (t.deep || 0) < .15 && (t.wake -= dt) < 0) { t.wake = .16; lake.drop(t.x, t.z, .3, -.018 * Math.min(1, t.v * 4)); }
       }
-      const s = t.size, g = terrain.heightAt(t.x, t.z) + .035, w = lake.level - .052 * s + .006 * Math.sin(time * 1.8 + t.seed), fz = -Math.cos(t.a), fx = -Math.sin(t.a), slope = Math.atan2(terrain.heightAt(t.x + fx * .15, t.z + fz * .15) - terrain.heightAt(t.x - fx * .15, t.z - fz * .15), .3), k = Math.max(0, Math.min(1, (w - g) / .06 + 1)); t.k = (t.k ?? k) + (k - (t.k ?? k)) * Math.min(1, dt * 6);
-      o.position.set(t.x, Math.max(g, w), t.z); o.rotation.set(slope * (1 - t.k) + .10 * t.k, t.a, t.k * .05 * Math.sin(time * 2.4 + t.seed)); o.scale.setScalar(s); o.updateMatrix(); this.mesh.setMatrixAt(i, o.matrix);
+      { const dx = t.x - player.x, dz = t.z - player.z, q = Math.hypot(dx, dz), r = .3 + .16 * t.size; if (q < r && Math.abs((t.y ?? player.y) - player.y) < 1.6) { t.x += q > .001 ? dx / q * (r - q) : r; t.z += q > .001 ? dz / q * (r - q) : 0; } }      // never inside whoever walks there
+      { const sink = t.under > 0 && wet ? Math.max(0, Math.min(d - .16, 1.3)) : 0; t.deep = (t.deep || 0) + (sink - (t.deep || 0)) * Math.min(1, dt * (sink > (t.deep || 0) ? 2.6 : 1)); }
+      const s = t.size, g = terrain.heightAt(t.x, t.z) + .035, w = lake.level - .052 * s + .006 * Math.sin(time * 1.8 + t.seed) - t.deep, fz = -Math.cos(t.a), fx = -Math.sin(t.a), slope = Math.atan2(terrain.heightAt(t.x + fx * .15, t.z + fz * .15) - terrain.heightAt(t.x - fx * .15, t.z - fz * .15), .3), k = Math.max(0, Math.min(1, (w - g) / .06 + 1)); t.k = (t.k ?? k) + (k - (t.k ?? k)) * Math.min(1, dt * 6);
+      o.position.set(t.x, t.y = Math.max(g, w), t.z); o.rotation.set(slope * (1 - t.k) + .10 * t.k, t.a, t.k * .05 * Math.sin(time * 2.4 + t.seed)); o.scale.setScalar(s); o.updateMatrix(); this.mesh.setMatrixAt(i, o.matrix);
     }); this.mesh.instanceMatrix.needsUpdate = true;
   }
 }

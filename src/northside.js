@@ -1,3 +1,4 @@
+import { stands } from './cycles.js';
 import * as THREE from 'three';
 import { Kit, looks, sign, within } from './outer.js';
 
@@ -54,7 +55,7 @@ function union(k, g, H) {
   { const a = [342, -399], b = [361, -397.2], e = k.side(a, b), y = H(352, -398); for (const v of [.25, 2.05]) e.box(M.grey, e.L / 2, y + v, 0, e.L, .07, .06); for (let i = 0; i <= e.L / .14; i++) e.box(M.grey, i * .14, y + .05, 0, .045, 2.15, .03); for (let i = 0; i <= 6; i++) e.box(M.grey, e.L * i / 6, y, 0, .13, 2.4, .13); }
   const ring = (m, x, y, z, r, t, a) => { const o = new THREE.TorusGeometry(r, t, 5, 18); o.rotateY(a); o.translate(x, y, z); k.put(m, o); };
   for (const [s0, n, seed] of [[6.4, 9, 1], [13.6, 5, 4]]) for (let i = 0; i < n; i++) { const p = w.at(s(s0 + i * .72), 0, 2.6), y = H(p[0], p[2]), a = w.turn + Math.PI / 2, o = new THREE.TorusGeometry(.3, .03, 6, 14, Math.PI); o.rotateY(a); o.translate(p[0], y + .55, p[2]); k.put(M.dark, o); for (const v of [-.3, .3]) k.tube(M.dark, p[0] + Math.cos(a) * v, y, p[2] - Math.sin(a) * v, .03, .03, .56, 6);
-    if ((i * 7 + seed) % 4) { const m = [M.blue, M.dark, M.grey, M.red][(i + seed) % 4], X = p[0] + w.dir[0] * .2, Z = p[2] + w.dir[1] * .2, P = (d, v) => [X + Math.cos(a) * d, y + v, Z - Math.sin(a) * d]; for (const v of [-.5, .5]) ring(M.dark, ...P(v, .33), .31, .022, a); for (const [A, B] of [[P(-.5, .33), P(-.12, .3)], [P(-.12, .3), P(-.22, .82)], [P(-.22, .75), P(.33, .8)], [P(-.12, .3), P(.35, .72)], [P(.5, .33), P(.31, .95)]]) k.bar(m, A, B, .035); k.bar(M.dark, P(.31, .95), P(.4, 1), .04); k.box(M.dark, ...P(-.24, .84), .22, .05, .12, a); } }
+    if ((i * 7 + seed) % 4) stands.push({ x: p[0] + w.dir[0] * .2, y, z: p[2] + w.dir[1] * .2, h: a - Math.PI / 2, color: [0x0077c8, 0x23262a, 0x8a8f94, 0xb02a2a][(i + seed) % 4] }); }
   for (const [x, z] of [[407.6, -423.6], [407.4, -420.8]]) { const y = H(x, z); k.box(M.grey, x, y, z, .7, .25, .12); k.box(M.blue, x, y + .25, z, .7, 1.15, .1); k.box(M.white, x, y + 1.4, z, .7, .55, .1); }
 }
 

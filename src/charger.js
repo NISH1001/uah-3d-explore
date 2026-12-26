@@ -9,6 +9,7 @@ export class Charger {
   show(p) { p.plug.visible = !!p.car; p.hook.visible = !p.car; }
   kwh(p) { return Math.min(FULL * .9, p.from + (performance.now() - p.since) / 1000 * RATE); }
   pull(p) { p.car.kwh = this.kwh(p); p.car = null; this.show(p); }
+  plug(c) { const p = this.posts.find(p => !p.car && this.at(p) === c); if (p) { Object.assign(p, { car: c, since: performance.now(), from: Math.max(20, (c.kwh ?? 40) - 1) }); this.show(p); } }      // back in its bay
   leave(c) { for (const p of this.posts) if (p.car === c) this.pull(p); }      // driving off takes the plug out first
   read(p) { const k = this.kwh(p), left = FULL * .9 - k, n = carName(p.car); this.say(`${n[0].toUpperCase() + n.slice(1)}: ${Math.floor(k / FULL * 100)}%, about ${Math.round(k * MILES)} miles. ${left > .05 ? `${Math.ceil(left / 11 * 60)} minutes to 90%.` : 'Charged to 90%.'}`); }
   actions(P) {

@@ -87,14 +87,13 @@ export class Guide {
     let best = null, m = 1e9; for (const [p, c] of tries) { const L = this.length(a, p) + c; if (L < m) { m = L; best = p; } } return best;
   }
   // At an elevator: calls it, or picks the floor once inside. True as soon as its doors stand open where they should.
-  board({ lift: l, f, ride }) {
+  board({ lift: l, f, ride }, who = this.player) {
     if (l.floor === f && !l.trip && l.open > .9) { l.want = 1; l.wait = Math.max(l.wait, 4); return true; }
-    if (l.trip) { if (!ride && l.trip.f !== f) l.next = f; } else if (l.floor === f) { if (l.want === 0) l.wait = 5; l.want = 1; l.go = undefined; } else if (l.go === undefined) { l.go = f; l.want = 0; }
-    this.why = ride ? `Riding ${f ? 'up' : 'down'}` : 'Waiting for the elevator'; return false;
+    this.I.lifts.ask(l, f, ride, who); if (who === this.player) this.why = ride ? `Riding ${f ? 'up' : 'down'}` : 'Waiting for the elevator'; return false;
   }
-  // For the player, or for anybody else from P; people on their own take the stairs, never the elevator.
+  // For the player, or for anybody else from P; whichever is quicker, stairs or elevator.
   plan(P = this.player.cur, b = this.end, t = this.goal || this.to) {
-    this.climb = P !== this.player.cur; const I = this.I, g = t.f || 0, a = [P.x, P.z], ia = !!I.lifts.of(P) || !!I.room(...a, P.y), ib = !!t.f || !!I.room(...b), wrap = l => l && l.map(([x, z]) => ({ x, z, tight: true })), last = { x: b[0], z: b[1], tight: true };
+    this.climb = this.stairsOnly; const I = this.I, g = t.f || 0, a = [P.x, P.z], ia = !!I.lifts.of(P) || !!I.room(...a, P.y), ib = !!t.f || !!I.room(...b), wrap = l => l && l.map(([x, z]) => ({ x, z, tight: true })), last = { x: b[0], z: b[1], tight: true };
     if (ia && ib) return this.from(b, g, P)?.concat(last) || null; if (!ia && !ib) return this.outdoors(a, b);
     let best = null, m = 1e9; for (const [k, q] of Object.entries(I.gates)) {
       const D = this.people.doorways.find(d => d.name === k), via = { x: D.via[0], z: D.via[1] }, at = { x: D.x, z: D.z, tight: true }; let r;
@@ -104,10 +103,10 @@ export class Guide {
   }
   // Runs before the player's own step, and leaves the direction to walk in player.auto.
   step(h) {
-    if (this.left > 0) this.left -= h; if (!this.to) return; const P = this.player, c = P.cur, held = STEER.some(k => P.keys.has(k)) || Math.hypot(P.stick?.f || 0, P.stick?.s || 0) > .2;
+    if (this.left > 0) this.left -= h; if (!this.to || this.player.pushing) return; const P = this.player, c = P.cur, held = STEER.some(k => P.keys.has(k)) || Math.hypot(P.stick?.f || 0, P.stick?.s || 0) > .2;
     if (held || P.mode !== 'walk' || P.frozen) return this.stop('Stopped'); const wait = () => { P.auto = { x: 0, z: 0 }; this.still = 0; this.mark = [c.x, c.z]; }; if (this.people.talk) return wait();
     let n = this.path[this.i], dx, dz, r; for (;;) { dx = n.x - c.x; dz = n.z - c.z; r = Math.hypot(dx, dz); const last = this.i === this.path.length - 1; if (r > (last ? .3 : n.tight ? .4 : .7) || n.tight && !last && r > .12 && !this.clearTo(c, this.path[this.i + 1])) break; if (n.lift && !this.board(n)) return wait(); if (last) { const t = this.to; this.stop(); this.aim = null; return this.say(`You are at ${t.name}`, 4); } n = this.path[++this.i]; }
-    if (n.cross && !this.cross) { if (!n.cross.walk) { n.cross.press(); this.why = 'Waiting for the walk signal'; return wait(); } this.cross = true; } if (!n.cross) this.cross = false; this.why = '';
+    if (n.cross && !this.cross) { if (!n.cross.walk) { n.cross.ask(P); this.why = 'Waiting for the walk signal'; return wait(); } this.cross = true; } if (!n.cross) this.cross = false; this.why = '';
     const d = this.I.ahead(c, dx / r, dz / r); if (d === 'wait') return wait(); if (d === 'no') return this.stop('That door does not open from here');
     // no progress: look for another way from here, and give up politely after a few tries
     if ((this.still += h) > 2.5) { if (Math.hypot(c.x - this.mark[0], c.z - this.mark[1]) < .7) { if (this.i === this.path.length - 1 && r < 1.6) { this.say(`You are at ${this.to.name}`, 4); this.to = this.path = P.auto = null; return; } if (++this.tries > 4) return this.stop('Something is in the way'); // outdoors, first look for a way round to a point further along the same route

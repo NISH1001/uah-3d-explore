@@ -1,14 +1,25 @@
 // Meditating: sitting down cross-legged on the ground, breathing slowly, and getting up again. The legs and arms are worked out from where the feet and hands should be, so nothing sinks into the grass on the way.
 import * as THREE from 'three';
 import { trunkRadius } from './trees.js';
+import { OLD } from './oldtree.js';
 
-const TREE = [22.5, -.5], VIEW = [72, 16], STEP = .26;      // the tall one on the west bank of the Duck Pond, and what it looks out on; how far the hips travel back while sitting down
+const TREE = OLD, VIEW = [-104, -312], STEP = .26;      // the old one above the north lot, looking down the grass to the other trees and the road; how far the hips travel back while sitting down
 export const DROP = .8, still = matchMedia('(prefers-reduced-motion:reduce)');      // how much lower the head ends up
 const sm = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 // Places around the trunk: the first is Paradox's own, the next two are for others. `by` is where to walk to first, beside the tree, because the path comes from behind it.
 export function shade(world, heightAt) {
   const t = world.trees.reduce((a, b) => Math.hypot(a[0] - TREE[0], a[1] - TREE[1]) < Math.hypot(b[0] - TREE[0], b[1] - TREE[1]) ? a : b), R = trunkRadius(t[2]) + .47, h0 = Math.atan2(t[0] - VIEW[0], t[1] - VIEW[1]);
   return { x: t[0], z: t[1], spots: [0, 1.45, -1.45].map((a, i) => { const h = h0 + a, b = h + (i === 1 ? .75 : -.75); return lie({ x: t[0] - Math.sin(h) * R, z: t[1] - Math.cos(h) * R, h, tree: true, by: [t[0] - Math.sin(b) * 1.9, t[1] - Math.cos(b) * 1.9] }, heightAt); }) };
+}
+// The way over the grass, from the sidewalk to the tree: it is not drawn, but people know it.
+export function treePath(world) {
+  const [x, z] = shade(world, () => 0).spots[0].by; let b = null, m = 60; for (const r of world.roads) if (r.kind === 'footway' && !r.signal) for (let i = 1; i < r.pts.length; i++) { const [[ax, az], [cx, cz]] = [r.pts[i - 1], r.pts[i]], ux = cx - ax, uz = cz - az, t = Math.min(1, Math.max(0, ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz || 1))), p = [ax + ux * t, az + uz * t], d = Math.hypot(p[0] - x, p[1] - z); if (d < m) { m = d; b = { r, i, p }; } }
+  if (b) { b.r.pts = [...b.r.pts.slice(0, b.i), b.p, ...b.r.pts.slice(b.i)]; world.roads.push({ id: -900, kind: 'footway', w: 1.2, bare: true, pts: [b.p, [x, z]] }); }
+}
+// Paradox's other place: on the bench of the weathered table behind the NSSTC, on the side without the book, with their back to the table.
+export function benchSpot(backlot, picnic) {
+  const P = backlot.places.find(p => p.seats.length === 3), [a, b] = P.seats.filter(s => s.k > 1), h = a.h + Math.PI, x = (a.x + b.x) / 2, z = (a.z + b.z) / 2, S = { x, z, h, lift: .43, bench: true, fall: [0, 0], by: [x - Math.sin(h) * 1.15, z - Math.cos(h) * 1.15] };
+  S.free = p => ![a, b].some(s => picnic.taken(s, p)); return S;
 }
 // How the ground falls away around a spot, forwards and to the side.
 export function lie(s, heightAt) { const f = [-Math.sin(s.h), -Math.cos(s.h)], y = (a, b) => heightAt(s.x + f[0] * a - f[1] * b, s.z + f[1] * a + f[0] * b); s.fall = [(y(.4, 0) - y(0, 0)) / .4, (y(.2, .35) - y(.2, -.35)) / .7]; return s; }

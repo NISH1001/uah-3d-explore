@@ -135,3 +135,4 @@ body:not(.touch) #listen{top:216px;bottom:auto;max-height:max(150px,calc(100vh -
 @media(orientation:landscape) and (max-height:480px){.touch.choosing :is(#map,#place){display:none}}
 .touch #shortcuts summary{min-height:44px}.touch #goto select{min-height:44px}.touch #pause{overflow-x:hidden}.touch #pause .people input{min-width:0;flex:0 1 180px}.touch #pause #shortcuts{grid-column:1/-1;justify-self:center;width:min(700px,100%);max-height:none}
 .touch #pause .people{flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 32px)}.touch #pause>*{max-width:calc(100vw - 32px)}
+#phone .picks{flex:none;display:flex;flex-wrap:wrap;gap:8px}#phone .picks button{padding:9px 14px;min-height:38px;border-radius:19px;background:#07182b;color:#fff;font-size:14.5px}.touch #phone .picks button{min-height:44px}

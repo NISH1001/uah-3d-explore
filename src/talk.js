@@ -1,5 +1,6 @@
 // What people say, to you and to each other. No real names or projects in here.
 // A topic is [what you ask, answer]. An answer is a line of text, or { say, ask: [[reply, answer], …], hold } to go deeper.
+import { lives } from './lives.js';
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
 const STUDENTS = [
@@ -138,7 +139,7 @@ export const CAST_TALK = {
   nexus: { is: 'Principal research scientist', hi: ['Hi! Have we met? If not, we have now.', 'Hello! Walk with me, or stand. Either works.'], again: ['Ah, good, I was going to look for you.', 'Hello again! Did you find who you needed?'], topics: [
     ['What do you do here?', { say: 'On paper, principal research scientist. In practice I walk around and find out that two people on different floors are solving the same problem.', ask: [
       ['And then?', { say: 'I introduce them. That’s it. That’s half my publications.', ask: [['And the other half?', 'Asking “what do you need?” and then actually listening to the answer.'], ['Does it always work?', 'Once they turned out to be married. They knew.']] }],
-      ['How do you keep track?', 'Coffee, a notebook, and I never take the elevator. You miss everybody in an elevator.']] }],
+      ['How do you keep track?', 'Coffee, a notebook, and I walk. The elevator is only for the fourth floor. You miss everybody in an elevator.']] }],
     ['Who should I talk to?', { say: 'Depends. What are you curious about?', ask: [
       ['Machine learning.', 'Token, in the little lot round the back, next to the Tesla. Say the word “agent” and clear your afternoon. Void too, if the training is going well.'],
       ['Earth data.', 'Dot. Knows where every dataset lives, and which ones are only pretending to be finished. If it’s about servers, Helm.'],
@@ -184,7 +185,7 @@ export const CAST_TALK = {
     ['What do you think about on walks?', { say: 'I try not to. So, everything.', ask: [['Does it help?', { say: 'You sit with a thought long enough and it gets bored and leaves.', ask: [['Always?', 'No. Some of them pay rent.'], ['I should try that.', 'Start small. One breath. That one was free.']] }], ['Like what?', 'Whether the bug is in the code or in me. Usually it’s a config file.']] }],
     ['Does any of this matter?', { say: 'Not on its own, I think. Things don’t come with the meaning already in.', ask: [['That’s bleak.', 'I used to think so. Now it feels like an empty room with good light. You can put things in it.'], ['So what do you do?', 'Make things. Call people back. Walk.']] }],
     ['Who is the other one, Void?', { say: 'Same face, better glasses. Void trusts the loss curve. I trust the walk.', ask: [['Do you get along?', 'We disagree about everything and we’ve never been apart.'], ['Which one is real?', 'The one asking, probably.']] }],
-    ['Do you meditate?', { say: 'There’s a big tree by the Duck Pond. I sit under it and wait for nothing. It usually comes.', ask: [['Does it work?', 'If I check, no.'], ['How long do you sit?', 'A few minutes from the outside. I’ve never managed to time it from the inside.']] }]] },
+    ['Do you meditate?', { say: 'There’s an old tree above the north lot. I sit under it and wait for nothing. It usually comes.', ask: [['Does it work?', 'If I check, no.'], ['How long do you sit?', 'A few minutes from the outside. I’ve never managed to time it from the inside.']] }]] },
   void: { is: 'Computer scientist', hi: ['Hey. Training’s running, so I have a minute. Or nine hours.', 'Hey, hello.'], again: ['Hey again. Epoch two.', 'Oh good, you’re back. The loss went down.'], topics: [
     ['What are you training?', { say: 'A small language model. Small enough that I can still tell what I did wrong.', ask: [['What did you do wrong?', { say: 'Data. It’s always the data. I had the same page in there four hundred times.', ask: [['Did it learn it?', 'By heart. Ask it about anything and it tells you about cookies.'], ['Easy fix?', 'One line to remove them. Three days to find out.']] }], ['Why small?', 'Big ones hide your mistakes. Small ones say them out loud.']] }],
     ['Do models understand anything?', { say: 'Depends what you want from the word. It has something that works like a map. I don’t think anyone’s home reading it.', ask: [['You don’t sound sure.', 'I’m not. The people who are sure, in either direction, make me nervous.'], ['Do we?', 'Now you sound like Paradox.']] }],
@@ -207,11 +208,11 @@ export const TREE = {
   hi: ['Mm. One eye open. Hi.', 'Hello. I was nowhere in particular. It’s nice there.', 'You found me. That makes one of us.', 'Hi. I’d get up, but I only just arrived. An hour ago.'],
   start: ['I’ll sit for a bit. If the future asks, it knows where I am.', 'Ten minutes. Or one long one.', 'Sitting down now. Or soon. It’s the same now either way.'],
   end: ['That was either four minutes or none.', 'Right. Still here, as far as I can tell.', 'I sat down to do nothing and I didn’t even manage that. Good session.', 'Same tree. Slightly different me. Or the other way round.'],
-  offer: ['I’m about to sit under the tree for a while. Join me?', 'There’s a tree by the pond I owe some silence. Want to come?', 'I was going to go and do nothing by the pond. It’s better with company. Join me?'],
+  offer: ['I’m about to sit under the tree for a while. Join me?', 'There’s a tree by the north lot I owe some silence. Want to come?', 'I was going to go and do nothing under a tree. It’s better with company. Join me?'],
   here: ['There’s room under this tree. Sit with me for a while?', 'I’m busy doing nothing. Want to help?', 'Sit down for a minute? The minute won’t mind.'],
   yes: ['Good. Come on, let’s not do anything together.', 'This way. We’re not late. You can’t be, for this.'], yesHere: ['Good. Sit down. That’s the whole method.', 'Pull up some grass. Then stop pulling.'],
   no: ['Fair enough. The tree isn’t in a hurry.', 'Another time, then. They keep making more of it.'],
-  quiet: ['Breathe in. The other half happens by itself.', 'If you’re trying to stop thinking, that’s a thought. Let it sit down too.', 'The turtles have been at this for years. Still no paper.', 'I came here to find out who’s watching. He isn’t in today.', 'It’s now again. It keeps doing that.', 'You can’t step in the same pond twice. You also shouldn’t. It’s cold.', 'Nothing’s happening. We’re making good progress.'],
+  quiet: ['Breathe in. The other half happens by itself.', 'If you’re trying to stop thinking, that’s a thought. Let it sit down too.', 'The turtles at the pond have been at this for years. Still no paper.', 'I came here to find out who’s watching. He isn’t in today.', 'It’s now again. It keeps doing that.', 'You can’t step in the same pond twice. You also shouldn’t. It’s cold.', 'Nothing’s happening. We’re making good progress.'],
   first: ['That’s me for now. Stay as long as you like. The tree doesn’t mind.', 'I’m done, or it’s done with me. Keep my spot warm.'],
   left: ['Go well. I’ll hold the tree up.', 'Already? Or finally? Hard to tell from here.', 'See you. I’ll be here, or at least now.'],
 };
@@ -271,7 +272,7 @@ export const passing = (p, hour) => pick(p.jog ? ['Morning run!', 'On your left!
 // Computer scientists with a desk of their own: which of the lines above suit them.
 const DESK_HI = ['Hey, what’s up?', 'Hi! Mind the cables.', 'Hey. Give me one second, it’s nearly done.'], desk = (...t) => ({ is: 'Computer scientist', hi: DESK_HI, topics: t.map(([i, j]) => STAFF[i].topics[j]) });
 Object.assign(CAST_TALK, { lambda: desk([0, 0], [5, 1]), kernel: desk([12, 0], [12, 1]), raster: desk([5, 0], [5, 1]), tensor: desk([9, 0], [9, 1]), quasar: desk([0, 0], [12, 1]) });
-export const role = (kind, n, jog, staff) => CAST_TALK[kind] || (jog ? JOGGERS[n % JOGGERS.length] : staff ? STAFF[n % STAFF.length] : STUDENTS[n % STUDENTS.length]);
+export const role = (kind, n, jog, staff) => lives(kind, CAST_TALK[kind] || (jog ? JOGGERS[n % JOGGERS.length] : staff ? STAFF[n % STAFF.length] : STUDENTS[n % STUDENTS.length]));
 
 // One conversation with the player. Each press of O carries it on: you ask, they answer.
 export class Talk {

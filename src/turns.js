@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { specOf } from './traffic.js';
 
 // Traffic signals share one clock; each junction has its own offset. The side street gets its green while Sparkman waits,
 // unless somebody pushed the button: then everybody waits, and people walk. Walkers and waiting cars take turns, so a steady stream of one never keeps the other there.
@@ -52,7 +53,7 @@ export class Turns {
         if (i) { const a = l.cars[i - 1]; gap = a.s - c.s - nose - this.size(a); dv = c.v - a.v; }
         // at the line: go on green; on red a right turn is fine after a stop, but never while the sign is lit
         if (l.stop && !c.free && c.s + nose < l.stop + 1) { const d = l.stop - c.s - nose, green = (l.side ? S.side : S.main) === 'green'; c.halt = d < 5 && c.v < .3 ? c.halt + h : c.halt; if (l.side && d < 5 && c.v < .3) S.want(); if (!sign && d < c.v * c.v / 5 + 5 && (green ? this.clear(l, 20) : c.halt > 1.2 && !S.call && !S.serve && (S.t < RED - 5 || S.t > RED + 1.5) && this.clear(l, 130))) c.free = true; else if (d < gap) { gap = Math.max(d + 1.6, .1); dv = c.v; } }
-        if (Math.abs(P.y - c.y) < 2.5) see(P.x, P.z, 1.7); for (const q of T.people ? [...T.people.all, ...T.people.others || []] : []) if (q.on && !q.hidden) see(q.pos.x, q.pos.z, 1.6); for (const q of T.others || []) see(q.x, q.z, 1.3);
+        if (Math.abs(P.y - c.y) < 2.5) see(P.x, P.z, 1.7); for (const q of T.people ? [...T.people.all, ...T.people.others || []] : []) if (q.on && !q.hidden && !q.aboard) see(q.pos.x, q.pos.z, specOf(c.kind).W / 2 + .35); for (const q of T.others || []) see(q.x, q.z, 1.3);
         const g = T.at(l, Math.min(l.len, c.s + 3 + c.v * .9)), bend = Math.abs(Math.atan2(Math.sin(g.h - c.h), Math.cos(g.h - c.h))), v0 = Math.max(3.2, c.v0 / (1 + bend * 2.4)), want = 2 + Math.max(0, c.v * 1.2 + c.v * dv / 4); c.a = Math.max(urgent ? -8 : -4.5, 1.7 * (1 - (c.v / v0) ** 4 - (want / Math.max(gap, .1)) ** 2)); c.v = Math.max(0, c.v + c.a * h); c.s += c.v * h; c.spin += c.v * h;
       });
       const c = l.cars[0]; if (c && c.s > l.len - 1) { const to = l.into || l.next, s = l.into ? l.merge : 0; if (l.next && to.cars.some(o => o.s < 16)) { c.s = c.p = l.len - 1; c.v = 0; } else { l.cars.shift(); this.put(c, to, s); T.drive(c, s, l.next); } }

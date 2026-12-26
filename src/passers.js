@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { hand, tapping } from './hands.js';
 import { Person, KINDS } from './people.js';
 import { Player } from './player.js';
 import { sit } from './sit.js';
@@ -62,7 +63,7 @@ class Door {
 const V = new THREE.Vector3(), Q = new THREE.Quaternion(), PARTS = ['hips', 'spine', 'thighL', 'thighR', 'shinL', 'shinR', 'armL', 'armR', 'foreL', 'foreR'], WAS = PARTS.map(() => new THREE.Quaternion());
 // The player's bicycle, put together into four meshes, in another colour.
 let parts = null;
-function bicycle(color) {
+export function bicycle(color) {
   if (!parts) {
     const h = {}, g = Player.prototype.makeBike.call(h); g.updateMatrixWorld(true); const frame = [], wheel = [], crank = [], C = new THREE.Color(), put = (o, m, to) => { const q = o.geometry.toNonIndexed().applyMatrix4(m), n = q.attributes.position.count, a = new Float32Array(n * 3); C.copy(o.material.color); for (let i = 0; i < n; i++) C.toArray(a, i * 3); q.setAttribute('color', new THREE.BufferAttribute(a, 3)); q.deleteAttribute('uv'); to.push(q); };
     for (const o of g.children) if (o.isMesh) put(o, o.matrixWorld, frame); const w = h.wheels[0]; for (const o of w.children) if (o.isMesh) put(o, o.matrix, wheel); for (const o of h.cranks.children) put(o, o.matrix, crank); parts = { crank: mergeGeometries(crank), frame: mergeGeometries(frame), wheel: mergeGeometries(wheel), blue: new THREE.Color(0x0077c8), m: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4, metalness: .25 }) };
@@ -172,7 +173,7 @@ class Passer extends Person {
     }
   }
   // At the kerb: push the button, and go only when the walking figure lights up.
-  *wait(sig, h) { if (this.M.warm) { this.kerb = null; this.crossing = true; return; } let late = rnd(.1, .8); for (;;) { const dt = yield; this.still(h, dt); if (sig.walk) { if ((late -= dt) < 0) break; } else { sig.press(); late = rnd(.1, .8); } } this.crossing = true; this.kerb = null; this.log = (this.log || 0) + 1; }
+  *wait(sig, h) { if (this.M.warm) { this.kerb = null; this.crossing = true; return; } let late = rnd(.1, .8); for (;;) { const dt = yield, k = tapping(this, dt); if (k) { if (k.go) { this.h += turn(this.h, k.want) * ease(6, dt); this.v += (k.go - this.v) * ease(6, dt); this.step_(dt); } else this.still(k.want, dt); continue; } this.still(h, dt); if (sig.walk) { if ((late -= dt) < 0) break; } else { sig.ask(this); late = rnd(.1, .8); } } this.crossing = true; this.kerb = null; this.log = (this.log || 0) + 1; }
 
   tick(dt, player, time) {
     const P = player.pos, p = this.pos, M = this.M, d = Math.hypot(P.x - p.x, P.z - p.z), to = face(p.x, p.z, P.x, P.z); this.rest -= dt; this.wave -= dt; this.talk -= dt;
@@ -180,7 +181,7 @@ class Passer extends Person {
     if (!this.talking && !this.riding && !this.crossing && d < 3.2 && Math.abs(P.y - p.y) < 2 && player.speed < 3 && !player.intro) this.stranger(turn(this.h, to));
     this.g.position.copy(p); this.g.rotation.y = this.h; this.body.setTranslation(p, false); const far = M.eye.distanceTo(p), drop = this.sat * .42; this.g.visible = far < 300; this.mesh.castShadow = far < 60; if (this.bike) this.cycle(dt, far); if (this.bubble) { this.bubble.visible = this.talk > 0 && d < 22 && !this.quiet; this.bubble.position.y = 1.95 - drop; } if (far > 170) return;
     this.peek = (this.peek || 0) - dt; const o = this.mate, rel = turn(this.h, o ? face(p.x, p.z, o.pos.x, o.pos.z) : to), see = this.talking || this.peek > 0 || !!o, e = ease(6, dt), phone = !this.talking && !o && this.act?.k === 'phone' && this.v < .3 && !this.grab, slow = this.v < .3 && !this.ride;
-    this.ph = (this.ph || 0) + ((phone ? 1 : 0) - (this.ph || 0)) * ease(5, dt); this.lookY += ((see && Math.abs(rel) < 1.9 ? lim(rel, -1.05, 1.05) : slow && !phone ? .5 * Math.sin(time * .35 + this.seed) : 0) - this.lookY) * e; this.lookX += ((phone ? -.48 : 0) - this.lookX) * e; this.phase += this.v * dt * (this.v > 2.2 ? 2.75 : 3.5); this.pose(time);
+    this.ph = (this.ph || 0) + ((phone ? 1 : 0) - (this.ph || 0)) * ease(5, dt); this.lookY += ((see && Math.abs(rel) < 1.9 ? lim(rel, -1.05, 1.05) : slow && !phone ? .5 * Math.sin(time * .35 + this.seed) : 0) - this.lookY) * e; this.lookX += ((phone ? -.48 : 0) - this.lookX) * e; this.phase += this.v * dt * (this.v > 2.2 ? 2.75 : 3.5); this.pose(time); hand(this, dt);
   }
   // The bicycle goes along: under the rider, or pushed on the left.
   cycle(dt, far) {

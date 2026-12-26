@@ -1,12 +1,14 @@
-// The sitting corner in the grove on the east bank of the Duck Pond: three round concrete tables with curved benches, and four wooden benches that look out over the water. Anybody can sit there, the player too.
+// The sitting corner in the pine grove on the east bank of the Duck Pond: three round concrete tables with curved benches, two long ones, and four plain concrete benches. Anybody can sit there, the player too.
+import { nick } from './nick.js';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import noise from './noise.glsl.js';
+import { newGrove } from './grove.js';
 import { touch } from './lite.js';
 
-const TABLES = [[108.25, 24, .35], [106.46, 33.14, .95], [114.86, 37.81, .1]], BENCHES = [[86.6, 23.2, 1.5], [87.6, 31.6, 1.62], [92, 41.3, 1.95], [98.4, 50.6, 2.1]];      // x, z and which way it faces. The tables stand where the round paved patches already were
-const PAD = 1.95, RIM = .62, SEAT = 1, IN = .83, OUT = 1.16, HALF = .52, WAY = 1.78, HIP = .09, BACK = .43, BW = 1.2, BD = .78;
+const TABLES = [[108.25, 24, .35], [106.46, 33.14, .95], [114.86, 37.81, .1]], BENCHES = [[99.6, 27.2, 1.5], [98.4, 33.9, 1.62], [104.2, 40.2, 1.95], [115.9, 28.9, 0.5]], LONG = [[122.1, 37.9, 0.6], [114.6, 44.2, 1.25]], BINS = [[123.9, 29.6], [104.6, 27.4]];      // x, z and which way it faces. The round tables stand where the paved patches already were, the rest straight on the pine needles
+const PAD = 1.95, RIM = .62, SEAT = 1, IN = .83, OUT = 1.16, HALF = .52, WAY = 1.78, HIP = .09, BACK = .43, BL = 1.85, BT = .5, TL = 1.85, SIDE = .78, GAP = 1.3;
 const sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), pick = a => a[Math.floor(Math.random() * a.length)], rnd = (a, b) => a + Math.random() * (b - a), flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const ring = (x, z, r, n = 24) => { const p = Array.from({ length: n + 1 }, (_, i) => [x + Math.cos(i / n * 6.2832) * r, z + Math.sin(i / n * 6.2832) * r]); return { pts: p }; };
 // A point beside a bench: a to the right, b behind it.
@@ -14,21 +16,20 @@ const beside = ([x, z, h], a, b) => [x + Math.cos(h) * a + Math.sin(h) * b, z - 
 
 // Before the ground is made: the old asphalt patches become lawn again, with a pad in the middle. No grass grows on the pads.
 export function newPicnic(world) {
-  world.cleared = [...(world.cleared || []), ...[...TABLES, [98.75, 21.25], [106.16, 13.61]].map(([x, z]) => ring(x, z, 3.2))];
-  world.paved = [...(world.paved || []), ...TABLES.map(([x, z]) => ring(x, z, PAD)), ...BENCHES.map(b => ({ pts: [[-BW, -BD], [BW, -BD], [BW, BD], [-BW, BD], [-BW, -BD]].map(q => beside(b, ...q)) }))];
+  newGrove(world); world.cleared = [...(world.cleared || []), ...[...TABLES, [98.75, 21.25], [106.16, 13.61]].map(([x, z]) => ring(x, z, 3.2))];
+  world.paved = [...(world.paved || []), ...TABLES.map(([x, z]) => ring(x, z, PAD))];
 }
 
 const stuff = (color, code, o) => { const m = new THREE.MeshStandardMaterial({ color, ...o }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;varying vec2 vH;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position;vH=uv;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vP;varying vec2 vH;${noise}`).replace('#include <color_fragment>', code); }; m.customProgramCacheKey = () => 'picnic' + code; return m; };
 const looks = () => ({
   // cast concrete: blotches, fine sand, small air holes, rain streaks down the sides, darker and a little green near the ground. vH.y is the height above the pad.
   stone: stuff(0x9d978a, 'vec2 q=vP.xz+vP.y*vec2(.7,-.7);float n=fbm(q*2.3),f=clamp(1.-fwidth(q.x)*40.,0.,1.),low=smoothstep(.34,0.,vH.y),run=vn(vec2(vH.x*16.,vP.y*1.3));diffuseColor.rgb*=.74+.36*n+.12*(vn(q*70.)-.5)*f-.1*run*step(vH.x,90.);diffuseColor.rgb*=1.-.28*f*smoothstep(.84,.95,vn(q*74.+9.));diffuseColor.rgb*=1.-.3*low;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.19,.09),.22*low*smoothstep(.4,.7,fbm(q*3.1+5.)));', { roughness: .93 }),
-  // oiled slats gone a little grey. vH runs along the grain and across it.
-  wood: stuff(0x8d6440, 'float g=fbm(vec2(vH.x*1.6,vH.y*34.)),k=clamp(1.-fwidth(vH.y)*22.,0.,1.),s=h21(vec2(floor(vH.y*3.),4.));diffuseColor.rgb*=(.72+.3*s)*(1.+(g-.5)*.75*k);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.35,.5,.15)))*1.12,.18+.4*fbm(vP.xz*2.1+vH.y));', { roughness: .74 }),
-  iron: new THREE.MeshStandardMaterial({ color: 0x24282b, roughness: .52, metalness: .55 }) });
+  // painted steel
+  iron: new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: .5, metalness: .4 }) });
 
 export class Picnic {
   constructor(terrain, scene) {
-    this.terrain = terrain; this.group = new THREE.Group(); this.places = []; this.seats = []; this.t = 0; const parts = { stone: [], wood: [], iron: [] }, add = (k, g) => parts[k].push(g), M = looks(), N = touch ? 28 : 44;
+    this.terrain = terrain; this.group = new THREE.Group(); this.places = []; this.seats = []; this.t = 0; const parts = { stone: [], iron: [] }, add = (k, g) => parts[k].push(g), M = looks(), N = touch ? 28 : 44;
     // A pad is level: as high as the lawn at its highest edge, and sunk in everywhere else.
     const level = pts => Math.max(...pts.map(([x, z]) => terrain.heightAt(x, z))) + .025;
     // Heights above the pad go into uv.y, and the way round into uv.x for the rain streaks; flat tops have none.
@@ -44,22 +45,31 @@ export class Picnic {
         this.seat(P, k, m);
       }
     });
+    // Straight on the needles: benches of one thick slab on two legs, and long tables with a slab to sit on along either side.
+    const flatCast = (w, h, d, x, y, z, P, legs) => { const g = new THREE.BoxGeometry(w, h, d); if (legs) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < 0) p.setZ(i, p.getZ(i) * legs); g.computeVertexNormals(); } cast(g.translate(x, y, z).rotateY(P.h), P.x, P.y, P.z); };
     BENCHES.forEach(b => {
-      const [x, z, h] = b, y = level([[-BW, -BD], [BW, -BD], [BW, BD], [-BW, BD]].map(q => beside(b, ...q))), P = { kind: 'bench', x, z, y, h, b, r: 1.05, seats: [], cool: 4 }; this.places.push(P);
-      const set = g => g.rotateY(h).translate(x, y, z), slab = new THREE.BoxGeometry(BW * 2, .4, BD * 2).translate(0, -.2, 0); cast(slab.rotateY(h), x, y, z);
-      let n = Math.floor(rnd(0, 40)); const slat = (yy, zz, tilt, w = .092) => { const g = new THREE.BoxGeometry(1.86, .032, w), u = g.attributes.uv, p = g.attributes.position; n++; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) + n * 2.7, n / 3 + .02 + (p.getZ(i) + p.getY(i) + .06) * .9); add('wood', set(g.rotateX(tilt).translate(0, yy, zz)).toNonIndexed()); };
-      for (let i = 0; i < 4; i++) slat(.446 - i * .004, -.2 + i * .108, .03); for (let i = 0; i < 3; i++) slat(.6 + i * .115, .268 + i * .034, 1.29, .088);
-      // two cast ends: a front leg, a back leg that goes on up behind the slats, the beam under the seat and an armrest
-      for (const e of [-.78, .78]) { const bar = (a, b, w, d) => { const A = new THREE.Vector3(e, ...a), B = new THREE.Vector3(e, ...b), g = new THREE.BoxGeometry(w, d, A.distanceTo(B) + d * .5); g.lookAt(B.clone().sub(A)); add('iron', set(g.translate(...A.add(B).multiplyScalar(.5).toArray())).toNonIndexed()); };
-        bar([0, -.25], [.4, -.2], .055, .045); bar([0, .3], [.42, .19], .055, .045); bar([.415, -.235], [.405, .2], .055, .035); bar([.4, .2], [.9, .372], .055, .035); bar([.4, -.2], [.65, -.2], .04, .035); bar([.662, -.23], [.662, .3], .062, .026); bar([.012, -.3], [.012, -.19], .09, .024); bar([.012, .24], [.012, .36], .09, .024); }
+      const [x, z, h] = b, y = Math.max(...[-.7, .7].map(u => terrain.heightAt(...beside(b, u, 0)))), P = { kind: 'bench', x, z, y, h, b, r: 1.05, seats: [], cool: 4 }; this.places.push(P);
+      flatCast(BL, .115, BT, 0, .4025, 0, P); for (const e of [-.62, .62]) { flatCast(.17, .55, .34, e, .075, 0, P, 1.18); flatCast(.24, .06, .42, e, .325, 0, P); }
       for (const k of [-1, 1]) this.seat(P, k);
     });
+    LONG.forEach(b => {
+      const [x, z, h] = b, y = Math.max(...[-.7, .7].map(u => terrain.heightAt(...beside(b, u, 0)))), P = { kind: 'table', long: true, x, z, y, h, b, r: 1.3, seats: [], cool: 4 }; this.places.push(P);
+      flatCast(TL, .1, .76, 0, .73, 0, P); for (const s of [-1, 1]) flatCast(TL, .1, .34, 0, .41, s * SIDE, P);
+      for (const e of [-.62, .62]) { flatCast(.16, .9, .3, e, .24, 0, P, 1.5); flatCast(.15, .11, SIDE * 2 + .22, e, .305, 0, P); for (const s of [-1, 1]) { const g = new THREE.BoxGeometry(.15, .1, .74); g.rotateX(s * -.72).translate(e, .52, s * .28); cast(g.rotateY(h), x, y, z); } }
+      for (let k = 0; k < 4; k++) this.seat(P, k);
+    });
+    // litter bins: flat black bars round a can, flaring at the top
+    BINS.forEach(([x, z]) => { const y = terrain.heightAt(x, z), g = []; for (let i = 0; i < 22; i++) { const a = i / 22 * 6.2832, up = new THREE.BoxGeometry(.045, .74, .012).translate(0, .45, .29), out = new THREE.BoxGeometry(.045, .17, .012).rotateX(.55).translate(0, .885, .333); g.push(up.rotateY(a), out.rotateY(a)); }
+      for (const [r, yy, t] of [[.29, .1, .02], [.285, .5, .012], [.29, .8, .014], [.378, .955, .016]]) g.push(new THREE.TorusGeometry(r, t, 5, touch ? 14 : 24).rotateX(Math.PI / 2).translate(0, yy, 0)); g.push(new THREE.CylinderGeometry(.262, .25, .74, touch ? 12 : 20, 1, true).translate(0, .45, 0), new THREE.CylinderGeometry(.262, .262, .01, 16).translate(0, .8, 0), new THREE.CylinderGeometry(.09, .13, .14, 10).translate(0, .03, 0)); for (const q of g) add('iron', q.translate(x, y, z).toNonIndexed()); });
     for (const k in parts) { const L = parts[k].map(g => { for (const n of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(n)) g.deleteAttribute(n); return g; }), m = new THREE.Mesh(mergeGeometries(L), M[k]); m.name = 'Picnic ' + k; m.castShadow = m.receiveShadow = true; this.group.add(m); }
     scene.add(this.group); terrain.padAt = (x, z) => this.pad(x, z); terrain.block = (x, z) => this.hit(x, z);
   }
   // One place to sit. `by` is where to walk to, `in` the way from there to the seat, along(c) where somebody is between standing, 0, and sitting, 1. At a table that is a slide along the bench, coming from the gap beside it.
   seat(P, k, m) {
-    let S; if (P.kind === 'table') {
+    let S; if (P.long) {      // in from the open end, along the slab
+      const u = k % 2 ? -.44 : .44, e = Math.sign(u) * GAP, v = k < 2 ? SIDE : -SIDE, at = beside(P.b, u, v), end = beside(P.b, e, v), h = k < 2 ? P.h : P.h + Math.PI;
+      S = { by: beside(P.b, e * 1.12, v), in: [end], at, h, hands: { arm: .72, fore: .74, in: .12, lean: -.13 }, along(c, o) { const t = sm(c * 1.25); o.x = end[0] + (at[0] - end[0]) * t; o.z = end[1] + (at[1] - end[1]) * t; o.h = h; return o; } };
+    } else if (P.kind === 'table') {
       const at = (a, r) => [P.x + Math.cos(a) * r, P.z + Math.sin(a) * r], gap = m + Math.PI / 4, face = a => Math.atan2(Math.cos(a), Math.sin(a));
       S = { by: at(gap, WAY), in: [at(gap, SEAT)], at: at(m, SEAT), h: face(m), hands: { arm: .72, fore: .74, in: .12, lean: -.13 }, along(c, o) { const a = gap + (m - gap) * sm(c * 1.25); [o.x, o.z] = at(a, SEAT); o.h = face(a); return o; } };
     } else {
@@ -68,13 +78,14 @@ export class Picnic {
     Object.assign(S, { bench: P, k, y: P.y, x: S.at[0], z: S.at[1], side: P.kind === 'table' ? 1 : k }); P.seats.push(S); this.seats.push(S);
   }
   // How high the pad is here, or undefined beside the pads.
-  pad(x, z) { if (x < 80 || x > 122 || z < 18 || z > 56) return; for (const P of this.places) { const a = x - P.x, b = z - P.z; if (P.kind === 'table') { if (a * a + b * b < PAD * PAD) return P.y; } else { const c = Math.cos(P.h), s = Math.sin(P.h); if (Math.abs(a * c - b * s) < BW && Math.abs(a * s + b * c) < BD) return P.y; } } }
+  pad(x, z) { if (x < 80 || x > 122 || z < 18 || z > 56) return; for (const P of this.places) if (P.kind === 'table' && !P.long) { const a = x - P.x, b = z - P.z; if (a * a + b * b < PAD * PAD) return P.y; } }
   // Too close to the furniture to stand here.
-  hit(x, z) { if (x < 80 || x > 122 || z < 18 || z > 56) return false; return this.places.some(P => { const a = x - P.x, b = z - P.z; if (P.kind === 'table') return a * a + b * b < 1.52 ** 2; const c = Math.cos(P.h), s = Math.sin(P.h); return Math.abs(a * c - b * s) < 1.28 && Math.abs(a * s + b * c - .06) < .72; }); }
+  hit(x, z) { if (x < 80 || x > 130 || z < 12 || z > 56) return false; return BINS.some(b => Math.hypot(b[0] - x, b[1] - z) < .7) || this.places.some(P => { const a = x - P.x, b = z - P.z; if (P.kind === 'table' && !P.long) return a * a + b * b < 1.52 ** 2; const c = Math.cos(P.h), s = Math.sin(P.h); return Math.abs(a * c - b * s) < (P.long ? 1.2 : 1.28) && Math.abs(a * s + b * c) < (P.long ? 1.3 : .6); }); }
   solid(physics) {
     const W = physics.world, C = RAPIER.ColliderDesc, box = (x, y, z, w, h, d, r) => W.createCollider(C.cuboid(w / 2, h / 2, d / 2).setTranslation(x, y, z).setRotation({ x: 0, y: Math.sin(r / 2), z: 0, w: Math.cos(r / 2) }).setFriction(.8));
-    for (const P of this.places) if (P.kind === 'table') { W.createCollider(C.cylinder(.2, PAD).setTranslation(P.x, P.y - .2, P.z)); W.createCollider(C.cylinder(.39, RIM).setTranslation(P.x, P.y + .39, P.z)); TABLES.filter(t => t[0] === P.x).forEach(t => { for (let k = 0; k < 4; k++) for (const e of [-.26, .26]) { const a = t[2] + k * Math.PI / 2 + e, r = (IN + OUT) / 2; box(P.x + Math.cos(a) * r, P.y + .25, P.z + Math.sin(a) * r, OUT - IN, .5, .56, -a); } }); }
-    else { box(P.x, P.y - .2, P.z, BW * 2, .4, BD * 2, P.h); const s = beside(P.b, 0, .02), k = beside(P.b, 0, .32); box(s[0], P.y + .25, s[1], 1.86, .5, .5, P.h); box(k[0], P.y + .47, k[1], 1.86, .94, .14, P.h); }
+    for (const [x, z] of BINS) W.createCollider(C.cylinder(.48, .34).setTranslation(x, this.terrain.heightAt(x, z) + .48, z));
+    for (const P of this.places) if (P.long) { box(P.x, P.y + .29, P.z, TL, .98, .76, P.h); for (const s of [-1, 1]) { const q = beside(P.b, 0, s * SIDE); box(q[0], P.y + .13, q[1], TL, .66, .34, P.h); } } else if (P.kind === 'table') { W.createCollider(C.cylinder(.2, PAD).setTranslation(P.x, P.y - .2, P.z)); W.createCollider(C.cylinder(.39, RIM).setTranslation(P.x, P.y + .39, P.z)); TABLES.filter(t => t[0] === P.x).forEach(t => { for (let k = 0; k < 4; k++) for (const e of [-.26, .26]) { const a = t[2] + k * Math.PI / 2 + e, r = (IN + OUT) / 2; box(P.x + Math.cos(a) * r, P.y + .25, P.z + Math.sin(a) * r, OUT - IN, .5, .56, -a); } }); }
+    else box(P.x, P.y + .13, P.z, BL, .66, BT, P.h);
   }
 
   // ---- who sits where
@@ -83,7 +94,7 @@ export class Picnic {
   free(P, me) { return P.seats.filter(s => !this.taken(s, me)); }
   // For the player: the free seat you look at.
   actions(p) {
-    if (p.x < 78 || p.x > 124 || p.z < 16 || p.z > 58) return null; let b = null, m = 2.3; for (const s of this.seats) { const d = Math.hypot(s.x - p.x, s.z - p.z); if (d > 2.1) continue; const e = d + this.look(s) * .45; if (e < m && !this.taken(s)) { m = e; b = s; } }
+    if (p.x < 78 || p.x > 132 || p.z < 10 || p.z > 58) return null; let b = null, m = 2.3; for (const s of this.seats) { const d = Math.hypot(s.x - p.x, s.z - p.z); if (d > 2.1) continue; const e = d + this.look(s) * .45; if (e < m && !this.taken(s)) { m = e; b = s; } }
     return b && { title: b.bench.kind === 'table' ? 'Table' : 'Bench', at: { x: b.x, y: b.y + .5, z: b.z }, r: .5, actions: [{ label: 'Sit down', run: () => this.company.take(b) }] };
   }
   look(s) { const P = this.company.player; return Math.abs(turn(P.yaw, Math.atan2(P.pos.x - s.x, P.pos.z - s.z))); }
@@ -122,5 +133,5 @@ export class Picnic {
     }
   }
   // For doing(): where somebody sits and with whom.
-  tell(p) { const E = p.errand, P = E.bench.bench, c = this.company?.bench?.bench === P, L = this.errands.everyone.filter(q => q !== p && q.errand?.bench?.bench === P && q.errand.s > .5).map(q => q.name || q.talkAs.is.toLowerCase()); if (c) L.unshift('the visitor'); return `sitting ${P.kind === 'table' ? 'at a concrete table under the trees' : 'on a wooden bench'} by the Duck Pond${L.length ? `, together with ${L.join(' and ')}` : p.ph > .5 ? ', looking at your phone' : ', looking at the water'}`; }
+  tell(p) { const E = p.errand, P = E.bench.bench, c = this.company?.bench?.bench === P, L = this.errands.everyone.filter(q => q !== p && q.errand?.bench?.bench === P && q.errand.s > .5).map(nick); if (c) L.unshift('the visitor'); return `sitting ${P.kind === 'table' ? 'at a concrete table under the pines' : 'on a concrete bench'} by the Duck Pond${L.length ? `, together with ${L.join(' and ')}` : p.ph > .5 ? ', looking at your phone' : ', looking at the water'}`; }
 }

@@ -7,3 +7,6 @@
 .touch #fsdsign{top:calc(var(--t) + 172px);max-width:calc(100vw - 32px)}.mapping #fsdsign,.picking #fsdsign{display:none}
 @media(orientation:landscape) and (max-height:480px){.touch #fsdsign{top:calc(var(--t) + 2px)}}
 @media(prefers-reduced-motion:reduce){#fsdsign{transition:none}}
+.touch.lift #touch :is(#gas,#brake,#horn){display:none!important}
+#fsdsign:is([data-turn=left],[data-turn=right])::after{content:'';position:absolute;top:50%;margin-top:-11px;border:11px solid #0000;animation:turn .72s steps(1) infinite;filter:drop-shadow(0 1px 3px #000a)}
+#fsdsign[data-turn=left]::after{right:calc(100% + 2px);border-right-color:#ffa21f}#fsdsign[data-turn=right]::after{left:calc(100% + 2px);border-left-color:#ffa21f}@keyframes turn{55%{opacity:.12}}

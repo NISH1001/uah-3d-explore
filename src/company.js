@@ -16,7 +16,7 @@ export class Company {
   get offered() { return !!this.people.talk?.offer; }
   // A conversation starts. He always offers while he sits there or is on his way, and now and then otherwise.
   greet(T) {
-    const { p } = T, E = p.errand; if (!p.para || this.state) return; const here = E?.still, there = here || p.goal?.k === 'calm' || E?.kind === 'go' && E.to?.tree; if (here) T.line = pick(TREE.hi); if (!there && (E || Math.random() > .35)) return;
+    const { p } = T, E = p.errand; if (!p.para || this.state || E?.still && E.spot?.bench) return; const here = E?.still, there = here || p.goal?.k === 'calm' || E?.kind === 'go' && E.to?.tree; if (here) T.line = pick(TREE.hi); if (!there && (E || Math.random() > .35)) return;
     T.line = here ? `${T.line} ${pick(TREE.here)}` : pick(TREE.offer); T.offer = true;
   }
   invite(T) { if (T && !this.state) T.offer = true; }

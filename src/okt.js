@@ -1,3 +1,4 @@
+import { stands } from './cycles.js';
 import * as THREE from 'three';
 import { skin } from './jones.js';
 import { Kit, looks, sign } from './outer.js';
@@ -66,8 +67,7 @@ function hall(k, g, H, far) {
   k.box(M.metal, -209, -2.4, 483.6, 2.2, 2.4, 1.5); { const y = H(-205, 484) - .2; k.box(M.white, -205, y, 483.7, 3.3, 2.1 - .3 - y - 1.5, 1.6); for (const e of [-1, 0, 1]) k.box(M.dark, -205 + e, y + .75, 484.51, .75, .7, .04); }
   // the bike rack in the front lot, beside the walk: six hoops, three bicycles, and room for a scooter (src/scoot.js)
   for (let i = 0; i < 6; i++) { const x = RACK.x0 + i * .9, z = RACK.z, y = H(x, z), o = new THREE.TorusGeometry(.3, .028, 8, 18, Math.PI); o.rotateY(Math.PI / 2); o.translate(x, y + .55, z); k.put(M.metal, o); for (const v of [-.3, .3]) k.tube(M.metal, x, y - .05, z + v, .028, .028, .61, 8);
-    if (![0, 1, 4].includes(i)) continue; const m = [M.rail, M.dark, 0, 0, M.white][i], X_ = x + .17, P = (d, v) => [X_, y + v, z + d], wheel = d => { const t = new THREE.TorusGeometry(.31, .02, 6, 22); t.rotateY(Math.PI / 2); t.translate(...P(d, .33)); k.put(M.dark, t); }; wheel(-.5); wheel(.5);
-    for (const [a, b] of [[P(.5, .33), P(.12, .3)], [P(.12, .3), P(.22, .82)], [P(.22, .75), P(-.33, .8)], [P(.12, .3), P(-.35, .72)], [P(-.5, .33), P(-.31, .97)]]) k.bar(m, a, b, .032); k.box(M.dark, ...P(.24, .84), .13, .05, .24); k.box(M.dark, ...P(-.33, .98), .46, .03, .03); }
+    if (![0, 1, 4].includes(i)) continue; stands.push({ x: x + .17, y, z, h: 0, color: [0x3f5f8a, 0x23262a, 0, 0, 0xe8e8e4][i] }); }
   { const y = H(-203, 514.3) - .2; k.box(M.block, -204, y, 514.4, 1.6, 2.5, 2.3); k.box(M.roof2, -204, y + 2.5, 514.4, 1.9, .12, 2.6); }
 }
 

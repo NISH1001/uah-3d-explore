@@ -8,7 +8,7 @@ export class Actions {
     Object.assign(this, o); this.list = []; this.best = null; this.at = -1e4; this.pick = 0; this.t = 0; this.trail = []; this.el = document.getElementById('choose'); this.top = this.el.querySelector('.info'); this.rows = this.el.querySelector('.rows');
     addEventListener('keydown', e => {
       if (!this.on || e.metaKey || e.ctrlKey || (this.now.self ? this.busy?.() : this.idle?.())) return; const n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1], step = { ArrowDown: 1, ArrowUp: -1, ArrowRight: 1, ArrowLeft: -1 }[e.code];
-      if (n) { if (!e.repeat) this.choose(n - 1); } else if ((e.code === 'ArrowLeft' || e.code === 'Backspace') && this.trail.length) this.up(); else if (step) this.mark(this.pick + step); else if (e.code === 'Enter' || e.code === 'KeyO') { if (!e.repeat) this.choose(this.pick); } else if (e.code === 'Escape') this.close(); else return; e.preventDefault(); e.stopImmediatePropagation();
+      if (n) { if (!e.repeat) this.choose(n - 1); } else if ((e.code === 'ArrowLeft' || e.code === 'Backspace') && this.trail.length) this.up(); else if (step) { this.mark(this.pick + step); this.moved = true; } else if (e.code === 'Enter' || e.code === 'KeyO') { if (!e.repeat) this.choose(e.code === 'Enter' && this.now.said && !this.moved ? this.now.actions.length - 1 : this.pick); } else if (e.code === 'Escape') this.close(); else return; e.preventDefault(); e.stopImmediatePropagation();
     }, true);
     this.el.querySelector('.shut').onclick = () => this.close(); this.el.querySelector('.back').onclick = () => this.up();
   }
@@ -25,6 +25,7 @@ export class Actions {
   get hint() { const b = this.best; if (!b || this.on) return ''; return b.note || 'O  ' + (b.hint || b.actions.length > 1 ? b.hint || b.title.toLowerCase() : b.actions[0].label.replace(/^./, c => c.toLowerCase())); }
   use() { const b = this.find(); if (!b) return false; if (b.actions.length > 1) this.open(b); else b.actions[0].run(); return true; }
   open(b, trail = []) {
+    this.moved = false;      // with a question of theirs, Enter is for typing until a row has been picked with the arrows
     b.actions = b.actions.filter(a => !a.when || a.when()); this.trail = trail; this.el.querySelector('.back').hidden = !trail.length; this.now = b; this.from = this.player.pos.clone(); this.at = performance.now(); this.el.querySelector('h2').textContent = b.title; this.el.classList.toggle('me', !!b.info); this.top.hidden = !b.info; this.top.replaceChildren(...b.info?.() || []); this.tick = 1.5;
     this.rows.replaceChildren(...b.actions.map((a, i) => { const e = el('button'); e.type = 'button'; e.append(el('b', 'mouse', i < 9 ? i + 1 : ''), a.label); e.onclick = () => this.choose(i); e.onpointermove = e => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY) && this.pick !== i) this.mark(i, true); }; return e; }));
     this.el.hidden = false; document.body.classList.add('choosing'); this.mark(0); this.rows.scrollTop = 0; if (!trail.length) this.spot = null; this.place(); this.unlock?.();
@@ -40,6 +41,6 @@ export class Actions {
   }
   update(dt) {
     if ((this.t -= dt) < 0) { this.t = .14; if (!this.on) this.find(); }
-    if (!this.on) return; const P = this.player.pos; const i = this.player.input(); if (this.now.self ? (i.f || i.s) && !this.player.wheel || !this.player.wheel && Math.hypot(P.x - this.from.x, P.z - this.from.z) > 12 : Math.hypot(P.x - this.from.x, P.z - this.from.z) > 1.3) return this.close(); if (this.now.self ? this.busy?.() : this.idle?.()) return this.close(); if (this.now.info && (this.tick -= dt) < 0) { this.tick = 1.5; const L = this.now.info(), t = L.map(e => e.textContent).join(); if (t !== [...this.top.children].map(e => e.textContent).join()) this.top.replaceChildren(...L); } this.place();
+    if (!this.on) return; const P = this.player.pos; const i = this.player.input(); if (this.now.self ? (i.f || i.s) && !this.player.wheel || !this.player.wheel && Math.hypot(P.x - this.from.x, P.z - this.from.z) > 12 : Math.hypot(P.x - this.from.x, P.z - this.from.z) > 1.3) return this.close(); if (this.now.self || this.now.said ? this.busy?.() : this.idle?.()) return this.close(); if (this.now.info && (this.tick -= dt) < 0) { this.tick = 1.5; const L = this.now.info(), t = L.map(e => e.textContent).join(); if (t !== [...this.top.children].map(e => e.textContent).join()) this.top.replaceChildren(...L); } this.place();
   }
 }

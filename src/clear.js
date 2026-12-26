@@ -4,11 +4,14 @@ import { specOf } from './traffic.js';
 // when it stops, is moved out to the nearer side.
 const GAP = .3;
 export function keepClear(people, cars, dt) {
-  for (const p of people) { if (!p.on || p.hidden || p.inn || p.car) continue; const P = p.pos;
+  for (const p of people) { if (!p.on || p.hidden || p.inn || p.car || p.aboard) continue; const P = p.pos;
     for (const c of cars) { const dx = P.x - c.x, dz = P.z - c.z; if (dx * dx + dz * dz > 16 || Math.abs(P.y - c.y) > 1.8) continue; const s = specOf(c.kind); if (!s) continue;
       const S = Math.sin(c.h), C = Math.cos(c.h), a = dx * C - dz * S, b = dx * S + dz * C, W = s.W / 2 + GAP, L = s.L / 2 + GAP; if (Math.abs(a) >= W || Math.abs(b) >= L) continue;
       const side = W - Math.abs(a), end = L - Math.abs(b), most = 3.5 * dt; let u = 0, v = 0; if (side <= end + .5) u = Math.min(side, most) * (a < 0 ? -1 : 1); else v = Math.min(end, most) * (b < 0 ? -1 : 1);
-      P.x += u * C + v * S; P.z += -u * S + v * C; } }
+      // Somebody whose way leads through a car that has stopped for them would stand there for good, and so would the car: after a moment they walk round the back of it.
+      if (!(Math.abs(c.v) > .5) && !p.life && !p.act && !p.group && !p.talking) { p.pinned = (p.pinned || 0) + dt * 2; if (p.pinned > 2) { u = 0; v = 1.4 * dt; if (side > .05) u = Math.min(side, most) * (a < 0 ? -1 : 1); } }
+      P.x += u * C + v * S; P.z += -u * S + v * C; }
+    if (p.pinned > 0) p.pinned = Math.min(p.pinned, 5) - dt; }
 }
 
 // Whose car it is, on a name tag over the roof when you are near.

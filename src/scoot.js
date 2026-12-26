@@ -16,7 +16,7 @@ export class Scooter {
   park(s) { this.g.position.set(s.x, this.ground(s.x, s.z), s.z); this.g.rotation.set(0, s.h, s === this.home ? .05 : .13); this.racked = s === this.home; }
   // A long way starts with the walk to the rack, and one that ends at his usual place goes by there too.
   via(E, pts, home) {
-    const { p, by } = this, plan = E.M.guide, at = { x: by[0], y: this.ground(...by), z: by[1] }, q = p.pos, end = pts?.at(-1); if (!end) return pts; let L = 0, a = q; for (const b of pts) { L += Math.hypot(b.x - a.x, b.z - a.z); a = b; } if (L < FAR + 20 && !(home && !this.racked)) return pts;
+    if (this.led) return pts; const { p, by } = this, plan = E.M.guide, at = { x: by[0], y: this.ground(...by), z: by[1] }, q = p.pos, end = pts?.at(-1); if (!end) return pts; let L = 0, a = q; for (const b of pts) { L += Math.hypot(b.x - a.x, b.z - a.z); a = b; } if (L < FAR + 20 && !(home && !this.racked)) return pts;
     const near = (x, z) => Math.hypot(x - by[0], z - by[1]) < 45, join = (u, v) => u?.length && v?.length ? [...u, ...v] : pts; try {
       if (this.racked && near(q.x, q.z)) return join(plan.plan({ x: q.x, y: q.y, z: q.z }, by, {}), plan.plan(at, [end.x, end.z], E.to || {}));
       if (home && !this.racked) return join(plan.plan({ x: q.x, y: q.y, z: q.z }, by, {}), plan.plan(at, [end.x, end.z], {}));
@@ -25,7 +25,7 @@ export class Scooter {
   // How fast to go this step. `go` is the walking speed, 0 when something is in the way; d is how far away the player is.
   speed(E, go, d, dt, leading) {
     const { p } = this, q = p.pos; if ((this.t -= dt) < 0) { this.t = .25; let a = q; this.rem = 0; for (const b of E.pts) { this.rem += Math.hypot(b.x - a.x, b.z - a.z); a = b; } }
-    const may = !E.inside && !leading && !p.talking && !E.s && !E.c && !STEPS(q.x, q.z) && (E.kind === 'go' || E.kind === 'home') && E.pts.length > 0, r = Math.hypot(this.by[0] - q.x, this.by[1] - q.z), on = may && (this.on ? this.rem > NEAR && !(E.kind === 'home' && r < 1.3) : this.rem > (E.kind === 'home' && !this.racked ? 30 : FAR) && (!this.racked || r < 1.3 || r > 45)); if (on !== this.on) this.turn(on); this.g.visible = d < 230; if (this.on) this.g.position.copy(q);
+    const may = !this.led && !E.inside && !leading && !p.talking && !E.s && !E.c && !STEPS(q.x, q.z) && (E.kind === 'go' || E.kind === 'home') && E.pts.length > 0, r = Math.hypot(this.by[0] - q.x, this.by[1] - q.z), on = may && (this.on ? this.rem > NEAR && !(E.kind === 'home' && r < 1.3) : this.rem > (E.kind === 'home' && !this.racked ? 30 : FAR) && (!this.racked || r < 1.3 || r > 45)); if (on !== this.on) this.turn(on); this.g.visible = d < 230; if (this.on) this.g.position.copy(q);
     if (!this.on || !go) return go; return Math.min(p.crossing ? 4 : d > 130 ? 11 : 6.9, 1.4 + this.rem * .5, .6 / Math.max(dt, .001));      // 25 km/h, and quicker while nobody is near enough to see it
   }
   turn(on) { this.on = on; if (on) { this.racked = false; return; } const { p } = this, home = Math.hypot(p.pos.x - this.home.x, p.pos.z - this.home.z) < 4; this.park(home ? this.home : { x: p.pos.x + Math.cos(p.h) * .55, z: p.pos.z - Math.sin(p.h) * .55, h: p.h }); }

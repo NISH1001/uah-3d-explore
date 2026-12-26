@@ -1,5 +1,6 @@
 // The second floor of NSSTC, and the stairs that lead up to it. Drawn from data/nsstc_floor2.json (tools/build_upper.py).
 export const UP = 6.10;                                     // floor level above the building's zero
+export const UPPER = [143, 829.8, 1.9];                      // the middle of the upper entrance in plan pixels, and how wide its doors are
 const B = 1.15, F1 = 2.47, R = 4.95 / 30;                   // the first floors of the back and the front wing, and one step
 // The stairwells, in plan pixels. r: the well; out: its doorway on the second floor (axis, line, from, to, top). path: the way through it, from the hallway below to the one above, with heights.
 // The rest describes two flights beside each other: where the lower one starts and ends, the strip of floor each one takes, how many steps, where the upper one ends, and the part nobody can stand in.
@@ -14,6 +15,7 @@ export function upper(M, D, D2, X, Z) {
   const K = D.k, gap = [285.5, 83.6, 92.8];      // the way out of the stairwell beside the Cave
   for (const [x0, y0, x1, y1, f, h, k] of D2.flat) { const a = X(x0), b = X(x1), e = Z(y0), d = Z(y1), uv = [[a, e], [b, e], [b, d], [a, d]]; M.quad(k, [[a, f, e], [b, f, e], [b, f, d], [a, f, d]], [0, 1, 0], uv); M.quad('ceiling', [[a, h, e], [b, h, e], [b, h, d], [a, h, d]], [0, -1, 0], uv); }
   for (const [ax, w, p0, q0, lo, hi, side, kind] of D2.segs) {
+    if (ax === 0 && w === 831 && p0 === 131 && kind === 'l') continue;      // no sill where the upper entrance is
     const parts = ax === 1 && abs(w - gap[0]) < 1 && p0 < gap[1] && q0 > gap[2] ? [[p0, gap[1], lo], [gap[2], q0, lo], [gap[1], gap[2], lo + 2.17]] : [[p0, q0, lo]];
     for (const [p, q, y] of parts) { const L = ax ? X : Z, T = ax ? Z : X, v = L(w), a = T(p), b = T(q), n = ax ? [side, 0, 0] : [0, 0, side], P = (t, h, o = 0) => ax ? [v + side * o, h, t] : [t, h, v + side * o]; M.quad('wall', [P(a, y), P(b, y), P(b, hi), P(a, hi)], n, [[a, y], [b, y], [b, hi], [a, hi]]); if (y === UP && kind !== 'h') M.quad('base', [P(a, lo, .012), P(b, lo, .012), P(b, lo + .1, .012), P(a, lo + .1, .012)], n, [[a, 0], [b, 0], [b, 1], [a, 1]], false); }
   }
@@ -21,8 +23,9 @@ export function upper(M, D, D2, X, Z) {
     const W = min(wd * K, 1.9), v = (ax ? X : Z)(w), u = (ax ? Z : X)(p), Q = (m, a, y, o, ww, h, d) => ax ? M.box(m, v + side * o, y, u + a, d, h, ww) : M.box(m, u + a, y, v + side * o, ww, h, d), two = W > 1.4, n = two ? 2 : 1;
     Q('frame', 0, f, .02, W + .1, 2.19, .05); for (let i = 0; i < n; i++) { const lw = W / n - .03, o = two ? (i - .5) * W / 2 : 0, e = two ? (i ? -1 : 1) : 1; Q('wood', o, f + .01, .045, lw, 2.11, .03); Q('metal', o + e * (lw / 2 - .1), f + 1, .085, .12, .025, .05); }
   }
-  // the north entrance: a pair of glass doors in the glazing, for staff, so they stay shut
-  { const z = Z(829.5), c = X(142.2); for (const x of [131, 155]) M.box('dark', X(x), UP, z, .08, 2.3, .1); for (const e of [-.93, -.03, .03, .93]) M.box('dark', c + e, UP + .05, z, .06, 2.2, .07); for (const y of [.05, 2.17]) M.box('dark', X(143), UP + y, z, X(155) - X(131), .08, .08); for (const e of [-.14, .14]) M.box('metal', c + e, UP + .75, z + .07, .03, .7, .03); }
+  // the upper entrance, level with the small lot between the wings: two glass doors that open (added with the other doors, inside.js), narrow lights beside them, and a floor that runs out to the slab
+  { const z = Z(829.8), a = X(131), b = X(155), c = X(UPPER[0]), w = UPPER[2] / 2; for (const x of [a, c - w - .05, c + w + .05, b]) M.box('dark', x, UP, z, .08, 2.3, .1); M.box('dark', (a + b) / 2, UP + 2.2, z, b - a, .1, .1); for (const [p, q] of [[a, c - w - .05], [c + w + .05, b]]) { M.box('dark', (p + q) / 2, UP, z, q - p, .08, .08); M.box('pane', (p + q) / 2, UP + .08, z, q - p, 2.12, .02); M.wall3([p, z], [q, z], UP, UP + 2.3); }
+    const e = Z(825), d = Z(831.2); M.quad('tile', [[a, UP + .004, e], [b, UP + .004, e], [b, UP + .004, d], [a, UP + .004, d]], [0, 1, 0], [[a, e], [b, e], [b, d], [a, d]]); }
   for (const r of D2.flat) { const w = r[2] - r[0], d = r[3] - r[1]; if (min(w, d) < 9.6) continue; const nx = max(1, round(w / (w > d ? 30 : 36))), ny = max(1, round(d / (w > d ? 36 : 30))); for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const a = X(r[0] + w * (i + .5) / nx), b = Z(r[1] + d * (j + .5) / ny), h = r[5] - .012; M.quad('lamp', [[a - .6, h, b - .3], [a + .6, h, b - .3], [a + .6, h, b + .3], [a - .6, h, b + .3]], [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], false); } }
   // something to hold on the stairs, and a plain wall in the physics so nobody falls off the side
   const rail = (x0, y0, x1, y1, z) => { const n = max(2, round(abs(x1 - x0) / .28)); M.rail([x0, y0 + .92, z], [x1, y1 + .92, z]); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; M.box('dark', x, y, z, .025, .92, .025); } M.fence([x0, z], [x1, z], y0, y1, 1.05); };

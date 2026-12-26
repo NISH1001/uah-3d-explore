@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ask } from './hands.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 
 // Push-button crossings of Sparkman Drive: at Knowledge Drive, and at Technology Drive, where a second one leads across that street to the lake.
@@ -20,13 +21,18 @@ class Site {
       const y = terrain.heightAt(x, z), g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; scene.add(g); const add = (geo, m, a, b, e) => { const o = new THREE.Mesh(geo, m); o.position.set(a, b, e); o.castShadow = true; g.add(o); return o; };
       add(new THREE.CylinderGeometry(.055, .055, 3.0, 14), steel, 0, 1.5, 0); add(new THREE.CylinderGeometry(.13, .15, .12, 14), steel, 0, .06, 0); add(new THREE.BoxGeometry(.86, .46, .2), shell, 0, 2.72, .15); add(new THREE.PlaneGeometry(.78, .39), face, 0, 2.72, .252); add(new THREE.BoxGeometry(.88, .03, .3), shell, 0, 2.96, .22);
       for (const s of [1, -1]) { const o = add(new THREE.PlaneGeometry(.23, .307), new THREE.MeshStandardMaterial({ map: pt, roughness: .6 }), 0, 1.42, s * .064); if (s < 0) o.rotation.y = Math.PI; add(new THREE.BoxGeometry(.24, .32, .01), steel, 0, 1.42, s * .056); add(new THREE.BoxGeometry(.13, .16, .06), shell, 0, 1.13, s * .075); const b = add(new THREE.CylinderGeometry(.034, .034, .03, 18), steel, 0, 1.115, s * .115); b.rotation.x = Math.PI / 2; add(new THREE.SphereGeometry(.011, 10, 8), this.led, 0, 1.185, s * .107); }
-      physics.world.createCollider(RAPIER.ColliderDesc.cylinder(1.5, .08).setTranslation(x, y + 1.5, z)); return { x, z };
+      physics.world.createCollider(RAPIER.ColliderDesc.cylinder(1.5, .08).setTranslation(x, y + 1.5, z)); const S = Math.sin(ry), C = Math.cos(ry), at = s => o => o.set(x + S * s * .13, y + 1.115, z + C * s * .13); return { x, z, faces: [1, -1].map(s => ({ n: [S * s, C * s], at: at(s) })) };
     });
+    signal.ask = who => this.ask(who);
   }
   man(q, x, y, k, color) { q.save(); q.translate(x, y); q.scale(k, k); q.strokeStyle = q.fillStyle = color; q.lineCap = q.lineJoin = 'round'; q.beginPath(); q.arc(6, -42, 10, 0, 7); q.fill(); const l = (w, ...p) => { q.lineWidth = w; q.beginPath(); p.forEach(([a, b], i) => i ? q.lineTo(a, b) : q.moveTo(a, b)); q.stroke(); }; l(17, [3, -20], [0, 6]); l(9, [1, 8], [-9, 26], [-21, 46]); l(9, [1, 8], [15, 24], [17, 46]); l(8, [3, -23], [-15, -8], [-19, 7]); l(8, [4, -23], [18, -7], [28, -1]); q.restore(); }
   hand(q, x, y, color) { q.save(); q.translate(x, y); q.strokeStyle = q.fillStyle = color; q.lineCap = 'round'; q.beginPath(); q.roundRect(-20, -8, 42, 48, 14); q.fill(); for (const [a, t] of [[-14, -36], [-3, -46], [8, -43], [18, -32]]) { q.lineWidth = 9; q.beginPath(); q.moveTo(a, 0); q.lineTo(a, t); q.stroke(); } q.lineWidth = 11; q.beginPath(); q.moveTo(-14, 26); q.lineTo(-34, 2); q.stroke(); q.restore(); }
   near(p) { return this.posts.some(b => Math.hypot(b.x - p.x, b.z - p.z) < 2.4); }
-  push(p) { return this.near(p) && !this.signal.ped.walk && this.signal.press(); }
+  // The side of the post that is nearest to somebody.
+  face(p, far) { let b = null, m = far; for (const q of this.posts) for (const f of q.faces) { const d = Math.hypot(q.x + f.n[0] * .55 - p.x, q.z + f.n[1] * .55 - p.z); if (d < m) { m = d; b = f; } } return b; }
+  // Whoever wants to cross walks up to the button and pushes it; one of them is enough. Far from any post it is taken as pushed.
+  ask(who) { const s = this.signal; if (s.ped.called || s.ped.walk) return false; const b = this.face(who.cur || who.pos, 5.5); if (!b) return s.press(); if (this.posts.some(q => q.faces.some(f => f.by?.pushing?.b === f))) return false; return ask(who, b, () => s.press()); }
+  push(p) { return this.near(p) && !this.signal.ped.walk && !this.signal.ped.called && (this.signal.player ? this.ask(this.signal.player) : this.signal.press()); }
   // Redraw the displays when they change; returns the hint for the player, if any.
   update(p) {
     const s = this.signal.ped, key = s.walk ? 'walk' : s.left ? `${s.left}${s.flash}` : 'stop';

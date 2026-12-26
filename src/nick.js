@@ -1,0 +1,7 @@
+// Passers-by have no name of their own in the game, only what they are, and two walkers in a conversation could not be told apart.
+// So everybody gets a made-up first name with a letter, the same one for the whole visit and never twice. They still are strangers: no name over their heads, not in the phone.
+const FIRST = 'Robin Jamie Riley Casey Quinn Rowan Avery Morgan Taylor Jordan Charlie Remy Noel Kit Eden Blake Sage Parker Reese Skyler Drew Emery Finley Harper Hayden Jesse Kai Kendall Lane Logan Marley Micah Peyton Phoenix River Shiloh Sidney Spencer Sutton Tatum Toby Wren Arden Bailey Cameron Dakota Ellis Frankie'.split(' '), LAST = 'ABCDEFGHJKLMNPRSTVW';
+const given = new WeakMap(); let n = 0; const start = Math.floor(Math.random() * FIRST.length);
+export const nick = q => { if (q.name) return q.name; if (!given.has(q)) { const i = n++; given.set(q, `${FIRST[(start + i * 7) % FIRST.length + 0]} ${LAST[(i * 5 + start + Math.floor(i / FIRST.length)) % LAST.length]}.`); } return given.get(q); };
+// "robin" or "robin k": the one who is called that. The nearest, should there be two.
+export const nicked = (list, s, from) => { const w = String(s).toLowerCase().replace(/[^a-z ]/g, '').trim(); if (!w) return null; return list.filter(q => !q.name && q.on && !q.jog && given.has(q) && (l => l === w || l.split(' ')[0] === w)(given.get(q).toLowerCase().replace('.', ''))).sort((a, b) => from ? Math.hypot(a.pos.x - from.x, a.pos.z - from.z) - Math.hypot(b.pos.x - from.x, b.pos.z - from.z) : 0)[0] || null; };
