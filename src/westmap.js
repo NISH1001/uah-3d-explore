@@ -4,7 +4,7 @@ import { ROWS } from './traffic.js';
 import { buildGrass } from './nature.js';
 import { Kit, looks, treeBlocks, within } from './outer.js';
 import { addTurnLane } from './turnlanes.js';
-import { buildLanding, LANDING_ROWS, LANDING_WALKS, LANDING_PAVED, LANDING_STUBS, LANDING_BEDS, landingBuildings, LANDING_PLACES } from './landing.js';
+import { buildLanding, LANDING_ROWS, LANDING_WALKS, LANDING_PAVED, LANDING_STUBS, LANDING_BEDS, landingBuildings, nosed, LANDING_PLACES } from './landing.js';
 import { buildTown, TOWN_PLACES, TOWN_ROWS } from './westtown.js';
 import { wearGround, fade, buildLandingRoad, GRASS } from './landingroad.js';
 import { landingTrees, landingEvergreens, inLanding, LEAN, EVERGREENS } from './westwoods.js';
@@ -39,7 +39,7 @@ export async function openWest(world, o) {
   o.homes = o.homes.filter(([x, z]) => !NOHOMES.some(([a, b, c, d]) => x > a && x < c && z > b && z < d)); o.ends = []; for (const r of o.roads) { r.lines = true; if (r.kind.startsWith('motorway')) r.fast = true; for (const e of [0, r.pts.length - 1]) for (const q of world.roads) for (const f of [0, -1]) { const p = q.pts.at(f); if (Math.hypot(p[0] + .9 - r.pts[e][0], p[1] + 1.1 - r.pts[e][1]) < .2) o.ends.push([r, e, q.id, f]); } }
   [...LINKS.map(pts => ({ pts, w: 1.5, bare: true })), ...LANDING_WALKS.map(pts => ({ pts, w: 1.4 }))].forEach((r, i) => o.roads.push({ id: -7000 - i, kind: 'footway', ...r }));
   knit(o.roads.filter(r => FOOT.includes(r.kind))); o.trees = o.trees.filter(t => !o.roads.some(r => near(r.pts, t[0], t[1]) < (FOOT.includes(r.kind) ? .95 : r.w / 2 + .8)));
-  o.trees.push(LEAN); o.own = [...o.buildings]; const flats = landingBuildings(); world.buildings.push(...o.buildings, ...flats); WEST_IDS.push(...o.buildings.map(b => b.id), ...flats.map(b => b.id)); world.roads.push(...o.roads); o.rows = [...LANDING_ROWS, ...TOWN_ROWS, ...ROCKET_ROWS]; ROWS.push(...o.rows); o.trees = o.trees.filter(t => !o.rows.some(r => { const x = t[0] - r.x, z = t[1] - r.z, u = x * r.dx + z * r.dz; return u > -r.bay * .6 && u < r.bay * (r.n - .4) && Math.abs(x * r.dz - z * r.dx) < 3.2; }));
+  o.trees.push(LEAN); o.own = [...o.buildings]; const flats = landingBuildings(); world.buildings.push(...o.buildings, ...flats); WEST_IDS.push(...o.buildings.map(b => b.id), ...flats.map(b => b.id)); world.roads.push(...o.roads); o.rows = [...LANDING_ROWS, ...TOWN_ROWS, ...ROCKET_ROWS]; o.stand = [...LANDING_ROWS.map(nosed), ...TOWN_ROWS, ...ROCKET_ROWS]; ROWS.push(...o.stand); o.trees = o.trees.filter(t => !o.rows.some(r => { const x = t[0] - r.x, z = t[1] - r.z, u = x * r.dx + z * r.dz; return u > -r.bay * .6 && u < r.bay * (r.n - .4) && Math.abs(x * r.dz - z * r.dx) < 3.2; }));
   const ring = f => { const out = []; for (let i = 0, x = 0, z = 0; i < f.length; i += 2) out.push([(x += f[i]) / 10, (z += f[i + 1]) / 10]); return out; }, box = l => [0, 1].flatMap(k => [Math.min(...l.map(p => p[k])), Math.max(...l.map(p => p[k]))]); o.pave = o.pave.map(l => l.map(q => { const rings = q.map(ring); return { rings, box: box(rings[0]) }; }));
   await Promise.all(o.parts.map(async p => { p.H = await heights(p); })); return o;
 }

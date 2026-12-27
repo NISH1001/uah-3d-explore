@@ -63,6 +63,9 @@ const row = (x0, z0, x1, z1, bay, h, some, o) => { const L = Math.hypot(x1 - x0,
 export const LANDING_ROWS = [row(-1462.2, 936, -1462.2, 1036, 3.25, -1.014, .3, { slant: true, worn: true }), row(-1450.4, 844, -1458.3, 880, 3.25, -1.12, .3, { slant: true, worn: true }), row(-1460, 883, -1461.2, 909, 3.25, -1.014, .3, { slant: true, worn: true }), row(-1449, 1048.6, -1337, 1048.6, 3.1, .49, .3, { slant: true, worn: true }), row(-1457.4, 917.6, -1425.4, 917.6, 2.7, N, .3, { worn: true }), row(-1457.4, 932.4, -1425.4, 932.4, 2.7, Math.PI, .3, { worn: true }),
   row(-1413.4, 814.4, -1389.2, 848.6, 2.75, 2.197, .4, { worn: true }), row(-1382.6, 857, -1345.6, 911, 2.75, 2.155, .4, { worn: true }), row(-1434, 823.5, -1417.9, 848, 2.75, -.988, .3, { worn: true }), row(-1330.3, 957, -1330.3, 987.4, 2.75, W, .4, { worn: true }), row(-1330.3, 992, -1330.3, 1042, 2.75, W, .4, { worn: true })];
 
+// The paving of a row reaches 3.4 m to each side of its middle, which left cars a metre short of the kerb with their tails in the drive: they stand closer to it.
+export const nosed = r => { const s = -Math.sign(Math.sin(r.h) * r.dz - Math.cos(r.h) * r.dx) * .75; return { ...r, x: r.x + r.dz * s, z: r.z - r.dx * s }; };
+
 // `S` gathers walls and roofs, `K` the small things, which are not drawn from far away.
 export function buildLanding(terrain, o, touch, U) {
   layGround(terrain); const M = materials(), S = new Kit(M), K = new Kit(M), ground = (x, z) => terrain.heightAt(x, z), bushes = [], parts = pieces(K, M), { win, door, lamp, box: hose } = parts;
