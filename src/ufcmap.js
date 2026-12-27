@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FIT_ROOMS } from './fitroute.js';
 import { Terrain } from './terrain.js';
 import { ROWS } from './traffic.js';
 import { buildGrass } from './nature.js';
@@ -13,7 +14,7 @@ import { worn } from './worn.js';
 
 // The ground round the fitness center and the library: a strip north of the map before it and one to the east, drawn as grounds of their own
 // that share their edges with it, so nothing on the first map moves or loses detail. Data: tools/build_ufc.py.
-export const UFC_IDS = [UFC, LIBRARY], UFC_PLACES = [['University Fitness Center', ...UFC_DOOR], ['Salmon Library', ...LIBRARY_DOOR]];
+export const UFC_IDS = [UFC, LIBRARY], UFC_PLACES = [['University Fitness Center', ...UFC_DOOR], ...FIT_ROOMS, ['Salmon Library', ...LIBRARY_DOOR]];
 const D = Math.PI / 2;
 
 // Bays from the paint in the lidar's brightness: first line, direction, spacing, how many, which way the cars look, how full.
@@ -77,7 +78,7 @@ export function joinUfc(terrain, world, o, touch) {
 // Lawn on the new grounds: a patch for each, there only while you are near it.
 export function growUfc(terrain, U, n, grass) {
   const g = new THREE.Group(), list = terrain.more.filter(T => !T.west).map(T => { const m = buildGrass(T, U, n); m.visible = false; g.add(m); return [T, m]; }), before = grass.userData.update;
-  grass.userData.update = v => { before(v); showGarage(v); showEast(v); { const near = Math.hypot(v.x - 690, v.z + 370) < 190; inner.k.visible = inner.v.visible = near; for (const s of inner.signs) s.visible = near; } for (const [T, m] of list) { m.visible = T.on(v.x, v.z, -18); if (m.visible) m.userData.update(v); } grass.visible = terrain.on(v.x, v.z, -18); };
+  grass.userData.update = v => { before(v); showGarage(v); showEast(v); { const near = Math.hypot(v.x - 690, v.z + 370) < 190; inner.near = near; } for (const [T, m] of list) { m.visible = T.on(v.x, v.z, -18); if (m.visible) m.userData.update(v); } grass.visible = terrain.on(v.x, v.z, -18); };
   g.userData.hide = list.map(l => l[1]); return g;
 }
 
@@ -96,7 +97,7 @@ export function buildUfc(terrain, touch) {
   const bed = (p, step, r, h, c) => { const xs = p.map(a => a[0]), zs = p.map(a => a[1]); for (let x = Math.min(...xs) + step / 2; x < Math.max(...xs); x += step) for (let z = Math.min(...zs) + step / 2; z < Math.max(...zs); z += step) if (within(p, x, z)) put(x + (some() - .5) * .3, z + (some() - .5) * .3, r, h, c); }, GREEN = 0x3c5a26, PURPLE = 0x4a2333, DAISY = 0xd9dccb, JUNIPER = 0x2f4a26;
   bed([[337.2, -655.8], [347.6, -655.4], [347.2, -653.6], [345.5, -651.6], [342, -649.4], [339.2, -647.6], [337.2, -646]], 1.15, .55, .8, GREEN); bed([[377.4, -655.2], [391.2, -654.8], [391.2, -646], [387.4, -646], [384.9, -648.1], [382.7, -649.9], [379.1, -652]], 1.15, .6, .95, PURPLE); bed([[337.3, -663], [347.8, -662.6], [347.6, -659.2], [337.3, -659.2]], 1.2, .5, .8, GREEN); bed([[378, -675], [386.4, -675], [386.4, -668], [378, -668]], 1.3, .55, .8, GREEN);
   bed([[350.4, -636.2], [354, -636.6], [359.1, -636.9], [359.1, -633.2], [355.6, -631.3], [351, -633.4]], .75, .42, .62, DAISY); bed([[365, -640], [369.4, -639.6], [369.4, -632.4], [365, -633.4]], .75, .42, .62, DAISY); bed([[371.6, -626], [378, -625.4], [377, -619.2], [371.6, -620.8]], .75, .42, .6, DAISY); bed([[347, -625.6], [352.4, -625.4], [352.2, -622.4], [347, -621.4]], .8, .42, .55, GREEN);
-  for (let x = 676; x < 737; x += 1.15) { put(x, -402.1 + (some() - .5) * .4, .95, .85, JUNIPER); put(x + .5, -403 + (some() - .5) * .4, .75, .6, JUNIPER); } for (let x = 664.6; x < 670.8; x += 1.05) put(x, -409.4, .7, 1, 0x5a3326); for (const [a, b] of [[-406, -389], [-371, -354]]) for (let z = a; z < b; z += 1.3) put(636, z, .6, .8, GREEN);
+  for (let x = 676; x < 737; x += 1.15) { put(x, -402.1 + (some() - .5) * .4, .95, .85, JUNIPER); put(x + .5, -403 + (some() - .5) * .4, .75, .6, JUNIPER); } for (let x = 664.6; x < 670.8; x += 1.05) put(x, -409.4, .7, 1, 0x5a3326); for (const [a, b] of [[-404, -387.4], [-373.4, -359]]) for (let z = a; z < b; z += 1.3) put(636, z, .6, .8, GREEN);
   const ball = new THREE.IcosahedronGeometry(1, touch ? 1 : 2), v = ball.attributes.position; for (let i = 0; i < v.count; i++) { const x = v.getX(i), y = v.getY(i), z = v.getZ(i), k = 1 + .13 * Math.sin(x * 9 + z * 7) * Math.cos(y * 8 + x * 5); v.setXYZ(i, x * k, y * k, z * k); } ball.computeVertexNormals();
   const leaf = new THREE.MeshStandardMaterial({ roughness: 1, name: 'nocollide' }); leaf.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL;varying float vU;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvU=position.y;vL=(instanceMatrix*vec4(position,1.)).xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vL;varying float vU;float hh(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}float soft(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z);}').replace('#include <color_fragment>', '#include <color_fragment>\nfloat w=length(fwidth(vL)),k=clamp(1.-w*9.,0.,1.);float h=mix(.5,.65*soft(vL*17.)+.35*soft(vL*41.),k),wh=smoothstep(.2,.26,diffuseColor.b);diffuseColor.rgb*=.35+1.3*h;vec3 c=floor(vL*13.),e=fract(vL*13.)-.5-.5*(vec3(hh(c),hh(c+7.),hh(c+13.))-.5);float dot_=1.-smoothstep(.24,.36,length(e));diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.05,.11,.025)*(.4+1.2*h),vec3(.75,.77,.7),mix(.35,dot_,k)*smoothstep(-.1,.4,vU)),wh);'); };
   const near = [garagePlants(), plants.filter(p => p[0] < 590), plants.filter(p => p[0] >= 590)], O = new THREE.Object3D(), C = new THREE.Color(); for (const l of near) { const m = new THREE.InstancedMesh(ball, leaf, l.length); l.forEach(([x, z, r, h, c], i) => { O.position.set(x, terrain.heightAt(x, z) + h * .42, z); O.rotation.y = i * 2.4; O.scale.set(r, h * .6, r); O.updateMatrix(); m.setMatrixAt(i, O.matrix); m.setColorAt(i, C.setHex(c).multiplyScalar(.8 + some() * .4)); }); m.castShadow = !touch; m.receiveShadow = true; m.computeBoundingSphere(); out.add(m); }
