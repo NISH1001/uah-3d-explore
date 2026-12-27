@@ -1,5 +1,5 @@
 // Things people keep on their balconies at the apartments. Which balcony has what is private: it lives in porches.local.json, which stays on this computer. Without it the balconies are empty.
-// { "<id of the apartment>": [{ kind, s, o, y, turn, size, color }] }: `s` metres to the right of the middle of the door as seen from in front, `o` out from the wall, `turn` in radians, 0 faces out.
+// { "<id of the apartment>": [{ kind, s, o, y, turn, size, color }] }: `s` metres to the right of the middle of the door as seen from in front, `o` out from the wall, `turn` in radians, 0 faces out. With `back` it stands on the balcony behind the house, `s` from its middle.
 import * as THREE from 'three';
 const LIST = import.meta.env?.DEV ? Object.values(import.meta.glob('../porches.local.json', { eager: true, import: 'default' }))[0] || {} : {};
 const mats = new Map(), mat = (color, o) => { const k = color + JSON.stringify(o || ''); if (!mats.has(k)) mats.set(k, new THREE.MeshStandardMaterial({ color, roughness: .85, side: THREE.DoubleSide, name: 'nocollide', ...o })); return mats.get(k); };
@@ -21,17 +21,20 @@ const make = {
     if (t.shut) { P(w, d, 0, h, 0, -q, 0); P(w, .05, 0, h + .002, 0, -q, 0, mat('#c9b083', { roughness: .4 })); }
     for (const [mm, g] of G) { if (t.lie) { g.translate(0, -h / 2, 0); g.rotateX(q); g.translate(0, d / 2, 0); } add(mm, g); }
   },
+  // a wooden bench on turned legs with a cushion
+  bench(t, add) { const m = mat('#b07a45', { roughness: .7 }), [w, h, d] = t.size || [1, .45, .4], g = new THREE.BoxGeometry(w, .06, d); g.translate(0, h - .03, 0); add(m, g); for (const x of [-1, 1]) for (const z of [-1, 1]) { const p = [[.018, 0], [.03, .05], [.02, .1], [.034, .2], [.026, .3], [.036, h - .06]].map(q => new THREE.Vector2(...q)), l = new THREE.LatheGeometry(p, 8); l.translate(x * (w / 2 - .06), 0, z * (d / 2 - .06)); add(m, l); } const c = new THREE.SphereGeometry(.5, 14, 8); c.scale(w * .98, .13, d * .98); c.translate(0, h + .045, 0); add(mat(t.color || '#a08a70', { roughness: 1 }), c); },
+  pot(t, add) { const g = new THREE.CylinderGeometry(.15, .1, .18, 14, 1, true), e = new THREE.CircleGeometry(.14, 14); g.translate(0, .09, 0); e.rotateX(-Math.PI / 2); e.translate(0, .16, 0); add(mat('#8a4a35'), g); add(mat('#2e2219', { roughness: 1 }), e); for (let i = 0; i < 9; i++) { const l = new THREE.PlaneGeometry(.035, .22); l.translate(0, .11, 0); l.rotateX(.5 + (i % 3) * .2); l.rotateY(i * 2.4); l.translate(0, .15, 0); add(mat('#3d5a2f'), l); } },
   wreath(t, add) { const g = new THREE.TorusGeometry(.17, .045, 7, 26), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const k = 1 + .09 * Math.sin(i * 12.9898) ; a.setXYZ(i, a.getX(i) * k, a.getY(i) * k, a.getZ(i) * (1 + .5 * Math.sin(i * 7.7))); } g.computeVertexNormals(); add(mat('#1d2a1c', { roughness: 1 }), g); },
   // tinsel wound along a railing, `size` its length
   tinsel(t, add) { const L = t.size || 2, M = ['#cfd6d2', '#b9a77c', '#6fa58f', '#e8e6de'].map(c => mat(c, { roughness: .3, metalness: .5 })); for (let i = 0, n = Math.round(L * 60); i < n; i++) { const r = k => { const v = Math.sin(i * 91.7 + k * 37.3) * 43758.5; return v - Math.floor(v); }, g = new THREE.PlaneGeometry(.05, .016); g.rotateX(r(1) * 6); g.rotateY(r(2) * 6); g.translate((i / n - .5) * L, (r(3) - .5) * .08 - .018 * Math.sin(i / n * L * 5), (r(4) - .5) * .07); add(M[i % 4], g); } }
 };
-const FIRM = { chair: [.7, .85, .75], carton: 0 };
+const FIRM = { chair: [.7, .85, .75], carton: 0, bench: [1, .45, .4] };
 
 export function dressPorches({ S, K, M, flats }) {
   for (const [id, things] of Object.entries(LIST)) {
-    const f = flats.find(f => f.id === id)?.front; if (!f) continue; const [nx, nz] = f.out, rx = nz, rz = -nx, turn = Math.atan2(nx, nz);
+    const flat = flats.find(f => f.id === id); if (!flat) continue;
     for (const t of things) {
-      if (!make[t.kind]) continue; const x = f.at[0] + rx * t.s + nx * t.o, z = f.at[1] + rz * t.s + nz * t.o, y = f.y + (t.y || 0), a = turn + (t.turn || 0);
+      if (!make[t.kind]) continue; const f = t.back ? flat.balcony : flat.front, [nx, nz] = f.out, rx = nz, rz = -nx, turn = Math.atan2(nx, nz), x = f.at[0] + rx * t.s + nx * t.o, z = f.at[1] + rz * t.s + nz * t.o, y = f.y + (t.y || 0), a = turn + (t.turn || 0);
       make[t.kind](t, (m, g) => { if (t.tilt) g.rotateZ(t.tilt); g.rotateY(a); g.translate(x, y, z); K.put(m, g); });
       if (t.kind in FIRM) { const [w, h, d] = FIRM[t.kind] || t.size || [.5, .4, .4]; S.box(M.wall, x, y, z, w, t.lie ? d : h, t.lie ? h : d, a); }
     }
