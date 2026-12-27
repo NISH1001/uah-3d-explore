@@ -134,6 +134,19 @@ B = linemerge([lines[i] for i in (7822465, 55283363, 55283777)]); B = LineString
 HEN = LineString(sorted([p for i, l in ways.items() if WAYS[i].get('name', '').startswith('Henderson') and l[0][1] < -1200 for p in l if -1296 < p[1] < -1104], key=lambda p: p[1])); q = max((HEN.parallel_offset(6.4, s) for s in ('left', 'right')), key=lambda l: l.centroid.x); WALKS.append(dict(w=1.5, pts=[[round(x, 2), round(z, 2)] for x, z in q.simplify(.1).coords]))
 for w, l in ((1.65, [[830, -491.6], [900, -491.5], [1010, -490.8], [1120, -490.2], [1236, -489.5]]), (1.65, [[830, -475.9], [900, -475.8], [1010, -475.2], [1120, -474.6], [1236, -473.9]])): WALKS.append(dict(w=w, pts=l))
 e['pave'] = dict(road=rings(ROAD), black=rings(black, 8), pale=rings(pale, 2), walks=WALKS, kerbs=KERBS); e['moved'] = {str(i): p for i, p in ways.items() if WAYS[i] in uf['roads']}
+# drives and alleys that met a street go on meeting it: the street gets a point there again and the other way ends on it
+for i, r in WAYS.items():
+    for p in r['pts']:
+        others = [o for o in e['roads'] + uf['roads'] if o['id'] not in WAYS and o['kind'] != 'footway' and any(math.hypot(p[0] - v[0], p[1] - v[1]) < .05 for v in o['pts'])]
+        if not others: continue
+        L = LineString(ways[i]); t = L.project(Point(p)); q = L.interpolate(t); q = [round(q.x, 2), round(q.y, 2)]
+        if any(o in uf['roads'] for o in others): q = list(p)      # those are kept as they are
+        near = [k for k, v in enumerate(ways[i]) if math.hypot(v[0] - q[0], v[1] - q[1]) < .6]
+        if near and not any(o in uf['roads'] for o in others): q = list(ways[i][near[0]])
+        elif near: ways[i][near[0]] = q
+        else: ways[i].insert(sum(L.project(Point(v)) < t for v in ways[i]), q)
+        for o in others:
+            if o in e['roads']: o['pts'] = [q if math.hypot(p[0] - v[0], p[1] - v[1]) < .05 else v for v in o['pts']]
 for r in e['roads']:
     if r['id'] in ways: r['pts'] = ways[r['id']]
 for p in e['parts']: p.pop('ground', None)
