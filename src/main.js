@@ -126,6 +126,7 @@ import { inFit, roomY } from './fitroute.js';
 import { within as fitInside, shell as fitShell } from './fitness.js';
 import { openSparkman, joinSparkman, buildSparkman, liveSparkman } from './sparkman.js';
 import { openCampusRoads, joinCampusRoads, buildCampusRoads } from './campusroads.js';
+import { Afar } from './afar.js';
 document.getElementById('version').textContent = `v${version}`;
 
 const $ = id => document.getElementById(id), canvas = $('view');
@@ -180,7 +181,7 @@ await stage('Parking the cars'); await loadCars();
 await stage('Furnishing the rooms'); const indoors = player.indoors = await Inside.load(scene, physics); lit = e => indoors.light(e); lit(TIMES[time].exp); grass.userData.rooms(indoors.rooms());
 const yardGate = new YardGate(yard, physics), traffic = new Traffic(world, terrain, physics, scene, touch ? 8 : 10), crosswalk = new Crosswalk(scene, terrain, physics, traffic), ramplife = liveSparkman(terrain, traffic, scene, ramps, makeCar, touch), hawk = buildHawk(terrain, physics, traffic, scene), crossing = buildJunction(terrain, scene), libwalk = scene.add(buildLibraryWalk(terrain)), truck = traffic.truck = new GarbageTruck(scene, terrain, physics, traffic, bins);
 if (touch) { shore.castShadow = false; for (const f of [traffic.fleet, ...traffic.lots]) { f.wheels.forEach(m => m.castShadow = false); Object.values(f.sets).flat().forEach(m => m.castShadow &&= !!m.material.clearcoat); } }   // only car bodies cast shadows
-const near = touch ? [new Parked(traffic.lots, scene, 13, 70), new Near([shore], 50), new Near(bushes.children, 80)] : [new Parked(traffic.lots.filter(l => !l.far), scene, 32), new Parked(traffic.lots.filter(l => l.far), scene, 26, 260)];
+const near = touch ? [new Parked(traffic.lots, scene, 13, 70), new Near([shore], 50), new Near(bushes.children, 80)] : [new Parked(traffic.lots.filter(l => !l.far), scene, 32, 900), new Parked(traffic.lots.filter(l => l.far), scene, 26, 260)];
 for (const g of [railing, fence, gate, bridge]) bake(g); bake(chargers, chargers.userData.posts.flatMap(p => [p.plug, p.hook])); bake(yard, yard.userData.gate.leaves.map(l => l.p));
 const ballAt = (x, z, y = -99) => { const m = soccerBall(); m.position.set(x, terrain.floorAt(x, z, y) + .5, z); return physics.add(m, .13, { density: 45, bounce: .62, buoy: 3, kick: true }); };
 await stage('Getting you dressed'); player.setCharacter(await Character.load('figure'));
@@ -329,7 +330,7 @@ renderer.domElement.addEventListener('contextmenu', e => e.preventDefault()); ad
 function resize() { renderer.setSize(innerWidth, innerHeight, false); outlineRes.value.set(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; player.fov = Math.max(62, Math.min(80, 114.6 * Math.atan(.43 / camera.aspect))); camera.updateProjectionMatrix(); if (paused) renderer.render(scene, camera); } addEventListener('resize', resize); resize();
 
 const hide = [...lakes.map(l => l.mesh), grass, indoors.group], frustum = new THREE.Frustum(), pm = new THREE.Matrix4(); let frame = 0, drawn = 0, shown = '', free = false, acc = 0;
-lakes.forEach(l => { l.sphere = new THREE.Box3().setFromObject(l.mesh); });
+lakes.forEach(l => { l.sphere = new THREE.Box3().setFromObject(l.mesh); }); const afar = new Afar(scene);
 function tick(dt) {
   company.update(dt);
   U.uTime.value += dt; acc += dt; while (acc >= STEP) { acc -= STEP; traffic.step(STEP, player); yardGate.step(STEP, player); indoors.step(STEP, player); truck.step(STEP, player); commuter.step(STEP, player); garagecars.step(STEP, player); rides.step(STEP); guide.step(STEP); player.step(STEP); physics.step(player); } physics.render(acc / STEP); indoors.lifts.render(acc / STEP); traffic.render(acc / STEP, time); ramplife.step(dt, player.cur); ramps.userData.update(player.cur); hawk.userData.update(); truck.render(acc / STEP); commuter.render(acc / STEP, time); garagecars.render(acc / STEP, time, camera);
@@ -340,7 +341,7 @@ function tick(dt) {
   sky.position.copy(camera.position); frustum.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   for (const l of lakes) { l.wakes([...birds.list.filter(b => !b.song && b.state !== 'fly' && b.L.lake === l).map(b => ({ x: b.x, z: b.z, a: b.a, v: b.v, r: b.kind === 'goose' ? .5 : .34 })), ...l === duck ? turtles.list.filter(t => !t.dry && (t.deep || 0) < .15).map(t => ({ x: t.x, z: t.z, a: t.a, v: t.v, r: .22 * t.size })) : []], camera.position, U.uTime.value); l.step(renderer, dt); const far = l.sphere.distanceToPoint(camera.position), every = far > 150 ? 12 : far > 70 || touch ? 2 : 1; if ((drawn + (l === duck ? 0 : 1)) % every === 0 && frustum.intersectsBox(l.sphere)) l.reflect(renderer, scene, camera, hide); }
   if (touch) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = drawn % 2 === 0; } drawn++;   // phones redraw shadows and reflections every other frame
-  fit.before(dt, time); renderer.render(scene, camera); fit.after(); screens.film(canvas, dt); if (playing && frame++ % 6 === 0) drawMap();
+  fit.before(dt, time); afar.update(camera.position); renderer.render(scene, camera); fit.after(); screens.film(canvas, dt); if (playing && frame++ % 6 === 0) drawMap();
 }
 const fit = new FitRoom({ inner: fitInside, shell: fitShell, scene, renderer, camera, player, people, acts, hemi, sun, sky, physics, touch, life: ufclife });
 fillBed(indoors); screens.errands = errands; const floors = new FloorPanel(indoors.lifts, player), satchel = new Satchel({ errands, player, scene, indoors }); const coffee = new Coffee({ indoors, player, scene, acts, say: t => drive.say(t, 4) }), towels = new Towels({ indoors, player, acts, coffee }), brews = senses.coffee = coffee, runs = breaks.runs = new CoffeeRuns({ errands, agents, coffee, player, indoors, scene }), hub = new Hub({ indoors, player, acts, company, people }), trash = new Trash({ indoors, player, acts, coffee, terrain, scene, agents, errands, runs, tools: TOOLS }), meetLights = new RoomLights({ indoors, player, acts }), study = new SharedOffice({ indoors, player, acts, company, people, unlock: freeMouse, back: relock }); const day = new OfficeDay({ errands, agents, indoors, satchel, runs, screens }); rounds.day = day;
