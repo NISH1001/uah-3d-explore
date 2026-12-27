@@ -8,9 +8,9 @@ const rng = s => () => (s = s * 16807 % 2147483647) / 2147483647;
 let shared; export function asphalt() {
   if (shared) return shared; const N = 1024, c = document.createElement('canvas'); c.width = c.height = N; const q = c.getContext('2d', { willReadFrequently: true }), r = rng(4711); q.fillStyle = '#000'; q.fillRect(0, 0, N, N); q.globalCompositeOperation = 'lighter'; q.lineCap = 'round';
   const walk = (x, y, a, len, w, col, turn, fork) => { while (len > 0) { const s = 6 + r() * 14, b = a + (r() - .5) * turn, X = x + Math.cos(b) * s, Y = y + Math.sin(b) * s; q.strokeStyle = col; q.lineWidth = w * (.6 + r() * .8); for (const u of [-N, 0, N]) for (const v of [-N, 0, N]) { if (Math.max(x, X) + u < -9 || Math.min(x, X) + u > N + 9 || Math.max(y, Y) + v < -9 || Math.min(y, Y) + v > N + 9) continue; q.beginPath(); q.moveTo(x + u, y + v); q.lineTo(X + u, Y + v); q.stroke(); } if (fork && r() < fork) walk(X, Y, b + (r() < .5 ? -1 : 1) * (.6 + r() * .9), len * .35, w * .7, col, turn, 0); x = X; y = Y; len -= s; } };
-  for (let i = 0; i < 20; i++) walk(r() * N, r() * N, r() * 6.28, 200 + r() * 650, 2.1, '#d00000', 1.5, .09);
-  for (let i = 0; i < 5; i++) { const x = r() * N, y = r() * N; for (let k = 0; k < 24; k++) walk(x + (r() - .5) * 170, y + (r() - .5) * 170, r() * 6.28, 50 + r() * 60, 1.5, '#a00000', 1.9, .2); }      // where it breaks up like a crocodile's back
-  for (let i = 0; i < 7; i++) walk(r() * N, r() * N, r() < .5 ? r() * .3 : 1.57 + r() * .3, 250 + r() * 500, 8, '#00d000', .5, 0);
+  for (let i = 0; i < 13; i++) walk(r() * N, r() * N, r() * 6.28, 200 + r() * 650, 1.3, '#d00000', 1.5, .09);
+  for (let i = 0; i < 3; i++) { const x = r() * N, y = r() * N; for (let k = 0; k < 24; k++) walk(x + (r() - .5) * 170, y + (r() - .5) * 170, r() * 6.28, 50 + r() * 60, 1, '#a00000', 1.9, .2); }      // where it breaks up like a crocodile's back
+  for (let i = 0; i < 7; i++) walk(r() * N, r() * N, r() < .5 ? r() * .3 : 1.57 + r() * .3, 250 + r() * 500, 5, '#00d000', .5, 0);
   const im = q.getImageData(0, 0, N, N), d = im.data; for (let i = 0; i < d.length; i += 4) { const g = r(); d[i + 2] = 255 * (g > .93 ? .72 + r() * .28 : g < .1 ? r() * .25 : .35 + r() * .3); } q.putImageData(im, 0, 0);
   const t = shared = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
 }
@@ -18,8 +18,8 @@ let shared; export function asphalt() {
 export const ROAD = /* glsl */`
 uniform sampler2D uDet;
 vec3 road(vec2 p,float far,float w){vec4 a=texture2D(uDet,p/9.7),b=texture2D(uDet,vec2(p.y,-p.x)/23.+.37);float age=fbm(p*.045),g=mix(a.b,.5,far*.7),wet=vn(p*.31+40.);
-vec3 c=vec3(.168,.163,.154)*(.74+.34*g+.3*fbm(p*.33)+.2*(age-.45));c*=.42+1.16*w;
-float cr=max(a.r*smoothstep(.36,.62,vn(p*.09+9.)),b.r*.85)*(.5+.7*age);c*=1.-.62*clamp(cr,0.,1.);c=mix(c,vec3(.047,.046,.046),clamp(b.g*1.15,0.,1.)*.8*smoothstep(.34,.55,vn(p*.06+70.)));
+vec3 c=vec3(.152,.143,.123)*(.62+.6*g*mix(1.,.65+.7*texture2D(uDet,p/2.3).b,1.-far)+.3*fbm(p*.33)+.2*(age-.45));c*=.42+1.16*w;
+float cr=max(a.r*smoothstep(.4,.7,vn(p*.07+9.)),b.r*.3*smoothstep(.3,.6,vn(p*.05)))*(.3+.7*age);c*=1.-.5*clamp(cr,0.,1.);c=mix(c,vec3(.047,.046,.046),clamp(b.g*1.15,0.,1.)*.55*smoothstep(.5,.72,vn(p*.06+70.)));
 return mix(c,c*vec3(1.05,1.,.93),wet*.5);}`;
 
 const once = (T, f, key) => { const m = T.mesh.material, old = m.onBeforeCompile; m.onBeforeCompile = s => { old(s); f(s); }; m.customProgramCacheKey = () => key; m.needsUpdate = true; };
@@ -28,7 +28,7 @@ export function dress(T, wear, { mix_ = '1.', edge = 0 } = {}) {
   const none = !wear && new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); if (none) none.needsUpdate = true;
   once(T, s => { s.uniforms.uDet = { value: asphalt() }; s.uniforms.uWear = { value: wear || none }; s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform sampler2D uWear;${ROAD}\nvoid main() {`)
     .replace('vec3 conc=', `{float k=${mix_};if(k>0.&&m.r>.2)asphalt=mix(asphalt,road(vW.xz,far,texture2D(uWear,g).r),k);}\nvec3 conc=`)
-    .replace('vec3 c=mix(grass,asphalt,smoothstep(.35,.65,m.r));', edge ? `m.r+=(vn(vW.xz*3.1)+vn(vW.xz*11.)-1.)*${edge.toFixed(2)}*step(.02,m.r)*step(m.r,.98);vec3 c=mix(grass,asphalt,smoothstep(.35,.65,m.r));` : 'vec3 c=mix(grass,asphalt,smoothstep(.35,.65,m.r));'); }, `road${mix_}${edge}`);
+    .replace('vec2 slab=', edge ? 'conc*=vec3(.8,.755,.7)*(.8+.4*fbm(vW.xz*.23));vec2 slab=' : 'vec2 slab=').replace('vec3 c=mix(grass,asphalt,smoothstep(.35,.65,m.r));', edge ? `m.r+=(vn(vW.xz*3.1)+vn(vW.xz*11.)-1.)*${edge.toFixed(2)}*step(.02,m.r)*step(m.r,.98);vec3 c=mix(grass,asphalt,smoothstep(.35,.65,m.r));` : 'vec3 c=mix(grass,asphalt,smoothstep(.35,.65,m.r));'); }, `road${mix_}${edge}`);
 }
 // The picture for it. `lanes`: lines along the middle of each lane; two pale tracks, oil between them, seams along the edges, some patches.
 export function wearOf({ x0, z0, w, d }, lanes, px, seed = 5) {
