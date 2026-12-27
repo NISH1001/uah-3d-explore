@@ -22,7 +22,7 @@ const LINES = [
   [['CW'], [0, 541.6, -372.3], ['GF', 523, -372.1], ['GI', 512, -371.7], ['GE', 474, -371.7]],
   // inside: from the hall behind the turnstile to the courts, the weights, the changing room, the corridor at the back and the foot of the stairs
   [['HL', 647.6, -379.9], ['I2', 654.6, -379.2], [0, 665.6, -379.2], ['I3', 668.4, -379.9], [0, 670.6, -381.95], [0, 673, -381.95], ['CT', 678.5, -380.2]], [['HL'], ['WD', 648.62, -385.4], [0, 648.62, -389.3], [0, 651, -390.4], ['WT', 662.9, -390.4], [0, 663.15, -396], ['RK', 667.85, -396]],
-  [['I2'], ['SB', 651.4, -385.65]], [['WD'], ['SB']], [['I3'], [0, 668.6, -377], [0, 668.6, -373.95], ['LK', 670.75, -373.95]], [['HL'], [0, 648, -371], ['SO', 648, -358], [0, 651.6, -355.93], ['CO', 666.8, -355.93], [0, 666.8, -353.2], ['CR', 667.4, -352.2]],
+  [['HL'], [0, 649.4, -383.4], ['SB', 651.4, -385.65]], [['WD'], ['SB']], [['I3'], [0, 668.6, -377], [0, 668.6, -373.95], ['LK', 670.75, -373.95]], [['HL'], [0, 648, -371], ['SO', 648, -358], [0, 651.6, -355.93], ['CO', 666.8, -355.93], [0, 666.8, -353.2], ['CR', 667.4, -352.2]],
 ];
 const OVER = [['K1', 'K2', 0], ['K3', 'K4', 1]], node = {}; { const join = (a, b, over) => { const d = Math.hypot(a.x - b.x, a.z - b.z); a.to.push({ q: b, d, over }); b.to.push({ q: a, d, over }); }; for (const L of LINES) { let was = null; for (const [n, x, z] of L) { let q = node[n]; if (!q) { q = { n, x, z, to: [] }; if (n) node[n] = q; } if (was) join(was, q); was = q; } } for (const [a, b, i] of OVER) join(node[a], node[b], i); }
 const ROUTES = new Map();
@@ -33,9 +33,10 @@ export function way(a, b) {
 }
 export const NET = LINES;
 
-const ENDS = ['U', 'V', 'S', 'E', 'N', 'FN'], UP = [[652, -385.65], [662, -385.65], [666.4, -385.45], [669.2, -385.1], [669.7, -382.95]], TO_TRACK = [[674.4, -382.95], [676.6, -381]], TO_DECK = [[669.4, -378.2], [667, -377], [665.6, -375.55], [662.6, -375.6], [653.95, -375.6]];
+const ENDS = ['U', 'V', 'S', 'E', 'N', 'FN'], UP = [[652, -385.65], [662, -385.65], [666.4, -385.45], [669.2, -385.1], [669.7, -382.95]], TO_TRACK = [[674.4, -382.95], [676.6, -381]], TO_DECK = [[669.4, -378.2], [667.3, -376.9], [667, -376], [666.3, -375.5], [662.6, -375.6], [653.95, -375.6]];
 const RING = [[676.6, -366], [678.4, -362.4], [682, -360.3], [729, -360.3], [733.6, -362], [735.4, -367], [735.4, -389], [733.6, -393.6], [729, -395.4], [682, -395.4], [678.4, -393.2], [676.6, -389], [676.6, -381]], MILLS = [1, 3, 4, 6, 9].map(i => [655.45, -374.6 + i * 1.16]);
 const COURT = [[684.6, -371.5, 687.1, -366.4], [689.4, -372.8, 687.1, -366.4], [686.6, -376.4, 687.1, -366.4], [703, -372, 705.3, -366.4], [707.5, -373.5, 705.3, -366.4], [684, -385, 687.1, -390]], RACK = [[667.9, -402.1, 670, -402.1], [667.9, -399, 670, -399], [667.9, -394.6, 670, -394.6]], DESK = [[646.9, -377.6, 645, -377.2], [647.1, -374.4, 645.2, -374.2]], LOCK = [[670.8, -371.6, 671.7, -371.6], [670.8, -367.9, 671.7, -367.9]], MATS = [[670, -351.2, 665.4, -351.2], [672.2, -351.1, 665.4, -351.1], [668, -351.3, 665.4, -351.3]];
+export const UPSTAIRS = { UP, TO_TRACK, TO_DECK, RING };
 const TALKS = [
   { is: 'Student', hi: ['Hey!', 'Hi! Coming or going?'], topics: [['Is the gym busy?', { say: 'Around five it is. In the morning you can pick your rack.', ask: [['How early is morning?', 'Six. I’ve heard. I have never seen it.'], ['What do you do here?', 'The track, mostly. Four lanes, and I have a favorite.']] }]] },
   { is: 'Student', hi: ['Hi there.', 'Hey.'], topics: [['Do you play basketball?', { say: 'I run around while others play basketball. It counts.', ask: [['Who wins?', 'Whoever brought the ball, usually.']] }], ['Where’s the desk?', 'Right behind the glass doors. You scan your card there.']] },

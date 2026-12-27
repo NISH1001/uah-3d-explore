@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FIT_ROOMS } from './fitroute.js';
 import { Terrain } from './terrain.js';
 import { ROWS } from './traffic.js';
 import { buildGrass } from './nature.js';
@@ -12,7 +13,7 @@ import { showEast } from './eastmap.js';
 
 // The ground round the fitness center and the library: a strip north of the map before it and one to the east, drawn as grounds of their own
 // that share their edges with it, so nothing on the first map moves or loses detail. Data: tools/build_ufc.py.
-export const UFC_IDS = [UFC, LIBRARY], UFC_PLACES = [['University Fitness Center', ...UFC_DOOR], ['Salmon Library', ...LIBRARY_DOOR]];
+export const UFC_IDS = [UFC, LIBRARY], UFC_PLACES = [['University Fitness Center', ...UFC_DOOR], ...FIT_ROOMS, ['Salmon Library', ...LIBRARY_DOOR]];
 const D = Math.PI / 2;
 
 // Bays from the paint in the lidar's brightness: first line, direction, spacing, how many, which way the cars look, how full.

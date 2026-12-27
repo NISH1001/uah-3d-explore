@@ -17,7 +17,7 @@ const DAY = [[1, .97, .92], [1, .78, .52], [.16, .18, .28]], glows = [];
 export function hour(time, exposure) { const g = .5 / exposure; light.uDay.value.setRGB(...DAY[time] || DAY[0]).multiplyScalar(g * .98); light.uLamp.value.setRGB(1, .93, .82).multiplyScalar(g * 1.25); for (const m of glows) if (m.userData.day) m.color.copy(light.uDay.value).multiplyScalar(m.userData.s); else m.color.setScalar(m.userData.s * g); }
 
 const HEAD = `uniform highp sampler3D uAir;uniform vec3 uDay,uLamp;varying vec3 vP;${noise}
-vec3 roomLight(vec3 p,vec3 n){vec3 q=(p+n*.55-vec3(${N.x}.,${N.y},${N.z}.))/vec3(${N.nx}.,${N.ny}.,${N.nz}.);vec4 a=texture(uAir,q.xzy);a*=a*1.6;float u=.5+.5*n.y;return uDay*mix(a.g,a.r,u)+uLamp*mix(a.a,a.b,u);}`;
+vec3 roomLight(vec3 p,vec3 n){vec3 q=(p+n*.55-vec3(${N.x}.,${N.y},${N.z}.))/vec3(${N.nx}.,${N.ny}.,${N.nz}.);vec4 a=texture(uAir,q.xzy);a*=a*1.6;float u=.5+.5*n.y;return (uDay*mix(a.g,a.r,u)+uLamp*mix(a.a,a.b,u))*(1.+.13*n.x-.1*n.z);}`;
 // code: works on `col` from `w` (metres along the surface), `px` (how large a dot of the screen is there) and `vP`; it may change `rough`. bump: slope along x and z of a floor.
 export function indoor(m, code = '', o = {}) {
   m.name = 'nocollide'; m.onBeforeCompile = s => {
@@ -40,7 +40,7 @@ const seen = n => `clamp(1.-px*${n.toFixed(1)},0.,1.)`;
 // the kinds of painted surface; the colour comes with the corners
 export const kinds = () => ({
   flat: std({ vertexColors: true, roughness: .82 }, `col*=1.+${seen(90)}*.07*(vn(w*230.)-.5)+.05*(fbm(w*.9)-.47);`, { sheen: .7 }),
-  gloss: std({ vertexColors: true, roughness: .42, metalness: .25 }, `col*=1.+.06*(fbm(w*5.)-.47);`),
+  gloss: std({ vertexColors: true, roughness: .42, metalness: .15 }, `col*=1.+.06*(fbm(w*5.)-.47);`, { sheen: .7 }),
   steel: std({ vertexColors: true, roughness: .33, metalness: .85 }, `float s_=vn(vec2(w.x*3.,w.y*420.))-.5;col*=1.+${seen(60)}*.18*s_;rough+=.08*s_;`, { sheen: .75 }),
   vinyl: std({ vertexColors: true, roughness: .46 }, `float g_=vn(w*380.)*${seen(150)};col*=.9+.2*g_;rough+=.12*g_;`, { sheen: 1.2 }),
   wood: std({ vertexColors: true, roughness: .5 }, `float a_=fbm(vec2(w.x*34.,w.y*1.7+fbm(w*2.)*1.2)),b_=vn(vec2(w.x*260.,w.y*9.))*${seen(110)};col*=.72+.42*a_+.12*b_;`),
@@ -59,8 +59,8 @@ col=mix(vec3(.37,.295,.225),vec3(.49,.41,.32),pale)*(.9+.17*id_)*(.86+.28*fbm(w*
   slate: std({ color: 0xffffff, roughness: .42 }, `vec2 t_=vP.xz;${tiles(.152, .002)}float s_=fbm(w*7.+floor(q_)*3.1),h_=h21(floor(q_)+7.);vec3 a_=mix(vec3(.115,.11,.108),vec3(.19,.135,.10),step(.55,h_));a_=mix(a_,vec3(.10,.125,.145),step(.78,h_));col=mix(vec3(.13,.118,.11),a_,${seen(5)})*(.6+.85*s_);col=mix(col,vec3(.2,.19,.175),j_*.7);rough=.34+.3*s_+.3*j_;`, { sheen: 1, lamps: [[8.95, 656.6, -355.93, 3.05, 1, 6, 1, .3, .6, 1.1]] }),
   // black rubber with flecks and grey wear where people walk; joints between the mats
   rubber: std({ color: 0xffffff, roughness: .8 }, `vec2 t_=vP.xz-vec2(645.6,-406.);${tiles(1.22, .002)}float f1=step(.972,h21(floor(w*170.)))*${seen(130)},wear=fbm(w*.55)*fbm(w*2.3+9.);col=vec3(.027,.028,.031)*(1.+.9*wear)+vec3(.13,.14,.16)*f1+vec3(.035,.034,.032)*smoothstep(.16,.42,wear);col*=1.-.5*j_;rough=.72+.2*wear;`, { sheen: .9 }),
-  // studded rubber upstairs, waxed
-  stud: std({ color: 0xffffff, roughness: .4 }, `float w_=fbm(w*1.1);col=vec3(.022,.024,.031)*(.85+.45*w_);{vec2 d=abs(fract(w/.029)-.5);col*=1.+.35*(1.-smoothstep(.22,.3,length(d)))*${seen(45)};}rough=.3+.32*w_;wet=.75+.4*fbm(w*3.);`, { sheen: .6, bump: 'vec2 d=(fract(vP.xz/.029)-.5);float r_=length(d);slope=d/max(r_,.01)*smoothstep(.16,.26,r_)*(1.-smoothstep(.3,.4,r_))*.18*clamp(1.-length(fwidth(vP))*45.,0.,1.);', lamps: [[13.28, 670.8, -372.6, 1, 2.44, 1, 7, .3, .6, .9], [13.28, 665.8, -385.3, 2.44, 2.74, 3, 5, .6, .3, .9]] }),
+  // dark sheet floor upstairs, waxed
+  stud: std({ color: 0xffffff, roughness: .4 }, `float w_=fbm(w*1.1);col=vec3(.022,.024,.031)*(.85+.45*w_);rough=.22+.3*w_;wet=.45+.2*fbm(w*2.3);`, { sheen: .75, lamps: [[13.28, 670.8, -372.6, 1, 2.44, 1, 7, .3, .6, .9], [13.28, 665.8, -385.3, 2.44, 2.74, 3, 5, .6, .3, .9]] }),
   mats: std({ color: 0xffffff, roughness: .86 }, `vec2 t_=vP.xz-vec2(666.8,-383.6);${tiles(.61, .003)}float f1=step(.965,h21(floor(w*150.)))*${seen(120)};col=vec3(.042,.043,.046)*(.9+.25*id_)*(.8+.5*fbm(w*1.6))+vec3(.09)*f1;col*=1.-.45*j_;`, { sheen: .7 }),
   // maple boards of the courts
   maple: std({ color: 0xffffff, roughness: .3 }, `vec2 q=vec2(vP.z/.057,vP.x/1.5);q.y+=h21(vec2(floor(q.x),4.));vec2 f=fract(q);float k=${seen(12)},id=mix(.5,h21(floor(q)),k);col=mix(vec3(.60,.41,.23),vec3(.74,.55,.35),id)*(.86+.24*fbm(vec2(vP.x*3.,vP.z*60.+id*30.)));col*=1.-.4*k*max(step(.955,f.x),step(.997,f.y));rough=.24+.12*id;`, { sheen: 1.1 }),
@@ -70,7 +70,7 @@ col=mix(vec3(.37,.295,.225),vec3(.49,.41,.32),pale)*(.9+.17*id_)*(.86+.28*fbm(w*
   track: std({ color: 0xffffff, roughness: .7 }, `col=vec3(.022,.032,.066)*(.85+.4*fbm(w*1.3))*(1.+.35*(h21(floor(w*220.))-.5)*${seen(160)});`, { sheen: .9 }),
   mat: std({ color: 0xffffff, roughness: 1 }, 'col=vec3(.02,.021,.024)*(.6+.8*vn(w*260.));', { sheen: .3 }),
   // the white ribbed steel deck of the roofs, its ribs running north and south
-  deck: std({ color: 0xffffff, roughness: .6 }, `float u=fract(vP.x/.305),k=${seen(5)};float web=smoothstep(.0,.07,u)*(1.-smoothstep(.40,.47,u));float s_=mix(.46,web,k);col=mix(vec3(.30,.295,.285),vec3(.80,.79,.765),s_);col*=1.-.35*k*(smoothstep(.36,.46,u)*(1.-smoothstep(.46,.56,u)))-.12*k*smoothstep(.93,1.,u);`, { sheen: .4, gain: 1.5 }),
+  deck: std({ color: 0xffffff, roughness: .6 }, `float u=fract(vP.x/.305),k=${seen(5)};float web=smoothstep(.0,.07,u)*(1.-smoothstep(.40,.47,u));float s_=mix(.46,web,k);col=mix(vec3(.30,.295,.285),vec3(.80,.79,.765),s_);col*=1.-.35*k*(smoothstep(.36,.46,u)*(1.-smoothstep(.46,.56,u)))-.12*k*smoothstep(.93,1.,u);`, { sheen: .4, gain: 1.95 }),
   // hung ceiling of fissured tiles in a white grid
   ceil: std({ color: 0xffffff, roughness: .95 }, `vec2 t_=vP.xz-vec2(664.,-386.9);${tiles(.61, .011)}float n_=smoothstep(.58,.76,vn(w*vec2(150.,80.)+3.*vn(w*31.)))*${seen(70)};col=vec3(.70,.685,.655)*(.97+.05*id_)*(1.-.22*n_);col=mix(col,vec3(.84),j_);`, { sheen: .3 }),
   // large beige wall tiles with a blue row, in the back corridor

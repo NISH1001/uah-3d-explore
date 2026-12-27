@@ -121,6 +121,7 @@ import { UfcLife } from './ufclife.js';
 import { openWest, joinWest, buildWest, WEST_IDS, WEST_PLACES } from './westmap.js';
 import { openEast, buildEast, inHouse, EAST_PLACES } from './eastmap.js';
 import { FitRoom } from './fitroom.js';
+import { inFit, roomY } from './fitroute.js';
 import { within as fitInside, shell as fitShell } from './fitness.js';
 document.getElementById('version').textContent = `v${version}`;
 
@@ -191,6 +192,7 @@ const open = (x, z, path) => { if (!terrain.inside(x, z, 10)) return false;
   for (const [a, b] of [[0, 0], [2.2, 0], [-2.2, 0], [0, 2.2], [0, -2.2]]) if (world.buildings.some(o => by(o, x + a, z + b) && inside(o.pts, x + a, z + b)) || inHouse(x + a, z + b) || physics.lakeAt(x + a, z + b)) return false; if (picnic.hit(x, z)) return false; if (path) return true; if (x > -67.5 && x < -59 && z > -188.2 && z < -176.6) return false; return !traffic.parked.some(c => Math.hypot(c.x - x, c.z - z) < 3) && !world.trees.some(t => Math.hypot(t[0] - x, t[1] - z) < 1.1); };
 // Land on the nearest open, dry spot to the one asked for.
 const landing = (x, z) => {
+  if (roomY(x, z) !== undefined) return [x, z];      // a room of the fitness center, which has floors of its own
   let best = null; for (let r = 0; r < 160 && !best; r += 1.5) for (let i = 0, n = Math.max(1, Math.round(r * 2)); i < n; i++) { const a = i / n * 6.283, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r; if (open(X, Z)) { best = [X, Z]; break; } } return best;
 };
 function travel(x, z, tx, tz) {
@@ -206,7 +208,7 @@ $('map').onclick = e => { const r = $('map').getBoundingClientRect(); if (!$('ma
 const modeButtons = [...document.querySelectorAll('#modes button')]; player.onMode = m => modeButtons.forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m)); player.onMode('walk'); modeButtons.forEach(b => b.onclick = () => { player.setMode(b.dataset.mode); canvas.focus(); });
 startAt(0); setTime(0);
 await stage('Waking everybody up'); const people = await People.load(scene, world, terrain, physics, traffic, open, indoors); traffic.people = people; const commuter = traffic.guest = new Commuter(scene, world, physics, traffic, people.cast.find(p => p.kind === 'token'));
-guide = new Guide(player, people, indoors, traffic, PLACES, landing);
+player.floor_ = roomY; guide = new Guide(player, people, indoors, traffic, PLACES, landing);
 { const S = $('where'), all = [['Rooms in NSSTC', guide.rooms], ['Offices and labs, up to the door', guide.offices], ['Second floor: rooms', guide.rooms2], ['Second floor: offices and labs, up to the door', guide.offices2], ['Third floor: rooms', guide.rooms3], ['Fourth floor: rooms', guide.rooms4], ['Around campus', guide.places]], flat = []; for (const [label, list] of all) { const g = document.createElement('optgroup'); g.label = label; for (const t of list) { g.append(new Option(asOkt(t.name), flat.length)); flat.push(t); } if (list.length) S.append(g); }
   const go = how => { if (how === 'walk' && drive.on) { showMap(false); canvas.focus(); fsd.go(flat[+S.value]); if (playing) lock(); return; } guide[how](flat[+S.value]); showMap(false); canvas.focus(); if (playing) lock(); }; $('jumpto').onclick = () => go('jump'); $('walkto').onclick = () => go('walk');
   const kinds = new Map(all.flatMap(([label, list]) => list.map(t => [t, label.split(/[:,]/)[0]]))); seek = findPlace({ box: $('goto'), select: S, flat, hint: t => kinds.get(t), go, close: () => { showMap(false); canvas.focus(); } }); }
@@ -300,7 +302,7 @@ addEventListener('keydown', e => { if (e.code === 'Enter' && playing && !paused 
 if (touch) {
   document.body.classList.add('touch'); const goal = new Spot(scene), spot = (x, y) => {
     if (!player.grounded || nessa.driven || player.frozen || player.mode !== 'walk' || people.talk) return; const b = !acts.on && acts.best; if (b && !b.self) { const v = new THREE.Vector3(b.at.x, b.at.y, b.at.z).project(camera); if (v.z < 1 && Math.hypot((v.x + 1) / 2 * innerWidth - x, (1 - v.y) / 2 * innerHeight - y) < 64) return interact(); }      // a tap on whoever or whatever the button is for
-    const p = hitGround(x, y, camera, physics, RAPIER); if (!p || physics.lakeAt(p.x, p.z)) return; if (player.seat) return player.seat.stand(); if (guide.walk({ name: 'that spot', x: p.x, z: p.z, f: errands.floor(p), indoor: indoors.within(p.x, p.z, p.y + .2), landing: (x, z) => open(x, z, true) ? [x, z] : landing(x, z) })) { goal.at(p); } };
+    const p = hitGround(x, y, camera, physics, RAPIER); if (!p || physics.lakeAt(p.x, p.z)) return; const gym = inFit(p); if (player.seat) return player.seat.stand(); if (guide.walk({ name: 'that spot', x: p.x, z: p.z, f: errands.floor(p), indoor: indoors.within(p.x, p.z, p.y + .2), y: gym ? p.y : undefined, landing: (x, z) => gym || open(x, z, true) ? [x, z] : landing(x, z) })) { goal.at(p); } };
   thumbs = new Touch(canvas, player, () => playing && !paused && !mapOpen(), { driving: () => drive.on, tap: spot, busy: () => !!people.talk || !!guide.to }); thumbs.goal = goal;
   const tap = (id, f) => $(id).onclick = f, names = () => { $('ptime').textContent = `Time: ${TIMES[time].name}`; $('pview').textContent = `View: ${player.third ? 'behind' : 'own eyes'}`; }; names();
   tap('menu', () => pause(true)); tap('closemap', () => showMap(false)); tap('act', () => $('act').textContent === 'More' ? myself(true) : interact()); tap('be', () => nessa.be(player)); tap('type', () => spoken.open()); tap('horn', () => drive.honk());

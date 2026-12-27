@@ -46,7 +46,7 @@ export class Player {
   place(x, z, yaw, pitch = -.06) {
     this.seat?.leave();
     this.wheel?.drop();
-    this.cur.set(x, this.terrain.floorAt(x, z) + .05, z); this.prev.copy(this.cur); this.pos.copy(this.cur); this.vel.set(0, 0, 0); this.eyeY = undefined; this.yaw = this.heading = yaw; this.pitch = pitch; this.speed = this.steer = this.sub = this.swim = this.crawl = this.tilt = this.lean = 0;
+    this.cur.set(x, this.terrain.floorAt(x, z) + .05, z); this.prev.copy(this.cur); this.pos.copy(this.cur); this.vel.set(0, 0, 0); this.eyeY = undefined; this.yaw = this.heading = yaw; this.pitch = pitch; this.speed = this.steer = this.sub = this.swim = this.crawl = this.tilt = this.lean = 0; const y = this.floor_?.(x, z); if (y) this.level(y);
   }
   input() {
     if (this.frozen || this.seat) return { f: 0, s: 0, fast: 0, jump: 0 };
