@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Terrain } from './terrain.js';
 import { Kit, looks, within } from './outer.js';
 import { addTurnLane } from './turnlanes.js';
-import { SIGNS } from './stopsigns.js';
+import { SIGNS } from './campusstops.js';
 import { heights, canvas, KERB, platesOf } from './sparkman.js';
 import { dress, wearOf, Paint, Along, concrete, zinc, board, still } from './roadlook.js';
 import { pineBlocks, leafBlocks, scrub } from './roadwoods.js';

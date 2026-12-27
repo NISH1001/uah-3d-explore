@@ -1,6 +1,6 @@
 // Full Self-Driving: pick a place, and the car goes there by road with the same pedals and wheel as you (src/drive.js), then parks. The roads and the way are in src/roads.js.
 import { YIELDS } from './lanes.js';
-import { SIGNS } from './stopsigns.js';
+import { SIGNS } from './campusstops.js';
 import * as THREE from 'three';
 import './fsd.css';
 import { Roads, clamp, lights, turn } from './roads.js';
