@@ -14,6 +14,7 @@ import { buildCrossing } from './summercrossing.js';
 import { buildNexus, YOUNG } from './nexus.js';
 import { paintHolmes, buildHolmes } from './holmes.js';
 import { worn } from './worn.js';
+import { stopLines, buildStops } from './stopsigns.js';
 import { roadPaint } from './roadpaint.js';
 
 const D = Math.PI / 2;
@@ -69,6 +70,7 @@ export function buildEast(terrain, world, U, touch) {
   const { e } = state, out = new THREE.Group(), T = new Town(touch ? 120 : 150), N = new Town(75), y = (x, z) => terrain.heightAt(x, z), plants = [], bush = (...p) => plants.push(p), signs = [], sign = (text, w, h, at, to, ink) => { const m = letters(text, w, h, at, to, ink); signs.push(m); out.add(m); };
   footprints(e); for (const [x, z, a] of e.posts) { const r = lots(Math.round(x * 91 - z * 37) + 7); r(); N.at = [x, z]; const g = y(x, z), wood = r() < .6; N.block(wood ? FENCE : METAL, wood ? 0x8d7a62 : 0x2a2b2d, x, g - .1, z, .1, 1.12, .1, a); N.block(METAL, [0x24262a, 0x9ea3a3, 0xd8d6cd, 0x3b4a3c][r() * 4 | 0], x + Math.sin(a) * .12, g + 1.02, z + Math.cos(a) * .12, .18, .22, .48, a); }
   for (const [name, x, z] of [['Nexus on Holmes', 850, -399], ['Summer Crossing', 1000, -1105]]) world.buildings.push({ name, pts: [[x, z], [x + .1, z], [x, z + .1], [x, z]] });      // only for the names on the map
+  for (const s of stopLines(world)) if (s.line) world.white.push([...s.a, ...s.b, .28]); out.add(buildStops(T, y));
   T.at = null; for (const l of e.pave.kerbs) kerbs(T, y, fine(l, 2)); const hard = (x, z) => { for (const m of [terrain.part(x, z)]) { const i = Math.floor((x - m.g.x0) / m.w * 1024), j = Math.floor((z - m.g.z0) / m.d * 1024), k = (j * 1024 + i) * 4; return m.surf[k] > 90 || m.surf[k + 1] > 90; } }; houses(T, N, e.buildings.filter(b => b.kind === 'house' || b.kind === 'shed' || b.kind === 'detached'), world.roads.filter(r => r.pts.some(p => p[0] > 780)), y, bush, (x, z) => !hard(x, z) && !cells.get(cell(x, z))?.some(p => within(p, x, z))); shops(T, e.buildings.filter(b => !['house', 'shed', 'detached', 'office'].includes(b.kind)), y, sign); poles(T, e.poles, y); substation(T, y); const lights = signals(T, y), pools = [...buildCrossing(T, e, y, bush, sign), ...buildNexus(T, e, y, bush, sign)]; buildHolmes(T, y); out.add(T.build(), N.build(), roadPaint(terrain, world.white, world.yellow), lights, ...pools);
   const beds = buildShrubs(plants, y, touch).children; out.add(...beds);
   const wood = realTrees(world.trees.filter(t => t.east), y, U, touch); out.add(wood); const solid = new THREE.Group(); solid.add(T.solid); out.userData.solid = solid;
