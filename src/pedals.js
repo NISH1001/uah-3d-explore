@@ -10,6 +10,12 @@ export function spin(o, v, drive, dt) {
 
 const V = new THREE.Vector3(), at = (R, n) => R.root.worldToLocal(R.bones[n].o.getWorldPosition(V)).clone().multiplyScalar(R.root.scale.x), lim = x => Math.max(-1, Math.min(1, x));
 // How long the legs are, measured once with the figure standing up.
+// Legs on a flight of stairs or a steep bank: the feet of the usual step are put where the slope is, higher ahead and lower behind, and the knees bend to it.
+// `a` is where in its step the leg is, `grade` the climb per metre, `k` 0 to 1 how much of this to use.
+export function onStairs(R, n, a, th, sh, grade, k) {
+  const M = R.stairs ||= measure(R), A = M.thigh, B = M.sole, x = (A * Math.sin(th) + B * Math.sin(th + sh)) * (1 - .2 * k), y = -(A * Math.cos(th) + B * Math.cos(th + sh)) + k * (grade * x + .07 * Math.max(0, Math.cos(a))), D = Math.min(A + B - .004, Math.max(.3, Math.hypot(x, y))), c = v => Math.acos(Math.max(-1, Math.min(1, v)));
+  R.pose('thigh' + n, Math.atan2(x, -y) + c((A * A + D * D - B * B) / (2 * A * D))); R.pose('shin' + n, c((A * A + B * B - D * D) / (2 * A * B)) - Math.PI);
+}
 function measure(R) { for (const n of ['hips', 'thighL', 'thighR', 'shinL', 'shinR']) R.pose(n, 0); R.root.updateWorldMatrix(true, true); const p = at(R, 'hips'), h = at(R, 'thighR'), k = at(R, 'shinR'); return { py: p.y, pz: p.z, y: h.y - p.y, z: h.z - p.z, thigh: Math.hypot(h.y - k.y, h.z - k.z), lean: Math.atan2(h.z - k.z, h.y - k.y), sole: k.y - .004, toe: .075 }; }
 // Both feet on the pedals. The figure stands y up and z back from the middle of the bicycle, with its hips leaning by `hips`.
 export function feet(R, a, hips, y, z) {

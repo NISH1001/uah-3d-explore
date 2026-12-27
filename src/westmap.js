@@ -6,7 +6,7 @@ import { Kit, looks, treeBlocks, within } from './outer.js';
 import { addTurnLane } from './turnlanes.js';
 import { buildLanding, LANDING_ROWS, LANDING_WALKS, LANDING_PAVED, LANDING_STUBS, LANDING_BEDS, landingBuildings, nosed, LANDING_PLACES } from './landing.js';
 import { buildTown, TOWN_PLACES, TOWN_ROWS } from './westtown.js';
-import { wearGround, fade, buildLandingRoad, GRASS } from './landingroad.js';
+import { wearGround, fade, buildLandingRoad, GRASS, WIDE } from './landingroad.js';
 import { landingTrees, landingEvergreens, inLanding, LEAN, EVERGREENS } from './westwoods.js';
 import { buildRocketCenter, ROCKET_PLACES, ROCKET_ROWS } from './rocketcenter.js';
 
@@ -52,7 +52,7 @@ function pictures(o, p, dots) {
   // walks, then the asphalt over them with a pale kerb all along, islands left out: outlines, so the edges are as clean as on campus
   const spread = (l, f) => { for (const a of l) { if (a.box[0] > p.x0 + W + 2 || a.box[1] < p.x0 - 2 || a.box[2] > p.z0 + H + 2 || a.box[3] < p.z0 - 2) continue; q.beginPath(); for (const r of a.rings) { r.forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo'](x, z)); q.closePath(); } f(); } }, stalls = (w, c) => { q.strokeStyle = c; q.lineCap = 'butt'; q.lineWidth = w; for (const r of o.rows) { const e = (w - 6.8) / 2 / r.bay; path(q, [[r.x - r.dx * r.bay * (.55 + e), r.z - r.dz * r.bay * (.55 + e)], [r.x + r.dx * r.bay * (r.n - .45 + e), r.z + r.dz * r.bay * (r.n - .45 + e)]]); q.stroke(); } q.lineCap = 'round'; }, flat = p.x0 < -1200 && p.z0 > 700 && p.z0 < 800;
   q.fillStyle = '#0f0'; spread(o.pave[1], () => q.fill('evenodd')); if (flat) { fill(LANDING_PAVED, '#0f0'); line(LANDING_WALKS, 1.4, '#0f0'); }
-  q.strokeStyle = '#0f0'; q.lineWidth = .5; spread(o.pave[0], () => q.stroke()); stalls(7.3, '#0f0'); q.fillStyle = '#f00'; spread(o.pave[0], () => q.fill('evenodd')); stalls(6.8, '#f00');      // bays long enough for a pickup, and one mask dot more
+  q.strokeStyle = '#0f0'; q.lineWidth = .5; spread(o.pave[0], () => q.stroke()); stalls(7.3, '#0f0'); q.fillStyle = '#f00'; spread(o.pave[0], () => q.fill('evenodd')); stalls(6.8, '#f00'); if (flat) fill(WIDE, '#f00');      // bays long enough for a pickup, and one mask dot more
  
   if (flat) {
     fill(GRASS, '#000');

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mine } from './hands.js';
 import { throwing } from './throw.js';
-import { spin, feet, CRANK, BB } from './pedals.js';
+import { spin, feet, CRANK, BB, onStairs } from './pedals.js';
 
 const mat = (c, r = .8) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
 export const MAC = /Mac/.test(navigator.platform) && !navigator.maxTouchPoints;
@@ -137,7 +137,10 @@ export class Player {
       this.land = (this.land || 0) * Math.exp(-7 * dt); this.fly = (this.fly || 0) + ((!this.grounded && this.sub < .3 && this.air > .06 ? 1 : 0) - (this.fly || 0)) * (1 - Math.exp(-12 * dt)); const J = this.fly, L = this.land; this.person.position.y -= L * .16;
       const [lx, ly] = this.look(dt, -.18 * run - L * .3);
       R.pose('hips', 0, Math.sin(p) * .035 * A); R.pose('spine', breathe - .05 * run + lx - L * .3, -Math.sin(p) * .05 * A, ly);
-      sides.forEach((s, i) => { const a = p + i * Math.PI, d = i ? 1 : -1; R.pose('thigh' + s, Math.sin(a) * A * (1 - J * .6) + J * (i ? .55 : .15) + L * .6); R.pose('shin' + s, -Math.max(0, Math.cos(a)) * A * 1.35 * (1 - J) - .03 - J * (i ? .9 : .5) - L * 1.15); R.pose('arm' + s, -Math.sin(a) * A * .85, -d * (.27 - J * .5)); R.pose('fore' + s, .08 + A * .35 + run * .8 + dash * .35, -d * .05); });
+      // On stairs the ground under you is a slope through the middle of the treads: stand a little higher, and set the feet on the steps.
+      { const at = this.wasAt ||= new THREE.Vector3().copy(this.pos), run_ = Math.hypot(this.pos.x - at.x, this.pos.z - at.z), up = this.pos.y - at.y, g = this.grounded && !this.car && run_ > 1e-4 && run_ < 1 && this.speed > .3 ? Math.max(-.9, Math.min(.9, up / run_)) : Math.abs(this.speed) > .3 ? 0 : this.grade || 0; at.copy(this.pos); this.grade = (this.grade || 0) + (g - (this.grade || 0)) * (1 - Math.exp(-9 * dt)); }
+      const C = Math.min(1, Math.max(0, (Math.abs(this.grade) - .28) / .14)) * (1 - J); this.person.position.y += .06 * C;
+      sides.forEach((s, i) => { const a = p + i * Math.PI, d = i ? 1 : -1; R.pose('thigh' + s, Math.sin(a) * A * (1 - J * .6) + J * (i ? .55 : .15) + L * .6); R.pose('shin' + s, -Math.max(0, Math.cos(a)) * A * 1.35 * (1 - J) - .03 - J * (i ? .9 : .5) - L * 1.15); R.pose('arm' + s, -Math.sin(a) * A * .85, -d * (.27 - J * .5)); R.pose('fore' + s, .08 + A * .35 + run * .8 + dash * .35, -d * .05); if (C > .01) onStairs(R, s, a, Math.sin(a) * A, -Math.max(0, Math.cos(a)) * A * 1.35 - .03, this.grade, C); });
     }
   }
   // On a scooter: one foot behind the other, both hands on the bar.

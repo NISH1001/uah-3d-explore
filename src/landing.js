@@ -4,6 +4,7 @@ import { materials, pieces, layGround } from './landinglooks.js';
 import { bays, buildFour, flats, holed } from './landingfour.js';
 import { landingShrubs } from './westwoods.js';
 import { buildYard, YARD_BEDS } from './landingyard.js';
+import { dressPorches } from './porches.js';
 
 // Huntsville Landing, 1960s garden apartments off Robinhood Lane: sixteen blocks of two storeys and a clubhouse with a pool. Place, size, ridge and eaves of every
 // block are fitted to the 2024 lidar (within some centimetres), the look follows photos taken there. Two kinds of building: town houses in rows, without balconies, on the first
@@ -56,7 +57,7 @@ export const LANDING_PLACES = [['Huntsville Landing', -1353.2, 986, -1362, 968],
 const A = l => l.map(([x, z]) => [x + 1, z + 1]);
 export const LANDING_WALKS = [[[-1431, 934], [-1433.3, 949.8], [-1435.9, 965.4], [-1438.8, 978.3], [-1439.8, 992.6], [-1439.8, 999.8], [-1440.3, 1016], [-1441, 1021]], [[-1409.5, 940.4], [-1410.2, 958.9], [-1411, 984.9], [-1410.6, 998]], [[-1439.8, 999.8], [-1430.7, 998.1], [-1417.7, 997.8], [-1410.6, 998], [-1403.4, 998.6], [-1389.1, 997], [-1374.2, 997.3], [-1363.1, 997.8], [-1353.8, 998.6]], [[-1354.3, 939.8], [-1353.4, 971.9], [-1354.3, 990.1], [-1353.8, 998.6], [-1354.3, 1016], [-1356.4, 1021.8], [-1365, 1026.4], [-1370.3, 1036.8], [-1372.5, 1044.6]],
   [[-1354.3, 990.1], [-1333.6, 989.5]], [[-1354.3, 939.8], [-1342.4, 929.8], [-1338, 925]], [[-1354.3, 939.8], [-1368, 940], [-1376.1, 938.4], [-1389, 940], [-1409.5, 940.4], [-1416, 934.5]], [[-1362.5, 921.3], [-1369.6, 927.8], [-1376.1, 938.4]], [[-1460.4, 1021], [-1441, 1021], [-1423.5, 1022], [-1402, 1021.6], [-1385, 1022], [-1372, 1022.6], [-1365, 1026.4]], [[-1423.5, 1022], [-1424, 1034], [-1425.5, 1044.6]], [[-1382.6, 966.8], [-1379.4, 975.8], [-1376.1, 982.3], [-1374.2, 997.3]],
-  [[-1431, 862], [-1431.8, 900.4], [-1424, 914], [-1414.6, 917], [-1414.2, 931], [-1416, 934.5]], [[-1396.2, 893.3], [-1376, 879.2], [-1371.5, 883.5]], [[-1396.2, 893.3], [-1396, 899]], [[-1391, 889.6], [-1391, 899]], [[-1436, 877], [-1431.3, 877]]].map(A);
+  [[-1431, 862], [-1431.8, 900.4], [-1424, 914], [-1414.6, 917], [-1414.2, 931], [-1416, 934.5]], [[-1396.2, 893.3], [-1376, 879.2], [-1371.5, 883.5]], [[-1396.2, 893.3], [-1396, 899]], [[-1391, 889.6], [-1391, 899]], [[-1454.4, 877.8], [-1436, 877.8], [-1431.3, 877]]].map(A);
 export const LANDING_PAVED = [DECK, [[-1404.4, 941.6], [-1392.4, 941.6], [-1392.4, 951.6], [-1404.4, 951.6]], [[-1358, 1018.4], [-1352.4, 1018.4], [-1352.4, 1023], [-1358, 1023]]];
 // Parking, from the paint in the aerial picture: slanted along the loop, straight in the lots and along Robinhood Lane.
 const row = (x0, z0, x1, z1, bay, h, some, o) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / bay); return { x: x0 + (x1 - x0) / n / 2, z: z0 + (z1 - z0) / n / 2, dx: (x1 - x0) / L, dz: (z1 - z0) / L, n, bay: L / n, h, some, far: true, ...o }; }, N = 0, W = Math.PI / 2;
@@ -126,6 +127,7 @@ export function buildLanding(terrain, o, touch, U) {
   const table = (x, z, t) => { const y = ground(x, z), c = Math.cos(t), s = Math.sin(t); S.box(M.wood, x, y + .68, z, 1.8, .07, .75, t); for (const e of [-1, 1]) S.box(M.wood, x + s * e * .72, y + .4, z + c * e * .72, 1.8, .06, .28, t); for (const e of [-.6, .6]) K.box(M.wood, x + c * e, y, z - s * e, .09, .7, 1.4, t); }; table(-1401, 945, 0); table(-1399.6, 949, 0); for (const z of [918, 921, 924, 927]) table(-1379.4, z, 0); for (const x of [-1405.6, -1406.8]) { const y = ground(x, 947); K.box(M.black, x, y, 947, .09, .8, .09); K.box(M.black, x, y + .8, 947, .5, .3, .4); }
   for (const i of [0, 1, 2, 3]) { const x = -1354.6, z = 1019 + i * .9; S.box(M.grey, x, ground(x, z), z, .5, 1.45, .8); } for (const [x, z, w, d, h] of [[-1454.6, 835.6, 6, 6.5, 2.7]]) { const y = Math.min(ground(x - w / 2, z), ground(x + w / 2, z)); S.box(M.hut, x, y - .3, z, w, h + .3, d); S.box(M.cover, x, y + h, z, w + .4, .15, d + .4); }
   for (const [x, z] of [[-1422, 922.6]]) { const y = ground(x, z); S.box(M.wood, x - 1.9, y - .3, z, .1, 2.1, 3.6); S.box(M.wood, x + 1.9, y - .3, z, .1, 2.1, 3.6); S.box(M.wood, x, y - .3, z - 1.8, 3.8, 2.1, .1); S.box(M.black, x, y, z, 2.4, 1.4, 1.8); K.box(M.black, x, y + 1.4, z, 2.5, .08, 1.9); }
+  dressPorches({ S, K, M, flats: LANDING_FLATS });
   buildYard({ S, K, M, terrain, ground, sign, tubes: K.tube.bind(K) });
   // clipped shrubs along the fronts, and tall ones at some corners
   const tall = [[-1412.6, 885.6], [-1408.6, 891.6], [-1434, 846], [-1432, 849], [-1378, 1019.6], [-1336.4, 946], [-1336.4, 966], [-1361, 996], [-1391.6, 906], [-1386.6, 914], [-1386.6, 919], [-1386.6, 924]], list = [...bushes.filter(([x, z, r]) => ![[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].some(([a, b]) => terrain.tar(x + a, z + b))), ...tall.map(([x, z]) => [x, z, .6, 2.5])], shrubs = landingShrubs(list, terrain, U, touch);

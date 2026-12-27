@@ -140,6 +140,8 @@ export class Drive {
     if (ground >= this.y - .03) { if (this.vy < -2) this.dipV += this.vy * .06; this.vy = 0; this.y += (ground - this.y) * (ground > this.y ? ease(22, dt) : 1); } else { this.vy -= 9.81 * dt; this.y = Math.max(ground, this.y + this.vy * dt); }
     // tilting or dropping into something: not that way either
     if (this.free && this.touching(this.x, this.z, this.h).some(k => k.o && !k.o.parent() && k.d > .03)) { Object.assign(this, this.old, { u: 0, w: 0, vy: 0 }); vx = vz = 0; }
+    // a speed bump: the springs give, and a knock when the wheels hit it fast
+    if (T.hump) { const over = k => { const [px, pz] = this.world(0, k * s.wb / 2 - s.wx); return T.hump(px, pz); }, a = over(-1), b = over(1); this.dipV += (a - b) * 16 * dt; if ((a || b) && !this.onHump && Math.abs(u) > 3) this.bang(Math.min(.5, Math.abs(u) / 18)); this.onHump = !!(a || b); }
     // the body on its springs: nose down when braking, leaning out of a bend
     const acc = clamp(real / dt, -9, 6); this.dipV += (acc * .009 - this.dip) * 60 * dt - this.dipV * 9 * dt; this.dip = clamp(this.dip + this.dipV * dt, -.07, .07); this.sway += (clamp(-u * r * .011, -.065, .065) - this.sway) * ease(6, dt);
     P.prev.copy(P.cur); P.cur.set(this.x, this.y, this.z); P.vel.set(vx, 0, vz); P.speed = Math.abs(u); P.heading = this.h; P.grounded = true; P.sub = 0; P.auto = null; const c = this.car; c.x = this.x; c.y = this.y; c.z = this.z; c.h = this.h; this.move(); this.marks(); this.trace(dt, f); if (this.leaving && Math.abs(u) < .05) this.out();
