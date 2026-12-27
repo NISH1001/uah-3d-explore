@@ -14,7 +14,7 @@ export function bayLines(terrain, world) {
     for (let k = 0; k <= m; k++) { const n = pos.length / 3; for (const o of [-w, w]) { const X = x0 + (x1 - x0) * k / m - b * o, Z = z0 + (z1 - z0) * k / m + a * o; pos.push(X, terrain.heightAt(X, Z) + UP, Z); } if (k) idx.push(n - 2, n, n - 1, n - 1, n, n + 1); } };
   const line = (x, z, ux, uz) => { const key = `${Math.round(x * 4)},${Math.round(z * 4)}`; if (done.has(key)) return; done.add(key); strip(x - ux * L, z - uz * L, x + ux * L, z + uz * L, W); };
   // `bay` is the spacing where it is not the usual one, `slant` marks bays that are not at right angles to the row
-  for (const r of ROWS) for (let i = 0, B = r.bay || BAY; i <= r.n; i++) line(r.x + r.dx * B * (i - .5), r.z + r.dz * B * (i - .5), r.slant ? Math.sin(r.h) : r.dz, r.slant ? Math.cos(r.h) : -r.dx);
+  for (const r of ROWS) if (!r.worn) for (let i = 0, B = r.bay || BAY; i <= r.n; i++) line(r.x + r.dx * B * (i - .5), r.z + r.dz * B * (i - .5), r.slant ? Math.sin(r.h) : r.dz, r.slant ? Math.cos(r.h) : -r.dx);
   // the dashed line down the middle of the larger roads, except where they have lines of their own or cross
   for (const r of world.roads) if (['secondary', 'tertiary', 'trunk'].includes(r.kind) && !r.bridge && !r.lines) for (let i = 1, s = 0; i < r.pts.length; i++) { const [a, b] = [r.pts[i - 1], r.pts[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), at = t => [a[0] + (b[0] - a[0]) * t / l, a[1] + (b[1] - a[1]) * t / l];
     for (let d = -(s % 9); d < l; d += 9) { const p = at(Math.max(0, d)), q = at(Math.min(l, d + 3)); if (d + 3 > .2 && !(world.junctions || []).some(j => p[0] > j[0] && p[0] < j[2] && q[1] > j[1] && p[1] < j[3])) strip(...p, ...q, .1); } s += l; }

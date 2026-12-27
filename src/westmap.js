@@ -4,8 +4,10 @@ import { ROWS } from './traffic.js';
 import { buildGrass } from './nature.js';
 import { Kit, looks, treeBlocks, within } from './outer.js';
 import { addTurnLane } from './turnlanes.js';
-import { buildLanding, LANDING_ROWS, LANDING_WALKS, LANDING_PAVED, LANDING_STUBS, landingBuildings, LANDING_PLACES } from './landing.js';
+import { buildLanding, LANDING_ROWS, LANDING_WALKS, LANDING_PAVED, LANDING_STUBS, LANDING_BEDS, landingBuildings, LANDING_PLACES } from './landing.js';
 import { buildTown, TOWN_PLACES, TOWN_ROWS } from './westtown.js';
+import { wearGround, fade, buildLandingRoad, GRASS } from './landingroad.js';
+import { landingTrees, landingEvergreens, inLanding, LEAN, EVERGREENS } from './westwoods.js';
 import { buildRocketCenter, ROCKET_PLACES, ROCKET_ROWS } from './rocketcenter.js';
 
 // The town west and south-west of Technology Hall: Technology Drive, Wynn Drive and Old Madison Pike to Huntsville Landing, Robinhood Lane and the
@@ -37,7 +39,7 @@ export async function openWest(world, o) {
   o.homes = o.homes.filter(([x, z]) => !NOHOMES.some(([a, b, c, d]) => x > a && x < c && z > b && z < d)); o.ends = []; for (const r of o.roads) { r.lines = true; if (r.kind.startsWith('motorway')) r.fast = true; for (const e of [0, r.pts.length - 1]) for (const q of world.roads) for (const f of [0, -1]) { const p = q.pts.at(f); if (Math.hypot(p[0] + .9 - r.pts[e][0], p[1] + 1.1 - r.pts[e][1]) < .2) o.ends.push([r, e, q.id, f]); } }
   [...LINKS.map(pts => ({ pts, w: 1.5, bare: true })), ...LANDING_WALKS.map(pts => ({ pts, w: 1.4 }))].forEach((r, i) => o.roads.push({ id: -7000 - i, kind: 'footway', ...r }));
   knit(o.roads.filter(r => FOOT.includes(r.kind))); o.trees = o.trees.filter(t => !o.roads.some(r => near(r.pts, t[0], t[1]) < (FOOT.includes(r.kind) ? .95 : r.w / 2 + .8)));
-  o.own = [...o.buildings]; const flats = landingBuildings(); world.buildings.push(...o.buildings, ...flats); WEST_IDS.push(...o.buildings.map(b => b.id), ...flats.map(b => b.id)); world.roads.push(...o.roads); o.rows = [...LANDING_ROWS, ...TOWN_ROWS, ...ROCKET_ROWS]; ROWS.push(...o.rows); o.trees = o.trees.filter(t => !o.rows.some(r => { const x = t[0] - r.x, z = t[1] - r.z, u = x * r.dx + z * r.dz; return u > -r.bay * .6 && u < r.bay * (r.n - .4) && Math.abs(x * r.dz - z * r.dx) < 3.2; }));
+  o.trees.push(LEAN); o.own = [...o.buildings]; const flats = landingBuildings(); world.buildings.push(...o.buildings, ...flats); WEST_IDS.push(...o.buildings.map(b => b.id), ...flats.map(b => b.id)); world.roads.push(...o.roads); o.rows = [...LANDING_ROWS, ...TOWN_ROWS, ...ROCKET_ROWS]; ROWS.push(...o.rows); o.trees = o.trees.filter(t => !o.rows.some(r => { const x = t[0] - r.x, z = t[1] - r.z, u = x * r.dx + z * r.dz; return u > -r.bay * .6 && u < r.bay * (r.n - .4) && Math.abs(x * r.dz - z * r.dx) < 3.2; }));
   const ring = f => { const out = []; for (let i = 0, x = 0, z = 0; i < f.length; i += 2) out.push([(x += f[i]) / 10, (z += f[i + 1]) / 10]); return out; }, box = l => [0, 1].flatMap(k => [Math.min(...l.map(p => p[k])), Math.max(...l.map(p => p[k]))]); o.pave = o.pave.map(l => l.map(q => { const rings = q.map(ring); return { rings, box: box(rings[0]) }; }));
   await Promise.all(o.parts.map(async p => { p.H = await heights(p); })); return o;
 }
@@ -53,6 +55,7 @@ function pictures(o, p, dots) {
   q.strokeStyle = '#0f0'; q.lineWidth = .5; spread(o.pave[0], () => q.stroke()); stalls(7.3, '#0f0'); q.fillStyle = '#f00'; spread(o.pave[0], () => q.fill('evenodd')); stalls(6.8, '#f00');      // bays long enough for a pickup, and one mask dot more
  
   if (flat) {
+    fill(GRASS, '#000');
     const im = q.getImageData(0, 0, dots, dots).data, red = (x, z) => im[(Math.floor((z - p.z0) / H * dots) * dots + Math.floor((x - p.x0) / W * dots)) * 4] > 120;
     line(LANDING_STUBS.map(([x, z, nx, nz, max]) => { let d = 1; while (d < max && !red(x + nx * (d + .3), z + nz * (d + .3))) d += .2; return [[x, z], [x + nx * d, z + nz * d]]; }), 1.5, '#0f0');      // from every stoop to the walk or the kerb
   } q.restore();
@@ -71,7 +74,7 @@ export function joinWest(terrain, world, o, touch) {
   const by = id => world.roads.find(r => r.id === id); for (const r of [384343740]) for (const p of by(r).pts) if (p[0] < -452) { p[0] += .9; p[1] += 1.1; } for (const [r, e, id, f] of o.ends) { const q = by(id); if (q) r.pts[e] = [...q.pts.at(f)]; }
   world.litter = [...(world.litter || [])]; const rails = o.rails.flatMap(l => l.slice(1).map((b, i) => ({ pts: strip(l[i], b, 2.1) })));
   const parts = o.parts.map(p => { const fine = p.cell === 2 && p.x0 < -1200, dots = touch ? fine ? 2048 : 1024 : fine ? 2560 : p.cell === 2 ? 1280 : 2048, [land, air] = pictures(o, p, dots), t = new THREE.CanvasTexture(air); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4;
-    const T = new Terrain({ ...world, grid: { x0: p.x0, z0: p.z0, nx: p.nx, nz: p.nz, cell: p.cell }, dots, roads: [], parking: [], cleared: [], tarmac: [], islands: [], lawn: [], paved: [], litter: rails }, p.H, t, land); T.air = air; T.west = true; p.H = null; return T; });
+    const T = new Terrain({ ...world, grid: { x0: p.x0, z0: p.z0, nx: p.nx, nz: p.nz, cell: p.cell }, dots, roads: [], parking: [], cleared: [], tarmac: [], islands: [], lawn: [], paved: [], litter: fine ? [...rails, ...LANDING_BEDS] : rails }, p.H, t, land); T.air = air; T.west = true; if (fine && T.on(-1400, 950)) wearGround(T); p.H = null; return T; });
   const known = new Map(), each = (T, f) => { const { nx, nz, x0, z0, cell } = T.g; for (let i = 0; i < nx; i++) for (const j of [0, nz - 1]) f(j * nx + i, x0 + i * cell, z0 + j * cell); for (let j = 1; j < nz - 1; j++) for (const i of [0, nx - 1]) f(j * nx + i, x0 + i * cell, z0 + j * cell); };
   for (const T of [terrain, ...parts]) { const n = T.mesh.geometry.attributes.normal; each(T, (k, x, z) => { const key = x * 4096 + z, v = known.get(key); if (v) n.setXYZ(k, ...v); else known.set(key, [n.getX(k), n.getY(k), n.getZ(k)]); }); }
   terrain.join([...(terrain.more || []), ...parts]);
@@ -96,9 +99,11 @@ function paint(terrain, world, o) {
   // crosswalks: ladders at the lights
   const bar = (a, b, w) => { const m = pos.length / 3; for (const [x, z] of strip(a, b, w)) { pos.push(x, terrain.floorAt(x, z) + .022, z); col.push(...WHITE); } idx.push(m, m + 1, m + 2, m, m + 2, m + 3); };
   for (const [a, b] of [[[-1330, 1103.6], [-1313.6, 1104]], [[-1329.4, 1106], [-1329.8, 1121]], [[-1327.6, 1123.8], [-1315, 1124]], [[-748, 974], [-742.4, 996]], [[-756, 977.6], [-750, 978.6]], [[-746.6, 976], [-733.4, 969.6]]]) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), x = (b[0] - a[0]) / L, z = (b[1] - a[1]) / L; for (let s = .5; s < L; s += 1.3) { const X = a[0] + x * s, Z = a[1] + z * s; bar([X - z * 1.25, Z + x * 1.25], [X + z * 1.25, Z - x * 1.25], .3); } }
+  // at Robinhood Lane each has a line along both sides
+  for (const [a, b] of [[[-1330, 1103.6], [-1313.6, 1104]], [[-1329.4, 1106], [-1329.8, 1121]], [[-1327.6, 1123.8], [-1315, 1124]]]) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), x = (b[0] - a[0]) / L, z = (b[1] - a[1]) / L; for (const e of [-1.4, 1.4]) for (let s = 0; s < L; s += 2) { const t = Math.min(L, s + 2); bar([a[0] + x * s - z * e, a[1] + z * s + x * e], [a[0] + x * t - z * e, a[1] + z * t + x * e], .13); } }
   // bays run through the usual mesh in bays.js
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, name: 'nocollide' })); m.receiveShadow = true; m.name = 'street lines west'; return m;
+  const m = new THREE.Mesh(g, fade(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, name: 'nocollide' }), .42)); m.receiveShadow = true; m.name = 'street lines west'; return m;
 }
 
 // Decks, parapets, fascias, piers and the fence along the walks.
@@ -114,12 +119,12 @@ function bridges(terrain) {
   }); return K.build();
 }
 
-// Rails and sleepers on their bed; lights at the crossings, flashing amber: nobody waits there, as no cars but yours drive this side of town.
+// Rails and sleepers on their bed; lights at the crossings (those at Robinhood Lane hang on wires, westcorner.js), flashing amber: nobody waits there, as no cars but yours drive this side of town.
 function furniture(terrain, world, o) {
   const L = looks(), K = new Kit(L); L.steel = new THREE.MeshStandardMaterial({ color: 0x6e5a4c, roughness: .6, metalness: .5, name: 'nocollide' }); L.wood = new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 1, name: 'nocollide' });
   for (const l of o.rails) for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], D = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / D, uz = (b[1] - a[1]) / D, n = Math.ceil(D / 12); for (let k = 0; k < n; k++) for (const t of [-.72, .72]) { const p = [0, 1].map(e => { const s = D * (k + e) / n, x = a[0] + ux * s - uz * t, z = a[1] + uz * s + ux * t; return [x, terrain.heightAt(x, z) + .16, z]; }); K.bar(L.steel, ...p, .11); } for (let s = 0; s < D; s += 1.6) { const x = a[0] + ux * s, z = a[1] + uz * s, y = terrain.heightAt(x, z) + .06, h = [x - uz * 1.25, y, z + ux * 1.25]; K.bar(L.wood, h, [x + uz * 1.25, y, z - ux * 1.25], .2); } }
   L.mast = new THREE.MeshStandardMaterial({ color: 0x8d9396, roughness: .45, metalness: .6 }); L.amber = new THREE.MeshStandardMaterial({ color: 0x6a3a05, emissive: 0xff9a10, emissiveIntensity: 1.4, name: 'nocollide' }); L.black = new THREE.MeshStandardMaterial({ color: 0x14150f, roughness: .6, name: 'nocollide' });
-  const streets = o.roads.filter(r => ['secondary', 'unclassified', 'residential'].includes(r.kind)); for (const [x, z] of [[-306, 1120.5], [-357, 964], [-855, 496], [-739, 983], [-1070, 1097], [-1319, 1114], [-1523, 1111]]) { const dirs = []; for (const r of [...streets, ...world.roads.filter(r => r.id === 384343740 || r.id === 384343734)]) for (const [e, n] of r.pts.flatMap((_, i) => [[i, i + 1], [i, i - 1]])) { const p = r.pts[e], q = r.pts[n]; if (!q || Math.hypot(p[0] - x, p[1] - z) > 16 || Math.hypot(q[0] - x, q[1] - z) < 16) continue; const l = Math.hypot(q[0] - p[0], q[1] - p[1]), d = [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; if (!dirs.some(e => e[0] * d[0] + e[1] * d[1] > .8)) dirs.push(d); }
+  const streets = o.roads.filter(r => ['secondary', 'unclassified', 'residential'].includes(r.kind)); for (const [x, z] of [[-306, 1120.5], [-357, 964], [-855, 496], [-739, 983], [-1070, 1097], [-1523, 1111]]) { const dirs = []; for (const r of [...streets, ...world.roads.filter(r => r.id === 384343740 || r.id === 384343734)]) for (const [e, n] of r.pts.flatMap((_, i) => [[i, i + 1], [i, i - 1]])) { const p = r.pts[e], q = r.pts[n]; if (!q || Math.hypot(p[0] - x, p[1] - z) > 16 || Math.hypot(q[0] - x, q[1] - z) < 16) continue; const l = Math.hypot(q[0] - p[0], q[1] - p[1]), d = [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; if (!dirs.some(e => e[0] * d[0] + e[1] * d[1] > .8)) dirs.push(d); }
     const ways = [...streets, ...o.roads.filter(r => r.kind === 'service')], off = (X, Z) => ways.every(r => near(r.pts, X, Z) > r.w / 2 + 1.2), walk = (X, Z) => o.roads.some(r => FOOT.includes(r.kind) && near(r.pts, X, Z) < 1.5);
     for (const [dx, dz] of dirs) { let X, Z, R; for (const hard of [false, true]) { for (R = 9; R < 26; R += 1) { X = x + dx * 13 - dz * R; Z = z + dz * 13 + dx * R; if (!walk(X, Z) && (hard ? off(X, Z) : !terrain.tar(X, Z) && !terrain.tar(X - dz, Z + dx) && !terrain.tar(X + dz * .8, Z - dx * .8))) break; } if (R < 26) break; } if (R > 25 || deckAt(X, Z) !== undefined || deckAt(x, z) !== undefined) continue; const y = terrain.heightAt(X, Z), arm = Math.min(R + 1, 13), E = [X + dz * arm, y + 6.4, Z - dx * arm]; K.tube(L.mast, X, y - .3, Z, .16, .12, 7, 8); K.bar(L.mast, [X, y + 6.2, Z], E, .13); for (const t of [.55, .92]) { const hx = X + dz * arm * t, hz = Z - dx * arm * t, hy = y + 5.5; K.box(L.black, hx, hy, hz, .36, 1, .3, Math.atan2(dx, dz)); const f = Math.abs(dx) > Math.abs(dz); K.box(L.amber, hx + dx * .17, hy + .4, hz + dz * .17, .2, .2, .04, Math.atan2(dx, dz)); } } }
   return K.build([L.steel, L.wood]);
@@ -128,9 +133,9 @@ function furniture(terrain, world, o) {
 // Everything that stands on it. Pieces further off than `far` are not drawn; `solid` is what one bumps into.
 export function buildWest(terrain, world, o, U, touch, grass) {
   const out = new THREE.Group(), solid = new THREE.Group(), things = [], add = (g, x, z, far, wall = true) => { if (!g) return; things.push([g, x, z, far]); (wall ? solid : out).add(g); };
-  add(bridges(terrain), -350, 980, 1100); add(furniture(terrain, world, o), -850, 800, 1500); add(paint(terrain, world, o), -850, 800, 1300, false);
-  for (const f of [buildLanding, buildTown, buildRocketCenter]) for (const [g, x, z, far, wall] of f(terrain, o, touch)) add(g, x, z, far, wall);
-  const mine = o.trees; world.trees.push(...mine); const woods = treeBlocks(mine, terrain, U, touch, [150, 150]); for (const l of woods.children) l.addLevel(new THREE.Object3D(), touch ? 420 : 760); out.add(woods);
+  add(bridges(terrain), -350, 980, 1100); add(furniture(terrain, world, o), -850, 800, 1500); add(paint(terrain, world, o), -850, 800, 1300, false); add(buildLandingRoad(terrain, o), -1396, 940, 420, false);
+  for (const f of [buildLanding, buildTown, buildRocketCenter]) for (const [g, x, z, far, wall] of f(terrain, o, touch, U)) add(g, x, z, far, wall);
+  const mine = o.trees; world.trees.push(...mine); const woods = treeBlocks(mine.filter(t => !inLanding(t)), terrain, U, touch, [150, 150]); for (const l of woods.children) l.addLevel(new THREE.Object3D(), touch ? 420 : 760); out.add(woods, landingTrees(mine.filter(t => inLanding(t) && !EVERGREENS.some(e => Math.hypot(e[0] - t[0], e[1] - t[1]) < .2)), terrain, U, touch)); add(landingEvergreens(EVERGREENS, terrain, U, touch), -1450, 930, touch ? 260 : 480, false);
   // grass, made when one first comes near
   const lawns = terrain.more.filter(T => T.west).map(T => ({ T, m: null })), before = grass.userData.update; let tick = 0; const see = v => { for (const [g, x, z, far] of things) g.visible = Math.hypot(v.x - x, v.z - z) < far; };
   grass.userData.update = v => { before(v); for (const l of lawns) { const on = l.T.on(v.x, v.z, -18); if (on && !l.m) { l.m = buildGrass(l.T, U, touch ? 26000 : 70000); out.add(l.m); } if (l.m) { l.m.visible = on; if (on) l.m.userData.update(v); } } if (!(tick++ % 12)) see(v); }; see({ x: 0, z: 0 });
