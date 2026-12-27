@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mine } from './hands.js';
 import { throwing } from './throw.js';
 import { spin, feet, CRANK, BB, onStairs } from './pedals.js';
+import { crawlArm, rolled, breath, Spray } from './crawl.js';
 
 const mat = (c, r = .8) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
 export const MAC = /Mac/.test(navigator.platform) && !navigator.maxTouchPoints;
@@ -125,6 +126,7 @@ export class Player {
     this.phase += this.speed * dt * (this.speed > this.walks + .4 ? 2.3 - .45 * dash : 3.4 - .5 * Math.min(1, Math.max(0, this.speed - 1.9))); const p = this.phase;
     const R = this.rig; if (!R) return; if (this.sat) return this.sat(dt, R); const sides = ['L', 'R'], ease = 1 - Math.exp(-10 * dt);
     this.person.rotation.y = 0; if (this.kick) return this.kickPose(dt, R); if (this.skate) return this.skatePose(dt, R, sides);
+    if (this.spray) { const u = this.lakes[0]?.mat.uniforms, c = this.sprayC ||= new THREE.Color(); if (u?.amb) c.copy(u.amb.value).multiplyScalar(.9).add((this.sprayS ||= new THREE.Color()).copy(u.sunC.value).multiplyScalar(.22)); this.spray.step(dt, c); }
     const swimTo = !this.bike && this.sub > 1.05 ? 1 : 0; this.swim = (this.swim || 0) + (swimTo - (this.swim || 0)) * (1 - Math.exp(-5 * dt));
     if (this.swim > .02 && !this.bike) return this.swimPose(dt, R, sides);
     if (this.bike) {
@@ -162,16 +164,24 @@ export class Player {
   }
   // Front crawl while moving, upright sculling while still, blended by speed and depth.
   swimPose(dt, R, sides) {
-    const w = this.swim, go = this.crawl = (this.crawl || 0) + (Math.min(1, this.speed / .7) - (this.crawl || 0)) * (1 - Math.exp(-4 * dt)), m = w * go, ang = 1.36 * m, H = 1.1;
-    this.stroke = (this.stroke || 0) + dt * (2.2 + 1.5 * Math.min(2.5, this.speed)); const t = this.stroke, idle = w * (1 - go), mix = (a, b) => a * m + b * idle;
-    this.person.rotation.x = -ang; this.person.position.set(0, H + .06 * m + .03 * Math.sin(t * .9) * idle - H * Math.cos(ang), H * Math.sin(ang));   // pivot at the chest, which rides at the surface
-    const [lx, ly] = this.look(dt, -.95 * m), roll = Math.sin(t) * .34 * m;
-    R.pose('hips', 0, 0, roll * .5); R.pose('spine', .1 * m + lx * (1 - m), 0, roll + ly);
+    const w = this.swim, go = this.crawl = (this.crawl || 0) + (Math.min(1, this.speed / .7) - (this.crawl || 0)) * (1 - Math.exp(-4 * dt)), m = w * go, ang = 1.5 * m, H = 1.1, TAU = Math.PI * 2;
+    const was = this.stroke || 0; this.stroke = was + dt * (2.2 + 1.5 * Math.min(2.5, this.speed)); const t = this.stroke, idle = w * (1 - go), mix = (a, b) => a * m + b * idle, part = k => { const q = t / TAU + k; return q - Math.floor(q); }, pr = part(0);
+    this.ride = (this.ride ?? .05) + (Math.max(-.2, Math.min(.3, this.sub - H - .02)) - (this.ride ?? .05)) * (1 - Math.exp(-8 * dt));      // flat out, the body lies just under the surface
+    this.person.rotation.x = -ang; this.person.position.set(0, H + this.ride * m + .03 * Math.sin(t * .9) * idle - H * Math.cos(ang), H * Math.sin(ang));   // pivot at the chest, which rides at the surface
+    const [lx, ly] = this.look(dt, 0), roll = rolled(pr) * m, air = breath(pr, Math.floor(t / TAU)) * m;
+    R.pose('hips', 0, 0, roll * .45); R.pose('spine', .04 * m + lx * (1 - m), 0, roll * .55 + ly * (1 - m)); R.pose('head', this.lookX * .8 * (1 - m) + .32 * m * (1 - air), 0, this.lookY * .72 * (1 - m) - roll * (1 - air) - .75 * air);
     sides.forEach((s, i) => {
-      const d = i ? 1 : -1, a = t + i * Math.PI, up = Math.max(0, -Math.sin(-a)), c = Math.atan2(Math.sin(-a), Math.cos(-a));
-      R.pose('arm' + s, mix(c, .75 + .2 * Math.sin(t * 1.4)), mix(-d * .12, d * (.35 + .3 * Math.sin(t * 1.4 + 1)))); R.pose('fore' + s, mix(.25 + .95 * up, .45), 0);
-      R.pose('thigh' + s, mix(.24 * Math.sin(t * 3 + i * Math.PI), .55 + .4 * Math.sin(t + i * Math.PI))); R.pose('shin' + s, mix(-.2 - .18 * Math.cos(t * 3 + i * Math.PI), -.85 + .4 * Math.cos(t + i * Math.PI)));
+      const d = i ? 1 : -1, a = t + i * Math.PI, kick = t * 3 + i * Math.PI;
+      R.pose('arm' + s, .75 + .2 * Math.sin(t * 1.4), d * (.35 + .3 * Math.sin(t * 1.4 + 1))); R.pose('fore' + s, .45, 0); if (m > .01) crawlArm(R, s, d, part(i ? 0 : .5), m);
+      R.pose('thigh' + s, mix(.04 + .17 * Math.sin(kick), .55 + .4 * Math.sin(a)), 0, -roll * .3); R.pose('shin' + s, mix(-.16 - .15 * Math.cos(kick), -.85 + .4 * Math.cos(a)));
     });
+    this.splashes(dt, R, sides, m, k => { const a = was / TAU + k, b = t / TAU + k; return Math.floor(b) > Math.floor(a); }, Math.floor(t * 3 / Math.PI) > Math.floor(was * 3 / Math.PI));
+  }
+  // Drops where a hand goes in and comes out, and behind the feet.
+  splashes(dt, R, sides, m, past, kick) {
+    const lake = this.physics.lakeAt(this.pos.x, this.pos.z); if (!lake || m < .5 || !this.third) return; const S = this.spray ||= new Spray(this.scene), V = this.wet_ ||= new THREE.Vector3(), y = lake.level, fx = -Math.sin(this.heading), fz = -Math.cos(this.heading), at = (n, l) => { this.body.updateWorldMatrix(true, false); const o = R.bones[n].o; o.updateWorldMatrix(true, false); return o.localToWorld(V.set(0, l, 0)); }, hard = .7 + .3 * Math.min(2.5, this.speed);
+    sides.forEach((s, i) => { const k = i ? 0 : .5; if (past(k - .02)) { const p = at('fore' + s, .27); S.burst(p.x, y, p.z, 16, 1.5 * hard, .55, fx * .5, fz * .5); lake.drop(p.x, p.z, .35, -.07); } if (past(k - .68)) { const p = at('fore' + s, .27); S.burst(p.x, y, p.z, 7, 1.2 * hard, .3, fx * .9, fz * .9); } });
+    if (kick) { const p = at(Math.random() < .5 ? 'shinL' : 'shinR', .4); S.burst(p.x, y, p.z, 9, 1.35 * hard, .45, -fx * .3, -fz * .3); lake.drop(p.x, p.z, .4, -.045); }
   }
   follow(camera, dt) {
     const eye = new THREE.Vector3(this.pos.x, this.pos.y + (this.bike ? 1.67 : 1.57) - (this.seat?.c || 0) * (this.third ? this.seat?.fixed ? .3 : .55 : this.seat?.fixed ? .42 : .8), this.pos.z);
