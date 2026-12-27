@@ -7,7 +7,7 @@ const OLD = 'uah-who-is-who', HALL = 'Technology Hall', LAB = 'NSSTC';
 // How close somebody is who is called that, to begin with.
 const CLOSE = { partner: 1, 'best friend': 1, brother: .95, sister: .95, cousin: .85, friend: .8, buddy: .8, roommate: .8, flatmate: .8, mentor: .7, teammate: .65, 'team member': .6, 'office mate': .6, 'team lead': .55, lead: .55, advisor: .55, student: .55, boss: .5, manager: .5, employee: .5, neighbor: .45, neighbour: .45, colleague: .4, coworker: .4, rival: .2 };
 // The public version: where somebody works when it is not the NSSTC, who sticks together, and who keeps more to himself. friends.local.json says more in your own copy: groups, ties, close.
-const ELSEWHERE = { munim: [HALL] }, PAIRS = [['dot', 'helm'], ['paradox', 'void']], RESERVED = { token: .25 }, SAME = .4, YOU = .8, KNOWN = .12, GOOD = .6;
+const ELSEWHERE = { munim: [HALL] }, PAIRS = [['dot', 'helm'], ['paradox', 'void']], RESERVED = { token: .35 }, SAME = .4, YOU = .8, KNOWN = .12, GOOD = .6;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export class Graph {
   // people(): everybody; player: you
