@@ -23,7 +23,7 @@ function tube(pts, rad, seg, lobes) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); if (lobes) g.computeVertexNormals(); return g;
 }
 // One pine, H metres tall, and where its needles hang.
-function pine(seed, fork) {
+export function pine(seed, fork) {
   const r = rng(seed), wood = [], tufts = [], R = trunkRadius(H), ph = r() * 6, foot = (a, y) => Math.max(0, 1 - y / 1.1) ** 2 * (.2 + .3 * Math.max(0, Math.sin(a * 5 + ph)) ** 1.5 + .12 * Math.sin(a * 3 + ph * 2)) + .035 * Math.sin(a * 4 + y * 1.3 + ph) + .03 * Math.sin(a * 2 - y * 2.1);
   const bend = [r() * 6, .1 + r() * .16], line = y => V(Math.sin(y * .33 + bend[0]) * bend[1] - Math.sin(bend[0]) * bend[1], y, Math.cos(y * .27 + bend[0]) * bend[1] - Math.cos(bend[0]) * bend[1]);
   const seg = touch ? 8 : 14, stems = [], thick = y => R * (1 - .56 * (y / H) - .4 * Math.max(0, y / H - .55) ** 1.1 / .45 ** 1.1);
@@ -41,9 +41,9 @@ function pine(seed, fork) {
   for (let i = 0; i < 4; i++) { const y = 3.6 + r() * 5; limb(line(Math.min(y, top)), r() * 6.283, .35 + r() * 1.2, .03 + r() * .025, .1 + r() * .3, false, false); }      // dead stubs
   return { wood: mergeGeometries(wood), tufts, r };
 }
-function needles({ tufts, r }) {
-  const cards = touch ? 480 : 1900, pos = [], nor = [], uv = [], idx = [], a = V(), b = V(), n = V(), c = V(), order = Array.from({ length: cards }, (_, i) => i);
-  for (const i of order) { const [p, k] = tufts[Math.floor(r() * tufts.length)], s = (touch ? .62 : .53) * (.75 + r() * .5) * (.8 + .2 * k); c.copy(p).add(a.set(r() - .5, (r() - .35) * .8, r() - .5).multiplyScalar(.75)); n.set((r() - .5) * 1.6, .55 + r() * .6, (r() - .5) * 1.6).normalize(); a.set(r() - .5, r() - .5, r() - .5).cross(n).normalize(); b.crossVectors(n, a); const q = pos.length / 3, up = V(c.x - p.x, .5 + (c.y - p.y), c.z - p.z).normalize(), v = Math.floor(r() * 2) / 2;
+export function needles({ tufts, r }, cards = touch ? 480 : 1900, big = 1) {
+  const pos = [], nor = [], uv = [], idx = [], a = V(), b = V(), n = V(), c = V(), order = Array.from({ length: cards }, (_, i) => i);
+  for (const i of order) { const [p, k] = tufts[Math.floor(r() * tufts.length)], s = big * (touch ? .62 : .53) * (.75 + r() * .5) * (.8 + .2 * k); c.copy(p).add(a.set(r() - .5, (r() - .35) * .8, r() - .5).multiplyScalar(.75)); n.set((r() - .5) * 1.6, .55 + r() * .6, (r() - .5) * 1.6).normalize(); a.set(r() - .5, r() - .5, r() - .5).cross(n).normalize(); b.crossVectors(n, a); const q = pos.length / 3, up = V(c.x - p.x, .5 + (c.y - p.y), c.z - p.z).normalize(), v = Math.floor(r() * 2) / 2;
     for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(c.x + (a.x * x + b.x * y) * s, c.y + (a.y * x + b.y * y) * s, c.z + (a.z * x + b.z * y) * s); nor.push(up.x, up.y, up.z); uv.push(v + (x * .5 + .5) * .5, y * .5 + .5); } idx.push(q, q + 1, q + 2, q, q + 2, q + 3); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g;
 }
@@ -70,11 +70,17 @@ float bh=(fur*.022+fine*.006)*bf;`)
   };
   return m;
 }
-export function buildGrove(world, terrain, U, grass) {
-  const list = pines(world), group = new THREE.Group(); group.name = 'Pine grove'; const bark = barkOf(), o = new THREE.Object3D(), c = new THREE.Color();
+// What the needles and the trunks are made of, for pines elsewhere too (roadwoods.js).
+export function leafOf(U) {
   const leaf = new THREE.MeshStandardMaterial({ map: spray(), alphaTest: .33, side: THREE.DoubleSide, roughness: 1, envMapIntensity: .32 }); leaf.onBeforeCompile = s => { s.uniforms.uTime = U.uTime;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 ip=instanceMatrix[3].xyz;transformed.x+=.0045*position.y*sin(uTime*1.1+ip.x*.3+position.z*.6);transformed.z+=.0035*position.y*sin(uTime*1.4+ip.z*.3+position.x*.7);');
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;').replace('#include <lights_physical_fragment>', DULL).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*.06;'); };
+  return leaf;
+}
+export { barkOf };
+export function buildGrove(world, terrain, U, grass) {
+  const list = pines(world), group = new THREE.Group(); group.name = 'Pine grove'; const bark = barkOf(), o = new THREE.Object3D(), c = new THREE.Color();
+  const leaf = leafOf(U);
   const kinds = touch ? [0, 8.5] : [0, 9.5, 0, 6.8], sets = kinds.map(() => []); list.forEach((t, i) => sets[i % kinds.length].push(t));
   sets.forEach((set, k) => { const T = pine(k * 131 + 17, kinds[k]), W = new THREE.InstancedMesh(T.wood, bark, set.length), L = new THREE.InstancedMesh(needles(T), leaf, set.length); set.forEach(([x, z, h], i) => { const q = Math.abs(Math.sin(x * 12.9 + z * 78.2)); o.position.set(x, terrain.heightAt(x, z), z); o.rotation.set(0, q * 6.283, 0); o.scale.setScalar(h / H); o.updateMatrix(); W.setMatrixAt(i, o.matrix); L.setMatrixAt(i, o.matrix); const v = .85 + q * .3; W.setColorAt(i, c.setRGB(v, v, v)); L.setColorAt(i, c.setRGB(v, v, v * .95)); });
     const all = L.geometry.index.count, thin = f => L.geometry.setDrawRange(0, Math.floor(all * f / 6) * 6); L.onBeforeShadow = () => thin(.6); L.onBeforeRender = (r, s, cam) => thin(cam.userData.mirror ? .4 : 1); for (const m of [W, L]) { m.castShadow = m.receiveShadow = true; group.add(m); } });
