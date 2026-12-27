@@ -10,9 +10,9 @@ import { dress, wearOf, Paint, Along, concrete, zinc, guardrail, board, ROAD, as
 import { pineBlocks, leafBlocks, scrub } from './roadwoods.js';
 import noise from './noise.glsl.js';
 
-const ring = (f, k) => { const out = []; for (let i = 0, x = 0, z = 0; i < f.length; i += 2) out.push([(x += f[i]) / k, (z += f[i + 1]) / k]); return out; }, at = d => (x, z) => { const X = (x - d.at[0]) / 30, Z = (z - d.at[1]) / 30, c = d.co; let k = 0, y = 0; for (let i = 0, a = 1; i < 4; i++, a *= X) for (let j = 0, b = a; j < 4 - i; j++, b *= Z) y += c[k++] * b; return y; };
+export const ring = (f, k) => { const out = []; for (let i = 0, x = 0, z = 0; i < f.length; i += 2) out.push([(x += f[i]) / k, (z += f[i + 1]) / k]); return out; }, at = d => (x, z) => { const X = (x - d.at[0]) / 30, Z = (z - d.at[1]) / 30, c = d.co; let k = 0, y = 0; for (let i = 0, a = 1; i < 4; i++, a *= X) for (let j = 0, b = a; j < 4 - i; j++, b *= Z) y += c[k++] * b; return y; };
 const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), WEST = -258, xy = l => l.map(p => [p[0], p[1]]), len = l => l.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - l[i][0], p[1] - l[i][1]), 0);
-async function heights(p) {
+export async function heights(p) {
   const n = p.nx * p.nz, b = new Uint8Array(await new Response(new Blob([bytes(p.h)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), k = new Int32Array(n), h = new Float32Array(n);
   for (let j = 0, i = 0; j < p.nz; j++) for (let x = 0; x < p.nx; x++, i++) { const v = b[i] | b[n + i] << 8, d = v >>> 1 ^ -(v & 1), a = x ? k[i - 1] : 0, c = j ? k[i - p.nx] : 0; k[i] = d + a + c - (x && j ? k[i - p.nx - 1] : 0); h[i] = k[i] / 50; } return h;
 }
@@ -37,7 +37,7 @@ export async function openSparkman(world, o, west) {
   const old = new Set(world.buildings.map(b => b.id)); o.buildings = o.buildings.filter(b => !old.has(b.id)); world.buildings.push(...o.buildings.map(b => ({ ...b, pts: b.pts.length && Math.hypot(b.pts[0][0] - b.pts.at(-1)[0], b.pts[0][1] - b.pts.at(-1)[1]) > .1 ? [...b.pts, b.pts[0]] : b.pts }))); return o;
 }
 
-const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })]; };
+export const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })]; };
 const FEET = ['footway', 'cycleway', 'steps'];
 function pictures(world, o, dots, west) {
   const p = o.part, W = (p.nx - 1) * p.cell, D = (p.nz - 1) * p.cell, [land, q] = canvas(dots, dots), place = q => { q.scale(q.canvas.width / W, q.canvas.height / D); q.translate(-p.x0, -p.z0); q.lineCap = q.lineJoin = 'round'; }, line = (l, w, c) => { q.strokeStyle = c; q.lineWidth = w; q.beginPath(); l.forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo'](x, z)); q.stroke(); };
@@ -58,7 +58,7 @@ export function joinSparkman(terrain, world, o, touch) {
   const p = o.part, dots = touch ? 1536 : 2560, [land, air] = pictures(world, o, dots), t = new THREE.CanvasTexture(air); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4;
   const T = new Terrain({ ...world, grid: { x0: p.x0, z0: p.z0, nx: p.nx, nz: p.nz, cell: p.cell }, dots, roads: [], parking: [], cleared: [], tarmac: [], islands: [], lawn: [], paved: [], litter: [] }, p.H, t, land); T.air = air; T.west = true; p.H = null; o.T = T;
   dress(T, wearOf({ x0: p.x0, z0: p.z0, w: T.w, d: T.d }, lanesOf(o), touch ? 2 : 3.4), { edge: .3 });
-  dress(terrain, null, { mix_: 'smoothstep(-40.,330.,vW.z)' });
+  dress(terrain, null, { mix_: 'max(smoothstep(-40.,330.,vW.z),smoothstep(470.,540.,vW.x)*smoothstep(-75.,-45.,vW.z))' });
   // the ground east of Old Madison Pike: its two mouths as wide as they are
   const W = (terrain.more || []).find(q => q.on(-300, 950)); if (W) { const c = W.mask, q = c.getContext('2d', { willReadFrequently: true }); q.save(); q.setTransform(c.width / W.w, 0, 0, c.height / W.d, 0, 0); q.translate(-W.g.x0, -W.g.z0); q.fillStyle = '#f00'; for (const l of way.MOUTHS) { q.beginPath(); l.forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo'](x, z)); q.fill(); } q.restore(); const s = document.createElement('canvas'); s.width = s.height = 1024; const k = s.getContext('2d', { willReadFrequently: true }); k.drawImage(c, 0, 0, 1024, 1024); W.surf = k.getImageData(0, 0, 1024, 1024).data; dress(W, wearOf({ x0: W.g.x0, z0: W.g.z0, w: W.w, d: W.d }, [xy(way.RIGHT), xy(way.WESTBOUND), beside(way.WESTBOUND, 3.8), beside(way.EASTBOUND, 0)], 1.5, 9), { edge: .3 }); }
   // one normal where grounds meet, so that no line shows in the light
@@ -82,7 +82,7 @@ function north(terrain) {
   P.line([[-18.8, 404], [-19.7, 440], [-20.4, 472]]); P.line([[-21.8, 502], [-22.2, 525], [-22.9, 552]]); P.strip([-23.6, 474.4], [-20.8, 474.4], .24); P.strip([-26.4, 554.8], [-23.2, 554.8], .24);
   for (const [x, z, t] of [[-20.6, 407, 'ONLY'], [-22, 461, -1], [-22.3, 473, 'ONLY'], [-24.2, 539, -1], [-24.5, 552.4, 'ONLY'], [-11.9, 483, 1], [-12.2, 496, 'ONLY']]) typeof t === 'string' ? P.word(x, z, U, t) : P.arrow(x, z, U, t); g.add(P.mesh(1), A.mesh(concrete({ color: 0x8b8272, stain: .8 }))); return g;
 }
-const KERB = [[-.4, .012], [-.1, .004], [-.02, .015], [.02, .125], [.06, .15], [.2, .152], [.24, .13], [.3, -.12]];
+export const KERB = [[-.4, .012], [-.1, .004], [-.02, .015], [.02, .125], [.06, .15], [.2, .152], [.24, .13], [.3, -.12]];
 const HEAD = { s: way.SOUTHBOUND, n: way.NORTHBOUND, w: way.WESTBOUND, e: way.EASTBOUND, x: way.EXIT, f: way.FREE }, heading = (k, x, z) => { const l = HEAD[k]; let m = 1e9, d = [0, 1]; for (let i = 1; i < l.length; i++) { const a = l[i - 1], b = l[i], u = b[0] - a[0], v = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * u + (z - a[1]) * v) / (u * u + v * v))), q = Math.hypot(a[0] + u * t - x, a[1] + v * t - z); if (q < m) { m = q; d = [u, v]; } } return d; };
 // Arrows and words in the lanes: where, which way one drives, and 0 ahead, 1 right, -1 left, or the word.
 const MARKS = [[-36, 701, 'x', 1], [-37.6, 687, 'x', 'ONLY'], [-11.5, 804, 'x', 1], [-14.2, 792.5, 'x', 'ONLY'], [-22.8, 713, 's', 0], [-11, 762, 's', 0], [-25, 702, 's', 'EAST'], [-14, 748, 's', 'EAST'], [-26, 598, 'n', -1], [-24, 677, 'n', -1], [-6, 751, 'n', -1], [-26.5, 611.6, 'n', 'ONLY'], [-22, 689, 'n', 'ONLY'], [-2.2, 763.5, 'n', 'ONLY'],
@@ -125,7 +125,7 @@ function bridges(terrain, o, K, L) {
 
 // ---- signs. Plain lettering, no emblems: a route marker is its colour and its number.
 const GREEN = '#0b6b46', BLUE = '#1f4a9c';
-const shield = (q, x, y, s, n, red = true) => { q.save(); q.translate(x, y); q.scale(s, s); q.beginPath(); q.moveTo(-.42, -.45); q.quadraticCurveTo(-.2, -.36, 0, -.46); q.quadraticCurveTo(.2, -.36, .42, -.45); q.quadraticCurveTo(.56, .1, 0, .5); q.quadraticCurveTo(-.56, .1, -.42, -.45); q.fillStyle = red ? '#25509f' : '#f2f2ee'; q.fill(); q.strokeStyle = red ? '#f2f2ee' : '#1a1a1a'; q.lineWidth = .045; q.stroke(); if (red) { q.save(); q.clip(); q.fillStyle = '#a3262b'; q.fillRect(-.6, -.6, 1.2, .37); q.restore(); } q.fillStyle = red ? '#f4f4f0' : '#161616'; q.font = `600 ${n.length > 2 ? .4 : .5}px "Arial Narrow", Arial, sans-serif`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(n, 0, .07, .78); q.restore(); };
+export const shield = (q, x, y, s, n, red = true) => { q.save(); q.translate(x, y); q.scale(s, s); q.beginPath(); q.moveTo(-.42, -.45); q.quadraticCurveTo(-.2, -.36, 0, -.46); q.quadraticCurveTo(.2, -.36, .42, -.45); q.quadraticCurveTo(.56, .1, 0, .5); q.quadraticCurveTo(-.56, .1, -.42, -.45); q.fillStyle = red ? '#25509f' : '#f2f2ee'; q.fill(); q.strokeStyle = red ? '#f2f2ee' : '#1a1a1a'; q.lineWidth = .045; q.stroke(); if (red) { q.save(); q.clip(); q.fillStyle = '#a3262b'; q.fillRect(-.6, -.6, 1.2, .37); q.restore(); } q.fillStyle = red ? '#f4f4f0' : '#161616'; q.font = `600 ${n.length > 2 ? .4 : .5}px "Arial Narrow", Arial, sans-serif`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(n, 0, .07, .78); q.restore(); };
 const arrow = (q, x, y, s, a, c = '#f3f4f0') => { q.save(); q.translate(x, y); q.rotate(a); q.scale(s, s); q.strokeStyle = q.fillStyle = c; q.lineWidth = .16; q.beginPath(); q.moveTo(0, .5); q.lineTo(0, -.1); q.stroke(); q.beginPath(); q.moveTo(-.3, .02); q.lineTo(.3, .02); q.lineTo(0, -.5); q.fill(); q.restore(); };
 const only = (q, w, h, t) => { q.fillStyle = '#d9a419'; q.beginPath(); q.roundRect(.04, h - .62, w - .08, .58, .08); q.fill(); t('EXIT', w * .24, h - .32, .34, '#16160f'); t('ONLY', w * .76, h - .32, .34, '#16160f'); arrow(q, w / 2, h - .33, .46, Math.PI, '#16160f'); }, rim = (q, w, h) => { q.strokeStyle = '#e9ebe6'; q.lineWidth = .05; q.beginPath(); q.roundRect(.07, .07, w - .14, h - .14, .14); q.stroke(); };
 const guide = (w, h, f) => board(w, h, GREEN, (q, a, b, t) => { rim(q, a, b); f(q, a, b, t); }, 96);
@@ -142,7 +142,7 @@ function gantries(terrain, K, L, plates) {
     const n = Math.round(D / 1.35), e = D / n; for (const o of [-W, W]) for (const y of [0, H]) K.bar(L.thin, P(0, o, top + y), P(D, o, top + y), .085); for (let i = 0; i <= n; i++) { const s = i * e; for (const o of [-W, W]) { K.bar(L.thin, P(s, o, top), P(s, o, top + H), .05); if (i < n) K.bar(L.thin, P(s + (i % 2) * e, o, top), P(s + ((i + 1) % 2) * e, o, top + H), .05); } if (i < n) K.bar(L.thin, P(s, i % 2 ? W : -W, top), P(s + e, i % 2 ? -W : W, top), .04); }
     const put = (list, sign) => { for (const [s, w, h, map] of list) { const nx = -G.face[0] * sign, nz = -G.face[1] * sign, l = Math.hypot(nx, nz), o = Math.sign((-uz) * nx + ux * nz) * (W + .2), [x, , z] = P(s, o, 0), y = top + H / 2; plates.push({ x, y, z, w, h, map, nx: -uz * Math.sign(o), nz: ux * Math.sign(o) }); void l; for (const v of [-.35, .35]) K.bar(L.thin, P(s + w * v, o * .8, y - h / 2), P(s + w * v, o * .8, y + h / 2), .07); } }; put(G.boards, 1); if (G.backs) put(G.backs, -1); }
 }
-function platesOf(list, L) { const g = new THREE.Group(); for (const { x, y, z, w, h, map, nx, nz } of list) { const f = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, transparent: true, alphaTest: .4, roughness: .62, name: 'nocollide' })), b = new THREE.Mesh(new THREE.PlaneGeometry(w * .985, h * .985), L.plate), a = Math.atan2(nx, nz); f.position.set(x, y, z); f.rotation.y = a; b.position.set(x - nx * .02, y, z - nz * .02); b.rotation.y = a + Math.PI; f.castShadow = true; g.add(f, b); } return g; }
+export function platesOf(list, L) { const g = new THREE.Group(); for (const { x, y, z, w, h, map, nx, nz } of list) { const f = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, transparent: true, alphaTest: .4, roughness: .62, name: 'nocollide' })), b = new THREE.Mesh(new THREE.PlaneGeometry(w * .985, h * .985), L.plate), a = Math.atan2(nx, nz); f.position.set(x, y, z); f.rotation.y = a; b.position.set(x - nx * .02, y, z - nz * .02); b.rotation.y = a + Math.PI; f.castShadow = true; g.add(f, b); } return g; }
 
 // ---- the rest of what stands there
 const RAILS = [{ post: 'wood', pts: [[-43.4, 600], [-43.9, 612], [-44.6, 640], [-45.4, 660], [-45.4, 680], [-43.5, 700], [-40.3, 720], [-37.1, 735], [-33.4, 749], [-29.6, 760.4], [-26.2, 768.4]] }, { post: 'iron', pts: [[-20.4, 792.4], [-18.7, 801], [-16.6, 812], [-16.4, 822], [-17.4, 829], [-20.4, 834.4], [-25.2, 838.6], [-33, 841.6], [-60, 851], [-106.4, 867.6], [-150, 882.2], [-196, 897.6]] }, { post: 'wood', pts: [[13.6, 757], [9.4, 744], [3.4, 727], [-1.2, 711], [-4.4, 696], [-6.8, 680], [-8.2, 660], [-8.7, 636], [-8.6, 606]] }];
@@ -182,7 +182,7 @@ export function buildSparkman(terrain, world, o, U, touch) {
   const floor = (x, z) => terrain.floorAt(x, z); solid.add(bridges(terrain, o, K, L)); gantries(terrain, K, L, plates); const F = furniture(terrain, o, K, L, plates); solid.add(K.build([L.track, L.sleeper, L.mesh, L.under]));
   const beam = F.beam.mesh(zinc(0x7d817f, 'rail')), wall = F.wall.mesh(concrete({ color: 0xa9a396, every: 6, stain: .3, name: 'wall' })); beam.castShadow = wall.castShadow = true; solid.add(beam, wall); out.add(platesOf([...plates, ...F.stripes], L));
   const k = kerbs(o.T, o, floor).mesh(concrete({ color: 0x8b8272, stain: .8 })); out.add(k, north(terrain), islands(o.T, o), paint(terrain, o).mesh(1)); const W = plant(terrain, o, U, touch); out.add(W.g); world.trees.push(...W.solid);
-  out.userData.solid = solid; out.add(solid); const c = [20, 880]; out.userData.update = p => { const d = Math.max(0, Math.abs(p.x - 42) - 300, Math.abs(p.z - 876) - 276); out.visible = d < (touch ? 380 : 800); void c; }; return out;
+  out.userData.solid = solid; out.add(solid); const c = [20, 880]; out.userData.update = p => { const d = Math.max(0, Math.abs(p.x - 42) - 300, Math.abs(p.z - 876) - 276); out.visible = d < (touch ? 380 : 600); void c; }; return out;
 }
 
 // ---- lights and traffic, once the cars are there

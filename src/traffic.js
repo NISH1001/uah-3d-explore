@@ -7,6 +7,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { Signal, Turns } from './turns.js';
 import { garageCars, garageFleet } from './garage.js';
 import { LIGHTS } from './sparkmanway.js';
+import { mast } from './mastarm.js';
 
 // ---- vehicles, modelled in tools/build_cars.py; nose at -z
 let SPEC, GEO; export const specOf = kind => SPEC[kind];
@@ -170,6 +171,7 @@ export class Traffic {
     for (const [x, z, dir, xs, at, ry = 0, sx] of [[15.5, -335, 1, [-10.5, -7], 0], [-19, -299, -1, [9, 12.5], 0], [5, -82.8, 1, [-10.4, -4.8], 1], [-24, -51, -1, [7.4, 10.8], 1],      // Sparkman at Bradford/Holmes and at Knowledge Drive
       [16.5, -306, -1, [7, 10.6, 14], 4, Math.PI / 2], [-19.5, -333.5, 1, [-5.5, -9, -12.7], 4, Math.PI / 2], [6.2, -60.5, -1, [4.2, 7.5], 5, Math.PI / 2], [-26.7, -80, 1, [-4.7, -7.4], 5, Math.PI / 2],      // the side streets there
       [-35, 387.5, -1, [5.4, 8.9], 2, 0], [-6, 354, 1, [-13.2, -9.2, -5.7], 2, 0], [-2, 379, -1, [6.1, 9.7, 13.3], 3, Math.PI / 2, 3.2], [-47.5, 351, 1, [-5, -8.6], 3, Math.PI / 2], ...MASTS.map(([x, z, d, xs, k, ry]) => [x, z, d, xs, k === 'main' ? 6 : 7, ry])]) {      // Technology Drive: places from the lidar
+      if (at === 2 || at === 3) { mast(scene, this.physics, this.terrain.heightAt(x, z), [x, z, dir, xs, at, ry, sx], this.lamps[at].m, this.sign, at === 2 ? 'Technology Dr' : 'Sparkman Dr'); continue; }
       const y = this.terrain.heightAt(x, z), g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; const add = (geo, m, a, b, c) => { const o = new THREE.Mesh(geo, m); o.position.set(a, b, c); o.castShadow = true; g.add(o); return o; }, end = Math.sign(xs[0]) * (Math.max(...xs.map(Math.abs)) + .6);
       add(new THREE.CylinderGeometry(.11, .17, 7, 12), steel, 0, 3.5, 0); const arm = add(new THREE.CylinderGeometry(.06, .1, Math.abs(end), 10), steel, end / 2, 6.5, 0); arm.rotation.z = Math.PI / 2;
       for (const X of xs) { add(new THREE.BoxGeometry(.42, 1.25, .28), shell, X, 6.35, dir * .18); ['red', 'yellow', 'green'].forEach((k, i) => { const l = add(new THREE.SphereGeometry(.14, 14, 10), this.lamps[at].m[k], X, 6.75 - i * .4, dir * .3); l.scale.z = .5; }); }
