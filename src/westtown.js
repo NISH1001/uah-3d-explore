@@ -32,8 +32,6 @@ class Plain { constructor() { this.pos = []; this.col = []; this.wall = []; this
 const row = (x0, z0, x1, z1, bay, h, some, o) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / bay); return { x: x0 + (x1 - x0) / n / 2, z: z0 + (z1 - z0) / n / 2, dx: (x1 - x0) / L, dz: (z1 - z0) / L, n, bay: L / n, h, some, far: true, ...o }; }, S = Math.PI, N = 0;
 // from the paint in the aerial picture: the shops on Old Madison Pike, the Dollar General, the filling station
 export const TOWN_ROWS = [row(-1424, 1075.4, -1376, 1075.4, 2.8, N, .4), row(-1370, 1075.6, -1339, 1075.6, 2.8, N, .25), row(-1398, 1087, -1346, 1089, 2.8, S, .08), row(-1398, 1092.4, -1346, 1094.4, 2.8, N, .06), row(-1355.5, 1149.6, -1331, 1145, 2.75, .18, .3), row(-1357.6, 1167.6, -1325.4, 1163.6, 2.75, S + .12, .35), row(-1294, 1079.6, -1271.4, 1079.6, 2.8, N, .3)];
-// solid asphalt under the canopies and round the shops, where the picture is patchy
-export const TOWN_PAVED = [[[-1307, 1077], [-1268, 1078], [-1267, 1099], [-1307, 1099]], [[-1463, 1078], [-1427, 1075], [-1337, 1076], [-1337, 1097], [-1400, 1096], [-1463, 1098]], [[-1359, 1142], [-1324, 1139], [-1321, 1166], [-1359, 1172]]];
 export const TOWN_PLACES = [['Sunoco gas station (Robinhood Lane)', -1303.4, 1079, -1291, 1087], ['Dollar General', -1337.6, 1160.4, -1339, 1171]];
 
 function shops(terrain) {

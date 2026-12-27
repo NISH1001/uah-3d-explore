@@ -243,7 +243,8 @@ for (const [list, col] of [[world.cleared.map(c => c.pts), '#56633f'], [[jonesMa
 bq.font = '600 20px system-ui'; bq.textAlign = 'center'; bq.lineWidth = 4; bq.strokeStyle = '#000a'; bq.fillStyle = '#fff';
 const label = b => b.id === 87457193 ? 'NSSTC (Cramer Hall)' : /Technology Hall/.test(b.name) ? asOkt(b.name) : b.id === 416214493 ? 'SWIRLL' : b.name;
 const mid = b => [b.pts.reduce((s, p) => s + p[0], 0) / b.pts.length, b.pts.reduce((s, p) => s + p[1], 0) / b.pts.length];
-for (const b of [...world.buildings, ...world.water]) if (b.name) { const [x, y] = toMap(...mid(b)); bq.strokeText(label(b), x, y); bq.fillText(label(b), x, y); }
+const said = [], size = b => Math.max(...b.pts.map(p => p[0])) - Math.min(...b.pts.map(p => p[0])), first = b => b.id === 87457193 ? 1e4 : /Technology Hall|Huntsville Landing|Rocket Center|Dollar/.test(b.name) ? 1e3 : size(b);
+for (const b of [...world.buildings, ...world.water].filter(b => b.name).sort((a, b) => first(b) - first(a))) { const [x, y] = toMap(...mid(b)), t = label(b), w = bq.measureText(t).width / 2 + 3, free = d => !said.some(q => Math.abs(q[0] - x) < q[2] + w && Math.abs(q[1] - y - d) < 19), d = [0, 14, -14, 26, -26].find(free); if (d === undefined) continue; said.push([x, y + d, w]); bq.strokeText(t, x, y + d); bq.fillText(t, x, y + d); }      // the big ones first; what finds no room stays off the sheet
 const mc = $('map').getContext('2d');
 let names = false; try { names = localStorage.getItem('names') === '1'; } catch {} const nameBox = $('names'); nameBox.checked = names; nameBox.onchange = () => { names = nameBox.checked; try { localStorage.setItem('names', names ? 1 : 0); } catch {} canvas.focus(); };   // off to begin with, so you find people by exploring
 function drawMap() {

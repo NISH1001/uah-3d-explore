@@ -20,6 +20,11 @@ PARTS = [(-522, -410, 300, 600, 2), (-1558, -1038, 300, 600, 4), (-1038, -522, 3
 # the two bridges of Old Madison Pike, over the railway and over Interstate 565; each reaches three metres onto its banks
 DECKS = [[(-397.5, 891.5), (-373.2, 883), (-358, 902), (-350.5, 914), (-341, 925), (-335.6, 929.3), (-339, 935.5), (-354, 938.5), (-364, 943.5), (-375.8, 943.8), (-379, 928), (-382.5, 916), (-387, 907), (-392, 899)], [(-356.6, 1010.5), (-332.2, 1006.8), (-312, 1066.5), (-335.5, 1072.5)]]
 new = lambda x, z: (x >= X0) & (x <= X1) & (z >= Z0) & (z <= Z1) & ((x < OX) | (z > OZ)); REGION = unary_union([box(X0, Z0, OX, Z1), box(X0, OZ, X1, Z1)]); prepare(REGION)
+LOTS = [[(-1313, 1077), (-1294, 1076), (-1294, 1062), (-1268, 1062), (-1267, 1104), (-1309, 1104)], [(-1463, 1078), (-1443, 1075), (-1427, 1073), (-1336, 1074), (-1336, 1096), (-1341, 1100), (-1463, 1099)], [(-1359.5, 1142), (-1324, 1139), (-1316, 1140), (-1313, 1160), (-1316, 1167), (-1360, 1174)],
+    [(-1408, 1133), (-1372, 1133), (-1372, 1217), (-1408, 1217)], [(-1303, 1135), (-1224, 1143), (-1227, 1166), (-1302, 1188)], [(-1465, 1049.5), (-1323, 1050.5), (-1323, 1059), (-1465, 1058)], [(-1312, 953), (-1293, 953), (-1293, 1012), (-1294, 1013), (-1294, 1054), (-1319, 1054), (-1319, 1013), (-1312, 1012)]]      # the shops, the yard and the old lot beside them, the south side of Huntsville Landing, the lots across the lane: aerial picture
+CLEAR = [[(-1459.3, 935.2), (-1424.6, 935.2), (-1424.6, 916), (-1412.5, 916), (-1412.5, 896), (-1388, 896), (-1370, 882), (-1340.4, 921.5), (-1333.6, 934), (-1333.6, 1046), (-1459.3, 1046)], [(-1446.3, 843), (-1443.5, 834), (-1439, 833.5), (-1436.5, 842), (-1425.5, 852.5), (-1412, 851.6), (-1396, 851), (-1388, 853), (-1385.5, 857.5), (-1370, 880), (-1388, 897), (-1412, 897), (-1424, 914.5), (-1459, 914.5), (-1457.4, 890), (-1452, 868)], [(-1312, 936), (-1284, 936), (-1284, 1058), (-1312, 1058)]]      # lawns and blocks there; src/landing.js lays the walks
+ISLES = [(1.1, [(-796.5, 1212), (-797.5, 1239)]), (1.6, [(-773.5, 1214), (-774.5, 1236), (-780.5, 1260)]), (1.2, [(-751.5, 1212), (-752, 1239), (-759, 1267)]), (1.2, [(-728.5, 1210), (-729, 1241), (-735.5, 1268)]), (1.5, [(-705, 1208), (-707, 1251), (-711, 1275)]), (1, [(-827, 1298), (-806, 1292), (-790, 1277)]), (1.1, [(-827, 1321), (-802, 1315.5), (-784, 1304), (-770, 1286)]),
+    (1.6, [(-1218, 1297), (-1202, 1337)]), (1.4, [(-1155.6, 1277.6), (-1144, 1311)])]      # planted strips between the rows at the Rocket Center: half width and line
 p = math.radians(o['lat']); MLAT = 111132.92 - 559.82 * math.cos(2 * p) + 1.175 * math.cos(4 * p); MLON = 111412.84 * math.cos(p) - 93.5 * math.cos(3 * p)
 P = np.load(sys.argv[2]).astype('f8'); x, z, y, c, nr, refl = P.T; print('points', len(x))
 
@@ -138,15 +143,39 @@ for v, e in ((2, 1.7), (1, 1.2)):
     m = gaussian_filter((KIND == v).astype('f4'), e) > .47; KIND[(KIND == v) & ~m] = 0; KIND[m & (KIND == 0) & (np.asarray(gone) == 0)] = v
 for v in (1, 2): KIND[(KIND == v) & ~clean(KIND == v, 140)] = 0
 print('asphalt', round(float((KIND == 1).mean()), 3), 'concrete', round(float((KIND == 2).mean()), 3)); Image.fromarray(np.array([[[90, 110, 60]], [[70, 70, 74]], [[205, 198, 180]]], 'u1')[KIND, 0]).save(Path(sys.argv[2]).parent / 'kind.png')
-def picture(x0, x1, z0, z1, cell):      # coarser on the coarser grounds
-    m = KIND[round((z0 - Z0) / E_):round((z1 - Z0) / E_), round((x0 - X0) / E_):round((x1 - X0) / E_)]
-    if cell > 2: size = (round((x1 - x0) / .65), round((z1 - z0) / .65)); part = [np.asarray(Image.fromarray(np.where(m == v, 255., 0.).astype('f4')).resize(size, Image.BILINEAR)) for v in (1, 2)]; m = np.where(gaussian_filter(part[0], .9) > 125, 1, np.where(gaussian_filter(part[1], .8) > 115, 2, 0)).astype('u1')
-    m = Image.fromarray(m, 'P'); m.putpalette([0, 0, 0, 255, 0, 0, 0, 255, 0]); f = io.BytesIO(); m.save(f, 'PNG', optimize=True, bits=2); return base64.b64encode(f.getvalue()).decode()
+# ---- clean outlines from it: streets as their centre lines with their widths and rounded corners, lots simplified and smoothed with their islands, walks as lines
+FOOT = ('footway', 'cycleway', 'steps'); AREA = box(X0 - 6, Z0 - 6, X1 + 6, Z1 + 6)
+def parts_of(a): return [q for q in getattr(a, 'geoms', [a]) if q.geom_type == 'Polygon' and not q.is_empty]
+def disk(m, r): return distance_transform_edt(~m) * E_ <= r      # wider by r
+def core(m, r): return distance_transform_edt(m) * E_ > r      # narrower by r
+def outline(m):      # the dots of a picture as polygons
+    runs = []
+    for j in range(m.shape[0]):
+        e = np.flatnonzero(np.diff(np.concatenate([[0], m[j].astype('i1'), [0]]))); runs += [box(X0 + a * E_, Z0 + j * E_, X0 + b * E_, Z0 + (j + 1) * E_) for a, b in zip(e[::2], e[1::2])]
+    return unary_union(runs)
+round_ = lambda a, r: a.buffer(-r, quad_segs=4).buffer(2 * r, quad_segs=4).buffer(-r, quad_segs=4)
+def fill_(a, size, wide): return unary_union([Polygon(q.exterior, [h for h in q.interiors if Polygon(h).area >= size and not Polygon(h).buffer(-wide).is_empty]) for q in parts_of(a)])
+here = [r for r in allr if LineString(r['pts']).intersects(AREA)]; line_ = lambda r, e=0: LineString(r['pts']).buffer(r['w'] / 2 + e, cap_style='flat' if r['kind'] not in FOOT else 'round', quad_segs=5)
+cars = [r for r in here if r['kind'] not in FOOT and not r.get('bridge')]; streets = unary_union([line_(r) for r in cars] + [Point(r['pts'][e]).buffer(r['w'] / 2, quad_segs=5) for r in cars for e in (0, -1)])
+corners = streets.buffer(5, quad_segs=5).buffer(-5, quad_segs=5).difference(streets.buffer(.01)); streets = unary_union([streets, streets.buffer(1).buffer(-1)] + [q.buffer(.05) for q in parts_of(corners) if q.area < 70])      # curves where streets meet, but no filling of medians
+tracks = unary_union([LineString([(r[i] / 10, r[i + 1] / 10) for i in range(0, len(r), 2)]).buffer(5) for r in out['rails']]); roofs = unary_union([Polygon(b['pts']).buffer(0) for b in out['buildings']])
+im = Image.new('L', (sw, sh)); dr = ImageDraw.Draw(im); [dr.polygon([((m - X0) / E_, (n - Z0) / E_) for m, n in r['pts']], fill=1) for r in out['parking']]
+m = (KIND == 1); m = core(disk(m, 1.9), 1.9); m = disk(core(m, 2.3), 2.3); l, k = label(m); m = np.isin(l, np.flatnonzero(np.bincount(l.ravel())[1:] > 130 / E_ ** 2) + 1)
+lots = unary_union([outline(m).difference(unary_union([Polygon(a) for a in CLEAR] + [tracks])), *[Polygon(a) for a in LOTS]]); lots = round_(lots.simplify(1.5), 1.6)
+black_ = unary_union([streets, lots]); black_ = black_.buffer(1.1, quad_segs=3).buffer(-1.1, quad_segs=3); black_ = fill_(black_, 13, .85).difference(unary_union([roofs.buffer(-.2), *[Polygon(q).buffer(-3.4) for q in DECKS], *[LineString(a).buffer(b, cap_style='round', quad_segs=3) for b, a in ISLES]]))
+rows_ = unary_union([box(-1300, 1235, -1020, 1385), box(-870, 1195, -620, 1345), box(-1465, 1040, -1262, 1200)]); beds = black_.difference(unary_union([streets.buffer(1.9), rows_])); prepare(beds); black_ = black_.difference(unary_union([Point(t[0], t[1]).buffer(1.5, quad_segs=3) for t in trees if beds.contains(Point(t[0], t[1]))]).buffer(.7, quad_segs=3).buffer(-.7, quad_segs=3))      # trees in a lot stand in beds
+black_ = unary_union([q for q in parts_of(black_.intersection(AREA)) if q.area > 40]).simplify(.12)
+m = (KIND == 2); m = disk(core(m, 2), 2); near_ = streets.buffer(9); plazas = [q for q in parts_of(round_(outline(m).simplify(.9), .9)) if q.area > 60 and q.bounds[0] > -1240 and q.intersection(near_).area < q.area * .3]
+walks = unary_union([line_(r) for r in here if r['kind'] in FOOT and not r.get('bridge')] + plazas); walks = walks.buffer(1.2, quad_segs=4).buffer(-1.2, quad_segs=4); walks = fill_(walks, 4, .5).difference(black_.buffer(-1)).intersection(AREA).simplify(.1); walks = unary_union([q for q in parts_of(walks) if q.area > 5])
+def ring(r):      # tenths of a metre: the first corner, then the steps from one to the next
+    q = np.round(np.array(r.coords)[:-1] * 10).astype(int); return np.concatenate([q[:1], np.diff(q, axis=0)]).ravel().tolist()
+pave = [[[ring(r) for r in (q.exterior, *q.interiors)] for q in parts_of(a)] for a in (black_, walks)]
+was = len(trees); prepare(black_); trees = [t for t in trees if not black_.contains(Point(t[0], t[1]).buffer(.4))]; print('trees that stood on asphalt', was - len(trees)); out['pave'] = pave
 def packed(K):      # steps of two centimetres from what the three neighbours before it make likely, low and high bytes apart, squeezed
     k = np.round(K * 50).astype('i4'); a = np.zeros((k.shape[0] + 1, k.shape[1] + 1), 'i4'); a[1:, 1:] = k; r = (a[1:, 1:] - a[1:, :-1] - a[:-1, 1:] + a[:-1, :-1]).ravel(); r = (r << 1) ^ (r >> 31); assert r.max() < 65536
     return base64.b64encode(zlib.compress((r & 255).astype('u1').tobytes() + (r >> 8).astype('u1').tobytes(), 9)).decode()
 out['trees'] = [round(v * 10) for t in trees for v in t]; out['parts'] = []
 for x0, x1, z0, z1, cell in PARTS:
-    st = cell // 2; K = H[(z0 - Z0) // 2:(z1 - Z0) // 2 + 1:st, (x0 - X0) // 2:(x1 - X0) // 2 + 1:st]; t = dict(x0=x0, z0=z0, nx=K.shape[1], nz=K.shape[0], cell=cell, h=packed(K), ground=picture(x0, x1, z0, z1, cell)); out['parts'].append(t); print('part', x0, x1, z0, z1, cell, 'heights', K.min().round(2), K.max().round(2), 'bytes', len(t['h']), len(t['ground']))
+    st = cell // 2; K = H[(z0 - Z0) // 2:(z1 - Z0) // 2 + 1:st, (x0 - X0) // 2:(x1 - X0) // 2 + 1:st]; t = dict(x0=x0, z0=z0, nx=K.shape[1], nz=K.shape[0], cell=cell, h=packed(K)); out['parts'].append(t); print('part', x0, x1, z0, z1, cell, 'heights', K.min().round(2), K.max().round(2), 'bytes', len(t['h']))
 (D / 'west.json').write_text(json.dumps(out, separators=(',', ':'))); print({k: len(v) for k, v in out.items()}, {k: len(json.dumps(v, separators=(',', ':'))) for k, v in out.items()}, 'bytes', (D / 'west.json').stat().st_size)
 for b in out['buildings']: print(b['id'], b.get('name'), 'base', b['base'], 'h', b['h'], 'top', b['top'], [round(v) for v in Polygon(b['pts']).bounds])
