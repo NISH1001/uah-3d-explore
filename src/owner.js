@@ -52,6 +52,13 @@ class Owner {
   get D() { return this.d ||= motor(this.rides, this.p.name); }
   get E() { return this.rides.errands.take(this.p); }
   get borrowed() { return this.lent || this.opened; }
+  // Taken without a word: they see it, or they notice after a while and call. Either way they like it less, until you say sorry (src/own.js).
+  missing(dt) {
+    const { p, rides } = this; if (this.borrowed || p.aboard || p.kind === slots.own?.me) return; if (this.saw && !this.cross) { this.cross = true; rides.agents.ties.graph.grow(p, rides.player, -.04); } if (this.rang || this.saw || (this.gone = (this.gone || 0) + dt) < 25 || far(this.home, rides.drive) < 80 || p.talking || p.calling || !p.on) return;
+    this.rang = this.cross = true; rides.agents.ties.graph.grow(p, rides.player, -.06); const text = pick(['Hey, quick question. Is that you in my car?', 'My car is gone, and somebody says you were driving it. Is that right?', 'Tell me my car isn’t with you.']); p.upset = { text, pick: [['Sorry! I’ll bring it back', 'Sorry, I will bring your car back'], ['Can I borrow it for a bit?', 'Can I borrow it for a bit?']] }; rides.agents.chat.note(p, 'assistant', text); rides.phone.incoming(p, text);
+  }
+  // Said sorry, or asked after all.
+  pardon() { this.cross = false; this.lent = true; this.rides.agents.ties.graph.grow(this.p, this.rides.player, .05, .9); }
   get out_() { return this.rides.drive.car === this.c && !this.rides.drive.host; }      // you have it
   door(k = -1) { const { c } = this, w = (this.rides.width(c.kind) / 2 + .5) * k, x = c.x + Math.cos(c.h) * w + Math.sin(c.h) * .1, z = c.z - Math.sin(c.h) * w + Math.cos(c.h) * .1; return { name: k < 0 ? 'the car' : `${this.p.name}’s car`, x, z, landing: (a, b) => [a, b] }; }
   // Why there is no lift right now, or ''.
@@ -129,7 +136,7 @@ class Owner {
   update(dt) {
     const { rides, p, c } = this, { drive, player } = rides, J = this.job, D = this.d;
     if (p.aboard && p.aboard.own !== this) { if (this.out_) this.astray = true; return; } if (p.aboard) { const A = rides.agents; if (!J && A.tasks.get(p)?.own) A.stop(p); p.then = null; if (!p.errand) this.E.wait(600); if (D.car) { D.climb(dt); if (!D.car) return; D.draw(D.lerp(rides.alpha)); const n = far(D, player.pos) < 90, d = drive.traffic.time || 0; D.inner.visible = n; if (n) { D.inner.matrix.copy(D.M.matrix); D.inner.matrixWorldNeedsUpdate = true; D.wheel.rotation.z = D.steer * 5; } D.rig.tail.emissiveIntensity = D.brakes ? 4 : [.25, 1.2, 2.5][d]; D.rig.head.emissiveIntensity = [.6, 3, 7][d]; if (n) D.shine(D, d); else D.light.visible = false; } }
-    if (this.out_) { if (!this.saw && !this.lent && !p.aboard && Math.abs(drive.u) < 6 && far(p.pos, drive) < 20 && !p.talking) { this.saw = true; p.say(pick(['Hey! That’s my car!', 'Is that... my car?', 'Okay, but bring it back. With charge in it.']), 4); p.wave = 1.5; } this.astray = true; this.mine_ = false; if (this.state === 'walk') { this.quit('Somebody has taken your car.', 'Somebody has taken my car.'); p.say('Where is my car?', 3); } return; } this.saw = false;
+    if (this.out_) { if (!this.saw && !this.lent && !p.aboard && Math.abs(drive.u) < 6 && far(p.pos, drive) < 20 && !p.talking) { this.saw = true; p.say(pick(['Hey! That’s my car!', 'Is that... my car?', 'Okay, but bring it back. With charge in it.']), 4); p.wave = 1.5; } this.astray = true; this.mine_ = false; if (this.state === 'walk') { this.quit('Somebody has taken your car.', 'Somebody has taken my car.'); p.say('Where is my car?', 3); } this.missing(dt); return; } this.saw = this.rang = this.cross = false; this.gone = 0;
     if (this.state) this.t -= dt; const k = this.state;
     if (k === 'walk') { const E = p.errand, at = this.door(), d = far(p.pos, at); if (d < 1.1 && Math.abs(p.pos.y - (c.y ?? p.pos.y)) < 2) return this.enter(); if (p.talking) this.t += dt; if (E?.to?.name !== 'the car' || E.kind !== 'go' && E.kind !== 'meet') return d < 6 && E?.kind !== 'follow' ? this.enter() : this.quit('You were called away.', 'Never mind the car then.'); if (this.t < 0) return this.enter(); }
     else if (k === 'in') { if (this.t < 0) { if (this.tidying) { this.tidying = false; this.pull(this.then_, null, true); } else this.leg(); } }
