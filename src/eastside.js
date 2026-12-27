@@ -3,24 +3,7 @@
 import * as THREE from 'three';
 import { BRICK, LAP, BATTEN, SHINGLE, FLAT, METAL, GARAGE, STONE, STORE, PLAIN, FENCE, LAMP, RAIL, lots } from './town.js';
 
-const WALLS = [[BRICK, 0x8a4c38], [BRICK, 0x955c42], [BRICK, 0x7a4434], [BRICK, 0x9c7355], [BRICK, 0x8c604c], [BRICK, 0xaa9074], [LAP, 0xcfcabb], [LAP, 0xb7b3a4], [LAP, 0x98a39f], [LAP, 0xb09f7a], [LAP, 0x7f929c], [LAP, 0x8a8f74], [STONE, 0xbfb6a2]], ROOFS = [0x6e665c, 0x5a5550, 0x7b7063, 0x4a4846, 0x837a6e, 0x665348], DOORS = [0x4a2f22, 0x7a1f1c, 0x24405a, 0xece9e0, 0x2f4634, 0x1d1f22];
 const inside = (r, x, z, m = 0) => { const c = Math.cos(r[4]), s = Math.sin(r[4]), X = x - r[0], Z = z - r[1]; return Math.abs(X * c + Z * s) < r[2] / 2 + m && Math.abs(-X * s + Z * c) < r[3] / 2 + m; };
-
-export function houses(T, list, roads, y) {
-  const streets = roads.filter(r => r.kind === 'residential' || r.kind === 'secondary'), toRoad = (x, z) => { let m = 1e9, q = null; for (const r of streets) for (let i = 1; i < r.pts.length; i++) { const [a, b] = [r.pts[i - 1], r.pts[i]], X = b[0] - a[0], Z = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * X + (z - a[1]) * Z) / (X * X + Z * Z || 1))), p = [a[0] + X * t, a[1] + Z * t], d = Math.hypot(p[0] - x, p[1] - z); if (d < m) { m = d; q = p; } } return q; };
-  for (const b of list) {
-    const some = lots(Math.abs(b.id) % 99991 + 7), pick = a => a[some() * a.length | 0], shed = b.kind === 'shed', R = b.roof, big = R.reduce((a, r) => r[2] * r[3] > a[2] * a[3] ? r : a), wall = shed ? pick([[LAP, 0xcfc8b8], [METAL, 0xc9cdcd], [LAP, 0x9c8a74], [BATTEN, 0x8d8272]]) : pick(WALLS), roof = [SHINGLE, shed ? pick([0x6e665c, 0x8b8e8f]) : pick(ROOFS)], floor = b.base + (shed ? .08 : .32), road = toRoad(big[0], big[1]) || [big[0], big[1] + 9], face = pick(DOORS); T.at = [big[0], big[1]];
-    let best = null; for (const r of R) {
-      let [x, z, W, L, t, ax, hip, eave, top] = r; if (!ax && Math.min(W, L) > 2.4) { ax = W >= L ? 1 : 2; hip = shed ? 0 : 1; top = eave + Math.min(W, L) / 2 * (shed ? .18 : .36); }
-      eave = Math.max(eave, b.base + (shed ? 1.9 : 2.35)); top = Math.max(top, eave + .4); const h = T.hall({ x, z, W, L, t, ax, hip, eave, top }, y(x, z) - .7, wall, roof, { in_: shed ? .15 : .42, gable: wall[0] === BRICK && some() < .6 ? [LAP, 0xc9c4b4] : null }); if (shed) { const f = h.sides.reduce((a, s) => { const m = s.at(s.L / 2, 0, 0), d = Math.hypot(m[0] - road[0], m[2] - road[1]); return !a || d < a.d ? { s, d } : a; }, null).s; f.door(f.L / 2, floor, Math.min(1.5, f.L * .6), 1.85, 0x8b8272); continue; }
-      for (const s of h.sides) { const open = u => { const p = s.at(u, 0, .7); return !R.some(q => q !== r && inside(q, p[0], p[2], -.2)); }, m = s.at(s.L / 2, 0, 0), d = Math.hypot(m[0] - road[0], m[2] - road[1]), out = (road[0] - m[0]) * s.n[0] + (road[1] - m[2]) * s.n[1]; if (s.L > 4 && out > 0 && open(s.L / 2) && (!best || d < best.d)) best = { s, d, r, high: h.yWall }; s.free = open; s.high = h.yWall; (b.sides ||= []).push(s); }
-    }
-    if (shed) continue;
-    for (const s of b.sides) { const n = Math.floor(s.L / 3.3); if (n < 1) continue; const g = s.L / n, H = Math.min(1.35, s.high - floor - 1.05); if (H < .6) continue; for (let i = 0; i < n; i++) { const u = g * (i + .5); if (!s.free(u)) continue; const front = s === best?.s; if (front && i === (n >> 1)) { s.door(u, floor, 1, 2.05, face); s.box(STONE, 0xb9b3a5, u, y(...[0, 2].map(k => s.at(u, 0, 1)[k])) - .3, .8, 1.9, floor - y(...[0, 2].map(k => s.at(u, 0, 1)[k])) + .28, 1.5, { solid: true }); } else if (some() < (front ? .95 : .7)) s.window(u, s.high - .32 - H, front ? 1.75 : 1.05, H, 0xf0eee8, front ? 2 : 1, 2); } }
-    if (some() < .75) { const c = big, s = b.sides[2] || b.sides[0], p = s.at(s.L * .2, 0, -.02); if (s.L > 6) s.box(BRICK, 0x8b5341, s.L * .2, c[7] - .3, -.9, .8, c[8] - c[7] + 1.1, .55); }
-    { const s = b.sides.find(s => s !== best?.s && s.L > 5 && s.free(s.L * .85)); if (s) s.box(METAL, 0xb9bdb6, s.L * .85, y(...[0, 2].map(k => s.at(s.L * .85, 0, .9)[k])) - .05, .95, .8, .8, .8); }
-  }
-}
 
 // what a flat-roofed shop looks like: [id, wall sort, colour, trim, height of the trim, sides with shop windows (their outward direction: x, z), sign, letters' colour, side the sign is on]
 const SHOPS = {

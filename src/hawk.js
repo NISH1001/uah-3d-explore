@@ -3,6 +3,7 @@
 // Bars, stop line, pole and arm on the library's side are from the 2024 lidar; the other side is the same, turned round. And the cars that use the avenue.
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
+import { lanePast, PAST_X } from './holmes.js';
 
 const TOP = [408, 416], ROWS = [-512, -490], HIGH = .13, WAYS = [1494782670, 1494782671, 7822370], ENDS = [[412, -514], [411.85, -488.76]];
 const FLASH = 4, YELLOW = 7.5, WALK = 9, COUNT = 16, CLEAR = 30, END = 31;
@@ -38,13 +39,13 @@ export function streets(world, terrain, traffic) {
   const road = id => world.roads.find(r => r.id === id).pts, D = terrain.deck;
   // a row of road points, moved to the right of the way it goes
   const row = (pts, o) => pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - (b[1] - a[1]) / L * o, p[1] + (b[0] - a[0]) / L * o]; });
-  const bridge = [-1, 1].map(k => [3, 18, 34].map(q => D.xz(q, 2.38 + k * 2))).sort((a, b) => b[1][1] - a[1][1]), up = L => [...L].sort((a, b) => a[0] - b[0]), on = p => terrain.inside(p[0], p[1], 3), rest = road(7824722).filter(p => p[0] > 776);
-  const e = [...EAST, ...up(bridge[0]), ...row([...road(184049917).slice(2), ...road(54149355).slice(1), ...road(406366694).slice(1), ...road(610302555).slice(1, -1)], -1.8), ...row(rest, 1.5)];
-  const w = [...row([...rest].reverse(), 1.5), ...row([...road(7824718).slice(1), ...road(610302554).slice(1, -1), ...road(7824402).slice(0, -1)], -1.8), ...up(bridge[1]).reverse(), ...WEST];
+  const bridge = [-1, 1].map(k => [3, 18, 34].map(q => D.xz(q, 2.38 + k * 2))).sort((a, b) => b[1][1] - a[1][1]), up = L => [...L].sort((a, b) => a[0] - b[0]), on = p => terrain.inside(p[0], p[1], 3), past = L => L.filter(p => p[0] < PAST_X - 8);
+  const e = [...EAST, ...up(bridge[0]), ...past(row([...road(184049917).slice(2), ...road(54149355).slice(1), ...road(406366694).slice(1), ...road(610302555).slice(1, -1)], -1.8)), ...lanePast(1)];
+  const w = [...lanePast(-1), ...past(row([...road(7824718).slice(1), ...road(610302554).slice(1, -1), ...road(7824402).slice(0, -1)], -1.8)), ...up(bridge[1]).reverse(), ...WEST];
   const side = { get main() { return traffic.brad.side; }, get t() { return traffic.brad.t - traffic.brad.sideEnd + 33.5; } };
   return [[e, 1, -25.4, 403.5, 539.4], [w, -1, 22.4, 421, 567.6]].map(([base, dir, brad, hawk, wright]) => {
     const P = []; for (const p of base) if (!P.length || Math.hypot(P.at(-1).x - p[0], P.at(-1).z - p[1]) > 4) P.push(new THREE.Vector3(p[0], 0, p[1])); const c = new THREE.CatmullRomCurve3(P, false, 'centripetal'), pts = c.getSpacedPoints(Math.round(c.getLength())).map(p => [p.x, p.z]).filter(on);
-    return { pts, len: pts.length - 1, high: true, sig: [[brad, side], [hawk, traffic.holmes], [wright, traffic.wright]].map(([x, at]) => ({ s: pts.findIndex(p => (p[0] - x) * dir >= 0), at })).sort((a, b) => a.s - b.s), cars: [] };
+    return { pts, len: pts.length - 1, high: true, sig: [[brad, side], [hawk, traffic.holmes], [wright, traffic.wright], [dir > 0 ? 779.4 : 784.6, traffic.zebras[1]]].map(([x, at]) => ({ s: pts.findIndex(p => (p[0] - x) * dir >= 0), at })).sort((a, b) => a.s - b.s), cars: [] };
   });
 }
 

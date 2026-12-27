@@ -6,6 +6,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Signal, Turns } from './turns.js';
 import { garageCars, garageFleet } from './garage.js';
+import { Zebra } from './zebra.js';
+import { LADDER, OVER } from './holmes.js';
 
 // ---- vehicles, modelled in tools/build_cars.py; nose at -z
 let SPEC, GEO; export const specOf = kind => SPEC[kind];
@@ -81,7 +83,7 @@ const ROUND = [[-94.38, -116.34], [-58.35, -116.46], [-55.32, -207.49], [-55.7, 
 const LIMIT = 20.1;   // 45 mph
 export class Traffic {
   constructor(world, terrain, physics, scene, perLane = 10) {
-    Object.assign(this, { terrain, physics, clock: 0 }); this.brad = new Signal(this, 0); this.know = new Signal(this, 15); this.tech = new Signal(this, 37); this.holmes = new Hawk(this); this.wright = new Signal(this, 24); this.lanes = [];
+    Object.assign(this, { terrain, physics, clock: 0 }); this.brad = new Signal(this, 0); this.know = new Signal(this, 15); this.tech = new Signal(this, 37); this.holmes = new Hawk(this); this.wright = new Signal(this, 24); this.zebras = [LADDER, OVER].map(z => new Zebra(this, z)); this.lanes = [];
     for (const R of ROUTES) {
       const P = []; for (const p of [...(R.from || []), ...R.ids.flatMap(id => world.roads.find(r => r.id === id).pts.filter(p => p[1] < 340)), ...(R.to || [])]) if (!P.length || Math.hypot(P.at(-1).x - p[0], P.at(-1).z - p[1]) > 3) P.push(new THREE.Vector3(p[0], 0, p[1]));
       const c = new THREE.CatmullRomCurve3(P, false, 'centripetal'), all = c.getSpacedPoints(Math.round(c.getLength())).filter(p => p.z > terrain.g.z0 + 3 && p.z < terrain.g.z0 + terrain.d - 3);
@@ -109,7 +111,7 @@ export class Traffic {
   spot(c, s) { const g = this.at(c.lane, s), o = c.off; if (o) { g.x += Math.cos(g.h) * o; g.z -= Math.sin(g.h) * o; g.h -= Math.atan(c.lean || 0); } return g; }
   drive(c, s, jump) { const g = this.spot(c, s), f = this.pose(g.x, g.z, g.h, c.kind, c.lane?.high), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(f.pitch, g.h, 0, 'YXZ')), t = { x: g.x, y: f.y, z: g.z }; Object.assign(c, { x: g.x, z: g.z, y: f.y, h: g.h }); if (jump) { c.body.setTranslation(t, true); c.body.setRotation(q, true); } else { c.body.setNextKinematicTranslation(t); c.body.setNextKinematicRotation(q); } }
   step(h, player) {
-    this.clock += h; this.know.step(); this.tech.step(); this.holmes.step(player.cur); this.wright.step(); const P = player.cur; this.patrol(h, player); this.turns.step(h, P);
+    this.clock += h; this.walker ||= () => player.wheel ? null : player.cur; this.know.step(); this.tech.step(); this.holmes.step(player.cur); this.wright.step(); const P = player.cur; this.patrol(h, player); this.turns.step(h, P);
     const slow = [...this.crossing || [], ...this.turns.edge];
     for (const l of this.all) {
       l.cars.sort((a, b) => b.s - a.s);

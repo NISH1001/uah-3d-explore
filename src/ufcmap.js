@@ -5,10 +5,11 @@ import { buildGrass } from './nature.js';
 import { drape, draped, sheet, paving, looks, Kit } from './outer.js';
 import { UFC, buildFitness, UFC_DOOR, within as inner } from './fitness.js';
 import { garagePlants, showGarage } from './garage.js';
-import { EASTERN } from './junction.js';
+import { paintHolmes } from './holmes.js';
 import { ROADSIDE } from './librarywalk.js';
 import { LIBRARY, buildLibrary, LIBRARY_DOOR } from './library.js';
 import { showEast } from './eastmap.js';
+import { worn } from './worn.js';
 
 // The ground round the fitness center and the library: a strip north of the map before it and one to the east, drawn as grounds of their own
 // that share their edges with it, so nothing on the first map moves or loses detail. Data: tools/build_ufc.py.
@@ -54,7 +55,7 @@ const level = (p, h) => { for (let j = 0; j < p.nz; j++) for (let i = 0; i < p.n
 
 function pictures(world, o, p, dots) {
   const W = (p.nx - 1) * 2, H = (p.nz - 1) * 2, make = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const q = c.getContext('2d', { willReadFrequently: true }); return [c, q]; }, place = q => { q.scale(q.canvas.width / W, q.canvas.height / H); q.translate(-p.x0, -p.z0); q.lineCap = q.lineJoin = 'round'; }, path = (q, l) => { q.beginPath(); l.forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo'](x, z)); }, fill = (q, l, c) => { q.fillStyle = c; for (const a of l) { path(q, a); q.fill(); } };
-  const [land, q] = make(dots, dots); q.imageSmoothingQuality = 'high'; q.drawImage(p.image, 0, 0, dots, dots); q.save(); place(q); q.strokeStyle = '#0f0'; q.lineWidth = 4.55; q.lineCap = 'butt'; for (const l of WALKS) { path(q, l); q.stroke(); } fill(q, [[[322.2, -657.8], [390.8, -657.8], [390.8, -595], [322.2, -595]]], '#000'); for (const l of WALKS) { path(q, l); q.stroke(); } fill(q, [...FLAT, PLAZA], '#0f0'); fill(q, LAWNS, '#000'); fill(q, EASTERN.clear, '#000'); fill(q, EASTERN.walks, '#0f0'); fill(q, EASTERN.road, '#f00'); fill(q, EASTERN.strips, '#0f0'); { const line = (l, w, c) => { q.strokeStyle = c; q.lineWidth = w; path(q, l); q.stroke(); }, road = id => o.roads.find(r => r.id === id)?.pts || []; for (const id of ROADSIDE.side) line(road(id), 4, '#000'); for (const id of ROADSIDE.drive) line(road(id), 6.8, '#f00'); fill(q, ROADSIDE.road, '#f00'); for (const id of ROADSIDE.side) line(road(id), 2, '#0f0'); for (const l of ROADSIDE.walks) line(l, 2.1, '#0f0'); } fill(q, [CLEAR], '#000'); fill(q, TAR, '#f00'); fill(q, ISLES, '#000'); fill(q, PATHS, '#0f0'); fill(q, [...FLAT.slice(3), ...o.buildings.filter(b => b.id === UFC).map(b => b.pts)], '#0f0'); for (const f of o.patches || []) f(q); q.restore();
+  const [land, q] = make(dots, dots); q.imageSmoothingQuality = 'high'; q.drawImage(p.image, 0, 0, dots, dots); q.save(); place(q); q.strokeStyle = '#0f0'; q.lineWidth = 4.55; q.lineCap = 'butt'; for (const l of WALKS) { path(q, l); q.stroke(); } fill(q, [[[322.2, -657.8], [390.8, -657.8], [390.8, -595], [322.2, -595]]], '#000'); for (const l of WALKS) { path(q, l); q.stroke(); } fill(q, [...FLAT, PLAZA], '#0f0'); fill(q, LAWNS, '#000'); { const line = (l, w, c) => { q.strokeStyle = c; q.lineWidth = w; path(q, l); q.stroke(); }, road = id => o.roads.find(r => r.id === id)?.pts || []; for (const id of ROADSIDE.side) line(road(id), 4, '#000'); for (const id of ROADSIDE.drive) line(road(id), 6.8, '#f00'); fill(q, ROADSIDE.road, '#f00'); for (const id of ROADSIDE.side) line(road(id), 2, '#0f0'); for (const l of ROADSIDE.walks) line(l, 2.1, '#0f0'); } fill(q, [CLEAR], '#000'); fill(q, TAR, '#f00'); fill(q, ISLES, '#000'); fill(q, PATHS, '#0f0'); fill(q, [...FLAT.slice(3), ...o.buildings.filter(b => b.id === UFC).map(b => b.pts)], '#0f0'); for (const f of o.patches || []) f(q); paintHolmes(q); q.restore();
   // the picture that tints the grass and makes the map
   const [air, a] = make(Math.round(W * 1.8), Math.round(H * 1.8)); a.fillStyle = '#5d6b45'; a.fillRect(0, 0, air.width, air.height); let s = 11; const r = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < W * H / 260; i++) { a.fillStyle = r() < .5 ? '#7a80551c' : '#3f55301c'; a.beginPath(); a.ellipse(r() * air.width, r() * air.height, 10 + r() * 50, 8 + r() * 30, r() * 3, 0, 6.3); a.fill(); }
   const [ink, k] = make(air.width, air.height); k.drawImage(land, 0, 0, air.width, air.height); const im = k.getImageData(0, 0, air.width, air.height), d = im.data; for (let i = 0; i < d.length; i += 4) { const m = Math.max(d[i], d[i + 1]), g = d[i + 1] > d[i]; d[i] = g ? 201 : 112; d[i + 1] = g ? 194 : 114; d[i + 2] = g ? 178 : 116; d[i + 3] = m; } k.putImageData(im, 0, 0); a.drawImage(ink, 0, 0);
@@ -65,7 +66,7 @@ function pictures(world, o, p, dots) {
 export function joinUfc(terrain, world, o, touch) {
   const parts = o.parts.map((p, i) => {
     const dots = touch ? [2048, 1024][i] : [3072, 2048][i], [land, air] = pictures(world, o, p, dots), t = new THREE.CanvasTexture(air); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8;
-    const T = new Terrain({ ...world, grid: { x0: p.x0, z0: p.z0, nx: p.nx, nz: p.nz, cell: 2 }, dots, roads: [], parking: [], cleared: [], tarmac: [], islands: [], lawn: [], paved: [], litter: [] }, level(p, decode(p)), t, land); T.air = air; return T;
+    const T = new Terrain({ ...world, grid: { x0: p.x0, z0: p.z0, nx: p.nx, nz: p.nz, cell: 2 }, dots, roads: [], parking: [], cleared: [], tarmac: [], islands: [], lawn: [], paved: [], litter: [], look: worn }, level(p, decode(p)), t, land); T.air = air; return T;
   }); parts.push(...o.more?.(world, touch) || []);
   // the light runs on over the seams: a corner two grounds share leans the same way in both
   const known = new Map(), all = [terrain, ...parts], each = (T, f) => { const g = T.g; for (let i = 0; i < g.nx; i++) for (const j of [0, g.nz - 1]) f(j * g.nx + i, g.x0 + i * 2, g.z0 + j * 2); for (let j = 1; j < g.nz - 1; j++) for (const i of [0, g.nx - 1]) f(j * g.nx + i, g.x0 + i * 2, g.z0 + j * 2); };

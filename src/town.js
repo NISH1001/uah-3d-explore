@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import noise from './noise.glsl.js';
+import more from './stuff.js';
 
 // Many plain buildings in few pieces: every wall, roof, window and door is a flat patch with a colour, a sort and a size in metres, and one shader
 // draws what it is made of. A square of town is one mesh, so a street of houses costs one draw call.
@@ -23,11 +24,12 @@ else if(K<11.5){c*=.84+.2*fbm(p*1.1)+.08*vn(p*14.)*soft;ro=.93;}
 else if(K<12.5){vec2 q=p*vD.xy*25.5,w=vD.xy*25.5;float n=max(1.,floor(w.x/1.45+.5)),g=w.x/n,d=min(min(mod(q.x,g),g-mod(q.x,g)),min(q.y,w.y-q.y));if(w.y>2.9)d=min(d,abs(q.y-2.35));float fr=1.-smoothstep(.045-e,.045+e,d);c=mix(vec3(.03,.038,.043)+.05*vn(q*.6),c,fr);ro=mix(.07,.5,fr);me=mix(.4,.2,fr);}
 else if(K<13.5){float f=fract(p.x/.15),b=floor(p.x/.15);c*=(.75+.4*h21(vec2(b,1.)))*(.8+.35*vn(vec2(p.x*20.,p.y*1.3)))*mix(.9,1.-.7*step(.93,f),soft);}
 else if(K<14.5){float f=abs(fract(p.x/.13)-.5),y=p.y*vD.y*25.5,H=vD.y*25.5,r=max(step(H-.06,y),step(abs(y-.12),.03));float a=clamp(1.-e*3.,0.,1.);if(r<.5&&(a>.02?f<.4:h21(floor(gl_FragCoord.xy))>.22))discard;ro=.5;me=.3;}
+else if(K<15.5){}${more}
 diffuseColor.rgb=c;`;
 const mat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, name: 'nocollide' });
 mat.onBeforeCompile = s => {
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 tone,dim;varying vec4 vT,vD;varying vec2 vQ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvT=tone;vD=dim;vQ=uv;');
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vT,vD;varying vec2 vQ;${noise}`).replace('#include <color_fragment>', code).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=ro;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=me;').replace('#include <emissivemap_fragment>', 'if(K>14.5)totalEmissiveRadiance+=vec3(1.,.93,.78)*.9;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vT,vD;varying vec2 vQ;${noise}`).replace('#include <color_fragment>', code).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=ro;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=me;').replace('#include <emissivemap_fragment>', 'if(K>14.5&&K<15.5)totalEmissiveRadiance+=vec3(1.,.93,.78)*.9;');
 };
 mat.defines = { USE_UV: '' }; mat.customProgramCacheKey = () => 'town';
 
@@ -41,7 +43,7 @@ export class Town {
     if (solid) for (let i = 2; i < n; i++) this.hard.push(...P[0], ...P[i - 1], ...P[i]);
   }
   // an upright wall from a to b (left to right seen from outside), its top at y1 or sloping to y2
-  wall(kind, hex, a, b, y0, y1, o = {}) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), y2 = o.y2 ?? y1; this.face(kind, hex, [[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y2, b[1]], [a[0], y1, a[1]]], kind === RAIL ? [[0, 0], [L, 0], [L, 1], [0, 1]] : [[0, y0], [L, y0], [L, y2], [0, y1]], [0, Math.min(255, (y1 - y0) * 10), 0, 0].map(Math.round), o.solid !== false); }
+  wall(kind, hex, a, b, y0, y1, o = {}) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), y2 = o.y2 ?? y1; this.face(kind, hex, [[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y2, b[1]], [a[0], y1, a[1]]], kind === RAIL ? [[0, 0], [L, 0], [L, 1], [0, 1]] : o.low ? [[0, 0], [L, 0], [L, y2 - y0], [0, y1 - y0]] : [[0, y0], [L, y0], [L, y2], [0, y1]], [o.dx || 0, Math.min(255, (y1 - y0) * 10), o.dz || 0, 0].map(Math.round), o.solid !== false); }
   block(kind, hex, x, y, z, w, h, d, turn = 0, o = {}) {
     const c = Math.cos(turn), s = Math.sin(turn), q = (u, v) => [x + u * c - v * s, z + u * s + v * c], w2 = w / 2, d2 = d / 2, P = [q(-w2, d2), q(w2, d2), q(w2, -d2), q(-w2, -d2)], hard = !!o.solid;
     for (let i = 0; i < 4; i++) this.wall(kind, hex, P[i], P[(i + 1) % 4], y, y + h, { solid: hard }); const top = (Y, f) => { const Q = P.map(p => [p[0], Y, p[1]]); this.face(o.top ?? (kind === RAIL ? PLAIN : kind), o.lid ?? hex, f ? Q.reverse() : Q, f ? [[0, 0], [w, 0], [w, d], [0, d]] : [[0, 0], [w, 0], [w, d], [0, d]], [0, 0, 0, 0], hard); }; top(y + h); if (o.under) top(y, true);
@@ -60,10 +62,10 @@ export class Town {
   hall(r, y0, wall, roof, o = {}) {
     const { x, z, W, L, t, ax, hip, eave, top } = r, g = o.in_ ?? .42, c = Math.cos(t), s = Math.sin(t), P = (u, v, y) => [x + u * c - v * s, y, z + u * s + v * c], a = W / 2, b = L / 2, along = ax !== 2, D = along ? b : a, E = along ? a : b, k = (top - eave) / D, q = (e, d, y) => along ? P(e, d, y) : P(d, -e, y), cut = o.flush ? 0 : g;
     const yWall = eave + k * g - .12, H = [[-E + cut, D - g], [E - cut, D - g], [E - cut, -D + g], [-E + cut, -D + g]].map(([e, d]) => { const p = q(e, d, 0); return [p[0], p[2]]; }), sides = [];
-    if (o.walls !== false) for (let i = 0; i < 4; i++) { const A = H[i], B = H[(i + 1) % 4]; this.wall(wall[0], wall[1], A, B, y0, yWall); const f = this.on(A, B); sides.push(f); if (!hip && i % 2 && ax) { const m = f.at(f.L / 2, top - .16, 0), l = f.at(0, yWall, 0), n = f.at(f.L, yWall, 0); this.face(o.gable?.[0] ?? wall[0], o.gable?.[1] ?? wall[1], [l, n, m], [[0, yWall], [f.L, yWall], [f.L / 2, top - .16]], [0, 0, 0, 0], true); } }
+    if (o.walls !== false) for (let i = 0; i < 4; i++) { const A = H[i], B = H[(i + 1) % 4]; this.wall(wall[0], wall[1], A, B, y0, yWall, { dz: o.dz }); const f = this.on(A, B); sides.push(f); if (!hip && i % 2 && ax) { const m = f.at(f.L / 2, top - .16, 0), l = f.at(0, yWall, 0), n = f.at(f.L, yWall, 0); this.face(o.gable?.[0] ?? wall[0], o.gable?.[1] ?? wall[1], [l, n, m], [[0, yWall], [f.L, yWall], [f.L / 2, top - .16]], [0, 0, 0, 0], true); } }
     const R = (P4, w) => this.face(roof[0], roof[1], P4, [[0, 0], [w, 0], [w, D * 1.1], [0, D * 1.1]].slice(0, P4.length), [0, 0, 0, 0], true), trim = o.trim ?? 0xe6e2d8;
     if (!ax) { this.face(roof[0], roof[1], [P(-a, b, top), P(a, b, top), P(a, -b, top), P(-a, -b, top)], [[0, 0], [W, 0], [W, L], [0, L]], [0, 0, 0, 0], true); return { sides, yWall }; }
-    const h = hip ? Math.min(D, E - .01) : 0; for (const m of [1, -1]) { const w = E * 2; R([q(-E * m, D * m, eave), q(E * m, D * m, eave), q((E - h) * m, 0, top), q((-E + h) * m, 0, top)], w); if (hip) R([q(E * m, D * m, eave), q(E * m, -D * m, eave), q((E - h) * m, 0, top)], D * 2);
+    const h = hip ? Math.min(D, E - .01) : 0; for (const m of [1, -1]) { const w = E * 2; R([q(-E * m, D * m, eave), q(E * m, D * m, eave), q((E - h) * m, 0, top), q((-E + h) * m, 0, top)], w); if (hip) { R([q(E * m, D * m, eave), q(E * m, -D * m, eave), q((E - h) * m, 0, top)], D * 2); const a0 = q(E * m, D * m, eave), a1 = q(E * m, -D * m, eave); this.wall(PLAIN, trim, [a0[0], a0[2]], [a1[0], a1[2]], eave - .17, eave, { solid: false }); this.face(PLAIN, trim, [q((E - g) * m, D * m, eave - .14), q((E - g) * m, -D * m, eave - .14), q(E * m, -D * m, eave - .15), q(E * m, D * m, eave - .15)], [[0, 0], [D * 2, 0], [D * 2, g], [0, g]]); }
       const e0 = q(-E * m, D * m, eave - .16), e1 = q(E * m, D * m, eave - .16); this.wall(PLAIN, trim, [e0[0], e0[2]], [e1[0], e1[2]], eave - .17, eave, { solid: false }); { const i0 = q(-E * m, (D - g) * m, eave - .14), i1 = q(E * m, (D - g) * m, eave - .14); this.face(PLAIN, trim, [i0, i1, q(E * m, D * m, eave - .15), q(-E * m, D * m, eave - .15)], [[0, 0], [w, 0], [w, g], [0, g]]); }
       if (!hip) for (const n of [1, -1]) { const v0 = q(E * m, D * n, eave - .17), v1 = q(E * m, 0, top - .17), v2 = q(E * m, 0, top), v3 = q(E * m, D * n, eave); this.face(PLAIN, trim, [v0, v1, v2, v3], [[0, 0], [D, 0], [D, .17], [0, .17]]); } }
     return { sides, yWall, q, D, E, k };

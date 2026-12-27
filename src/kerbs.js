@@ -1,0 +1,10 @@
+// A concrete kerb along a line of points about a metre apart: a face to the street, a flat top, a low back. Only to look at: feet and wheels go over it.
+import { STONE } from './town.js';
+export const fine = (P, step = 1) => P.flatMap((p, i) => { if (!i) return [p]; const a = P[i - 1], n = Math.max(1, Math.round(Math.hypot(p[0] - a[0], p[1] - a[1]) / step)); return Array.from({ length: n }, (_, k) => [a[0] + (p[0] - a[0]) * (k + 1) / n, a[1] + (p[1] - a[1]) * (k + 1) / n]); });
+export function kerbs(T, y, P, { h = .125, w = .16, hex = 0x9c978b } = {}) {
+  const N = P.map((_, k) => { const u = P[Math.max(0, k - 1)], v = P[Math.min(P.length - 1, k + 1)], l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1; return [-(v[1] - u[1]) / l * w / 2, (v[0] - u[0]) / l * w / 2]; }), H = P.map(p => y(p[0], p[1])); let run = 0;
+  for (let i = 1; i < P.length; i++) {
+    const [a, b] = [P[i - 1], P[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .02) continue; T.at = [a[0], a[1]]; const p = (k, s, up) => [P[k][0] + N[k][0] * s, H[k] + up, P[k][1] + N[k][1] * s], uv = k => [[run, 0], [run + L, 0], [run + L, k], [run, k]], j = i - 1;
+    T.face(STONE, hex, [p(i, 1, -.06), p(j, 1, -.06), p(j, .86, h), p(i, .86, h)], uv(h)); T.face(STONE, hex, [p(i, .86, h), p(j, .86, h), p(j, -.86, h), p(i, -.86, h)], uv(w)); T.face(STONE, hex, [p(j, -1, -.06), p(i, -1, -.06), p(i, -.86, h), p(j, -.86, h)], uv(h)); run += L;
+  }
+}
