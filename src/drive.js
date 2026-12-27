@@ -1,4 +1,5 @@
 // Getting into a parked car and driving it. The car is moved by simple rules, one step at a time: it rolls along its heading, is pushed out of anything solid, and goes back to where it was if that does not help, so it never ends up inside something.
+import { sit } from './sit.js';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Fleet, specOf } from './traffic.js';
@@ -57,7 +58,7 @@ export class Drive {
   }
   take(c, inside) {
     const P = this.player; this.load(c);
-    this.was = { third: P.third, pitch: P.pitch }; P.wheel = this; P.third = !inside; P.pitch = inside ? -.06 : -.17; P.yaw = this.set = this.h; P.body.visible = false; P.vel.set(0, 0, 0); this.physics.capsule.setEnabled(false); this.boom = undefined; this.eyeY = undefined; P.onMode?.('drive'); document.body.classList.add('driving'); $('jump').textContent = 'Brake';
+    this.was = { third: P.third, pitch: P.pitch }; P.wheel = this; P.third = !inside; P.pitch = inside ? -.06 : -.17; P.yaw = this.set = this.h; this.glaze(true); P.vel.set(0, 0, 0); this.physics.capsule.setEnabled(false); this.boom = undefined; this.eyeY = undefined; P.onMode?.('drive'); document.body.classList.add('driving'); $('jump').textContent = 'Brake';
     this.sound = tone.engine(electric(c)); this.at = performance.now(); this.left.delete(c); this.marks();
   }
   out() {
@@ -79,7 +80,7 @@ export class Drive {
   }
   // Leaves the car where it stands and hands the player back. Also when the map takes you elsewhere.
   drop() {
-    const P = this.player, H = this.host; if (!this.car) return; this.rides?.letOut(); this.unload(); this.host = null; P.wheel = null; P.third = this.was.third; P.speed = 0; P.boom = P.eyeY = undefined; P.heading = P.yaw; this.physics.capsule.setEnabled(true); P.onMode?.(P.mode); document.body.classList.remove('driving'); $('jump').textContent = 'Jump'; this.sound?.stop(); this.sound = null; this.at = performance.now(); this.hud = ''; H?.left();
+    const P = this.player, H = this.host; if (!this.car) return; this.rides?.letOut(); this.glaze(false); this.unload(); this.host = null; if (P.rig) { P.rig.root.position.y = 0; P.rig.bones.head.o.scale.setScalar(1); } P.wheel = null; P.third = this.was.third; P.speed = 0; P.boom = P.eyeY = undefined; P.heading = P.yaw; this.physics.capsule.setEnabled(true); P.onMode?.(P.mode); document.body.classList.remove('driving'); $('jump').textContent = 'Jump'; this.sound?.stop(); this.sound = null; this.at = performance.now(); this.hud = ''; H?.left();
   }
   unload() {
     const c = this.car; if (!c) return; this.u = this.w = 0; this.roll ||= 0; const mine = c === this.commuter; Object.assign(c, { x: this.x, y: this.y, z: this.z, h: this.h, pitch: this.pitch, roll: this.roll, spin: this.spin }); this.sway = this.dip = this.lean = 0; this.draw(this.pose());
@@ -176,10 +177,10 @@ export class Drive {
     M.rotation.set(p.pitch + this.dip, p.h, p.roll + this.sway); M.updateMatrix(); for (const m of rig.sets[k]) m.setMatrixAt(0, M.matrix); rig.flush(); this.fsd?.roof(M.matrix, CAB[k][3], CAB[k][2]);
   }
   follow(camera, dt, a) {
-    const P = this.player, p = this.lerp(a), d = this.traffic.time || 0; P.pos.lerpVectors(P.prev, P.cur, a); P.body.visible = false; this.draw(p); this.rig.tail.emissiveIntensity = this.brakes ? 4 : [.25, 1.2, 2.5][d]; this.rig.head.emissiveIntensity = [.6, 3, 7][d]; if (!P.third && this.nav && $('map').width === 360 && !(this.ticks = ((this.ticks || 0) + 1) % 6)) this.nav.needsUpdate = true; this.shine(p, d);
+    const P = this.player, p = this.lerp(a), d = this.traffic.time || 0; P.pos.lerpVectors(P.prev, P.cur, a); this.draw(p); this.sit_(dt, p); this.rig.tail.emissiveIntensity = this.brakes ? 4 : [.25, 1.2, 2.5][d]; this.rig.head.emissiveIntensity = [.6, 3, 7][d]; if (!P.third && this.nav && $('map').width === 360 && !(this.ticks = ((this.ticks || 0) + 1) % 6)) this.nav.needsUpdate = true; this.shine(p, d);
     // the view turns with the car, and settles behind it again a while after you looked around
     if (Math.abs(turn(this.set, P.yaw)) > 1e-4) this.calm = 0; else this.calm += dt; const by = turn(this.seen ?? p.h, p.h), free = this.calm < 1.5; this.seen = p.h; P.yaw += by * (P.third && !free ? .55 : 1); if (!free && Math.abs(this.u) > .8) { P.yaw += turn(P.yaw, p.h) * ease(this.u < 0 ? .0 : 2.6, dt); P.pitch += ((P.third ? -.17 : -.06) - P.pitch) * ease(1.2, dt); }
-    this.inner.visible = !P.third || !!(this.host || this.guests); if ((this.host || this.guests) && P.third) { this.inner.matrix.copy(this.M.matrix); this.inner.matrixWorldNeedsUpdate = true; this.wheel.rotation.z = p.steer * 5; } this.cut.constant = 1e6; const E = this.E ||= new THREE.Vector3(), B = this.B ||= new THREE.Vector3(); let near = .1, fov = (P.fov || 62) + Math.min(9, Math.abs(this.u) * .6);
+    this.inner.visible = true; if (P.third) { this.inner.matrix.copy(this.M.matrix); this.inner.matrixWorldNeedsUpdate = true; this.wheel.rotation.z = p.steer * 5; } this.cut.constant = 1e6; const E = this.E ||= new THREE.Vector3(), B = this.B ||= new THREE.Vector3(); let near = .1, fov = (P.fov || 62) + Math.min(9, Math.abs(this.u) * .6);
     if (!P.third) {
       const [zb, , zt, yt] = CAB[this.car.kind]; near = .05; fov += 6; const rel = clamp(turn(p.h, P.yaw), -2.5, 2.5); P.yaw = p.h + rel; const m = this.M; this.inner.matrix.copy(m.matrix); this.inner.matrixWorldNeedsUpdate = true; this.wheel.rotation.z = p.steer * 5; this.cut.normal.set(0, 0, -1).applyEuler(m.rotation); this.cut.constant = -this.cut.normal.dot(E.set(0, 0, zb + .12).applyMatrix4(m.matrix));
       E.set((this.host ? 1 : -1) * this.s.W * .195, yt - .2, zt + .3).applyMatrix4(m.matrix); camera.position.copy(E); camera.quaternion.setFromEuler(m.rotation).multiply((this.q3 ||= new THREE.Quaternion()).setFromEuler((this.e3 ||= new THREE.Euler(0, 0, 0, 'YXZ')).set(P.pitch, rel, 0)));
@@ -188,6 +189,12 @@ export class Drive {
       this.boom = this.boom === undefined ? safe : this.boom + (safe - this.boom) * ease(safe < this.boom ? 16 : 3, dt); const b = Math.min(this.boom, safe); E.addScaledVector(B, b); E.y = Math.max(E.y, this.terrain.floorAt(E.x, E.z, E.y + .5) + .35, ...P.lakes.map(l => l.depthAt(E.x, E.z) > 0 ? l.level + .3 : -99)); camera.position.copy(E);
     }
     this.set = P.yaw; if (this.shake > .001) { camera.position.y += (Math.random() - .5) * this.shake; this.shake *= Math.exp(-9 * dt); } if (near !== camera.near || Math.abs(fov - camera.fov) > .02) { camera.near = near; camera.fov += (fov - camera.fov) * ease(4, dt); camera.updateProjectionMatrix(); }
+  }
+  // You, in your seat: behind the wheel, or beside a friend who drives. With your own eyes you see yourself from the neck down.
+  sit_(dt, p) {
+    const P = this.player, R = P.rig, b = P.body; if (!R) return; const k = this.host ? 1 : -1, s = this.seat(k), drv = k < 0, t = performance.now() / 1000; b.visible = true; P.cycle.visible = P.board.visible = false; b.position.set(s.x, s.y - .47, s.z).applyMatrix4(this.M.matrix); b.rotation.order = 'YXZ'; b.rotation.copy(this.M.rotation); P.person.position.set(0, 0, 0); P.person.rotation.set(0, 0, 0); P.lean = P.tilt = 0;
+    const y = clamp(turn(p.h, P.yaw), -1.2, 1.2), e = ease(9, dt); P.lookY += ((P.third && drv && Math.abs(this.u) > 1 ? -p.steer * .6 : y) - P.lookY) * e; P.lookX += (clamp(P.pitch, -.6, .6) * (P.third ? 0 : 1) - P.lookX) * e;
+    sit(R, 1, t, { lookX: P.third ? P.lookX : 0, lookY: P.third ? P.lookY : 0, talk: 0, ...(drv ? { arm: .72, fore: .95, in: .1 } : {}) }); const w = drv ? p.steer * .35 : 0; for (const [n, e] of [['L', -1], ['R', 1]]) { R.pose('thigh' + n, 1.62, e * .05); R.pose('shin' + n, -.75); if (drv) { R.pose('arm' + n, 1.308 + w * e * .5, -e * .5); R.pose('fore' + n, .662 + w * e * .5, e * .111); } } R.bones.head.o.scale.setScalar(P.third ? 1 : .001);
   }
   // Light on the road ahead. A real lamp would make every surface in the game be prepared again, so it is a glow laid over the ground.
   beams() {

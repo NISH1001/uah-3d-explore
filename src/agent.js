@@ -1,5 +1,6 @@
 // Everybody as an agent: a goal, the things they can do, and a loop of deciding, doing and looking at what came of it, until the goal is reached.
 // The deciding is done by the chat service, or by a written plan when there is none. The doing is the same for both.
+import { note } from './lately.js';
 import { toYou, aloud } from './toyou.js';
 import { nick } from './nick.js';
 import { agency, may, command, TALKS, ACTS, DECLINE } from './errand.js';
@@ -16,6 +17,7 @@ export const TOOLS = {
   return_to_visitor: ['walk back to the visitor', {}], follow_visitor: ['walk along with the visitor from now on', {}], wait: ['stay here for a while', { seconds: '5 to 120' }], sit: ['sit down on the nearest free chair, or outside on a bench or at a table by the Duck Pond, next to the visitor if they sit there', { where: '"bench", "table" or "chair" (optional)' }], meditate: ['sit down cross-legged on the ground and meditate quietly for some minutes. This also finishes what you are doing', { minutes: '1 to 10 (optional)', where: '"tree" for the old tree above the north parking lot, "bench" for the picnic table behind the NSSTC (only Paradox), or "here"' }], gesture: ['wave, jump, spin or dance', { kind: 'wave, jump, spin or dance' }], say: ['say something out loud where you are', { text: 'the words' }],
   discuss_with: ['get two to four people together and talk something over with all of them', { people: 'names separated by commas, or "people here"', topic: 'what to talk about' }],
   phone: ['call somebody who is somewhere else, say something and hear their answer. Everybody has a phone and picks up, except in a meeting room. Quicker than walking there', { person: 'a name', message: 'the exact words you say to them' }],
+  park_car: ['drive your own car into a proper parking space. Only for you if you have a car', {}],
   give_ride: ['give somebody a lift in your own car: you get the car, pick them up where they are and drive them. Only for you if you have a car', { person: 'a name, or "visitor"', to: 'a place from the list' }],
   finish: ['the goal is reached, or cannot be reached', { say: 'one or two short spoken sentences for the visitor: what happened, and what you found out', tell_visitor: 'true to walk back and tell the visitor, false to stay' }],
 };
@@ -29,7 +31,7 @@ export class Agents {
     this.stop(p); if (!own && depth < 1) p.then = null; const T = { p, goal, given: !!plan, log: [], stop: new AbortController(), own, depth, from, remote: !own && depth < 1 && p.remote, done: false }; this.tasks.set(p, T); const E = this.errands.take(p); E.queue = []; E.mate = null; if (!(E.still && plan?.[0]?.[0] === 'meditate')) E.wait(600);
     try {
       if (plan) await this.follow(T, plan); else if (this.live(p, own)) { try { await this.think(T); } catch (e) { if (T.stop.signal.aborted) return; this.chat.error = e.message; if (!T.done) await this.rescue(T); } } else await this.follow(T, planFor(goal)?.steps || []);
-    } catch { /* told to stop */ } finally { p.thinks = false; if (this.tasks.get(p) === T) { this.tasks.delete(p); if (depth < 1) this.after(p, T.own ? T.log.length ? T.log.map(l => l.text).join(' ').slice(-400) : '' : `what the visitor asked of you: ${goal}`, null, T.stay || 0); if (p.errand && p.errand.kind === 'wait' && p.errand.left > 200) T.own ? p.errand.home() : p.errand.wait(T.stay || 45); } }
+    } catch { /* told to stop */ } finally { p.thinks = false; if (this.tasks.get(p) === T) { this.tasks.delete(p); if (T.log.length) note(p, `${T.own ? 'you did something of your own' : `the visitor asked "${String(T.goal).slice(0, 60)}"`} and ${T.log.at(-1).ok ? 'it worked' : 'it did not work'}: ${String(T.log.at(-1).text).replace(/\s+/g, ' ').slice(0, 80)}`); if (depth < 1) this.after(p, T.own ? T.log.length ? T.log.map(l => l.text).join(' ').slice(-400) : '' : `what the visitor asked of you: ${goal}`, null, T.stay || 0); if (p.errand && p.errand.kind === 'wait' && p.errand.left > 200) T.own ? p.errand.home() : p.errand.wait(T.stay || 45); } }
   }
   // Life goes on: when something is over, they decide for themselves what comes next, from what was said and done. After a few things in a row it is back to their own routine.
   after(p, what, said = null, wait = 0) { if (!what || agency(p) < ACTS || p.errand?.kind === 'follow') return; const n = (p.then?.n || 0) + 1; p.then = n > 4 || Math.random() > agency(p) ? null : { n, what, said, at: this.now_ + wait + 5 + Math.random() * 7 }; if (p.then && p.errand && ['wait', 'home'].includes(p.errand.kind)) p.errand.wait(wait + 25); }
@@ -53,7 +55,7 @@ export class Agents {
     if (!T.done && !T.own) await this.do(T, 'finish', { say: this.sum(T) || 'That took longer than I thought. I’ll leave it there.', tell_visitor: true });
   }
   brief(T, left) {
-    const { p } = T, L = this.chat.learned(p); return `You are ${nick(p)}, ${p.name ? '' : 'a '}${p.talkAs.is.toLowerCase()}, a person in a walking game on a university campus. You act by yourself in the game world, using tools.
+    const { p } = T, L = this.chat.learned(p); return `You are ${nick(p)}, ${p.name ? '' : 'a '}${p.talkAs.is.toLowerCase()}, a person in a walking game on a university campus. You act by yourself in the game world, using tools.${p.name ? ` The person called “the visitor” is your ${this.chat.own?.tie(p, this.chat.own.player) || 'friend'}, whom you know well.` : ''}
 ${this.scene(p, T.goal)}${p.talkAs.story?.length ? `\nYour work: ${p.talkAs.story.join(' ')}` : ''}${L.length ? `\nWhat you remember:\n${L.map(f => '- ' + f).join('\n')}` : ''}
 
 ${deskLine(p)} ${(c => c.own?.facts(p).join(' ') || '')(this.chat)}
@@ -66,6 +68,7 @@ Work toward the goal with as few steps as possible, one tool at a time, and read
   async do(T, tool, args = {}) {
     const f = this['_' + tool] || MORE[tool], a = args && typeof args === 'object' ? args : {}; let r; if (!TOOLS[tool] && !MORE[tool] || !f) r = { ok: false, text: `There is no tool called ${tool}.` }; else r = await f.call(this, T, a); T.stop.signal.throwIfAborted(); T.log.push({ tool, ...r }); did(T.p, tool, a, r); return r;
   }
+  _park_car(T) { return this.rides.park(T); }
   _give_ride(T, a) { return this.rides.give(T, a); }
   // To their own desk: they sit down there and stay a while.
   async walk(T, to, hurry, by) { const r = await this.walk_(T, to, hurry, by); if (r.ok && to.seat) { this.errands.take(T.p).sit(to.seat, 300); T.stay = 300; await this.sleep(T, 800); } return r; }

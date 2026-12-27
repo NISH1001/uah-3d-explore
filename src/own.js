@@ -7,6 +7,7 @@ import { life } from './lives.js';
 import { MORE } from './say.js';
 const pick = a => a[Math.floor(Math.random() * a.length)], flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), big = s => s[0].toUpperCase() + s.slice(1), and = L => L.length < 2 ? L[0] || '' : `${L.slice(0, -1).join(', ')} and ${L.at(-1)}`, call = q => !q ? 'nobody' : q.talkAs ? nick(q) : 'you';
 const REL = 'friend|best friend|boss|manager|lead|team ?mate|colleague|coworker|roommate|flatmate|brother|sister|cousin|partner|mentor|advisor|student|neighbou?r|rival|buddy';
+const KEPT = 'uah-who-is-who';
 export class Own {
   // o: errands, indoors, player, chat, ties, people, aware, acts, order(p, text, order, yes), say(text)
   constructor(o) {
@@ -26,15 +27,19 @@ export class Own {
     const near = L.map(t => [t, flat(t.at(), V) + Math.abs(t.at().y - V.y) * 5]).sort((a, b) => a[1] - b[1]); if (/\b(this|that|here)\b/.test(s)) return near[0][1] < 6 ? near[0][0] : null; return L.find(t => t.holder === p) || near[0][0];
   }
   // ---- who is what to whom
-  tie(a, b) { return this.rel.get(a)?.get(b) || life(a.kind)?.ties?.[b.kind] || ''; }
-  set(a, b, r) { if (!this.rel.has(a)) this.rel.set(a, new Map()); this.rel.get(a).set(b, r); }
+  tie(a, b) { return this.rel.get(a)?.get(b) || this.kept[this.pair(a, b)] || life(a.kind)?.ties?.[b.kind] || ''; }
+  // What you told them they are to each other and to you stays, also through a reload.
+  pair(a, b) { const k = q => q === this.player ? 'you' : q?.name || ''; return k(a) && k(b) ? `${k(a)}>${k(b)}` : ''; }
+  get kept() { if (!this.kept_) try { this.kept_ = JSON.parse(localStorage.getItem(KEPT)) || {}; } catch { this.kept_ = {}; } return this.kept_; }
+  forget() { this.rel.clear(); this.kept_ = {}; try { localStorage.removeItem(KEPT); } catch { /* nothing kept */ } }
+  set(a, b, r) { if (!this.rel.has(a)) this.rel.set(a, new Map()); this.rel.get(a).set(b, r); const k = this.pair(a, b); if (k) { this.kept[k] = r; try { localStorage.setItem(KEPT, JSON.stringify(this.kept)); } catch { /* not kept through a reload */ } } }
   close(p) { return this.tie(p, this.player) ? .12 : 0; }
   // For the chat service and for "What they remember".
   facts(p) {
     const out = [], M = this.errands, L = this.of(p), has = this.all.filter(t => t.holder === p && !this.is(t, p)), out_ = L.filter(t => t.holder && t.holder !== p), far = life(p.kind)?.desk;
     for (const t of L) if (t.kind !== 'desk') out.push(`You own ${/^[aeiou]/.test(t.name) ? 'an' : 'a'} ${t.name}.`); else if (t.claimed) out.push('Your desk was given to you by the visitor.'); if (far) out.push(`Your own desk is ${far}. The visitor cannot go there; offer to come to them instead.`); if (p.kind === 'volt') out.push('You have no desk of your own. Sometimes you use the shared one in the Cave, next to Paradox.');
     for (const t of out_) out.push(`${t.holder === this.player ? 'The visitor' : big(call(t.holder))} has your ${t.name} at the moment; you lent it.`); for (const t of has) out.push(`You have borrowed the ${t.name} of ${t.owner === this.player ? 'the visitor' : t.owner ? call(t.owner) : 'nobody'}.`);
-    for (const q of M.everyone) if (q !== p && q.name) { const r = this.tie(p, q); if (r) out.push(`${q.name} is your ${r}.`); } const v = this.tie(p, this.player); if (v) out.push(`The visitor is your ${v}.`); return out;
+    for (const q of M.everyone) if (q !== p && q.name) { const r = this.tie(p, q); if (r) out.push(`${q.name} is your ${r}.`); } const v = this.tie(p, this.player) || (p.name ? 'friend' : ''); if (v) out.push(`The person these notes call “the visitor” is your ${v}. ${p.name ? 'You know each other well: they are no guest and no newcomer to you, so talk to them like that.' : ''}`.trim()); return out;
   }
   // ---- plain words
   hear(text, p) {
@@ -48,7 +53,7 @@ export class Own {
     if (m = c.match(/^do you (?:have|own) (?:a |an |your own |any )*(.+)$/)) { if (/\bdesk\b/.test(m[1]) && this.away(p)) return { answer: this.away(p) }; t = this.all.filter(t => t.words.test(m[1])); if (!t.length) return null; const o = t.find(t => this.is(t, p)); return { answer: o ? o.holder === p || o.kind === 'desk' ? `Yes, I have a ${A(o)}.` : `Yes, but ${me(o.holder) ? 'you have' : call(o.holder) + ' has'} it right now.` : `No.${t[0].kind === 'ride' && t[0].owner ? ` ${call(t[0].owner)} has one.` : ''}` }; }
     // who is what to whom
     if (m = c.match(new RegExp(`^(?:who is|what is|do you know|how do you know|who is this) (${N})(?: to you| for you)?$`))) { const q = who(m[1]), r = q && q !== p && this.tie(p, q); if (r) return { answer: `${q.name}? ${big(r === 'lead' ? 'leads my team' : `my ${r}`)}.` }; return null; }
-    if (/^(who|what) am i( to you)?$/.test(c)) { const r = this.tie(p, W); return { answer: r ? `You’re my ${r}. You told me so yourself.` : 'Somebody who asks good questions. We could be friends, if you like.' }; }
+    if (/^(who|what) am i( to you)?$/.test(c)) { const r = this.tie(p, W); return { answer: r ? `You’re my ${r}. You told me so yourself.` : p.name ? pick(['You’re my friend. Is this a test?', 'A friend. What kind of question is that?']) : 'Somebody who asks good questions. We could be friends, if you like.' }; }
     if (/^who (do you work with|are your (friends|colleagues|team ?mates|people)|is (on|in) your team)$/.test(c)) { const L = this.errands.everyone.filter(q => q.name && q !== p && this.tie(p, q)).map(q => q.name); return L.length ? { answer: `Mostly ${and(L.slice(0, 5))}.` } : null; }
     if (m = c.match(new RegExp(`^(i|you|${N}) (?:am|are|is) (?:now )?(?:(your|my|${N})(?: his)?|a|the) (${REL})(?: of (you|me|${N})(?: his)?)?(?: now)?$`))) { const a = who(m[1]), b = who(m[2] || m[4] || ''), r = m[3].replace(/team ?mate/, 'teammate'); if (!a || !b || a === b) return null; const back = { boss: 'employee', manager: 'employee', lead: 'team member', mentor: 'student', advisor: 'student', student: 'mentor' }[r] || r; return { run: () => { if (!me(b)) this.set(b, a, r); if (!me(a)) this.set(a, b, back); }, answer: b === p && me(a) ? pick([`You’re my ${r}? Alright, noted.`, `Okay. My ${r}. I’ll remember that.`]) : a === p ? `Your ${r}? I can live with that.` : `${big(me(a) ? 'you' : a.name)}, ${me(b) ? 'your' : b === p ? 'my' : b.name + '’s'} ${r}. Good to know.` }; }
     if (m = c.match(new RegExp(`^(?:you and (${N}|me|i)|we) are (?:now )?(?:both )?(?:the )?(${REL})s(?: now)?$`))) { const q = m[1] ? who(m[1]) : W, r = m[2]; if (!q || q === p) return null; return { run: () => { this.set(p, q, r); if (!me(q)) this.set(q, p, r); }, answer: me(q) ? pick(['We are. I like that.', `${big(r)}s, then. Good.`]) : `${q.name} and me? Sure, I’ll tell them.` }; }

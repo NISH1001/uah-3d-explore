@@ -45,7 +45,7 @@ export class Chat {
   // Everything used so far in this tab. money: null while no price is known for one of the models.
   get bill() { const P = this.setup?.prices || {}, L = Object.entries(this.used.by || {}).map(([model, m]) => { const p = P[model]; return { model, ...m, money: m.cost || (p ? (m.in * p[0] + m.out * p[1]) / 1e6 : null) }; }); return { list: L, in: L.reduce((n, m) => n + m.in, 0), out: L.reduce((n, m) => n + m.out, 0), guess: L.some(m => m.guess), money: L.length && L.every(m => m.money != null) ? L.reduce((n, m) => n + m.money, 0) : null }; }
   save(s) { this.setup = s; this.error = ''; this.refused = null; write(SETUP, s); }
-  clear() { this.setup = null; this.logs.clear(); this.loose = new WeakMap(); this.facts.clear(); this.ties?.clear(); write(SETUP); write(LINES); write(NOTES); }
+  clear() { this.setup = null; this.logs.clear(); this.loose = new WeakMap(); this.facts.clear(); this.ties?.clear(); this.own?.forget(); write(SETUP); write(LINES); write(NOTES); }
   // What a conversation has changed about somebody: a new role, a nickname, a promise. Outlasts the conversation itself.
   learned(p) { return p.name ? this.facts.get(p.name) || [] : p.learned || []; }
   learn(p, fact) { const L = [...this.learned(p).filter(f => f !== fact), fact.slice(0, 420)].slice(-10); if (p.name) { this.facts.set(p.name, L); write(NOTES, Object.fromEntries(this.facts)); } else p.learned = L; }
@@ -54,7 +54,7 @@ export class Chat {
   note(p, role, content) { const l = this.log(p); l.push({ role, content }); if (l.length > KEEP) l.splice(0, l.length - KEEP); if (p.name) write(LINES, Object.fromEntries(this.logs)); }
   about(p, scene, places = [], people = [], other = null) {
     const T = p.talkAs, facts = T.topics.slice(0, 9).map(([q, a]) => `Asked "${q}" you would say: ${typeof a === 'string' ? a : a.say}`); const met = this.log(p).length > 0, L = this.learned(p);
-    return `You are ${nick(p)}, ${p.name ? '' : 'a '}${T.is.toLowerCase()}, a person in a walking game set on a university campus in Huntsville, Alabama. ${other ? `${other} ${scene}` : `You are standing face to face with somebody who came up to talk. ${scene}`} ${other ? '' : met ? 'You have talked before; do not greet them again.' : p.name ? 'You know each other a little.' : 'You have never met.'}
+    return `You are ${nick(p)}, ${p.name ? '' : 'a '}${T.is.toLowerCase()}, a person in a walking game set on a university campus in Huntsville, Alabama. ${other ? `${other} ${scene}` : `You are standing face to face with somebody who came up to talk. ${scene}`} ${other ? '' : met ? 'You have talked before; do not greet them again.' : p.name ? 'You are friends and know each other well.' : 'You have never met.'}
 
 What people here call places, which you know by heart: OKT is Olin B. King Technology Hall, NSSTC is Cramer Hall with the space science people, SSB is the Student Services Building, SWIRLL is the severe weather lab beside NSSTC, the Duck Pond is the lake along Sparkman Drive, Jones is the engineering building, the Cave is the student office in NSSTC.${!other && wanted(p) ? ` The visitor asked you to come: "${p.wanted.text}". ${/face to face/.test(scene) || !/phone/i.test(scene) ? 'That is why you are here with them now.' : ''}` : ''}
 
@@ -82,6 +82,8 @@ ${agency(p) < ACTS ? '' : `[[remember: FACT]] keep something for good, written a
 `}You can add several tags, and do them in that order. Say it and add the tag together: without the tag nothing happens. When you agree to something, always add its tag. If something cannot be done in this world, such as ${this.rides?.of(p) ? 'carrying heavy things' : 'driving somebody else’s car'}, say so instead of promising it. Decide for yourself, in character, whether you want to do it. What you are doing at the moment counts: when it matters to you, say no or "in a bit", with your real reason, and add no tag. You are not a servant, and a no is fine. But let yourself be talked round: a good reason, something urgent, a joke that lands or a nice second try can change your mind, and then you say so and add the tag.${p.sought && p.sought.n > 1 ? ` The visitor has now asked you ${p.sought.n} times to come ("${p.sought.text}").` : ''}${agency(p) < ACTS ? '' : ` If the visitor gives you a new role, play along and remember it. PLACE must be one of these, or the name of somebody: ${places.join('; ')}.`}
 Always: only spoken words, no stage directions and no emoji. If you do not know something, say so. Never claim facts about real private people, never give out personal details, and turn down hateful or sexual requests politely in character. If somebody sincerely asks whether you are a real person, say you are a character in a game.`;
   }
+  // While you are away or the game is paused nothing is sent; it goes on when you are back.
+  async awake(signal) { while (this.asleep?.()) { signal?.throwIfAborted(); await new Promise(w => setTimeout(w, 400)); } }
   async post(messages, stream, signal, pair, more) {
     messages = orderly(messages); const { url, model, key } = this.setup, base = url.trim().replace(/\/+$/, ''), to = /\/chat\/completions$/.test(base) ? base : base + '/chat/completions', head = { 'Content-Type': 'application/json' }; if (key) head.Authorization = `Bearer ${key}`;
     // Services differ in which extras they take: leave out what this one refuses, and remember that.
@@ -99,7 +101,7 @@ Always: only spoken words, no stage directions and no emoji. If you do not know 
   // One decision of somebody who is carrying something out: which tool, and with what. Services without tools are asked to write it down instead.
   async decide(messages, tools, signal, pair) {
     const no = this.refused ||= new Set(), late = () => AbortSignal.any([signal, AbortSignal.timeout((this.setup.think || 'none') === 'none' ? WAIT : SLOW)]);
-    if (!no.has('tools')) try {
+    await this.awake(signal); if (!no.has('tools')) try {
       const list = Object.entries(tools).map(([name, [description, args]]) => ({ type: 'function', function: { name, description, parameters: { type: 'object', properties: Object.fromEntries(Object.entries(args).map(([k, d]) => [k, { type: 'string', description: d }])) } } })), r = await this.post(messages, false, late(), pair, { tools: list, tool_choice: 'auto' }), m = (await r.json()).choices?.[0]?.message || {}, f = m.tool_calls?.[0]?.function;
       if (f?.name) { let a = f.arguments; try { a = typeof a === 'string' ? JSON.parse(a || '{}') : a || {}; } catch { a = {}; } return { tool: f.name, args: a }; } return written_(plain(m.content), tools);
     } catch (e) { if (signal.aborted || this.spent || no.toolsWork) throw e; if (e.message !== 'no tools' && !/error (4|5)\d\d/.test(e.message)) throw e; no.add('tools'); }
@@ -111,7 +113,7 @@ Always: only spoken words, no stage directions and no emoji. If you do not know 
   }
   // A whole answer at once. Some models think aloud first and run out of room before they speak: then again, with more room.
   async ask(messages, signal, pair) {
-    for (let i = 0; ; i++) { const r = await this.post(messages, false, AbortSignal.any([signal, AbortSignal.timeout((this.setup.think || 'none') === 'none' && !this.refused?.has('small') ? WAIT : SLOW)]), pair), t = plain((await r.json()).choices?.[0]?.message?.content); if (tidy(t) || tags(t).length) return t; if (i || this.refused.has('small')) throw Error('The service sent an empty answer'); this.refused.add('small'); }
+    for (let i = 0; ; i++) { await this.awake(signal); const r = await this.post(messages, false, AbortSignal.any([signal, AbortSignal.timeout((this.setup.think || 'none') === 'none' && !this.refused?.has('small') ? WAIT : SLOW)]), pair), t = plain((await r.json()).choices?.[0]?.message?.content); if (tidy(t) || tags(t).length) return t; if (i || this.refused.has('small')) throw Error('The service sent an empty answer'); this.refused.add('small'); }
   }
   async say(p, text, scene, places, people, show, stop) {
     let said; const say = [{ role: 'system', content: this.about(p, scene, places, people) }, ...this.log(p), { role: 'user', content: said = `${(p.heard || []).length ? `(You also heard: ${p.heard.join(' ')})\n` : ''}${text}` }], late = new AbortController(), wait = (this.setup.think || 'none') === 'none' ? WAIT : SLOW; let timer = setTimeout(() => late.abort(), wait); stop.addEventListener('abort', () => late.abort());

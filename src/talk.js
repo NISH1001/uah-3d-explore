@@ -278,7 +278,7 @@ export const role = (kind, n, jog, staff) => lives(kind, CAST_TALK[kind] || (jog
 export class Talk {
   constructor(p, hour) {
     const T = p.talkAs, met = p.met || 0; this.p = p; this.idle = 0; p.met = met + 1; p.asked ??= new Set(); if (p.asked.size >= T.topics.length) p.asked.clear();
-    this.line = met ? pick(T.again || AGAIN) : Math.random() < .5 && !p.name && NOW[p.act?.k] ? pick(NOW[p.act.k]) : pick(T.hi); if (!met && !p.name && !p.jog && Math.random() < .35) this.line = pick(HOUR[hour]) + ' ' + this.line; this.menu();
+    const say = Talk.open ? L => Talk.open(p, L) : pick; this.line = met ? say(T.again || AGAIN) : Math.random() < .5 && !p.name && NOW[p.act?.k] ? pick(NOW[p.act.k]) : say(T.hi); if (!met && !p.name && !p.jog && Math.random() < .35) this.line = pick(HOUR[hour]) + ' ' + this.line; this.menu();
   }
   menu() { const { p } = this; this.asks = p.talkAs.topics.filter(t => !p.asked.has(t[0])); this.top = true; if (!this.asks.length && this.said) this.line += ' ' + pick(DONE); }
   // Your side of it. False when there is nothing left to say.
