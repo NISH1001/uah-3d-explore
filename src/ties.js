@@ -1,12 +1,13 @@
-// Who knows whom, and what they last said to each other: a small web of people that grows as they meet. Friends start out knowing each other, strangers know nobody.
+// What people last said to each other, and whole conversations for reading along. Who knows whom is in src/graph.js; talking makes lines there.
 import { nick } from './nick.js';
-const SAVE = 'uah-chat-ties', KEEP = 4;
+import { store } from './store.js';
+const KEEP = 4;
 export class Ties {
-  constructor(people) { this.people = people; this.web = new Map(); this.talks = []; try { this.old = JSON.parse(sessionStorage.getItem(SAVE)) || {}; } catch { this.old = {}; } }
+  constructor(people, graph) { this.people = people; this.graph = graph; this.web = new Map(); this.talks = []; this.old = store.get('last') || {}; }
   of(p) { if (!this.web.has(p)) this.web.set(p, new Map()); return this.web.get(p); }
-  // The tie between two people, the same one from both sides. With make, one is formed.
+  // What there was between two people, the same from both sides; nothing for those who never met. With make, it begins.
   get(a, b, make) {
-    let t = this.of(a).get(b); if (!t && a.name && b.name) { t = { friends: true, n: 0, last: this.old[this.key(a, b)] || [] }; } else if (!t && make) t = { friends: false, n: 0, last: [] }; if (t) { this.of(a).set(b, t); this.of(b).set(a, t); } return t;
+    let t = this.of(a).get(b); if (!t && (make || this.graph.knows(a, b))) t = { n: 0, last: a.name && b.name && this.old[this.key(a, b)] || [] }; if (t) { this.of(a).set(b, t); this.of(b).set(a, t); } return t;
   }
   // Whole conversations, for reading along.
   // room: the talk with the visitor it belongs to, if any. Without who, the visitor speaks.
@@ -21,12 +22,14 @@ export class Ties {
   // Something said within earshot of others. This is how people get to know each other.
   heard(who, others, line, aside) {
     if (!aside) this.keep(who, others.filter(o => o !== who), line);
-    for (const o of others) { if (o === who) continue; const t = this.get(who, o, true); t.n++; t.last.push([nick(who), line.slice(0, 140)]); if (t.last.length > KEEP) t.last.shift(); if (who.name && o.name) { this.old[this.key(who, o)] = t.last; try { sessionStorage.setItem(SAVE, JSON.stringify(this.old)); } catch { /* not kept through a reload */ } } }
+    for (const o of others) { if (o === who) continue; const t = this.get(who, o, true); t.n++; if (!aside && others.length < 5) { this.graph.meet(who, o); this.graph.grow(who, o, .008); this.graph.grow(o, who, .008); } t.last.push([nick(who), line.slice(0, 140)]); if (t.last.length > KEEP) t.last.shift(); if (who.name && o.name) { this.old[this.key(who, o)] = t.last; store.set('last', this.old); } }
   }
   // A hello in passing is enough to know each other by sight.
-  pass(a, b) { const t = this.get(a, b, true); t.n++; t.hi = true; }
-  clear() { this.web.clear(); this.talks = []; this.old = {}; try { sessionStorage.removeItem(SAVE); } catch { /* nothing kept */ } }
+  pass(a, b) { const t = this.get(a, b, true); t.n++; t.hi = true; this.graph.seen(a, b); }
+  clear() { this.web.clear(); this.talks = []; this.old = {}; this.graph.clear(); }
   known(p) { return this.people().filter(q => q !== p && q.on && !q.car && this.get(p, q)); }
+  // The friends and colleagues who are not on the campus now, or out of sight in a car. They are known all the same.
+  away(p) { return this.people().filter(q => q !== p && q.name && !(q.on && !q.car) && this.graph.knows(p, q)); }
   // Somebody this one does not know, but a friend does.
-  through(p, q) { return this.known(p).find(m => m.name && m !== q && this.get(m, q)); }
+  through(p, q) { return this.known(p).find(m => m.name && m !== q && this.graph.knows(p, m) && this.graph.knows(m, q)); }
 }

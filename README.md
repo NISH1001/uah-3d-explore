@@ -49,6 +49,8 @@ On a phone or tablet, touch controls appear by themselves. The left thumb walks 
 
 Without it, people understand plain requests such as "bring Cipher here" or "call Dot", and speak written lines. To let them think for themselves, turn on NPC Agent Mode on the start screen, or press K while playing, and enter the address of an OpenAI-style chat completions service, your key and, if you like, a model. The key and the conversations stay in your browser tab and are forgotten when you close it; they are sent only to the address you entered. There is a limit on requests per visit, which you can change. Without a service, people use their written lines. Some services turn away requests from web pages (CORS): run the game on your own computer for those, or put `tools/relay-worker.js` on a free Cloudflare Worker and enter its address.
 
+People remember you between visits: what you talked about, who is friends with whom, and what they promised to do. If you have been here before, the start screen offers **Continue**, which puts you back where you were, or **Start fresh**, which forgets all of it. This is kept in your browser only. Your API key is not part of it and is gone when you close the tab.
+
 The service has to accept requests from web pages. For one that does not, run the game on your own computer with `npm run dev`, which passes the requests on.
 
 What people do among themselves, unasked, may use at most 30% of the request limit you set, and never more than 150 requests. The settings show the tokens used, and the cost once you enter the price of your model.

@@ -7,8 +7,9 @@ import { planFor } from './agent.js';
 import { comes, counter, swap, effortLine, deskLine, hear, heard, tidy as names_, agree, nudge, choose as chosen, small, lost, give, NOT, WELL } from './say.js';
 import { MODE } from './loading.js';
 import { asks } from './company.js';
-const KEEP = 24, WAIT = 20000, SLOW = 60000, LINES = 'uah-chat-lines', SETUP = 'uah-chat-setup', NOTES = 'uah-chat-notes', USED = 'uah-chat-used', PAIR = 6, SHARE = .3, LINE = 25000;      // two people alone: so many lines at most, and only this share of the limit
-// Kept in this tab only: survives a reload, gone when the tab closes. Not a cookie, because browsers send cookies along to the website.
+import { store } from './store.js';
+const KEEP = 24, WAIT = 20000, SLOW = 60000, SETUP = 'uah-chat-setup', USED = 'uah-chat-used', PAIR = 6, SHARE = .3, LINE = 25000;      // two people alone: so many lines at most, and only this share of the limit
+// The key is kept in this tab only: survives a reload, gone when the tab closes. Not a cookie, because browsers send cookies along to the website. What people remember is in src/store.js.
 const read = k => { try { return JSON.parse(sessionStorage.getItem(k)) || null; } catch { return null; } }, write = (k, v) => { try { v ? sessionStorage.setItem(k, JSON.stringify(v)) : sessionStorage.removeItem(k); } catch { /* storage switched off: just forget it */ } };
 const PLAIN = new Set('the a an is are was were do does did you your i me my it its to of in on and or so what how who why that this we they be can could would really for with about at'.split(' '));
 const words = s => s.toLowerCase().replace(/[’']/g, '').match(/[a-z0-9]+/g)?.filter(w => !PLAIN.has(w)).map(w => w.length > 4 ? w.replace(/(ing|ed|es|s)$/, '') : w) || [];
@@ -29,7 +30,7 @@ async function call(url, o) {
 const why = async r => { let m = ''; try { const j = JSON.parse(await r.text()); m = j.error?.message || j.message || j.detail || (typeof j.error === 'string' ? j.error : ''); } catch { /* no reason given */ } m = typeof m === 'string' ? m.replace(/\s+/g, ' ').slice(0, 160).replace(/[.\s]+$/, '') : ''; const w = { 401: 'The key was not accepted', 403: 'The key is not allowed to do this', 404: 'Address or model not found', 429: 'Too many requests, or no credit left' }[r.status] || `The service answered with error ${r.status}`; return m ? `${w} (it says: ${m})` : w; };
 
 export class Chat {
-  constructor() { this.setup = read(SETUP); this.logs = new Map(Object.entries(read(LINES) || {})); this.loose = new WeakMap(); this.used = read(USED) || { all: 0, pair: 0 }; this.facts = new Map(Object.entries(read(NOTES) || {})); this.error = ''; }
+  constructor() { this.setup = read(SETUP); this.logs = new Map(Object.entries(store.get('lines') || {})); this.loose = new WeakMap(); this.used = read(USED) || { all: 0, pair: 0 }; this.facts = new Map(Object.entries(store.get('notes') || {})); this.error = ''; }
   get on() { return !!(!this.setup?.off && this.setup?.url && this.setup?.model); }
   get limit() { return +(this.setup?.limit ?? 200) || Infinity; }
   // What people may use up among themselves, unasked: part of the limit, and never without end.
@@ -45,23 +46,25 @@ export class Chat {
   // Everything used so far in this tab. money: null while no price is known for one of the models.
   get bill() { const P = this.setup?.prices || {}, L = Object.entries(this.used.by || {}).map(([model, m]) => { const p = P[model]; return { model, ...m, money: m.cost || (p ? (m.in * p[0] + m.out * p[1]) / 1e6 : null) }; }); return { list: L, in: L.reduce((n, m) => n + m.in, 0), out: L.reduce((n, m) => n + m.out, 0), guess: L.some(m => m.guess), money: L.length && L.every(m => m.money != null) ? L.reduce((n, m) => n + m.money, 0) : null }; }
   save(s) { this.setup = s; this.error = ''; this.refused = null; write(SETUP, s); }
-  clear() { this.setup = null; this.logs.clear(); this.loose = new WeakMap(); this.facts.clear(); this.ties?.clear(); this.own?.forget(); write(SETUP); write(LINES); write(NOTES); }
+  clear() { this.setup = null; write(SETUP); this.fresh(); }
+  // Nobody remembers anything; the key and the settings stay.
+  fresh() { this.logs.clear(); this.loose = new WeakMap(); this.facts.clear(); this.brains?.clear(); store.clear(); this.ties?.clear(); this.own?.forget(); }
   // What a conversation has changed about somebody: a new role, a nickname, a promise. Outlasts the conversation itself.
   learned(p) { return p.name ? this.facts.get(p.name) || [] : p.learned || []; }
-  learn(p, fact) { const L = [...this.learned(p).filter(f => f !== fact), fact.slice(0, 420)].slice(-10); if (p.name) { this.facts.set(p.name, L); write(NOTES, Object.fromEntries(this.facts)); } else p.learned = L; }
+  learn(p, fact) { const L = [...this.learned(p).filter(f => f !== fact), fact.slice(0, 420)].slice(-10); if (p.name) { this.facts.set(p.name, L); store.set('notes', Object.fromEntries(this.facts)); } else p.learned = L; }
   // Everybody remembers their own conversation. People with a name keep it through a reload.
   log(p) { if (p.name) { if (!this.logs.has(p.name)) this.logs.set(p.name, []); return this.logs.get(p.name); } if (!this.loose.has(p)) this.loose.set(p, []); return this.loose.get(p); }
-  note(p, role, content) { const l = this.log(p); l.push({ role, content }); if (l.length > KEEP) l.splice(0, l.length - KEEP); if (p.name) write(LINES, Object.fromEntries(this.logs)); }
+  note(p, role, content) { const l = this.log(p); l.push({ role, content }); if (l.length > KEEP) l.splice(0, l.length - KEEP); if (p.name) store.set('lines', Object.fromEntries(this.logs)); }
   about(p, scene, places = [], people = [], other = null) {
     const T = p.talkAs, facts = T.topics.slice(0, 9).map(([q, a]) => `Asked "${q}" you would say: ${typeof a === 'string' ? a : a.say}`); const met = this.log(p).length > 0, L = this.learned(p);
-    return `You are ${nick(p)}, ${p.name ? '' : 'a '}${T.is.toLowerCase()}, a person in a walking game set on a university campus in Huntsville, Alabama. ${other ? `${other} ${scene}` : `You are standing face to face with somebody who came up to talk. ${scene}`} ${other ? '' : met ? 'You have talked before; do not greet them again.' : p.name ? 'You are friends and know each other well.' : 'You have never met.'}
+    return `You are ${nick(p)}, ${p.name ? '' : 'a '}${T.is.toLowerCase()}, a person in a walking game set on a university campus in Huntsville, Alabama. ${other ? `${other} ${scene}` : `You are standing face to face with somebody who came up to talk. ${scene}`} ${other ? '' : met ? 'You have talked before; do not greet them again.' : p.name ? this.ties?.graph.close(p, this.ties.graph.player) >= .7 ? 'You are friends and know each other well.' : 'You know each other, but not very well yet.' : 'You have never met.'}
 
 What people here call places, which you know by heart: OKT is Olin B. King Technology Hall, NSSTC is Cramer Hall with the space science people, SSB is the Student Services Building, SWIRLL is the severe weather lab beside NSSTC, the Duck Pond is the lake along Sparkman Drive, Jones is the engineering building, the Cave is the student office in NSSTC.${!other && wanted(p) ? ` The visitor asked you to come: "${p.wanted.text}". ${/face to face/.test(scene) || !/phone/i.test(scene) ? 'That is why you are here with them now.' : ''}` : ''}
 
 How to talk: like a real person in a hallway. Answer exactly what they just said, first thing. One short sentence is usually right, two at most, under 30 words. Use contractions. Have opinions, moods and a dry sense of humor, and be specific rather than polite. Do not recite your background, explain yourself, list things, repeat what they said, offer help like an assistant, or end every answer with a question.
 
 This is how you sound and what is true about you. Learn the voice from it; bring up the facts only when they fit, in new words:
-${facts.map(f => '- ' + f).join('\n')}${deskLine(p) ? `\n\n${deskLine(p)}` : ''}${this.rides ? `\n\n${this.rides.brief(p).replace(' with give_ride', '')}${this.rides.of(p) ? ' You drive it all the time, and you can go and pick people up with it. If you ever said that you cannot drive, that was wrong.' : ''}` : ''}${this.own?.facts(p).length ? `\n\nWhat is yours, and who people are to you:\n${this.own.facts(p).map(f => '- ' + f).join('\n')}` : ''}${T.story?.length ? `\n\nYour real work and team, which you know well. Do not make up details about it that are not here:\n${T.story.map(f => '- ' + f).join('\n')}` : ''}${L.length ? `\n\nThis visitor has changed or told you the following. It counts more than anything above, so let it show in how you talk:\n${L.map(f => '- ' + f).join('\n')}` : ''}
+${facts.map(f => '- ' + f).join('\n')}${deskLine(p) ? `\n\n${deskLine(p)}` : ''}${this.rides ? `\n\n${this.rides.brief(p).replace(' with give_ride', '')}${this.rides.of(p) ? ' You drive it all the time, and you can go and pick people up with it. If you ever said that you cannot drive, that was wrong.' : ''}` : ''}${this.own?.facts(p).length ? `\n\nWhat is yours, and who people are to you:\n${this.own.facts(p).map(f => '- ' + f).join('\n')}` : ''}${T.story?.length ? `\n\nYour real work and team, which you know well. Do not make up details about it that are not here:\n${T.story.map(f => '- ' + f).join('\n')}` : ''}${L.length ? `\n\nThis visitor has changed or told you the following. It counts more than anything above, so let it show in how you talk:\n${L.map(f => '- ' + f).join('\n')}` : ''}${this.brains?.promised(p).length ? `\n\n${this.brains.promised(p).join(' ')}` : ''}
 
 Your agency, how much you act on your own will and take on new things, is ${agency(p).toFixed(2)} on a scale from 0 to 1. ${p.para ? 'You like to sit under the old leaning tree above the north parking lot of the NSSTC and meditate, mostly in the morning and the evening, and sometimes on the bench of the old picnic table behind the NSSTC. If somebody talks to you there you open your eyes and answer calmly, in a few words, and stay seated. ' : ''}${agency(p) < ACTS ? 'You are friendly but busy with your own day: chat, but politely turn down going anywhere with the visitor, following them, or becoming somebody else.' : 'You are open to ideas: go along with what the visitor suggests when it suits you, and suggest things yourself.'}
 You can really do things in the game. You carry a phone, like everybody here, and it works everywhere, also indoors. People pick up unless they are in a meeting room. When you decide to, end your answer with a tag; it is not shown to the visitor:
@@ -71,7 +74,7 @@ ${agency(p) < ACTS ? '' : `[[follow]] walk along with the visitor wherever they 
 [[bring: NAMES]] go and get one or more people, and bring those who agree back to the visitor; "everyone" means all in this room
 [[call: NAME and ask or tell them WHAT]] phone somebody who is somewhere else; you tell the visitor afterwards what they said
 [[do: TASK]] anything else, above all what takes several steps or an answer to bring back: ask somebody something and report, check who is in a place, sit down, meditate on the ground, dance. Write the task in plain words; you carry it out step by step afterwards and report back
-[[talk: NAME about SUBJECT]] walk over to somebody and talk with them, or pass on a message: [[talk: NAME to say WHAT]]. NAME is a person here: ${people.join(', ')}; or a kind of person nearby, such as "student"
+[[talk: NAME about SUBJECT]] walk over to somebody and talk with them, or pass on a message: [[talk: NAME to say WHAT]]. NAME is a person here: ${(this.ties && p.name ? people.filter(n => { const q = this.ties.people().find(q => q.name === n); return !q || this.ties.graph.knows(p, q); }) : people).join(', ')}; or somebody the visitor names; or a kind of person nearby, such as "student"
 `}${this.rides?.of(p) ? `[[do: pick the visitor up with your car and drive them to PLACE]] get your car, come to where they are and take them there; leave out "and drive them to PLACE" when they have not said where
 [[do: lend the visitor your car]] when they want to drive it themselves
 ` : ''}[[wait]] stay where you are for a while
