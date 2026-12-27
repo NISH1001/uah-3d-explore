@@ -2,10 +2,12 @@
 // yellow lines in the middle, and two crosswalks: from the garage's footpath over to the fitness center, and by Charger Village, each with a sign and a stop line on either side.
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
-const ROAD = 1494754088, END = -220, WIDE = 13.4, OFF = 4.25, X0 = 547.75, X1 = 560.75, WALKS = [{ z0: -376, z1: -373.4, n: 11, w: .24, lines: true }, { z0: -261.3, z1: -258.6, n: 11, w: .33 }];
+import { addTurnLane } from './turnlanes.js';
+const ROAD = 1494754088, END = -220, WIDE = 13.4, OFF = 4.25, MID0 = 552.1, MID1 = 556.2, MIDS = [[-369, -299], [-290, -265.4], [-254.5, -226]], LEFT0 = 552.87, LEFT1 = 556.4, LEFT = [-474, -446], X0 = 547.75, X1 = 560.75, WALKS = [{ z0: -376, z1: -373.4, n: 11, w: .24, lines: true }, { z0: -261.3, z1: -258.6, n: 11, w: .33 }];
 // Before the ground is painted: the street comes in two parts, the wide one and the rest, with a taper between them.
 export function newWright(world) {
   const r = world.roads.find(q => q.id === ROAD); if (!r) return; const i = r.pts.findIndex(p => Math.abs(p[1] - END) < .6); if (i < 1) return;
+  { const up = (x, a, b) => [[x, a], [x, b]], a = MIDS[0][0], b = MIDS.at(-1)[1]; addTurnLane(world, up(MID0, a, b), up(MID1, a, b)); addTurnLane(world, up(LEFT0, ...LEFT), up(LEFT1, ...LEFT), [0, -1]); }      // the middle lane, and the one for turning left at the lights
   const far = r.pts.slice(i).map(p => [...p]); r.pts = r.pts.slice(0, i + 1); world.roads.push({ ...r, id: -950, w: WIDE, off: OFF, pts: far }); const [x, z] = r.pts[i], h = WIDE / 2, k = r.w / 2;
   world.tarmac = [...(world.tarmac || []), { pts: [[x - h, z], [x + h, z], [x + k + .4, z + 25], [x - k + .4, z + 25]] }];
   world.paved = [...(world.paved || []), { pts: [[560.9, -261.6], [567.2, -261.6], [567.2, -258.3], [560.9, -258.3]] }, { pts: [[545.5, -261.6], [547.4, -261.6], [547.4, -258.3], [545.5, -258.3]] }];
@@ -23,8 +25,8 @@ export function buildWright(terrain, physics) {
   const g = new THREE.Group(), pos = [], col = [], idx = [], white = [.66, .66, .62], yellow = [.62, .42, .07]; g.name = 'John Wright Drive';
   const strip = (x0, z0, x1, z1, w, c = white) => { const l = Math.hypot(x1 - x0, z1 - z0), a = (x1 - x0) / l, b = (z1 - z0) / l, m = Math.ceil(l / .9); for (let i = 0; i <= m; i++) { const X = x0 + (x1 - x0) * i / m, Z = z0 + (z1 - z0) * i / m, n = pos.length / 3; for (const s of [1, -1]) { const u = X + b * w * s, v = Z - a * w * s; pos.push(u, terrain.heightAt(u, v) + .016, v); col.push(...c); } if (i) idx.push(n - 2, n, n - 1, n - 1, n, n + 1); } };
   // the middle: a double line towards Holmes Avenue; past the garage two lines with a strip between them
-  for (const o of [0, .32]) strip(552.55 + o, -474, 552.55 + o, -381, .055, yellow); strip(556.4, -474, 556.4, -446, .06); strip(561.4, -474, 561.4, -430, .06);
-  for (const [a, b] of [[-369, -299], [-290, -265.4], [-254.5, -226]]) for (const x of [552.1, 556.2]) strip(x, a, x, b, .055, yellow);
+  for (const o of [0, .32]) strip(552.55 + o, -474, 552.55 + o, -381, .055, yellow); strip(LEFT1, LEFT[0], LEFT1, LEFT[1], .06); strip(561.4, -474, 561.4, -430, .06);
+  for (const [a, b] of MIDS) for (const x of [MID0, MID1]) strip(x, a, x, b, .055, yellow);
   for (const { z0, z1, n, w, lines } of WALKS) { if (lines) for (const z of [z0, z1]) strip(X0, z, X1, z, .12); for (let i = 0; i < n; i++) { const x = X0 + (X1 - X0) * (i + .5) / n; strip(x, z0, x, z1, w); } strip(X0, z0 - 3.4, 551.9, z0 - 3.4, .22); strip(556.5, z1 + 3.4, X1, z1 + 3.4, .22); }
   const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); o.setIndex(idx); o.computeVertexNormals();
   const paint = new THREE.Mesh(o, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); paint.receiveShadow = true; g.add(paint);

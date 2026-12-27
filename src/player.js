@@ -14,6 +14,7 @@ export class Player {
     this.body.traverse(o => { if (o.isMesh) o.castShadow = true; });
   }
   setCharacter(c) { if (this.rig) this.person.remove(this.rig.root); this.rig = c; this.person.add(c.root); c.root.scale.multiplyScalar(.9716); }   // 5 ft 5.5
+  get walks() { return 2.7 * (this.going || 1); }      // metres a second on foot; Shift runs
   get mode() { return this.wheel ? 'drive' : this.kick ? 'scooter' : this.bike ? 'bike' : this.skate ? 'skate' : 'walk'; }
   setMode(m) {
     if (this.seat && m !== 'walk') return this.seat.stand();      // on the ground: get up first
@@ -51,7 +52,7 @@ export class Player {
     if (this.frozen || this.seat) return { f: 0, s: 0, fast: 0, jump: 0 };
     const k = (...c) => c.some(x => this.keys.has(x)) ? 1 : 0;
     if (this.auto) { const { x, z } = this.auto, S = Math.sin(this.yaw), C = Math.cos(this.yaw); return { f: -S * x - C * z, s: C * x - S * z, fast: k('ShiftLeft', 'ShiftRight'), jump: 0 }; }   // being walked somewhere
-    return { f: k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') + (this.stick?.f || 0), s: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft') + (this.stick?.s || 0), fast: k('ShiftLeft', 'ShiftRight') ? (this.burst || MAC && k('ControlLeft', 'ControlRight') ? 2 : 1) : this.stick?.fast || 0, jump: k('Space') };
+    return { f: k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') + (this.stick?.f || 0), s: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft') + (this.stick?.s || 0), fast: k('ShiftLeft', 'ShiftRight') ? 1 : this.stick?.fast || 0, jump: k('Space') };
   }
   // Fixed 60 Hz simulation. Drawing interpolates between the last two states.
   step(h) {
@@ -75,7 +76,9 @@ export class Player {
       u -= 9.81 * Math.sin(this.tilt || 0) * h * (Math.abs(u) > .05 || i.f ? 1 : 0); u -= (Math.sign(u) * (paved ? .06 : .2) + .0038 * u * Math.abs(u)) * h; u *= 1 - Math.min(1, sub * 6 * h); if (!i.f && Math.abs(u) < .06) u = 0;
       this.speed = u; v.x = -Math.sin(this.heading) * u; v.z = -Math.cos(this.heading) * u;
     } else {
-      const n = Math.hypot(i.f, i.s) || 1, top = (i.fast > 1 && i.f > 0 ? 8.2 : i.fast ? 5.4 : 1.9) * (1 - .55 * wet), S = Math.sin(this.yaw), C = Math.cos(this.yaw), tx = (-S * i.f + C * i.s) / n * top, tz = (-C * i.f - S * i.s) / n * top;
+      // set faster than normal: the first two seconds are normal, then it builds up; standing still starts it over
+      { const k = this.pace || 1; this.moved = i.f || i.s ? Math.min(5, (this.moved || 0) + h) : Math.max(0, (this.moved || 0) - 5 * h); const q = Math.min(1, Math.max(0, (this.moved - 2) / 2)); this.going = k > 1 ? 1 + (k - 1) * q * q * (3 - 2 * q) : k; }
+      const n = Math.hypot(i.f, i.s) || 1, top = (i.fast ? 6.2 * (this.going || 1) : this.walks) * (1 - .55 * wet), S = Math.sin(this.yaw), C = Math.cos(this.yaw), tx = (-S * i.f + C * i.s) / n * top, tz = (-C * i.f - S * i.s) / n * top;
       const g = 1 - Math.exp(-h * (this.grounded ? (i.f || i.s ? 9 : 13) : sub > .8 ? 4 : 1.6)); v.x += (tx - v.x) * g; v.z += (tz - v.z) * g;
     }
     this.air = this.grounded ? 0 : this.air + h; let jumped = false;
@@ -119,7 +122,7 @@ export class Player {
     const fx = -Math.sin(this.heading), fz = -Math.cos(this.heading), T = this.terrain, slope = this.bike || this.skate ? Math.atan2(T.floorAt(this.pos.x + fx * .52, this.pos.z + fz * .52, this.pos.y) - T.floorAt(this.pos.x - fx * .52, this.pos.z - fz * .52, this.pos.y), 1.04) : 0;
     this.tilt = (this.tilt || 0) + (slope - (this.tilt || 0)) * (1 - Math.exp(-10 * dt)); this.body.rotation.order = 'YXZ'; this.body.rotation.x = this.tilt; this.body.rotation.z = this.lean;
     const dash = this.bike || this.skate ? 0 : Math.min(1, Math.max(0, (this.speed - 5.7) / 2.2));      // flat out
-    this.phase += this.speed * dt * (this.speed > 3 ? 2.3 - .45 * dash : 3.4); const p = this.phase;
+    this.phase += this.speed * dt * (this.speed > this.walks + .4 ? 2.3 - .45 * dash : 3.4 - .5 * Math.min(1, Math.max(0, this.speed - 1.9))); const p = this.phase;
     const R = this.rig; if (!R) return; if (this.sat) return this.sat(dt, R); const sides = ['L', 'R'], ease = 1 - Math.exp(-10 * dt);
     this.person.rotation.y = 0; if (this.kick) return this.kickPose(dt, R); if (this.skate) return this.skatePose(dt, R, sides);
     const swimTo = !this.bike && this.sub > 1.05 ? 1 : 0; this.swim = (this.swim || 0) + (swimTo - (this.swim || 0)) * (1 - Math.exp(-5 * dt));
@@ -129,7 +132,7 @@ export class Player {
       feet(R, a, -.18, .045, .2); const [lx, ly] = this.look(dt, -.6); R.pose('spine', -.42 + lx * .4, 0, ly);
       sides.forEach((s, i) => { const d = i ? 1 : -1; R.pose('arm' + s, 1.67, -d * .22); R.pose('fore' + s, .12, 0); });
     } else {
-      const run = Math.min(1, Math.max(0, (this.speed - 2) / 2.5)), A = Math.min(1, Math.abs(this.speed) / 1.7) * (.46 + .46 * run + .14 * dash), breathe = Math.sin(performance.now() * .0016) * .012;
+      const run = Math.min(1, Math.max(0, (this.speed - this.walks - .1) / 2.5)), A = Math.min(1, Math.abs(this.speed) / 1.7) * (.46 + .46 * run + .14 * dash), breathe = Math.sin(performance.now() * .0016) * .012;
       this.person.position.set(0, (Math.abs(Math.cos(p)) - 1) * .05 * A, 0); this.person.rotation.x = -.13 * run - .12 * dash;
       this.land = (this.land || 0) * Math.exp(-7 * dt); this.fly = (this.fly || 0) + ((!this.grounded && this.sub < .3 && this.air > .06 ? 1 : 0) - (this.fly || 0)) * (1 - Math.exp(-12 * dt)); const J = this.fly, L = this.land; this.person.position.y -= L * .16;
       const [lx, ly] = this.look(dt, -.18 * run - L * .3);

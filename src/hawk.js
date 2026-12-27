@@ -4,13 +4,14 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 
-const TOP = [408, 416], ROWS = [-512, -490], HIGH = .13, WAYS = [1494782670, 1494782671, 7822370], ENDS = [[412, -514], [411.9, -490.7]];
+const TOP = [408, 416], ROWS = [-512, -490], HIGH = .13, WAYS = [1494782670, 1494782671, 7822370], ENDS = [[412, -514], [411.85, -488.76]];
 const FLASH = 4, YELLOW = 7.5, WALK = 9, COUNT = 16, CLEAR = 30, END = 31;
-const BARS = [-512.3, -510.8, -509.1, -507.5, -506, -500.3, -498.7, -497.1, -495.5, -493.9, -492.3];
+const BARS = [-512.3, -510.8, -509.1, -507.5, -506, -500.3, -498.7, -497.1, -495.5, -493.9, -492.3, -490.7];
 
 // Before the ground is made: the low table in the road, with slopes of two metres, and the paths over it only as a crossing with a signal.
 export function newHawk(world, ground) {
   const { x0, z0, cell, nx } = world.grid; for (let x = TOP[0]; x <= TOP[1]; x += cell) for (let z = ROWS[0]; z <= ROWS[1]; z += cell) { const i = Math.round((x - x0) / cell), j = Math.round((z - z0) / cell); if (i >= 0 && j >= 0 && i < nx) ground[j * nx + i] += HIGH; }
+  for (const r of world.roads) if (r.id === 7822370 || r.id === 1494782727) for (const p of r.pts) if (Math.abs(p[1] + 490.7) < .15) p.splice(0, 2, ...ENDS[1]);      // the walk ends at the kerb, not in the road, where the other paths meet
   for (const r of world.roads) if (WAYS.includes(r.id)) r.signal = 'holmes'; world.crossings = [...(world.crossings || []), { a: ENDS[0], b: ENDS[1], sig: 'holmes' }];
 }
 
@@ -61,7 +62,7 @@ export function buildHawk(terrain, physics, traffic, scene) {
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(ix); geo.computeVertexNormals(); const paint = new THREE.Mesh(geo, M(0xe4e4de, { roughness: .8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); paint.receiveShadow = true; g.add(paint);
   const steel = M(0x8d9296, { metalness: .7 }), shell = M(0x141618), red = [0, 1].map(() => M(0x300505, { emissive: 0xff2010 })), yellow = M(0x302305, { emissive: 0xffb010 }), face = M(0xffffff, { map: plate() });
   // pole, arm over the lanes, two heads with two red lamps over a yellow one, and the sign between them
-  for (const [px, pz, d, lanes, look] of [[407.3, -516.9, 1, [-511, -507.6], 1], [416.9, -487.6, -1, [-493.4, -498.4], -1]]) {
+  for (const [px, pz, d, lanes, look] of [[407.3, -516.9, 1, [-511, -507.6], 1], [415.5, -487.6, -1, [-493.4, -498.4], -1]]) {
     const y = terrain.heightAt(px, pz), add = (geo, m, x, h, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y + h, z); o.castShadow = true; g.add(o); return o; }, end = lanes[1] + d * .9, len = Math.abs(end - pz);
     add(new THREE.CylinderGeometry(.1, .16, 6.9, 14), steel, px, 3.45, pz); add(new THREE.CylinderGeometry(.24, .26, .14, 14), steel, px, .07, pz); const arm = add(new THREE.CylinderGeometry(.055, .1, len, 12), steel, px, 6.5, (pz + end) / 2); arm.rotation.x = d * Math.PI / 2;
     for (const z of lanes) { add(new THREE.BoxGeometry(.24, .5, 1), shell, px + look * .16, 6.62, z); add(new THREE.BoxGeometry(.24, .5, .5), shell, px + look * .16, 6.14, z); for (const [m, o, h] of [[red[0], -.24, 6.62], [red[1], .24, 6.62], [yellow, 0, 6.14]]) { const l = add(new THREE.SphereGeometry(.16, 16, 10), m, px + look * .28, h, z + o); l.scale.x = .45; l.castShadow = false; } }

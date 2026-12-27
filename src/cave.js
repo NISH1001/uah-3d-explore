@@ -35,10 +35,10 @@ export function setCave(D) {
 
 export function furnishCave(I, M, X, Z, box, station, plant, chair) {
   const B = CAVE.f, [x0, y0, x1, y1] = CAVE.r, H = CAVE.h, up = { up: true }, down = { up: false }, N = Math.PI, W = -Math.PI / 2, E = Math.PI / 2;
-  // from the hallway door, left wall: some open floor, an empty raised desk, a desk, the column, two more; right wall: the booth and four desks; straight ahead: the long table, then one desk with its back to the far wall
+  // from the hallway door, left wall: some open floor, an empty raised desk, a desk, the column, two more; right wall: the booth and four desks; straight ahead: the long table, then two desks with their backs to the far wall
   station(411.2, 162, W, B, { own: 'nobody', ...up }); station(411.2, 190, W, B, { own: 'paradox', ...down }); station(411.2, 229, W, B, { own: 'orbit', ...up }); station(411.2, 258, W, B, { own: 'helm', ...down });
-  station(345.3, 184, E, B, { own: 'lambda', ...down }); station(345.3, 210, E, B, { own: 'cipher', ...up }); station(345.3, 236, E, B, { own: 'kernel', ...down }); station(345.3, 267, E, B, { own: 'raster', ...down });
-  station(378, 272.6, N, B, { own: 'tensor', ...down });
+  station(345.3, 165.5, E, B, { own: 'lambda', ...down }); station(345.3, 188, E, B, { own: 'cipher', ...up }); station(345.3, 210.5, E, B, { own: 'kernel', ...down }); station(345.3, 233, E, B, { own: 'raster', ...down });
+  station(378, 272.6, N, B, { own: 'tensor', ...down }); station(348.6, 272.6, N, B, { own: 'spare', extra: true, ...down });      // the last one, in the far right corner, belongs to nobody and looks at the booth
   // chairs round the big oval meeting table in the middle (the table itself is in cavePieces)
   { const [tx, ty, a, b] = CAVE.table, K = .0985; for (const v of [-.72, -.36, 0, .36, .72]) for (const e of [-1, 1]) chair(tx + e * (a * Math.sqrt(1 - v * v) + .34) / K, ty + v * b / K, e > 0 ? -Math.PI / 2 : Math.PI / 2, B); for (const e of [-1, 1]) chair(tx, ty + e * (b + .34) / K, e > 0 ? Math.PI : 0, B); }
   // the quiet booth in the corner on the right: felt walls, a glass door, a shelf and a stool

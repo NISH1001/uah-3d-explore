@@ -4,7 +4,7 @@ import { Kit, looks, drape, draped, sheet, paving } from './outer.js';
 // The round plaza behind the Student Services Building and the two long walks that lead from it to the Charger Union.
 // Sizes measured on an aerial photo, place and heights on the 2024 lidar. u runs east, v south, in metres from the middle.
 const CX = 386.25, CZ = -148.45, K = .993, A = .016, at = (u, v) => [CX + K * (u - A * v), CZ + K * (v + A * u)], back = (x, z) => [(x - CX + A * (z - CZ)) / K, (z - CZ - A * (x - CX)) / K];
-const WEST = -20.45, EAST = 20.85, W0 = -256, W1 = 141, E0 = -346, E1 = 141, mall = (u, z) => at(u, (z - CZ) / K - A * u);
+const WEST = -20.45, EAST = 20.85, W0 = -256, W1 = 141, E0 = -343.4, E1 = 141, mall = (u, z) => at(u, (z - CZ) / K - A * u);
 const RING = (x, z, r, n = 20) => Array.from({ length: n }, (_, i) => [x + Math.cos(i / n * 6.2832) * r, z + Math.sin(i / n * 6.2832) * r]);
 
 // [points, width, look]: 0 plain concrete, 1 dark edges and middle line, 2 tan pavers

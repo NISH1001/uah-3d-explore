@@ -1,11 +1,10 @@
 // Every key and every touch gesture, in one table. It feeds the line at the bottom, the panel with everything ("?") and the list on the pause screen, so they always agree.
 // Situations: walk, ride, drive, fsd, sit, desk, cat, talk; near things add: nessa, shore, talks, button. A row: [key, what it does, { code: pressed when you click the row, on: situations it works in, bar: { situation: words in the line at the bottom } }].
 import { touch } from './lite.js';
-import { MAC } from './player.js';
 const FOOT = ['walk', 'ride'], CAR = ['drive', 'fsd', 'lift'], ALL = ['walk', 'ride', 'drive', 'fsd', 'lift', 'sit'];      // lift: beside somebody who drives
 const TABLE = [
   { title: 'Move', on: ['walk', 'ride', 'sit'], rows: [
-    ['WASD', 'walk or ride, also the arrow keys', { bar: { walk: 'move', ride: 'ride', sit: 'stand up' } }], ['Mouse', 'look around'], ['Shift', 'run, or ride faster', { bar: { walk: 'run', ride: 'faster' } }], [MAC ? 'Shift+Control' : 'Shift twice', 'sprint'], ['Space', 'jump', { bar: { walk: 'jump' } }],
+    ['WASD', 'walk or ride, also the arrow keys', { bar: { walk: 'move', ride: 'ride', sit: 'stand up' } }], ['Mouse', 'look around'], ['Shift', 'run, or ride faster', { bar: { walk: 'run', ride: 'faster' } }], ['+ and −', 'walk and run faster or slower'], ['Space', 'jump', { bar: { walk: 'jump' } }],
     ['1', 'walk', { code: 'Digit1', on: FOOT, bar: { ride: 'walk' } }], ['2', 'bicycle', { code: 'Digit2', on: FOOT }], ['3', 'skateboard', { code: 'Digit3', on: FOOT }], ['E', 'walk, bicycle, skateboard in turn', { code: 'KeyE', on: FOOT }]] },
   { title: 'People and things', on: ['talk', 'desk'], rows: [
     ['1 to 4', 'choose a floor inside an elevator'], ['O', 'use or talk, a list for whatever is in front of you', { code: 'KeyO', on: [...FOOT, 'sit', 'talk', 'desk'], bar: { walk: 'use, talk', talk: 'go on', desk: 'use the computer' } }], ['Enter', 'type to somebody you talk with', { code: 'Enter', on: ['talk'], bar: { talk: 'type to them' } }], ['L', 'listen in on people near you', { code: 'KeyL', on: [...ALL, 'talk'], bar: { talks: 'listen in' } }], ['R', 'your phone', { code: 'KeyR', on: ALL }], ['Any move key', 'get up from a desk', { bar: { desk: 'get up' } }]] },
