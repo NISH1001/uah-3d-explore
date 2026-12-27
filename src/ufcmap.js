@@ -9,6 +9,7 @@ import { paintHolmes } from './holmes.js';
 import { ROADSIDE } from './librarywalk.js';
 import { LIBRARY, buildLibrary, LIBRARY_DOOR } from './library.js';
 import { showEast } from './eastmap.js';
+import { worn } from './worn.js';
 
 // The ground round the fitness center and the library: a strip north of the map before it and one to the east, drawn as grounds of their own
 // that share their edges with it, so nothing on the first map moves or loses detail. Data: tools/build_ufc.py.
@@ -65,7 +66,7 @@ function pictures(world, o, p, dots) {
 export function joinUfc(terrain, world, o, touch) {
   const parts = o.parts.map((p, i) => {
     const dots = touch ? [2048, 1024][i] : [3072, 2048][i], [land, air] = pictures(world, o, p, dots), t = new THREE.CanvasTexture(air); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8;
-    const T = new Terrain({ ...world, grid: { x0: p.x0, z0: p.z0, nx: p.nx, nz: p.nz, cell: 2 }, dots, roads: [], parking: [], cleared: [], tarmac: [], islands: [], lawn: [], paved: [], litter: [] }, level(p, decode(p)), t, land); T.air = air; return T;
+    const T = new Terrain({ ...world, grid: { x0: p.x0, z0: p.z0, nx: p.nx, nz: p.nz, cell: 2 }, dots, roads: [], parking: [], cleared: [], tarmac: [], islands: [], lawn: [], paved: [], litter: [], look: worn }, level(p, decode(p)), t, land); T.air = air; return T;
   }); parts.push(...o.more?.(world, touch) || []);
   // the light runs on over the seams: a corner two grounds share leans the same way in both
   const known = new Map(), all = [terrain, ...parts], each = (T, f) => { const g = T.g; for (let i = 0; i < g.nx; i++) for (const j of [0, g.nz - 1]) f(j * g.nx + i, g.x0 + i * 2, g.z0 + j * 2); for (let j = 1; j < g.nz - 1; j++) for (const i of [0, g.nx - 1]) f(j * g.nx + i, g.x0 + i * 2, g.z0 + j * 2); };

@@ -42,6 +42,7 @@ vec3 c=mix(grass,asphalt,smoothstep(.35,.65,m.r));c=mix(c,conc,smoothstep(.35,.6
 c=mix(c,vec3(.72),smoothstep(.4,.6,m.b)*smoothstep(.3,.6,max(m.r,m.g))*(.75+.25*n2));c=mix(c,vec3(.17,.115,.07)*(.75+.5*n2),smoothstep(.12,.75,m.b*(1.-max(m.r,m.g))+.25*(n2-.5))*step(.02,m.b)*(1.-smoothstep(.2,.5,max(m.r,m.g)))*.85);diffuseColor.rgb=c;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(1.,.86,smoothstep(.35,.65,m.r));');
     };
+    if (world.look) { const plain = mat.onBeforeCompile; mat.onBeforeCompile = s => { plain(s); world.look(s); }; mat.customProgramCacheKey = () => 'worn'; }
     this.mesh = new THREE.Mesh(geo, mat); this.mesh.receiveShadow = true;
   }
   // More ground beside this one, each part with a picture and a grid of its own (ufcmap.js): this one, and every place on it, stays as it is.
