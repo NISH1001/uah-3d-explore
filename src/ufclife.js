@@ -5,6 +5,9 @@ import * as THREE from 'three';
 import { Passer, Passers } from './passers.js';
 import { KINDS } from './people.js';
 import { SPOTS } from './garagefront.js';
+import { ask, tapping } from './hands.js';
+import { LANE } from './fitgate.js';
+import { STAIR, F0, F1 } from './fitin.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), face = (x, z, a, b) => Math.atan2(x - a, z - b), lim = (x, a, b) => Math.max(a, Math.min(b, x));
 const MID = [590, -350], NEAR = 225;
@@ -17,8 +20,9 @@ const LINES = [
   [['N', 568.5, -462], [0, 568.4, -425], [0, 565.7, -406.6], ['CE'], ['P', 565.4, -370.7], [0, 566, -360.1], [0, 570.4, -333.4], [0, 568.2, -315.7], [0, 568, -295.8], ['EC'], [0, 567.8, -226], ['E', 568.2, -196]],
   [['P'], ['L1', 594, -370.4], ['L2', 618.7, -370.2], ['F', 630.4, -370], ['D', 630.5, -379.7]], [['D'], [0, 630.9, -411.5], ['FN', 631.5, -437]], [['F'], ['FS', 629.6, -306]],
   [['CW'], [0, 541.6, -372.3], ['GF', 523, -372.1], ['GI', 512, -371.7], ['GE', 474, -371.7]],
-  // inside
-  [['D'], [0, 637.4, -379.7], ['I', 641.4, -379.7], ['I2', 655, -379.2], ['I3', 667.5, -378.6], ['CT', 677, -378.8]], [['I'], ['DK', 649.4, -384]], [['DK'], [0, 653.5, -383.2], [0, 653.7, -386.8], [0, 655.2, -390], ['WT', 658.6, -391.6], ['WE', 658.6, -399.5]], [['I3'], [0, 669.2, -381], [0, 669.3, -386.5], ['LK', 669.4, -397]],
+  // inside: from the hall behind the turnstile to the courts, the weights, the changing room, the corridor at the back and the foot of the stairs
+  [['HL', 647.6, -379.9], ['I2', 654.6, -379.2], [0, 665.6, -379.2], ['I3', 668.4, -379.9], [0, 670.6, -381.95], [0, 673, -381.95], ['CT', 678.5, -380.2]], [['HL'], ['WD', 648.62, -385.4], [0, 648.62, -389.3], [0, 651, -390.4], ['WT', 662.9, -390.4], [0, 663.15, -396], ['RK', 667.85, -396]],
+  [['I2'], ['SB', 651.4, -385.65]], [['WD'], ['SB']], [['I3'], [0, 668.6, -377], [0, 668.6, -373.95], ['LK', 670.75, -373.95]], [['HL'], [0, 648, -371], ['SO', 648, -358], [0, 651.6, -355.93], ['CO', 666.8, -355.93], [0, 666.8, -353.2], ['CR', 667.4, -352.2]],
 ];
 const OVER = [['K1', 'K2', 0], ['K3', 'K4', 1]], node = {}; { const join = (a, b, over) => { const d = Math.hypot(a.x - b.x, a.z - b.z); a.to.push({ q: b, d, over }); b.to.push({ q: a, d, over }); }; for (const L of LINES) { let was = null; for (const [n, x, z] of L) { let q = node[n]; if (!q) { q = { n, x, z, to: [] }; if (n) node[n] = q; } if (was) join(was, q); was = q; } } for (const [a, b, i] of OVER) join(node[a], node[b], i); }
 const ROUTES = new Map();
@@ -29,27 +33,35 @@ export function way(a, b) {
 }
 export const NET = LINES;
 
-const ENDS = ['U', 'V', 'S', 'E', 'N', 'FN'], STAIRS = [[667.6, -376.9], [667.5, -372.4], [665.3, -372.1], [665.3, -363], [667.4, -362.2], [667.9, -366], [667.9, -377.2], [671.9, -377.2], [674.6, -379]];
-const RING = [[675.4, -366], [677.4, -362], [682, -360.3], [729, -360.3], [733.6, -362], [735.4, -367], [735.4, -389], [733.6, -393.6], [729, -395.4], [682, -395.4], [677.4, -393.6], [675.4, -389], [675.2, -379]];
-const COURT = [[684.6, -371.5, 687.1, -366.4], [689.4, -372.8, 687.1, -366.4], [686.6, -376.4, 687.1, -366.4], [703, -372, 705.3, -366.4], [707.5, -373.5, 705.3, -366.4], [684, -385, 687.1, -390]], RACK = [[660, -391.4, 663, -391.4], [660, -394.7, 663, -394.7], [660, -398, 663, -398]], DESK = [[648.2, -385.9, 648.2, -390], [650.9, -385.9, 650.9, -390]], LOCK = [[670, -393.6, 673, -393.6], [670.2, -396.8, 673, -396.8]];
+const ENDS = ['U', 'V', 'S', 'E', 'N', 'FN'], UP = [[652, -385.65], [662, -385.65], [666.4, -385.45], [669.2, -385.1], [669.7, -382.95]], TO_TRACK = [[674.4, -382.95], [676.6, -381]], TO_DECK = [[669.4, -378.2], [667, -377], [665.6, -375.55], [662.6, -375.6], [653.95, -375.6]];
+const RING = [[676.6, -366], [678.4, -362.4], [682, -360.3], [729, -360.3], [733.6, -362], [735.4, -367], [735.4, -389], [733.6, -393.6], [729, -395.4], [682, -395.4], [678.4, -393.2], [676.6, -389], [676.6, -381]], MILLS = [1, 3, 4, 6, 9].map(i => [655.45, -374.6 + i * 1.16]);
+const COURT = [[684.6, -371.5, 687.1, -366.4], [689.4, -372.8, 687.1, -366.4], [686.6, -376.4, 687.1, -366.4], [703, -372, 705.3, -366.4], [707.5, -373.5, 705.3, -366.4], [684, -385, 687.1, -390]], RACK = [[667.9, -402.1, 670, -402.1], [667.9, -399, 670, -399], [667.9, -394.6, 670, -394.6]], DESK = [[646.9, -377.6, 645, -377.2], [647.1, -374.4, 645.2, -374.2]], LOCK = [[670.8, -371.6, 671.7, -371.6], [670.8, -367.9, 671.7, -367.9]], MATS = [[670, -351.2, 665.4, -351.2], [672.2, -351.1, 665.4, -351.1], [668, -351.3, 665.4, -351.3]];
 const TALKS = [
   { is: 'Student', hi: ['Hey!', 'Hi! Coming or going?'], topics: [['Is the gym busy?', { say: 'Around five it is. In the morning you can pick your rack.', ask: [['How early is morning?', 'Six. I’ve heard. I have never seen it.'], ['What do you do here?', 'The track, mostly. Four lanes, and I have a favorite.']] }]] },
-  { is: 'Student', hi: ['Hi there.', 'Hey.'], topics: [['Do you play basketball?', { say: 'I run around while others play basketball. It counts.', ask: [['Who wins?', 'Whoever brought the ball, usually.']] }], ['Where’s the desk?', 'Straight in and to the left. You can’t miss it.']] },
+  { is: 'Student', hi: ['Hi there.', 'Hey.'], topics: [['Do you play basketball?', { say: 'I run around while others play basketball. It counts.', ask: [['Who wins?', 'Whoever brought the ball, usually.']] }], ['Where’s the desk?', 'Right behind the glass doors. You scan your card there.']] },
   { is: 'Staff member', hi: ['Hello.', 'Hi, nice day.'], topics: [['Do you come here a lot?', { say: 'At lunch. One lap for every meeting that could have been an e-mail.', ask: [['How many is that?', 'I’m getting very fit.']] }]] },
   { is: 'Visitor', hi: ['Hello!', 'Hi. Is this the way in?'], topics: [['Are you visiting?', { say: 'I am. I parked in the garage across the street and followed the bags.', ask: [['What do you think of it?', 'The crosswalk is nice. Cars really stop.']] }]] }];
-const CLERK = { is: 'Front desk', hi: ['Welcome in!', 'Hi! Courts are straight ahead.'], topics: [['What’s in here?', { say: 'Courts straight ahead, weights to the left, and the track is up the stairs.', ask: [['Where are the lockers?', 'Down the hall, on the left before the courts.'], ['Thanks!', 'Have a good workout!']] }]] };
+const CLERK = { is: 'Front desk', hi: ['Welcome in!', 'Hi! You can scan your card right there.'], topics: [['What’s in here?', { say: 'Courts straight ahead, weights to the left. The machines and the track are up the stairs.', ask: [['Where are the lockers?', 'Straight ahead, on the right before the courts.'], ['Thanks!', 'Have a good workout!']] }]] };
 const OFFICER = { is: 'Campus police', hi: ['Afternoon.', 'Hello. Everything okay?'], topics: [['Is everything all right?', { say: 'All quiet. Mostly people looking for where they parked.', ask: [['Do they find it?', 'Always. It is usually one level up.']] }], ['Can I park here?', 'Twenty minutes in these bays. For longer, the garage is right there.']] };
 
 class Goer extends Passer {
   *live() {
-    if (this.does === 'desk') { this.put(645.75, -387.15, -1.9); this.hide(false); for (;;) { const dt = yield; this.still(-1.9 + .25 * Math.sin((this.idle = (this.idle || 0) + dt) * .2), dt); } }
+    if (this.does === 'desk') { this.put(644.1, -376.85, 0); this.hide(false); for (;;) { const dt = yield, P = this.M.player?.pos; this.watch = (this.watch || 0) - dt; if (this.watch > 0 && P) { this.peek = .4; this.still(face(this.pos.x, this.pos.z, P.x, P.z), dt); } else this.still(-.25 + .35 * Math.sin((this.idle = (this.idle || 0) + dt) * .2), dt); } }
     if (this.does === 'officer') { for (;;) { while (!this.asked) yield; yield* this.duty(); } }
     for (;;) { if (this.does === 'by') yield* this.by(); else yield* this.visit(); yield* this.pause(this.M.warm ? 2 : rnd(4, 18)); }
   }
   *go(n) {
     if (n === this.at) return; const R = way(this.at, n); this.at = n; let part = [];
-    for (const p of R) { if (p.over === undefined) { part.push(p); continue; } if (part.length) yield* this.along(part); part = []; yield* this.kerb(p); const g = this.gait; this.gait = Math.max(g, 1.5); this.over = p.over; yield* this.along([p]); this.over = undefined; this.gait = g; } if (part.length) yield* this.along(part);
+    for (const p of R) { if (p.over === undefined) { part.push(p); continue; } if (part.length) yield* this.along(part); part = []; yield* this.kerb(p); const g = this.gait; this.gait = Math.max(g, 1.5); this.over = p.over; yield* this.along([p]); this.over = undefined; this.gait = g; } if (part.length) yield* this.along(part, this.in ? { tight: true } : {});
   }
+  // In at the turnstile: stand in line, scan the card, and through the arms one at a time. Whoever finds somebody else in the way waits a while and then says so.
+  *enter() {
+    const M = this.M, G = M.gate, S = LANE.spots, to = p => [{ x: p[0], z: p[1] }], tight = { tight: true }; this.in = true; if (M.warm || !G) { yield* this.along([...S.slice(0, 6).reverse(), ...LANE.through].map(([x, z]) => ({ x, z })), tight); this.at = 'HL'; return; }
+    let at = S.length, late = 0; const mine = q => Math.hypot(M.player.pos.x - q[0], M.player.pos.z - q[1]) < .75 && Math.abs(M.player.pos.y - 6) < 1.5; for (;;) { let i = G.line.indexOf(this); if (i < 0) { G.line.push(this); i = G.line.length - 1; } i = Math.min(i, S.length - 1); if (at <= i) { if (at === 0) break; this.still(-Math.PI / 2, yield); continue; } const n = Math.min(at, S.length) - 1; if (mine(S[n]) && late < (n ? 6 : 11)) { const dt = yield; late += dt; this.still(-Math.PI / 2, dt); if (late > 6 && !this.asked_) { this.asked_ = true; this.say('Excuse me, are you in line?', 2.6); } continue; } late = 0; at = n; yield* this.along(to(S[n]), tight); }
+    this.asked_ = false; let ok = false, t = 0; G.hold(this); ask(this, { n: [-.55, .835], at: o => o.set(645.03, 7.06, -380.08) }, () => { ok = true; G.scan(this); }); while (!ok && t < 7) { const dt = yield, k = tapping(this, dt); t += dt; if (!k) break; if (k.go) { this.h += turn(this.h, k.want) * Math.min(1, dt * 6); this.v += (k.go - this.v) * Math.min(1, dt * 6); this.step_(dt); } else this.still(k.want, dt); } if (!ok) G.scan(this); t = .5; while (t > 0) { const dt = yield; t -= dt; const k = tapping(this, dt); this.still(k ? k.want : -Math.PI / 2, dt); }
+    const P = M.player.pos, block = () => G.busy && G.busy !== this || P.x > 644.75 && P.x < 646.6 && Math.abs(P.z + 379.585) < .5 && P.y < 8; t = 9; while (block() && t > 0) { const dt = yield; t -= dt; this.still(-Math.PI / 2, dt); } const g = this.gait; this.gait = 1.05; yield* this.along([{ x: LANE.through[0][0] + .55, z: LANE.through[0][1] }], { tight: true, plain: true, exact: true }); const i = G.line.indexOf(this); if (i >= 0) G.line.splice(i, 1); yield* this.along(to(LANE.through[1]), tight); this.gait = g; this.at = 'HL';
+  }
+  *leave_() { yield* this.go('HL'); yield* this.along(LANE.out.map(([x, z]) => ({ x, z })), { tight: true }); this.in = false; this.at = 'D'; yield* this.along([node.D]); }
   // At the kerb: look, and go when the cars have stopped.
   *kerb(p) { const M = this.M; if (M.warm) return; let t = rnd(.5, 1.1), all = 0; this.waits = p.over; while (t > 0 && all < 60) { const dt = yield; all += dt; this.still(face(this.pos.x, this.pos.z, p.x, p.z) + .5 * Math.sin(all * 1.6), dt); if (!M.cars || M.cars.clear(p.over)) t -= dt; } this.waits = undefined; this.crossed = (this.crossed || 0) + 1; }
   *spot(s, near, t, phone) { const M = this.M; M.taken.add(s); yield* this.go(near); yield* this.along([{ x: s[0], z: s[1] }], { tight: true }); this.act = { k: phone ? 'phone' : 'look' }; while (t > 0) { const dt = yield; t -= dt; this.still(face(this.pos.x, this.pos.z, s[2], s[3]), dt); } this.act = null; M.taken.delete(s); yield* this.along([node[near]], { tight: true }); }
@@ -66,15 +78,16 @@ class Goer extends Passer {
   // ---- what they do
   *by() { const L = ['U', 'V', 'S', 'E', 'N', 'garage'], a = pick(L), W = { U: ['E', 'V'], V: ['U', 'N', 'garage'], S: ['garage', 'N', 'U'], E: ['U', 'garage'], N: ['V', 'garage', 'S'], garage: ['E', 'V', 'U', 'N'] }; yield* this.turnUp(a); yield* this.gone(pick(W[a])); }
   *visit() {
-    const from = Math.random() < .42 ? 'lot' : Math.random() < .6 ? 'garage' : pick(ENDS); yield* this.turnUp(from); yield* this.go('D'); yield* this.go('I'); this.ins = (this.ins || 0) + 1; const free = L => { const F = L.filter(s => !this.M.taken.has(s)); return F.length ? pick(F) : null; };
-    if (Math.random() < .55) { const s = free(DESK); if (s) yield* this.spot(s, 'DK', rnd(6, 16)); } const r = Math.random(), s = free(r < .38 ? COURT : r < .62 ? RACK : LOCK);
-    if (r > .76 && !this.M.taken.has(RING)) yield* this.track(); else if (s) yield* this.spot(s, r < .38 ? 'CT' : r < .62 ? 'WT' : 'LK', rnd(30, 95)); else yield* this.spot([660.5, -377.3, 672, -379], 'I2', rnd(15, 30), true);
-    yield* this.go('D'); this.outs = (this.outs || 0) + 1; yield* this.gone(from === 'lot' || from === 'garage' || Math.random() < .5 ? from : pick(ENDS));
+    const from = Math.random() < .42 ? 'lot' : Math.random() < .6 ? 'garage' : pick(ENDS); yield* this.turnUp(from); yield* this.go('D'); yield* this.enter(); this.ins = (this.ins || 0) + 1; const free = L => { const F = L.filter(s => !this.M.taken.has(s)); return F.length ? pick(F) : null; };
+    if (Math.random() < .2) { const s = free(DESK); if (s) yield* this.spot(s, 'HL', rnd(6, 16)); } const r = Math.random(), [L, n, a, b] = r < .28 ? [COURT, 'CT', 30, 95] : r < .46 ? [RACK, 'RK', 30, 95] : r < .56 ? [LOCK, 'LK', 15, 40] : r < .68 ? [MATS, 'CR', 40, 120] : r < .88 ? [MILLS, 0, 50, 140] : [null], s = L && free(L);
+    if (!L && !this.M.taken.has(RING)) yield* this.track(); else if (s && !n) yield* this.mill(s, rnd(a, b)); else if (s) yield* this.spot(s, n, rnd(a, b)); else yield* this.spot([656.2, -378.3, 657.5, -375], 'I2', rnd(15, 30), true);
+    yield* this.leave_(); this.outs = (this.outs || 0) + 1; yield* this.gone(from === 'lot' || from === 'garage' || Math.random() < .5 ? from : pick(ENDS));
   }
-  *track() {
-    const M = this.M, g = this.gait, P = STAIRS.map(([x, z]) => ({ x, z })), o = { tight: true }; M.taken.add(RING); yield* this.go('I3'); yield* this.along(P.slice(0, 3), o); this.lv = 1; yield* this.along(P.slice(3, 5), o); this.lv = 2; yield* this.along(P.slice(5), o); this.gait = rnd(2.5, 3); for (let n = 1 + Math.floor(Math.random() * 3); n > 0; n--) yield* this.along(RING.map(([x, z]) => ({ x, z }))); this.gait = g;
-    yield* this.along(P.slice(3, 8).reverse(), o); this.lv = 1; yield* this.along([P[2]], o); this.lv = 0; yield* this.along([P[1], P[0], node.I3], o); this.at = 'I3'; M.taken.delete(RING);
-  }
+  // Upstairs and down again: over the flight along the north wall, then to the track or to the machines.
+  *climb(more, down) { const P = l => l.map(([x, z]) => ({ x, z })), o = { tight: true }; if (!down) { yield* this.go('SB'); this.lv = 1; yield* this.along(P(UP.slice(0, 2)), o); this.lv = 2; yield* this.along(P([...UP.slice(2), ...more]), o); return; } yield* this.along(P([...more].reverse().concat([...UP].reverse().slice(0, 4))), o); this.lv = 1; yield* this.along([...P(UP.slice(0, 1)), node.SB], o); this.lv = 0; this.at = 'SB'; }
+  *track() { const M = this.M, g = this.gait; M.taken.add(RING); yield* this.climb(TO_TRACK); this.gait = rnd(2.5, 3); for (let n = 1 + Math.floor(Math.random() * 3); n > 0; n--) yield* this.along(RING.map(([x, z]) => ({ x, z })), { tight: true }); this.gait = g; yield* this.climb(TO_TRACK, true); M.taken.delete(RING); }
+  // On a treadmill: the legs go, the place stays.
+  *mill(s, t) { const M = this.M, on = [{ x: 653.95, z: s[1] }], o = { tight: true }; M.taken.add(s); yield* this.climb(TO_DECK); yield* this.along(on, o); this.raise = .2; yield* this.along([{ x: s[0], z: s[1] }], { tight: true, plain: true }); const v = Math.random() < .5 ? rnd(1.3, 1.7) : rnd(2.4, 2.9); while (t > 0) { const dt = yield; t -= dt; this.v += (v - this.v) * Math.min(1, dt * 1.5); this.h += turn(this.h, -Math.PI / 2) * Math.min(1, dt * 5); } this.v = 0; yield* this.along(on, { tight: true, plain: true }); this.raise = 0; yield* this.climb(TO_DECK, true); M.taken.delete(s); }
   // The officer gets out of the police car, stands beside it, and gets in again before it leaves.
   *duty() { const s = SPOTS[2], x = 536.15, z = s.z - .4; this.put(x, z, -Math.PI / 2); this.hide(false); yield* this.along([{ x: 537.5, z: s.z - 2.2 }], { tight: true }); while (this.asked) { const dt = yield; this.still(-Math.PI / 2 + .5 * Math.sin((this.idle = (this.idle || 0) + dt) * .13), dt); } yield* this.along([{ x: 537.2, z }, { x, z }], { tight: true, plain: true }); this.hide(true); }
   tick(dt, player, time) { this.M.cur = this; super.tick(dt, player, time); this.M.cur = null; }
@@ -95,13 +108,13 @@ export class UfcLife {
   }
   get on() { return this.on_; }
   // The floors inside, and the stairs to the track, are not part of the land.
-  ground(x, z) { const lv = this.cur?.lv; if (x > 637.3 && x < 740 && z > -407 && z < -320) return lv === 2 ? 10 : lv === 1 ? x < 666.5 ? 6 + 4 * lim((z + 371.2) / 7, 0, 1) : z > -364.4 ? 10 : 6 : 6; return this.people.ground(x, z); }
+  ground(x, z) { const lv = this.cur?.lv; if (x > 637.3 && x < 740 && z > -407 && z < -320) { const [a, b, c, d] = STAIR.x, m = STAIR.mid; return lv === 2 ? F1 + (this.cur.raise || 0) : lv === 1 ? x < b ? F0 + (m - F0) * lim((x - a) / (b - a), 0, 1) : x < c ? m : m + (F1 - m) * lim((x - c) / (d - c), 0, 1) : F0; } return this.people.ground(x, z); }
   unseen(p) { if (this.warm) return true; const x = p.x - this.eye.x, z = p.z - this.eye.z, d = Math.hypot(x, z); return d > 170 || d > 22 && (x * this.dir.x + z * this.dir.z) / d < .3; }
   avoid(...a) { return Passers.prototype.avoid.apply(this, a); }
   waiting(i) { return this.awake && this.on_.some(p => p.waits === i || p.over === i); }
   chat() { return []; }
   add() {
-    const i = this.list.length, does = i === 1 ? 'desk' : i === 3 || i === 7 ? 'by' : 'gym', sport = ['m_tee', 'f_tee', 'm_hoodie', 'f_hoodie', 'f_tee', 'm_tee'], kind = does === 'desk' ? 'f_polo' : does === 'gym' && i % 5 ? sport[i % 6] : pick(KINDS), p = new Goer(this, this.people.figure(kind, i + 3), { kind, does, talkAs: does === 'desk' ? CLERK : TALKS[i % TALKS.length] }); if (does === 'gym' && i % 3 !== 2) carry(p, [0x1d2c4d, 0x26282c, 0x7a1f26, 0x3c4a3a][i % 4]);
+    const i = this.list.length, does = i === 0 ? 'desk' : i === 3 || i === 7 ? 'by' : 'gym', sport = ['m_tee', 'f_tee', 'm_hoodie', 'f_hoodie', 'f_tee', 'm_tee'], kind = does === 'desk' ? 'f_polo' : does === 'gym' && i % 5 ? sport[i % 6] : pick(KINDS), p = new Goer(this, this.people.figure(kind, i + 3), { kind, does, talkAs: does === 'desk' ? CLERK : TALKS[i % TALKS.length] }); if (does === 'gym' && i % 3 !== 2) carry(p, [0x1d2c4d, 0x26282c, 0x7a1f26, 0x3c4a3a][i % 4]);
     this.list.push(p); this.warm = true; let t = does === 'desk' ? 1 : i * 47 % 260 + rnd(5, 60); while (t > 0 || p.over !== undefined) { p.life.next(.15); this.cur = null; t -= .15; } this.warm = false; p.fresh = true;
   }
   setCount(n) {

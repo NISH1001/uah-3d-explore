@@ -120,6 +120,8 @@ import { GarageCars } from './garagecars.js';
 import { UfcLife } from './ufclife.js';
 import { openWest, joinWest, buildWest, WEST_IDS, WEST_PLACES } from './westmap.js';
 import { openEast, buildEast, inHouse, EAST_PLACES } from './eastmap.js';
+import { FitRoom } from './fitroom.js';
+import { within as fitInside, shell as fitShell } from './fitness.js';
 document.getElementById('version').textContent = `v${version}`;
 
 const $ = id => document.getElementById(id), canvas = $('view');
@@ -333,8 +335,9 @@ function tick(dt) {
   sky.position.copy(camera.position); frustum.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   for (const l of lakes) { l.wakes([...birds.list.filter(b => !b.song && b.state !== 'fly' && b.L.lake === l).map(b => ({ x: b.x, z: b.z, a: b.a, v: b.v, r: b.kind === 'goose' ? .5 : .34 })), ...l === duck ? turtles.list.filter(t => !t.dry && (t.deep || 0) < .15).map(t => ({ x: t.x, z: t.z, a: t.a, v: t.v, r: .22 * t.size })) : []], camera.position, U.uTime.value); l.step(renderer, dt); const far = l.sphere.distanceToPoint(camera.position), every = far > 150 ? 12 : far > 70 || touch ? 2 : 1; if ((drawn + (l === duck ? 0 : 1)) % every === 0 && frustum.intersectsBox(l.sphere)) l.reflect(renderer, scene, camera, hide); }
   if (touch) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = drawn % 2 === 0; } drawn++;   // phones redraw shadows and reflections every other frame
-  renderer.render(scene, camera); screens.film(canvas, dt); if (playing && frame++ % 6 === 0) drawMap();
+  fit.before(dt, time); renderer.render(scene, camera); fit.after(); screens.film(canvas, dt); if (playing && frame++ % 6 === 0) drawMap();
 }
+const fit = new FitRoom({ inner: fitInside, shell: fitShell, scene, renderer, camera, player, people, acts, hemi, sun, sky, physics, touch, life: ufclife });
 fillBed(indoors); screens.errands = errands; const floors = new FloorPanel(indoors.lifts, player), satchel = new Satchel({ errands, player, scene, indoors }); const coffee = new Coffee({ indoors, player, scene, acts, say: t => drive.say(t, 4) }), towels = new Towels({ indoors, player, acts, coffee }), brews = senses.coffee = coffee, runs = breaks.runs = new CoffeeRuns({ errands, agents, coffee, player, indoors, scene }), hub = new Hub({ indoors, player, acts, company, people }), trash = new Trash({ indoors, player, acts, coffee, terrain, scene, agents, errands, runs, tools: TOOLS }), meetLights = new RoomLights({ indoors, player, acts }), study = new SharedOffice({ indoors, player, acts, company, people, unlock: freeMouse, back: relock }); const day = new OfficeDay({ errands, agents, indoors, satchel, runs, screens }); rounds.day = day;
 const clock = new THREE.Timer(); let slow = 0, quick = 0, ratio = Math.min(devicePixelRatio, 1.5); const best = ratio;
 renderer.setAnimationLoop(t => {
@@ -344,4 +347,4 @@ renderer.setAnimationLoop(t => {
 });
 // Been here before?
 const last = new LastVisit({ player, terrain, brains, chat, landing, begin, where: () => aware.space(player.pos)?.name || '', busy: () => player.car ? 'lift' : player.wheel || player.seat || drive.on || player.mode !== 'walk' ? 'riding' : '', clock: { get: () => [time, Math.round(U.uTime.value)], set: ([k, t]) => { if (TIMES[k]) setTime(k); if (Number.isFinite(t)) U.uTime.value = Math.max(0, t); } } });
-if (import.meta.env.DEV) window.game = { last, store, brains, begin, ufclife, garagecars, day, meetLights, satchel, study, board, floors, trash, coffee, towels, runs, hub, senses, idle, tickets, chatter, backlot, birds, cycles, rides, own, breaks, rounds, speech, menu, mind, keys, fsd, picnic, desk, screens, company, acts, drive, charger, phone, agents, listen, aware, ties, errands, chat, guide, touch, office, nessa, fountains, near, commuter, indoors, truck, yardGate, crosswalk, traffic, people, crowd, travel, startAt, turtles, physics, tick, ballAt, player, camera, spawn, setTime, lakes, world, terrain, renderer, scene, throwStone, look(px, py, pz, tx, ty, tz) { free = true; camera.position.set(px, py, pz); camera.up.set(0, 1, 0); camera.lookAt(tx, ty, tz); }, walk() { free = false; } };
+if (import.meta.env.DEV) window.game = { fit, last, store, brains, begin, ufclife, garagecars, day, meetLights, satchel, study, board, floors, trash, coffee, towels, runs, hub, senses, idle, tickets, chatter, backlot, birds, cycles, rides, own, breaks, rounds, speech, menu, mind, keys, fsd, picnic, desk, screens, company, acts, drive, charger, phone, agents, listen, aware, ties, errands, chat, guide, touch, office, nessa, fountains, near, commuter, indoors, truck, yardGate, crosswalk, traffic, people, crowd, travel, startAt, turtles, physics, tick, ballAt, player, camera, spawn, setTime, lakes, world, terrain, renderer, scene, throwStone, look(px, py, pz, tx, ty, tz) { free = true; camera.position.set(px, py, pz); camera.up.set(0, 1, 0); camera.lookAt(tx, ty, tz); }, walk() { free = false; } };

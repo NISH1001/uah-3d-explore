@@ -1,0 +1,80 @@
+// The machines and small gear of the University Fitness Center. Each kind is built once, painted by its corners, and drawn in one go for all its places.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Kit } from './outer.js';
+
+const PI = Math.PI, C = new THREE.Color();
+// A colour and the kind of surface it lies on: flat, gloss, glow (its own light), add (a shine laid over something) or milk (bright glass, seen from one side).
+export const paint = (c, k = 'flat', s = 1) => ({ c: new THREE.Color(c).multiplyScalar(s), k });
+export const COLORS = { silver: paint(0xa9adb0, 'gloss'), dark: paint(0x24272b), black: paint(0x121315), pad: paint(0x17181b, 'vinyl'), blue: paint(0x1d77b5), cap: paint(0x2a9fd6), steel: paint(0x7d8184, 'steel'), shroud: paint(0x73787c, 'gloss'), stack: paint(0x3f4347, 'gloss'), yellow: paint(0xe0b52c), screen: paint(0x1b2b36, 'gloss'), royal: paint(0x17429a), red: paint(0xb3202c), green: paint(0x6f9a2e), white: paint(0xe9e8e4), oak: paint(0xb9783a, 'wood'), grey: paint(0x74797d) };
+const P = COLORS;
+
+// Kits hold materials or paints. This melts all paints of one kind into one mesh.
+export function bake(kit, kinds, shadow = false) {
+  const g = new THREE.Group(), by = new Map(); for (const [m, list] of kit.parts) {
+    const k = m.isMaterial ? m : kinds[m.k]; if (!by.has(k)) by.set(k, []);
+    for (const q of list) { const n = q.attributes.position.count; if (!m.isMaterial) { if (!q.attributes.color) { const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) m.c.toArray(a, i * 3); q.setAttribute('color', new THREE.BufferAttribute(a, 3)); } q.deleteAttribute('uv'); } for (const a of Object.keys(q.attributes)) if (!['position', 'normal', m.isMaterial ? 'uv' : 'color'].includes(a)) q.deleteAttribute(a); by.get(k).push(q); }
+  }
+  for (const [m, list] of by) { const o = new THREE.Mesh(mergeGeometries(list), m); o.receiveShadow = !m.isMeshBasicMaterial; o.castShadow = shadow; if (m.transparent) o.renderOrder = 4; g.add(o); } return g;
+}
+
+// Forward is -z. Tubes are round, with few sides.
+const tool = low => {
+  const K = new Kit({}), A = new THREE.Vector3(), B = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Q = new THREE.Quaternion(), rod = (m, a, b, r, n = low ? 4 : 8) => { if (low && r < .018) return; A.set(...a); B.set(...b).sub(A); const L = B.length(), g = new THREE.CylinderGeometry(r, r, L, n, 1); Q.setFromUnitVectors(Y, B.divideScalar(L)); g.applyQuaternion(Q); g.translate(A.x + B.x * L / 2, A.y + B.y * L / 2, A.z + B.z * L / 2); K.put(m, g); };
+  const box = (m, x, y, z, w, h, d, tilt = 0) => { const g = new THREE.BoxGeometry(w, h, d); if (tilt) g.rotateX(tilt); g.translate(x, y + h / 2, z); K.put(m, g); }, disc = (m, x, y, z, r, t, n = low ? 8 : 20) => { const g = new THREE.CylinderGeometry(r, r, t, n); g.rotateZ(PI / 2); g.translate(x, y, z); K.put(m, g); }, ball = (m, x, y, z, r, n = low ? 6 : 12) => { const g = new THREE.SphereGeometry(r, n, n * .7 | 0); g.translate(x, y, z); K.put(m, g); };
+  return { K, rod, box, disc, ball };
+};
+// a moulded hood: a box whose top is narrower and pushed back
+const hood = (t, m, x, y, z, w, h, d, k = .7, back = 0) => { const g = new THREE.BoxGeometry(w, h, d, 1, 2, 1), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const u = a.getY(i) / h + .5, s = 1 + (k - 1) * u * u; a.setXYZ(i, a.getX(i) * s, a.getY(i), a.getZ(i) * s + back * u); } g.computeVertexNormals(); g.translate(x, y + h / 2, z); t.K.put(m, g); };
+const console_ = (t, y, z) => { t.box(P.dark, 0, y, z, .46, .42, .07, -.35); t.box(P.screen, 0, y + .1, z + .045, .34, .22, .02, -.35); t.box(P.black, 0, y - .06, z + .1, .5, .05, .2, -.1); };
+
+const MAKE = {
+  // stepping machine with long arms, blue at the grips
+  amt(t) { hood(t, P.shroud, 0, .05, -.62, .5, .95, .5, .6, -.05); t.box(P.dark, 0, 0, .1, .62, .1, 1.7); t.rod(P.dark, [0, .8, -.6], [0, 1.35, -.62], .07); console_(t, 1.28, -.6); for (const e of [-1, 1]) { t.rod(P.black, [e * .33, .75, -.62], [e * .36, 1.62, -.28 - e * .06], .028); t.rod(P.cap, [e * .36, 1.62, -.28 - e * .06], [e * .3, 1.72, -.38 - e * .06], .027); t.rod(P.dark, [e * .22, .75, -.55], [e * .2, .36 + e * .08, .35], .035); t.box(P.black, e * .2, .32 + e * .08, .38, .17, .07, .42); t.box(P.cap, e * .2, .34 + e * .08, .62, .17, .05, .06); t.rod(P.shroud, [e * .27, .1, -.5], [e * .27, .1, .85], .045); } },
+  // elliptical trainer: the wheel behind, the ramp in front of it
+  ellip(t) { t.box(P.dark, 0, 0, 0, .56, .09, 1.95); hood(t, P.shroud, 0, .06, .66, .52, .62, .62, .55, .06); t.box(P.cap, 0, .6, .7, .3, .04, .36); for (const e of [-1, 1]) { t.rod(P.shroud, [e * .16, .18, -.75], [e * .16, .34, .5], .035); t.box(P.black, e * .16, .32 - e * .05, -.05, .16, .06, .44); t.rod(P.black, [e * .27, .3, -.55], [e * .3, 1.5, -.52 + e * .1], .026); t.rod(P.cap, [e * .3, 1.5, -.52 + e * .1], [e * .27, 1.62, -.46 + e * .1], .026); } t.rod(P.shroud, [0, .06, -.85], [0, 1.25, -.72], .06); console_(t, 1.2, -.7); },
+  mill(t) { t.box(P.shroud, 0, .02, 0, .86, .17, 2); t.box(P.black, 0, .19, .1, .54, .015, 1.7); hood(t, P.shroud, 0, .1, -.86, .84, .3, .42, .8); for (const e of [-1, 1]) { t.rod(P.shroud, [e * .38, .2, -.85], [e * .36, 1.2, -.72], .05); t.rod(P.black, [e * .36, 1.12, -.7], [e * .36, 1.02, -.15], .03); } t.box(P.dark, 0, 1.08, -.74, .82, .1, .26); t.box(P.dark, 0, 1.14, -.82, .62, .5, .07, -.25); t.box(P.screen, 0, 1.24, -.78, .48, .3, .02, -.25); },
+  bike(t) { for (const z of [-.5, .5]) t.box(P.black, 0, 0, z, .5, .07, .1); t.rod(P.silver, [0, .06, -.5], [0, .06, .5], .05); hood(t, P.shroud, 0, .1, -.18, .2, .52, .72, .6); t.rod(P.silver, [0, .3, .2], [0, .9, .34], .04); hood(t, P.pad, 0, .9, .36, .26, .1, .3, .8); t.rod(P.silver, [0, .5, -.35], [0, 1.08, -.46], .05); t.rod(P.black, [-.25, 1.1, -.44], [.25, 1.1, -.44], .02); for (const e of [-1, 1]) { t.rod(P.black, [e * .25, 1.1, -.44], [e * .2, 1.18, -.66], .02); t.rod(P.steel, [e * .12, .32, -.02], [e * .13, .32 + e * .16, -.04], .015); t.box(P.black, e * .18, .3 + e * .16, -.04, .1, .03, .09); } t.box(P.dark, 0, 1.12, -.52, .3, .24, .05, -.4); },
+  // weight machines: a tall case for the stack, a seat, and arms of three kinds
+  press(t) { stackCase(t); seat(t); for (const e of [-1, 1]) { t.rod(P.silver, [e * .2, 1.62, .62], [e * .46, 1.5, .1], .035); t.rod(P.silver, [e * .46, 1.5, .1], [e * .46, 1.05, -.18], .035); t.rod(P.black, [e * .46, 1.12, -.2], [e * .3, 1.12, -.36], .025); } },
+  lat(t) { stackCase(t, 2.15); seat(t, .5, false); t.rod(P.silver, [0, 2.2, .7], [0, 2.3, -.2], .045); for (const e of [-1, 1]) { t.rod(P.silver, [0, 2.28, -.1], [e * .5, 2.05, -.28], .03); t.rod(P.black, [e * .5, 2.05, -.28], [e * .6, 1.9, -.3], .022); } t.rod(P.pad, [-.2, .68, -.18], [.2, .68, -.18], .07, 8); },
+  leg(t) { stackCase(t, 1.55); seat(t); t.rod(P.silver, [.28, .5, -.05], [.28, .2, -.45], .035); t.rod(P.pad, [-.2, .22, -.45], [.28, .22, -.45], .065, 8); t.rod(P.pad, [-.2, .62, -.2], [.28, .62, -.2], .06, 8); for (const e of [-1, 1]) t.rod(P.black, [e * .27, .42, .12], [e * .27, .62, .02], .02); },
+  // a frame with loose plates on its arms
+  plated(t) { t.box(P.silver, 0, 0, .1, .12, .08, 1.7); for (const z of [-.7, .85]) t.box(P.silver, 0, 0, z, .8, .08, .1); t.rod(P.silver, [0, .05, .8], [0, 1.35, .55], .05); seat(t); for (const e of [-1, 1]) { t.rod(P.silver, [e * .16, 1.35, .6], [e * .55, 1.2, .15], .04); t.rod(P.silver, [e * .55, 1.2, .15], [e * .5, .85, -.35], .035); t.rod(P.black, [e * .5, .85, -.35], [e * .32, .85, -.35], .022); t.rod(P.steel, [e * .55, 1.2, .15], [e * .82, 1.2, .15], .02); t.disc(P.black, e * .66, 1.2, .15, .22, .07); t.disc(P.dark, e * .74, 1.2, .15, .17, .05); } },
+  cables(t) { for (const e of [-1, 1]) { t.box(P.stack, e * 1.05, 0, .1, .3, 2.1, .32); t.box(P.black, e * 1.05, 2.1, .1, .32, .06, .34); t.rod(P.silver, [e * .82, 0, -.35], [e * .82, 2.2, -.35], .04); t.box(P.dark, e * .82, 1.1, -.4, .1, .18, .14); t.rod(P.black, [e * .82, 1.12, -.5], [e * .68, 1.02, -.52], .02); t.box(P.silver, e * .95, 0, -.1, .1, .08, .7); } t.rod(P.silver, [-1.05, 2.2, 0], [1.05, 2.2, 0], .05); t.rod(P.black, [-.6, 2.12, -.35], [.6, 2.12, -.35], .025); },
+  rack(t) { t.box(P.black, 0, 0, -.1, 2.5, .02, 2.4); for (const e of [-1, 1]) { for (const z of [.62, -.55]) t.box(P.dark, e * .6, .02, z, .09, 2.4, .09); t.box(P.dark, e * .6, 2.34, .03, .09, .09, 1.2); t.box(P.dark, e * .6, .03, .03, .09, .09, 1.25); t.rod(P.steel, [e * .6, .8, .6], [e * .6, .8, -.55], .025); for (const u of [.5, 1.05, 1.55]) { t.rod(P.steel, [e * .6, u, .62], [e * .92, u, .62], .02); t.disc(P.black, e * .76, u, .62, u > 1.5 ? .15 : .22, .12); } for (const [o, r] of [[.84, .225], [.92, .17]]) t.disc(P.black, e * o, 1.42, -.64, r, .055); } t.rod(P.dark, [-.6, 2.4, -.55], [.6, 2.4, -.55], .025); t.box(P.dark, 0, 2.34, .62, 1.2, .09, .09); t.rod(P.steel, [-1.08, 1.42, -.64], [1.08, 1.42, -.64], .015); },
+  bench(t) { t.box(P.silver, 0, 0, .5, .5, .06, .07); t.box(P.silver, 0, 0, -.5, .5, .06, .07); t.rod(P.silver, [0, .05, -.5], [0, .05, .5], .035); for (const z of [-.35, .35]) t.rod(P.silver, [0, .05, z], [0, .4, z * .8], .035); t.box(P.pad, 0, .4, 0, .28, .08, 1.25); },
+  incline(t) { t.box(P.silver, 0, 0, .55, .5, .06, .07); t.box(P.silver, 0, 0, -.5, .5, .06, .07); t.rod(P.silver, [0, .05, -.5], [0, .05, .55], .035); t.rod(P.silver, [0, .05, -.35], [0, .4, -.3], .035); t.rod(P.silver, [0, .05, .4], [0, .75, .4], .03); t.box(P.pad, 0, .4, -.32, .28, .08, .36); { const g = new THREE.BoxGeometry(.28, .08, .85); g.rotateX(-.85); g.translate(0, .76, .15); t.K.put(P.pad, g); } },
+  bells(t) { for (const [u, z] of [[.3, -.12], [.68, .02], [1.06, .16]]) { t.box(P.dark, 0, u, z, 2.4, .04, .3, .25); for (let i = 0; i < 8; i++) { const x = -1.05 + i * .3, r = .095 - u * .035; for (const e of [-1, 1]) { const g = new THREE.CylinderGeometry(r, r, .11, 6); g.rotateX(PI / 2); g.translate(x, u + .06 + r, z + e * .1); t.K.put(P.black, g); } t.rod(P.steel, [x, u + .06 + r, z - .06], [x, u + .06 + r, z + .06], .014, 5); } } for (const e of [-1.18, 1.18]) t.rod(P.dark, [e, 0, -.05], [e, 1.15, .2], .04); },
+  tree(t) { t.box(P.silver, 0, 0, 0, .5, .06, .6); t.rod(P.silver, [0, 0, 0], [0, 1.2, 0], .04); for (const [u, r] of [[.32, .22], [.75, .19], [1.1, .13]]) for (const e of [-1, 1]) { t.rod(P.steel, [0, u, 0], [e * .28, u, 0], .02); for (let i = 0; i < 2; i++) t.disc(P.black, e * (.12 + i * .07), u, 0, r, .05); } },
+  // black couch on wooden legs, for stretching
+  couch(t) { t.box(P.pad, 0, .55, 0, .7, .09, 1.9); t.box(P.oak, 0, .46, 0, .62, .09, 1.8); for (const x of [-.27, .27]) for (const z of [-.82, .82]) t.box(P.oak, x, 0, z, .08, .47, .08); t.box(P.oak, 0, .16, -.82, .5, .06, .05); t.box(P.oak, 0, .16, .82, .5, .06, .05); },
+  chair(t) { t.box(P.red, 0, .43, 0, .4, .03, .4); { const g = new THREE.BoxGeometry(.42, .3, .03); g.rotateX(-.12); g.translate(0, .72, .22); t.K.put(P.red, g); } for (const e of [-1, 1]) { t.rod(P.black, [e * .2, 0, -.2], [e * .21, .88, .24], .012, 5); t.rod(P.black, [e * .2, 0, .24], [e * .2, .43, -.16], .012, 5); } },
+  fold(t) { t.box(P.black, 0, .44, 0, .4, .03, .38); { const g = new THREE.BoxGeometry(.4, .22, .025); g.rotateX(-.12); g.translate(0, .74, .21); t.K.put(P.black, g); } for (const e of [-1, 1]) { t.rod(P.black, [e * .2, 0, -.22], [e * .2, .84, .23], .011, 5); t.rod(P.black, [e * .2, 0, .24], [e * .2, .44, -.17], .011, 5); } },
+  // a low bench to lean over, with rollers for the feet
+  roman(t) { t.rod(P.silver, [0, .04, -.6], [0, .04, .6], .035); t.box(P.silver, 0, 0, -.6, .5, .06, .07); t.box(P.silver, 0, 0, .6, .6, .06, .07); t.rod(P.silver, [0, .04, .1], [0, .85, -.1], .035); for (const e of [-1, 1]) { t.box(P.pad, e * .13, .82, -.12, .22, .09, .34, .3); t.rod(P.pad, [e * .06, .42, .5], [e * .28, .42, .5], .06, 10); } t.rod(P.silver, [0, .05, .45], [0, .42, .5], .03); },
+  table(t) { t.K.tube(P.grey, 0, .72, 0, .55, .55, .035, 24); t.rod(P.grey, [0, .05, 0], [0, .72, 0], .04, 8); t.K.tube(P.grey, 0, 0, 0, .33, .06, .06, 14); },
+  fan(t) { t.rod(P.white, [0, 0, 0], [0, 2.2, 0], .015); t.K.tube(P.white, 0, -.17, 0, .1, .13, .17, 12); for (let i = 0; i < 3; i++) { const g = new THREE.BoxGeometry(.56, .012, .14); g.rotateX(.2); g.translate(.42, -.08, 0); g.rotateY(i * PI * 2 / 3); t.K.put(P.white, g); } },
+  // two-tier lockers whose doors reach round each other
+  locker(t) { t.box(P.black, 0, 0, 0, .4, 2, .46); for (const [y, h, w, x] of [[.12, .62, .37, 0], [.74, .28, .17, -.1], [1.03, .28, .17, -.1], [1.31, .62, .37, 0]]) t.box(P.oak, x, y, -.236, w, h - .012, .016); for (const [y, h] of [[.74, .29], [1.02, .29]]) t.box(P.oak, .1, y, -.236, .17, h - .012, .016); t.box(P.steel, -.12, .95, -.25, .02, .09, .02); t.box(P.steel, .12, 1.12, -.25, .02, .09, .02); },
+};
+function stackCase(t, h = 1.85) { t.box(P.stack, 0, .06, .72, .56, h - .1, .26); hood(t, P.black, 0, h - .06, .72, .62, .16, .34, .85); t.box(P.steel, 0, .1, .585, .4, h - .4, .02); t.box(P.dark, 0, .3, .572, .16, h - .8, .02); t.box(P.silver, 0, 0, .1, .1, .09, 1.5); t.box(P.silver, 0, 0, -.6, .55, .07, .09); t.box(P.black, 0, 0, .72, .66, .06, .4); }
+function seat(t, y = .46, back = true) { t.rod(P.silver, [0, .05, .05], [0, y, .05], .045); t.box(P.pad, 0, y, -.02, .36, .09, .4); if (back) { const g = new THREE.BoxGeometry(.3, .72, .08); g.rotateX(.18); g.translate(0, y + .5, .3); t.K.put(P.pad, g); t.rod(P.silver, [0, .1, .5], [0, y + .55, .36], .04); } }
+
+// How much room each takes: width, height, depth, for the walls that cannot be seen.
+const ROOM = { amt: [.65, 1.6, 1.8], ellip: [.6, 1.5, 1.9], mill: [.86, 1.5, 2], bike: [.45, 1.1, 1.1], press: [.8, 1.8, 1.7], lat: [.8, 2, 1.6], leg: [.75, 1.6, 1.6], plated: [1.3, 1.4, 1.7], cables: [2.4, 2.2, .7], rack: [1.6, 2.4, 1.5], bench: [.4, .48, 1.3], incline: [.45, 1, 1.3], bells: [2.5, 1.2, .5], tree: [.6, 1.2, .5], fold: [.42, .8, .45], roman: [.5, .9, 1.2], couch: [.72, .64, 1.9], chair: [.4, .8, .45], table: [.8, .74, .8], locker: [.4, 2, .46], fan: null };
+
+// All machines of one part of the building. add(kind, x, y, z, turn), then build(). Close by they are drawn in full, further off with fewer sides and without the small parts.
+export class Gear {
+  constructor(solid) { this.solid = solid; this.sets = new Map(); this.kinds = []; }
+  add(kind, x, y, z, h = 0, free) { if (!this.sets.has(kind)) this.sets.set(kind, []); this.sets.get(kind).push([x, y, z, h]); const r = ROOM[kind]; if (r && !free) this.solid.box(0, x, y, z, r[0], r[1], r[2], h); return this; }
+  build(paints) {
+    const g = new THREE.Group(), O = new THREE.Object3D(); for (const [kind, list] of this.sets) { const mats = list.map(([x, y, z, h]) => { O.position.set(x, y, z); O.rotation.y = h; O.updateMatrix(); return O.matrix.clone(); }), make = low => { const t = tool(low); MAKE[kind](t); return bake(t.K, paints).children.map(m => { const q = new THREE.InstancedMesh(m.geometry, m.material, list.length); mats.forEach((M, i) => q.setMatrixAt(i, M)); q.receiveShadow = true; q.computeBoundingSphere(); q.name = 'gear ' + kind; q.visible = false; g.add(q); return q; }); };
+      this.kinds.push({ list, mats, full: make(false), low: make(true) }); } return g;
+  }
+  // which are near enough for the full shape; looked at again after a few steps
+  see(e, on, touch) {
+    if (!on) { if (this.on !== false) for (const k of this.kinds) for (const m of [...k.full, ...k.low]) m.visible = false; this.on = false; this.x = undefined; return; } this.on = true; if (this.x !== undefined && Math.hypot(e.x - this.x, e.z - this.z) < 1) return; this.x = e.x; this.z = e.z; const R = touch ? 5 : 11;
+    for (const k of this.kinds) { let a = 0, b = 0; k.list.forEach(([x, , z], i) => { const close = Math.hypot(x - e.x, z - e.z) < R; for (const m of close ? k.full : k.low) m.setMatrixAt(close ? a : b, k.mats[i]); close ? a++ : b++; }); for (const [l, n] of [[k.full, a], [k.low, b]]) for (const m of l) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; } }
+  }
+}
