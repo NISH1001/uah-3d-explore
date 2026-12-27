@@ -47,6 +47,6 @@ export function signals(T, y) {
 
 // The fenced yard of the substation west of Summer Crossing.
 export function substation(T, y) {
-  const P = [[748, -1038], [789, -1038], [789, -1009], [748, -1009]]; T.at = [768, -1024]; for (let i = 0; i < 4; i++) { const a = P[i], b = P[(i + 1) % 4], n = 8; for (let k = 0; k < n; k++) { const A = [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n], B = [a[0] + (b[0] - a[0]) * (k + 1) / n, a[1] + (b[1] - a[1]) * (k + 1) / n], h = y(...A), e = y(...B); T.wall(RAIL, 0x9aa0a0, A, B, Math.min(h, e) - .05, Math.min(h, e) + 2.3); } }
+  const P = [[748, -1038], [786.6, -1038], [786.6, -1009], [748, -1009]]; T.at = [768, -1024]; for (let i = 0; i < 4; i++) { const a = P[i], b = P[(i + 1) % 4], n = 8; for (let k = 0; k < n; k++) { const A = [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n], B = [a[0] + (b[0] - a[0]) * (k + 1) / n, a[1] + (b[1] - a[1]) * (k + 1) / n], h = y(...A), e = y(...B); T.wall(RAIL, 0x9aa0a0, A, B, Math.min(h, e) - .05, Math.min(h, e) + 2.3); } }
   for (let i = 0; i < 5; i++) for (const z of [-1031, -1024, -1016]) { const x = 754 + i * 7, g = y(x, z); T.block(METAL, 0x9aa19f, x, g, z, .3, 7, .3, 0, { solid: true }); if (i < 4) T.bar(0x8d9492, [x, g + 6.8, z], [x + 7, g + 6.8, z], .22); } for (const x of [760, 774]) { const g = y(x, -1020); T.block(METAL, 0x7f8a86, x, g, -1020, 4, 3.2, 2.6, 0, { solid: true }); T.block(METAL, 0x949d9a, x, g + 3.2, -1020, 2.6, 1, .9); }
 }

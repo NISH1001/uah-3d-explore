@@ -1,0 +1,20 @@
+// University Drive from x 760 to 1236, traced on the aerial of 27 January 2026: kerbs, concrete medians, lanes, turn arrows, stop lines and crosswalks. All lines here are on the picture's own grid;
+// OX and OZ carry them to the grid of the game.
+import { kerbs, fine } from './kerbs.js';
+const OX = .8, OZ = .6, to = l => l.map(([x, z]) => [x + OX, z + OZ]);
+const ROAD = to([[745, -1324.2], [806, -1324.4], [880, -1324.7], [980, -1324.7], [986, -1325.4], [1000, -1328.9], [1236, -1328.9], [1236, -1298.4], [1000, -1298.2], [940, -1297.7], [880, -1297.3], [745, -1297.1]]);
+const NORTH = to([[806, -1324.4], [868, -1324.7]]);
+const MEDIANS = [[[745, -1312.8], [784, -1312.7], [784, -1311.9], [745, -1311.9]], [[781.6, -1308.4], [795.4, -1308.4], [799, -1312.8], [809.8, -1312.8], [809.8, -1312], [799.4, -1312], [795.8, -1307.6], [781.6, -1307.6]], [[809.4, -1308.6], [842, -1308.8], [890, -1312.6], [913.6, -1313.2], [915.6, -1312.6], [916.6, -1310.8], [915.6, -1309], [913.6, -1308.2], [809.4, -1307.9]]].map(to);
+
+export function paintUniversity(q) { const f = (l, c) => { q.beginPath(); l.forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo'](x, z)); q.closePath(); q.fillStyle = c; q.fill(); }; f(ROAD, '#f00'); for (const m of MEDIANS) f(m, '#0f0'); }
+export function universityLines(world) {
+  const W = world.white ||= [], Y = world.yellow ||= [], line = (L, x0, z0, x1, z1, w = .06) => { const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 14)); for (let i = 0; i < n; i++) L.push([x0 + OX + (x1 - x0) * i / n, z0 + OZ + (z1 - z0) * i / n, x0 + OX + (x1 - x0) * (i + 1) / n, z0 + OZ + (z1 - z0) * (i + 1) / n, w]); }, dash = (L, x0, x1, z, on = 3, step = 12.2, w = .06) => { for (let x = x0; x < x1 - on * .5; x += step) line(L, x, z, Math.min(x1, x + on), z, w); };
+  for (const [z, a, b, s] of [[-1304.05, 769, 914, 0], [-1300.6, 767, 914, 0], [-1319.5, 767, 916, 0], [-1316, 765, 916, 0], [-1304.95, 939, 985, 0], [-1301.5, 940, 985, 0], [-1320.4, 940, 1000, 0], [-1316.95, 946, 1000, 0], [-1305.6, 1020, 1235, 0], [-1302.1, 1031, 1235, 0], [-1321.3, 1024, 1235, 0], [-1317.6, 1021, 1235, 0]]) dash(W, a, b, z);
+  line(W, 817, -1313.2, 841, -1313.2); dash(W, 842, 892, -1313.2, .6, 2.1); line(W, 1019, -1325.1, 1106, -1325.1); dash(W, 1107, 1235, -1325.1, .6, 2.1);
+  for (const [z, k, a, b] of [[-1313.5, 1, 938, 986], [-1308.5, -1, 938, 986], [-1314.2, 1, 1019, 1235], [-1309.3, -1, 1019, 1235]]) { line(Y, a, z, b, z, .055); dash(Y, a, b, z + k * .32, 3, 12.2, .055); } for (const z of [-1312.95, -1307.75]) line(Y, 811, z === -1312.95 ? -1313 : z, z === -1312.95 ? 816 : 912, z === -1312.95 ? -1313 : z, .05);
+  for (const [x, a, b, w] of [[917.2, -1323.8, -1297.2, .15], [919.4, -1323.8, -1297.2, .15], [914.9, -1307.7, -1298.6, .3], [937.9, -1323.9, -1308.4, .3], [986.3, -1313.7, -1298.6, .3], [1014, -1327.8, -1299, .15], [1016.3, -1327.8, -1299, .15], [1018.3, -1327.8, -1314.1, .3]]) line(W, x, a, x, b, w);
+  for (let x = 921; x < 937; x += 1.87) line(W, x, -1296.9, x, -1294.4, .33); for (let x = 780.4; x < 807; x += 1.87) line(W, x, -1326.8, x, -1324.7, .32); line(W, 929, -1290.1, 935.3, -1290.1, .28); line(Y, 928.8, -1290, 928.8, -1285, .06);
+  // an arrow: where, which way one drives (1 east, -1 west), to which side it turns (1 right, -1 left)
+  for (const [x, z, d, t] of [[772.6, -1309.8, 1, -1], [827.4, -1310.9, -1, -1], [947, -1311, -1, -1], [976.4, -1311, 1, -1], [1037.2, -1311.6, 1, -1], [1049.2, -1311.6, -1, -1], [1123.6, -1311.7, -1, -1], [1042.5, -1326.8, -1, 1], [1093, -1326.8, -1, 1]]) { const p = (u, v) => [x + d * u, z + d * t * v], P = [[-1.3, -.5], [-.3, -.5], [.35, -.2], [.65, .35]].map(a => p(...a)); for (let i = 1; i < P.length; i++) line(W, ...P[i - 1], ...P[i], .11); for (const e of [-1, 1]) for (const k of [.25, .55, .85]) line(W, ...p(.7 + .02 * k, 1.05), ...p(.65 + e * .5 * k, .35), .07); }
+}
+export function universityKerbs(T, y) { T.at = null; for (const m of MEDIANS) kerbs(T, y, fine([...m, m[0]], 1.6), { h: .14 }); kerbs(T, y, fine(NORTH, 2)); }
