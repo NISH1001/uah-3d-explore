@@ -114,7 +114,7 @@ import { newLibraryWalk, buildLibraryWalk } from './librarywalk.js';
 import { newFront, buildFront } from './garagefront.js';
 import { GarageCars } from './garagecars.js';
 import { UfcLife } from './ufclife.js';
-import { openEast, buildEast, EAST_PLACES } from './eastmap.js';
+import { openEast, buildEast, inHouse, EAST_PLACES } from './eastmap.js';
 document.getElementById('version').textContent = `v${version}`;
 
 const $ = id => document.getElementById(id), canvas = $('view');
@@ -180,7 +180,7 @@ const PLACES = [['NSSTC front parking lot', -92, -116.5, -110, -138], ['UAH main
 const inside = (p, x, z) => { let c = false; for (let i = 1; i < p.length; i++) { const [ax, az] = p[i - 1], [bx, bz] = p[i]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c; } return c; };
 const open = (x, z, path) => { if (!terrain.inside(x, z, 10)) return false;
   if (x > -130 && x < -121 && z > -137 && z < -116.5) return false;   // stairs and retaining walls
-  for (const [a, b] of [[0, 0], [2.2, 0], [-2.2, 0], [0, 2.2], [0, -2.2]]) if (world.buildings.some(o => inside(o.pts, x + a, z + b)) || physics.lakeAt(x + a, z + b)) return false; if (picnic.hit(x, z)) return false; if (path) return true; if (x > -67.5 && x < -59 && z > -188.2 && z < -176.6) return false; return !traffic.parked.some(c => Math.hypot(c.x - x, c.z - z) < 3) && !world.trees.some(t => Math.hypot(t[0] - x, t[1] - z) < 1.1); };
+  for (const [a, b] of [[0, 0], [2.2, 0], [-2.2, 0], [0, 2.2], [0, -2.2]]) if (world.buildings.some(o => inside(o.pts, x + a, z + b)) || inHouse(x + a, z + b) || physics.lakeAt(x + a, z + b)) return false; if (picnic.hit(x, z)) return false; if (path) return true; if (x > -67.5 && x < -59 && z > -188.2 && z < -176.6) return false; return !traffic.parked.some(c => Math.hypot(c.x - x, c.z - z) < 3) && !world.trees.some(t => Math.hypot(t[0] - x, t[1] - z) < 1.1); };
 // Land on the nearest open, dry spot to the one asked for.
 const landing = (x, z) => {
   let best = null; for (let r = 0; r < 160 && !best; r += 1.5) for (let i = 0, n = Math.max(1, Math.round(r * 2)); i < n; i++) { const a = i / n * 6.283, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r; if (open(X, Z)) { best = [X, Z]; break; } } return best;

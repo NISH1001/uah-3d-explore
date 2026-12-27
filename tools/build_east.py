@@ -140,6 +140,9 @@ print('buildings', len(out['buildings']), 'sheds', sum(b['kind'] == 'shed' for b
 # trees: the same search as build_outer.py, new ground only
 v = (hag > 2.5) & (hag < 40) & ~inb & (c != 6) & (c != 17); a, b = np.floor(x[v] - X0).astype(int), np.floor(z[v] - Z0).astype(int); cw, ch = X1 - X0, Z1 - Z0; k = (a >= 0) & (a < cw) & (b >= 0) & (b < ch)
 M, cnt = np.zeros((ch, cw)), np.zeros((ch, cw)); np.maximum.at(M, (b[k], a[k]), hag[v][k]); np.add.at(cnt, (b[k], a[k]), 1); T = gaussian_filter(M, 1.); peak = (T == maximum_filter(T, 5)) & (T > 2.8) & (gaussian_filter(cnt, 1.5) > 1.); trees = []
+for r in out['roads']:      # the aisle between the shops, where the aerial of 2026 shows it
+    for q in r['pts']:
+        if 795 < q[0] < 936 and -1191 < q[1] < -1188.5: q[1] = round(q[1] - 2.8, 2)
 R_ = uf['roads'] + out['roads']; hard = [LineString(r['pts']).buffer(r['w'] / 2 + .6) for r in R_ if r['kind'] not in ('footway', 'cycleway', 'steps')]; hard = unary_union([q for q in hard if q.intersects(REGION)] + [q.buffer(.8) for q in shapes]); prepare(hard); prev = [t for t in uf['trees'] if new(t[0] + 8, t[1]) or new(t[0], t[1] - 8)]; wires = [LineString(r['pts']) for r in R_ if r['kind'] in ('secondary', 'residential')]
 for r, q in sorted(zip(*np.nonzero(peak)), key=lambda a: -T[a]):
     X, Z = X0 + q + .5, Z0 + r + .5
@@ -178,6 +181,15 @@ for k, v in (('green', 0), ('pale', 2), ('pads', 2)):
 HEN = LineString(sorted([p for r in out['roads'] if r.get('name', '').startswith('Henderson') and r['pts'][0][1] < -1200 for p in r['pts'] if -1296 < p[1] < -1104], key=lambda p: p[1]))
 for a in TR['lines'] + [dict(w=1.5, pts=list(HEN.parallel_offset(5.4, 'left' if HEN.parallel_offset(5.4, 'left').centroid.x > HEN.centroid.x else 'right').coords))]: dr.line(px(a['pts']), fill=2, width=max(2, round(a['w'] / E_)), joint='curve')
 KIND = np.array(im); KIND[street] = 1
+ways_ = unary_union([LineString(r['pts']).buffer({'service': 2.2, 'residential': 3.1, 'unclassified': 2.5, 'secondary': 5}[r['kind']] + .7) for r in out['roads'] if r['kind'] != 'footway'] + [LineString(l).buffer(1.1) for l in TR['walks']]); prepare(ways_)
+def grass(x, z, r=.9): i, j, n = round((x - X0) / E_), round((z - Z0) / E_), round(r / E_); return 0 <= i - n and i + n < KIND.shape[1] and 0 <= j - n and j + n < KIND.shape[0] and not KIND[j - n:j + n + 1, i - n:i + n + 1].any() and not ways_.contains(Point(x, z))
+moved, gone, keep_ = 0, 0, []
+for t in trees:
+    if grass(t[0], t[1], .4) or not (X0 + 2 < t[0] < X1 - 2 and Z0 + 2 < t[1] < Z1 - 2): keep_.append(t); continue
+    c_ = [(d, t[0] + d * math.cos(a), t[1] + d * math.sin(a)) for d in (1, 1.5, 2, 3, 4, 5) for a in np.arange(0, 6.28, .4)]; c_ = next((q for q in c_ if grass(q[1], q[2]) and not any(b.contains(Point(q[1], q[2])) for b in shapes if b.distance(Point(t[0], t[1])) < 6)), None)
+    if c_: keep_.append([round(c_[1], 1), round(c_[2], 1), *t[2:]]); moved += 1
+    else: gone += 1
+trees[:] = keep_; print('trees moved off black top or paving', moved, 'left out', gone)
 print('asphalt', round(float((KIND == 1).mean()), 3), 'concrete', round(float((KIND == 2).mean()), 3))
 def picture(a0, a1, b0, b1):
     m = Image.fromarray(KIND[round((b0 - Z0) / E_):round((b1 - Z0) / E_), round((a0 - X0) / E_):round((a1 - X0) / E_)], 'P'); m.putpalette([0, 0, 0, 255, 0, 0, 0, 255, 0]); f = io.BytesIO(); m.save(f, 'PNG', optimize=True, bits=2); return base64.b64encode(f.getvalue()).decode()
@@ -185,9 +197,13 @@ def picture(a0, a1, b0, b1):
 homes = json.loads((ROOT / 'tools/east_homes.json').read_text()); wall = [Polygon(l).buffer(.3) for l in homes['nexus']]
 for b in homes['apart']:
     f = lambda m, v: (b['x'] + m * math.cos(b['t']) - v * math.sin(b['t']), b['z'] + m * math.sin(b['t']) + v * math.cos(b['t'])); wall += [Polygon([f(u0, v0 + .5), f(u1, v0 + .5), f(u1, v1 - .5), f(u0, v1 - .5)]) for u0, u1, v0, v1, *_ in b['parts']]
-wall = unary_union([q for q in shapes if q.area > 40 and REGION.contains(q)] + wall).buffer(.6); wall = wall.difference(box(816.6, -470, 820.6, -448)); prepare(wall); hen = [p for r in sorted((r for r in out['roads'] if r.get('name', '').startswith('Henderson')), key=lambda r: r['pts'][0][1]) for p in r['pts'] if -1110 < p[1] < -590] + [[1080, -540], [1080.4, -488]]
-W = [[list(p) for p in l] for l in TR['walks'] + [a['pts'] for a in TR['lines'] if a['w'] > 1.06 and a['pts'] not in TR['walks']]] + [[list(p) for p in HEN.parallel_offset(5.4, 'left' if HEN.parallel_offset(5.4, 'left').centroid.x > HEN.centroid.x else 'right').coords], [list(p) for p in LineString(hen).simplify(.8).parallel_offset(5.2, 'left' if LineString(hen).parallel_offset(5.2, 'left').centroid.x > LineString(hen).centroid.x else 'right').coords]]
-W = [l for l in W if not LineString(l).intersects(wall)]; fixed = [r['pts'] for r in uf['roads'] + out['roads'] if r['kind'] == 'footway']; L_ = [LineString(l) for l in W]; comp = list(range(len(W))) ; more = []; old_ = unary_union([LineString(l) for l in fixed])
+wall = unary_union([q for q in shapes if q.area > 40 and REGION.contains(q)] + wall).buffer(.6); wall = unary_union([wall.difference(box(816.6, -470, 820.6, -448)), Point(1104.7, -1138.2).buffer(7)]); prepare(wall); hen = [p for r in sorted((r for r in out['roads'] if r.get('name', '').startswith('Henderson')), key=lambda r: r['pts'][0][1]) for p in r['pts'] if -1110 < p[1] < -590] + [[1079.7, -597.3], [794.3, -598.8], [791.1, -491]]
+W = [[list(p) for p in l] for l in TR['walks'] + [a['pts'] for a in TR['lines'] if a['w'] > 1.06 and a['pts'] not in TR['walks']]] + [[list(p) for p in HEN.parallel_offset(5.4, 'left' if HEN.parallel_offset(5.4, 'left').centroid.x > HEN.centroid.x else 'right').coords], [list(p) for p in LineString(hen).simplify(.8).parallel_offset(4.7, 'left' if LineString(hen).parallel_offset(5.2, 'left').centroid.x > LineString(hen).centroid.x else 'right').coords]]
+thru = []      # the open stair passages of the four blocks: the way goes beside the stairs
+for b in homes['apart']:
+    for u0, u1, v0, v1, *_ in b.get('gaps') or []:
+        u = u0 + 1.12 + (u1 - u0 - 1.12) / 2; q = [[b['x'] + u * math.cos(b['t']) - v * math.sin(b['t']), b['z'] + u * math.sin(b['t']) + v * math.cos(b['t'])] for v in (v0 - .6, v1 + .6)]; l = min(W, key=lambda l: LineString(l).distance(Point((q[0][0] + q[1][0]) / 2, (q[0][1] + q[1][1]) / 2)) if len(l) == 2 else 99); W.remove(l); q = q if math.dist(q[0], l[0]) < math.dist(q[1], l[0]) else q[::-1]; thru.append([l[0], *q, l[1]])
+W = [l for w_ in W for l in ([w_] if not LineString(w_).intersects(wall) else [[list(p) for p in q.coords] for q in getattr(LineString(w_).difference(wall), 'geoms', [LineString(w_).difference(wall)]) if q.length > 4])] + thru; print('passages', thru); fixed = [r['pts'] for r in uf['roads'] + out['roads'] if r['kind'] == 'footway']; L_ = [LineString(l) for l in W]; comp = list(range(len(W))) ; more = []; old_ = unary_union([LineString(l) for l in fixed])
 def tie(l, q):      # a point on line l nearest q, made one of its corners
     s = LineString(l); d = s.project(q); p = s.interpolate(d); p = [round(p.x, 2), round(p.y, 2)]; near_ = min(l, key=lambda a: math.dist(a, p))
     if math.dist(near_, p) < 1.2: return near_
@@ -210,7 +226,7 @@ while len(set(comp)) > 1:
     d, i, j, a, b = best; m, n = tie(W[i], a), tie(W[j], b); more.append([list(m), list(n)]); comp = [comp[i] if q == comp[j] else q for q in comp]
 print('ways to walk', len(W), 'ties', len(more), 'longest', max((math.dist(*m) for m in more), default=0), 'apart still', len(set(comp)) - 1)
 corner = [p for l in fixed for p in l]
-for l in [W[-1], *[q for q in W if q[0][1] > -480 and q[0][0] < 850]]:      # on to the sidewalks of Holmes Avenue
+for l in [max((q for q in W if q not in thru and q[0][0] > 1000), key=lambda l: max(p[1] for p in l)), *[q for q in W if q[0][1] > -480 and q[0][0] < 850]]:      # on to the sidewalks of Holmes Avenue
     e_ = min(((math.dist(p, q), p, q) for p in (l[0], l[-1]) for q in corner), key=lambda v: v[0])
     if e_[0] < 26: more.append([e_[1], e_[2]])
 out['walks'] = [dict(pts=[[round(a, 2), round(b, 2)] for a, b in l]) for l in W + [m for m in more if math.dist(*m) > .02]]

@@ -7,7 +7,7 @@ import json, sys, urllib.parse, urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BOX = '34.7160,-86.6500,34.7312,-86.6335'
+BOX = '34.7160,-86.6500,34.7356,-86.6295'
 QUERY = f'[out:json][timeout:40];way["highway"]["lanes"]({BOX});out tags;'
 
 if len(sys.argv) > 1: data = json.loads(Path(sys.argv[1]).read_text())
