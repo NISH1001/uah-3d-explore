@@ -97,3 +97,5 @@ export function guardrail(K, A, l, floor, { post, every = 1.9, plate = true } = 
 export function board(w, h, bg, draw, px = 200) {
   const c = document.createElement('canvas'); c.width = Math.round(w * px); c.height = Math.round(h * px); const q = c.getContext('2d'); q.scale(px, px); const r = Math.min(w, h) * .07; q.fillStyle = bg; q.beginPath(); q.roundRect(0, 0, w, h, r); q.fill(); q.textAlign = 'center'; q.textBaseline = 'middle'; draw?.(q, w, h, (s, x, y, size, color = '#f3f4f0', wide = 9) => { q.fillStyle = color; q.font = `600 ${size}px "Arial Narrow", Arial, sans-serif`; q.fillText(s, x, y, wide); }); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
+// Nothing in such a group ever moves: after the first few frames its thousands of places need not be worked out again each time, which costs a millisecond or two even when it is hidden.
+export function still(g) { let n = 0; const go = g.updateMatrixWorld; g.updateMatrixWorld = function (force) { if (n < 4 || force) { n++; go.call(this, force); } }; return g; }

@@ -6,7 +6,7 @@ import { ROUTES, Fleet } from './traffic.js';
 import { buildGrass } from './nature.js';
 import { Kit, looks, within, drape, draped, sheet } from './outer.js';
 import * as way from './sparkmanway.js';
-import { dress, wearOf, Paint, Along, concrete, zinc, guardrail, board, ROAD, asphalt } from './roadlook.js';
+import { dress, wearOf, Paint, Along, concrete, zinc, guardrail, board, still, ROAD, asphalt } from './roadlook.js';
 import { pineBlocks, leafBlocks, scrub } from './roadwoods.js';
 import noise from './noise.glsl.js';
 
@@ -31,7 +31,7 @@ export async function openSparkman(world, o, west) {
   for (const id of [399500136, 46689715, 182194456, 1292008380]) { const r = by(id); r.kind = 'closed'; r.w = 7; }
   const road = (id, l, more = {}) => world.roads.push({ id, kind: 'secondary', w: 3.6, one: true, lines: true, pts: xy(l), ...more }), slip = (id, l, v = 17) => road(id, l, { kind: 'unclassified', w: 3.4, slip: true, v, os: l.map(p => p[2] || 0) });
   slip(-8001, way.EXIT); road(-8002, [...way.RIGHT, back]); road(-8003, [...way.WESTBOUND, turn]); road(-8004, way.OVER); road(-8005, [...start, ...way.EASTBOUND]); slip(-8006, way.FREE, 13); road(-8007, way.GOVERNORS, { kind: 'unclassified', w: 8, one: false }); void end;
-  older(world); WALKS.forEach((r, i) => world.roads.push({ id: -8100 - i, kind: 'footway', ...r })); ROUTES[0].from.unshift(...way.NORTHBOUND); ROUTES[1].to.push(...way.SOUTHBOUND); for (const L of way.LIGHTS) { ROUTES[0].stops.push([L.north, L.name]); ROUTES[1].stops.push([L.south, L.name]); }
+  older(world); WALKS.forEach((r, i) => world.roads.push({ id: -8100 - i, kind: 'footway', ...r })); ROUTES[0].before = way.NORTHBOUND; ROUTES[1].after = way.SOUTHBOUND; for (const L of way.LIGHTS) { ROUTES[0].stops.push([L.north, L.name]); ROUTES[1].stops.push([L.south, L.name]); }
   // the decks reach a little way onto the banks, so that no grass shows at the joints
   for (const d of o.decks) { const P = d.pts.map(p => [...p]), out = (i, j) => { const u = P[i][0] - P[j][0], v = P[i][1] - P[j][1], L = Math.hypot(u, v); d.pts[i] = [P[i][0] + u / L * 2.6, P[i][1] + v / L * 2.6]; }; out(1, 2); out(2, 1); out(3, 0); out(0, 3); }
   const old = new Set(world.buildings.map(b => b.id)); o.buildings = o.buildings.filter(b => !old.has(b.id)); world.buildings.push(...o.buildings.map(b => ({ ...b, pts: b.pts.length && Math.hypot(b.pts[0][0] - b.pts.at(-1)[0], b.pts[0][1] - b.pts.at(-1)[1]) > .1 ? [...b.pts, b.pts[0]] : b.pts }))); return o;
@@ -111,8 +111,9 @@ const lerp = (l, step) => { const out = [l[0]]; for (let i = 1; i < l.length; i+
 function islands(T, o) { const out = sheet(); for (const [r, ...holes] of o.pave[1]) { const V = l => l.map(p => new THREE.Vector2(...p)), P = [r, ...holes].flat(); for (const t of THREE.ShapeUtils.triangulateShape(V(r), holes.map(V))) { const m = out.pos.length; drape(T, t.map(i => P[i]), () => [0, 0, 0, 0], out); if (out.pos.slice(m).some(v => !(v === v))) { out.pos.length = out.nor.length = m; } } } out.cor = []; for (let i = 0; i < out.pos.length; i += 3) out.pos[i + 1] += .13; const m = draped(out, concrete({ color: 0x8f8574, every: 40, stain: .75 }), 0), n = out.pos.length / 3, uv = new Float32Array(n * 2); for (let i = 0; i < n; i++) uv[i * 2] = out.pos[i * 3 + 2]; m.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return m; }
 
 // The two bridges: worn deck, parapets with a fence, beams, and slopes of concrete below.
+const worn = s => { s.uniforms.uDet = { value: asphalt() }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;${noise}${ROAD}`).replace('#include <color_fragment>', 'float far=smoothstep(30.,160.,distance(vW,cameraPosition));diffuseColor.rgb=road(vW.xz,far,.56)*vec3(1.16,1.13,1.08);'); };
 function bridges(terrain, o, K, L) {
-  const g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ roughness: .9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }); mat.onBeforeCompile = s => { s.uniforms.uDet = { value: asphalt() }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;${noise}${ROAD}`).replace('#include <color_fragment>', 'float far=smoothstep(30.,160.,distance(vW,cameraPosition));diffuseColor.rgb=road(vW.xz,far,.56)*vec3(1.16,1.13,1.08);'); };
+  const g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ roughness: .9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }); mat.onBeforeCompile = worn;
   L.under = new THREE.MeshStandardMaterial({ color: 0x77736a, roughness: .95, side: THREE.DoubleSide, name: 'nocollide' }); L.wall = concrete({ color: 0xa6a093, every: 4.5, stain: .45, name: 'wall' });
   spans.forEach((d, k) => { const P = d.pts, xs = P.map(p => p[0]), zs = P.map(p => p[1]), x0 = Math.floor(Math.min(...xs)) - 2, z0 = Math.floor(Math.min(...zs)) - 2, nx = Math.ceil((Math.max(...xs) - x0) / 2) + 3, nz = Math.ceil((Math.max(...zs) - z0) / 2) + 3, h = new Float32Array(nx * nz); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) h[j * nx + i] = d.y(x0 + i * 2, z0 + j * 2) - .006;
     const out = sheet(); drape({ g: { x0, z0, cell: 2, nx }, h }, P, () => [0, 0, 0, 0], out); out.cor = []; const top = draped(out, mat, 0); g.add(top); const under = top.geometry.clone(); { const a = under.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, a.getY(i) - (k ? 1.7 : 1.15)); under.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(a.count * 2), 2)); } K.put(L.under, under);
@@ -175,14 +176,16 @@ function plant(terrain, o, U, touch) {
   const g = new THREE.Group(); g.add(leafBlocks(leafy, terrain, U, touch), pineBlocks([...firs, ...young], terrain, U, touch), scrub(low, terrain, U, touch)); return { g, solid: [...leafy, ...firs, ...young] };
 }
 
-export function buildSparkman(terrain, world, o, U, touch) {
+export function buildSparkman(terrain, world, o, U, touch, town) {
   const out = new THREE.Group(), solid = new THREE.Group(), L = looks(), K = new Kit(L), plates = [], S = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .9, side: THREE.DoubleSide, ...o }); out.name = 'Sparkman Drive south';
   Object.assign(L, { steel: zinc(0x8d9193, 'pole'), thin: zinc(0x8f9496), post: zinc(0x7f8486), iron: zinc(0x84898a), wood: S(0x54402c, { name: 'nocollide' }), track: S(0x6b5546, { roughness: .55, metalness: .5, name: 'nocollide' }), sleeper: S(0x433930, { name: 'nocollide' }), plate: S(0x8c9092, { roughness: .5, metalness: .5, name: 'nocollide' }) });
   { const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d'); q.strokeStyle = '#8f9596'; q.lineWidth = 5; q.beginPath(); q.moveTo(0, 32); q.lineTo(32, 0); q.lineTo(64, 32); q.lineTo(32, 64); q.closePath(); q.stroke(); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(9, 9); t.colorSpace = THREE.SRGBColorSpace; L.mesh = new THREE.MeshStandardMaterial({ map: t, transparent: true, opacity: .85, depthWrite: false, side: THREE.DoubleSide, roughness: .6, metalness: .3, name: 'nocollide' }); }
   const floor = (x, z) => terrain.floorAt(x, z); solid.add(bridges(terrain, o, K, L)); gantries(terrain, K, L, plates); const F = furniture(terrain, o, K, L, plates); solid.add(K.build([L.track, L.sleeper, L.mesh, L.under]));
   const beam = F.beam.mesh(zinc(0x7d817f, 'rail')), wall = F.wall.mesh(concrete({ color: 0xa9a396, every: 6, stain: .3, name: 'wall' })); beam.castShadow = wall.castShadow = true; solid.add(beam, wall); out.add(platesOf([...plates, ...F.stripes], L));
   const k = kerbs(o.T, o, floor).mesh(concrete({ color: 0x8b8272, stain: .8 })); out.add(k, north(terrain), islands(o.T, o), paint(terrain, o).mesh(1)); const W = plant(terrain, o, U, touch); out.add(W.g); world.trees.push(...W.solid);
-  out.userData.solid = solid; out.add(solid); const c = [20, 880]; out.userData.update = p => { const d = Math.max(0, Math.abs(p.x - 42) - 300, Math.abs(p.z - 876) - 276); out.visible = d < (touch ? 380 : 600); void c; }; return out;
+  // the two older bridges of the road west get the same worn top
+  if (town) town.traverse(m => { if (m.isMesh && m.material.color?.getHex?.() === 0x5d5d5b && !m.material.map) { m.material.color.set(0xffffff); m.material.onBeforeCompile = worn; m.material.customProgramCacheKey = () => 'worn deck'; m.material.needsUpdate = true; } });
+  out.userData.solid = solid; out.add(solid); const c = [20, 880]; out.userData.update = p => { const d = Math.max(0, Math.abs(p.x - 42) - 300, Math.abs(p.z - 876) - 276); out.visible = d < (touch ? 380 : 600); void c; }; return still(out);
 }
 
 // ---- lights and traffic, once the cars are there
