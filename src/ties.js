@@ -1,8 +1,9 @@
 // What people last said to each other, and whole conversations for reading along. Who knows whom is in src/graph.js; talking makes lines there.
 import { nick } from './nick.js';
-const SAVE = 'uah-chat-ties', KEEP = 4;
+import { store } from './store.js';
+const KEEP = 4;
 export class Ties {
-  constructor(people, graph) { this.people = people; this.graph = graph; this.web = new Map(); this.talks = []; try { this.old = JSON.parse(sessionStorage.getItem(SAVE)) || {}; } catch { this.old = {}; } }
+  constructor(people, graph) { this.people = people; this.graph = graph; this.web = new Map(); this.talks = []; this.old = store.get('last') || {}; }
   of(p) { if (!this.web.has(p)) this.web.set(p, new Map()); return this.web.get(p); }
   // What there was between two people, the same from both sides; nothing for those who never met. With make, it begins.
   get(a, b, make) {
@@ -21,11 +22,11 @@ export class Ties {
   // Something said within earshot of others. This is how people get to know each other.
   heard(who, others, line, aside) {
     if (!aside) this.keep(who, others.filter(o => o !== who), line);
-    for (const o of others) { if (o === who) continue; const t = this.get(who, o, true); t.n++; if (!aside && others.length < 5) { this.graph.meet(who, o); this.graph.grow(who, o, .008); this.graph.grow(o, who, .008); } t.last.push([nick(who), line.slice(0, 140)]); if (t.last.length > KEEP) t.last.shift(); if (who.name && o.name) { this.old[this.key(who, o)] = t.last; try { sessionStorage.setItem(SAVE, JSON.stringify(this.old)); } catch { /* not kept through a reload */ } } }
+    for (const o of others) { if (o === who) continue; const t = this.get(who, o, true); t.n++; if (!aside && others.length < 5) { this.graph.meet(who, o); this.graph.grow(who, o, .008); this.graph.grow(o, who, .008); } t.last.push([nick(who), line.slice(0, 140)]); if (t.last.length > KEEP) t.last.shift(); if (who.name && o.name) { this.old[this.key(who, o)] = t.last; store.set('last', this.old); } }
   }
   // A hello in passing is enough to know each other by sight.
   pass(a, b) { const t = this.get(a, b, true); t.n++; t.hi = true; this.graph.seen(a, b); }
-  clear() { this.web.clear(); this.talks = []; this.old = {}; try { sessionStorage.removeItem(SAVE); } catch { /* nothing kept */ } }
+  clear() { this.web.clear(); this.talks = []; this.old = {}; this.graph.clear(); }
   known(p) { return this.people().filter(q => q !== p && q.on && !q.car && this.get(p, q)); }
   // The friends and colleagues who are not on the campus now, or out of sight in a car. They are known all the same.
   away(p) { return this.people().filter(q => q !== p && q.name && !(q.on && !q.car) && this.graph.knows(p, q)); }

@@ -2,7 +2,8 @@
 // A line goes from one to another and says what the other is to them, how close (0 to 1) and why. People of the same group know each other by name without a line of their own.
 // It holds what would still be true tomorrow. Where somebody is right now is for the senses (src/aware.js, src/senses.js).
 import { life } from './lives.js';
-const SAVE = 'uah-graph', OLD = 'uah-who-is-who', HALL = 'Technology Hall', LAB = 'NSSTC';
+import { store } from './store.js';
+const OLD = 'uah-who-is-who', HALL = 'Technology Hall', LAB = 'NSSTC';
 // How close somebody is who is called that, to begin with.
 const CLOSE = { partner: 1, 'best friend': 1, brother: .95, sister: .95, cousin: .85, friend: .8, buddy: .8, roommate: .8, flatmate: .8, mentor: .7, teammate: .65, 'team member': .6, 'office mate': .6, 'team lead': .55, lead: .55, advisor: .55, student: .55, boss: .5, manager: .5, employee: .5, neighbor: .45, neighbour: .45, colleague: .4, coworker: .4, rival: .2 };
 // The public version: where somebody works when it is not the NSSTC, who sticks together, and who keeps more to himself. friends.local.json says more in your own copy: groups, ties, close.
@@ -41,11 +42,10 @@ export class Graph {
   // A good talk brings people a little closer, taking something without asking does the opposite. Talking alone does not make best friends.
   grow(a, b, d, top = .75) { const c = this.close(a, b); if (!this.knows(a, b) || d > 0 && c >= top) return c; const v = clamp(d > 0 ? Math.min(top, c + d) : c + d, .02); this.put(a, b, { close: +v.toFixed(3) }); return v; }
   // ---- through a reload: only what changed, and only between people with names
-  write() { clearTimeout(this.later); this.later = setTimeout(() => this.flush(), 400); }
-  flush() { clearTimeout(this.later); const out = {}; for (const [a, m] of this.lines) if (typeof a === 'string') for (const [b, l] of m) if (typeof b === 'string' && l.kept) (out[a] ||= {})[b] = { what: l.what, close: l.close, why: l.why, since: l.since, n: l.n }; try { Object.keys(out).length ? localStorage.setItem(SAVE, JSON.stringify(out)) : localStorage.removeItem(SAVE); } catch { /* not kept */ } }
+  write() { const out = {}; for (const [a, m] of this.lines) if (typeof a === 'string') for (const [b, l] of m) if (typeof b === 'string' && l.kept) (out[a] ||= {})[b] = { what: l.what, close: l.close, why: l.why, since: l.since, n: l.n }; store.set('graph', out); }
   read() {
-    const get = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } }, num = v => Number.isFinite(v) ? clamp(v) : .4; for (const [a, m] of Object.entries(get(SAVE))) if (m && typeof m === 'object') this.lines.set(a, new Map(Object.entries(m).filter(([, l]) => l && typeof l === 'object').map(([b, l]) => [b, { what: String(l.what || ''), close: num(l.close), why: String(l.why || ''), since: l.since, n: l.n || 0, kept: true }])));
-    for (const [k, r] of Object.entries(get(OLD))) { const [a, b] = k.split('>'); if (!a || !b || typeof r !== 'string') continue; if (!this.lines.has(a)) this.lines.set(a, new Map()); if (!this.lines.get(a).has(b)) this.lines.get(a).set(b, { what: r, close: CLOSE[r] ?? .6, why: 'the visitor said so', n: 0, kept: true }); }      // from before there was a graph
+    const old = () => { try { return JSON.parse(localStorage.getItem(OLD)) || {}; } catch { return {}; } }, num = v => Number.isFinite(v) ? clamp(v) : .4; for (const [a, m] of Object.entries(store.get('graph') || {})) if (m && typeof m === 'object') this.lines.set(a, new Map(Object.entries(m).filter(([, l]) => l && typeof l === 'object').map(([b, l]) => [b, { what: String(l.what || ''), close: num(l.close), why: String(l.why || ''), since: l.since, n: l.n || 0, kept: true }])));
+    for (const [k, r] of Object.entries(old())) { const [a, b] = k.split('>'); if (!a || !b || typeof r !== 'string') continue; if (!this.lines.has(a)) this.lines.set(a, new Map()); if (!this.lines.get(a).has(b)) this.lines.get(a).set(b, { what: r, close: CLOSE[r] ?? .6, why: 'the visitor said so', n: 0, kept: true }); }      // from before there was a graph
   }
-  clear() { clearTimeout(this.later); this.lines.clear(); try { localStorage.removeItem(SAVE); localStorage.removeItem(OLD); } catch { /* nothing kept */ } }
+  clear() { this.lines.clear(); store.set('graph', {}); try { localStorage.removeItem(OLD); } catch { /* nothing kept */ } }
 }
