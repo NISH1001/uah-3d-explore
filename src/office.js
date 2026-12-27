@@ -15,7 +15,7 @@ const LOOPS = [[[233, 850], [512, 850], [512, 1031], [234, 1033]], [[318, 112], 
 
 // Whoever has a fixed desk: name, clothes, colours, and which conversation they are good for.
 // name, which conversation they are good for, and the pattern on the shirt
-const MATES = { orbit: ['Orbit', 1, { top: 0xefece8 }, 3, 0x1b1c20], lambda: ['Lambda', 4], cipher: ['Cipher', 6, { top: 0xe8e2d8 }, 3, 0xb4c4da], kernel: ['Kernel', 3], raster: ['Raster', 7], tensor: ['Tensor', 9, { top: 0x8d1f33 }, 2, 0x2a0d15], quasar: ['Quasar', 8], vertex: ['Vertex', 2] };
+const MATES = { orbit: ['Orbit', 1, { top: 0xefece8 }, 3, 0x1b1c20], lambda: ['Lambda', 4], cipher: ['Cipher', 6, { top: 0xe8e2d8 }, 3, 0xb4c4da], kernel: ['Kernel', 3], raster: ['Raster', 7], tensor: ['Tensor', 9, { top: 0x8d1f33 }, 2, 0x2a0d15], quasar: ['Quasar', 8], vertex: ['Vertex', 2], epoch: ['Epoch', 5] };
 
 class Worker {
   constructor(o, scene) { Object.assign(this, { on: true, indoor: true, pos: new THREE.Vector3(), h: 0, v: 0, phase: rnd(0, 6), seed: rnd(0, 100), talk: 0, cool: 9, rest: 0, chat: 0, lookX: 0, lookY: 0, glance: 0, ...o }); this.g = new THREE.Group(); this.g.add(this.root); this.rig = new Rig(this.root); this.g.visible = false; scene.add(this.g); this.root.traverse(m => { if (m.isSkinnedMesh) { m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .9, 0), 1.5); } }); }
@@ -55,7 +55,7 @@ export class Office {
   // Something they have not just said.
   fresh() { const L = DESK.filter(l => !(this.past ||= []).includes(l)), l = pick(L); this.past = [...this.past, l].slice(-Math.floor(DESK.length / 2)); return l; }
   update(dt, player, t) {
-    const P = player.pos, near = P.y < 6 && (this.indoors.within(P.x, P.z, P.y) || this.indoors.near(P, 6)), tall = this.indoors.within(P.x, P.z, P.y) ? 3.4 : 7; for (const w of this.list) { const d = Math.hypot(w.pos.x - P.x, w.pos.z - P.z); if (!w.errand) w.g.visible = !!near && d < 42 && Math.abs(w.pos.y - P.y) < tall; if (w.g.visible || w.path || w.errand) w.update(dt, player, t); }
+    const P = player.pos, near = P.y < 16 && (this.indoors.within(P.x, P.z, P.y) || this.indoors.near(P, 6)), tall = this.indoors.within(P.x, P.z, P.y) ? 3.4 : 7; for (const w of this.list) { const d = Math.hypot(w.pos.x - P.x, w.pos.z - P.z); if (!w.errand) w.g.visible = !!near && d < 42 && Math.abs(w.pos.y - P.y) < tall; if (w.g.visible || w.path || w.errand) w.update(dt, player, t); }
     for (const d of this.indoors.doors) if (d.hold && !d.want && this.list.some(w => w.path && Math.hypot(w.pos.x - d.x, w.pos.z - d.z) < 1.9)) d.want = d.hold;
     if (!near) return;
     if (this.chat) { const c = this.chat; if ((c.t -= dt) < 0) { const line = c.lines[c.i], n = c.who.length, k = c.i++, w = c.who[k < 2 || n < 3 || k % 2 ? k % 2 : 2 + (k / 2 - 1) % (n - 2)]; if (!line || c.who.some(q => q.talking || q.errand)) { for (const q of c.who) q.mate = null; this.chat = null; this.wait = rnd(5, 14); } else { c.t = 1.4 + line.length * .06; for (const q of c.who) if (q !== w) q.mate = w; w.say(line, c.t); this.ties?.heard(w, c.who, line); } } }

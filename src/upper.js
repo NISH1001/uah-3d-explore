@@ -5,6 +5,7 @@ export const UPPER = [143, 829.8, 1.9];                      // the middle of th
 export const OUT = [95, 818], HOLE = { at: [-119.0697, -162.6825], u: [-.0288, .99959], w: 1.03, y0: 5.25, y1: 7.51, near: -.68, far: -.03 };
 export const INNER = 847.6;                                 // behind the upper entrance, a second pair of doors that asks for a badge (plan y)
 export const SIDE = { at: [-110.360, -162.476], u: [.99959, .0288], y0: 5.252, y1: 7.8, long: 2.334, thick: .089 };
+const ON = true; // the stairs go on up from the second floor (src/floor3.js): no railing where the next flight begins
 const B = 1.15, F1 = 2.47, R = 4.95 / 30;                   // the first floors of the back and the front wing, and one step
 // The stairwells, in plan pixels. r: the well; out: its doorway on the second floor (axis, line, from, to, top). path: the way through it, from the hallway below to the one above, with heights.
 // The rest describes two flights beside each other: where the lower one starts and ends, the strip of floor each one takes, how many steps, where the upper one ends, and the part nobody can stand in.
@@ -51,7 +52,7 @@ export function upper(M, D, D2, X, Z) {
   M.quad('ceiling', [[X(278.5), UP + 2.17, Z(83.6)], [X(285.7), UP + 2.17, Z(83.6)], [X(285.7), UP + 2.17, Z(92.8)], [X(278.5), UP + 2.17, Z(92.8)]], [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
   // rails: something to hold, and a plain wall in the physics so nobody falls off the side
   const zs = Z(92.2), za = Z(91.4); rail(X(xe) - 8 * T, B, X(xe), B + 8 * R, za); rail(X(xe), B + 8 * R, X(xw), B + 19 * R, zs); rail(X(xw), B + 19 * R, X(xe), UP, za);
-  M.fence([X(xe), Z(91.4)], [X(xe), Z(108)], UP, UP, 1.05); for (let i = 0; i <= 6; i++) M.box('dark', X(xe) + .03, UP, Z(91.4) + (Z(108) - Z(91.4)) * i / 6, .025, .92, .025); M.box('metal', X(xe) + .03, UP + .9, (Z(91.4) + Z(108)) / 2, .05, .05, Z(108) - Z(91.4));
+  if (!ON) { M.fence([X(xe), Z(91.4)], [X(xe), Z(108)], UP, UP, 1.05); for (let i = 0; i <= 6; i++) M.box('dark', X(xe) + .03, UP, Z(91.4) + (Z(108) - Z(91.4)) * i / 6, .025, .92, .025); M.box('metal', X(xe) + .03, UP + .9, (Z(91.4) + Z(108)) / 2, .05, .05, Z(108) - Z(91.4)); }
 }
 
 // Two flights with a landing between them. The top landing is a plain surface: feet catch on slab edges hidden in a floor.
@@ -63,7 +64,7 @@ function flights(M, X, Z, { r, f, from, to, back, low, high, n: [a, b] }, rail) 
   M.slope(xs, xm, f, H, R, mid(low), wide(low), xm); M.slope(xm, xt, H, UP, R, mid(high), wide(high), xt);
   const p = min(xt, top), q = max(xt, top), uv = [[p, y0], [q, y0], [q, y1], [p, y1]]; M.quad('tile', [[p, UP, y0], [q, UP, y0], [q, UP, y1], [p, UP, y1]], [0, 1, 0], uv); M.quad('ceiling', [[p, UP - slab, y0], [q, UP - slab, y0], [q, UP - slab, y1], [p, UP - slab, y1]], [0, -1, 0], uv, false); M.quad('riser', [[xt, UP - slab - .01, y0], [xt, UP - slab - .01, y1], [xt, UP, y1], [xt, UP, y0]], [d, 0, 0], [[0, 0], [1, 0], [1, .2], [0, .2]], false);
   const up = low[0] > high[0], zl = Z(up ? low[0] : low[1]), zh = Z(up ? high[1] : high[0]), far = Z(up ? low[1] : low[0]); rail(xs, f, xm, H, zl); rail(xm, H, xt, UP, zh);
-  M.fence([xt, zh], [xt, far], UP, UP, 1.05); for (let i = 0; i <= 6; i++) M.box('dark', xt - d * .03, UP, zh + (far - zh) * i / 6, .025, .92, .025); M.box('metal', xt - d * .03, UP + .9, (zh + far) / 2, .05, .05, abs(far - zh));
+  if (!ON) { M.fence([xt, zh], [xt, far], UP, UP, 1.05); for (let i = 0; i <= 6; i++) M.box('dark', xt - d * .03, UP, zh + (far - zh) * i / 6, .025, .92, .025); M.box('metal', xt - d * .03, UP + .9, (zh + far) / 2, .05, .05, abs(far - zh)); }
   M.quad('lamp', [[(p + q) / 2 - .3, UP - slab - .012, (y0 + y1) / 2 - .3], [(p + q) / 2 + .3, UP - slab - .012, (y0 + y1) / 2 - .3], [(p + q) / 2 + .3, UP - slab - .012, (y0 + y1) / 2 + .3], [(p + q) / 2 - .3, UP - slab - .012, (y0 + y1) / 2 + .3]], [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], false);
 }
 
@@ -83,7 +84,7 @@ export function rooms2(I, M, X, Z) {
   table(420, 790, 5.6, 1.5, F, 7, false); chair(386, 790, N / 2, F); chair(454, 790, -N / 2, F); box('white', 420, F + .85, 748.3, 3.4, 1.7, .03); box('dark', 420, F + 2.55, 748.7, 3.6, .1, .1); for (let i = 0; i < 7; i++) chair(396 + i * 8, 838, N, F); box('white', 469.2, F + .95, 790, .03, 1.2, 3.4); box('cabinet', 374, F, 776, .46, .75, 2.2, true); box('counter', 374, F + .75, 776, .5, .03, 2.25); plant(374.5, 752, F); plant(466, 752, F); box('dark', 420, 8.4, 790, .4, .16, .34); box('metal', 420, 8.56, 790, .04, .29, .04); box('dark', 408, F + .75, 790, .22, .05, .22); box('dark', 432, F + .75, 790, .22, .05, .22);
   box('wall', 377.6, F, 804.5, .46, 2.75, .46, true); box('wall', 284, F, 806.4, .46, 2.75, .28, true);
   // the kitchen: counter with a sink, cabinets over it, refrigerator, water, two tables
-  box('cabinet', 298.6, F, 824.5, .62, .88, 2.7, true); box('counter', 298.5, F + .88, 824.5, .66, .04, 2.75); box('cabinet', 300.1, F + 1.45, 824.5, .34, .7, 2.7); box('white', 298.2, F, 807.9, .7, 1.75, .56, true); box('metal', 298.4, F + .921, 829, .4, .012, .55); box('metal', 300.6, F + .92, 829, .03, .26, .03); box('metal', 299.6, F + 1.17, 829, .2, .025, .03); box('dark', 299, F + .92, 820, .36, .28, .48); box('dark', 299, F + .92, 814.5, .3, .36, .24); box('white', 299, F + .92, 836, .16, .24, .16);
+  box('cabinet', 298.6, F, 824.5, .62, .88, 2.7, true); box('counter', 298.5, F + .88, 824.5, .66, .04, 2.75); box('cabinet', 300.1, F + 1.45, 824.5, .34, .7, 2.7); box('white', 298.2, F, 807.9, .7, 1.75, .56, true); box('metal', 298.4, F + .921, 829, .4, .012, .55); box('steel', 300.6, F + .92, 829, .03, .26, .03); box('steel', 299.6, F + 1.17, 829, .2, .025, .03); box('dark', 299, F + .92, 820, .36, .28, .48); box('dark', 299, F + .92, 814.5, .3, .36, .24); box('white', 299, F + .92, 836, .16, .24, .16);
   table(259, 814, 1.5, .85, F, 2, false); table(259, 831, 1.5, .85, F, 2, false); box('white', 281.5, F, 808.9, .32, 1.0, .32, true); box('screen', 281.5, F + 1, 808.9, .26, .36, .26); plant(249.3, 838, F); box('dark', 246.8, F + 1.05, 822.5, .03, .7, 1.1);
   // the classroom: three rows that look at the board on the south wall
   for (const z of [878, 893, 908]) for (const x of [-44.3, -14]) { box('desk', x, F + .71, z, 2.0, .035, .5); for (const e of [-.9, .9]) M.box('metal', X(x) + e, F, Z(z), .05, .71, .4); M.solid.push([X(x) - 1, Z(z) - .25, X(x) + 1, Z(z) + .25]); for (const o of [-6.4, 0, 6.4]) chair(x + o, z - 5.6, 0, F); }

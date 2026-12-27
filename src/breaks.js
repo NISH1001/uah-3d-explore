@@ -17,6 +17,6 @@ export class Breaks {
       else { const left = rnd(70, 120); [p, ...L].forEach((q, i) => this.start(q, 'meeting', [['go_to', { place: 'Conference room' }], ...(i ? [] : [['say', { text: pick(MEET) }]]), ['wait', { seconds: Math.round(left) }]])); return kind; }
     }
     if (kind === 'visit') { const L = this.errands.everyone.filter(q => q !== p && this.free(q)); if (L.length) { const q = pick(L); this.start(p, 'visit', [['talk_to', { person: q.name, message: pick(q.talkAs.topics.map(t => t[0])) }]]); return kind; } kind = 'coffee'; }
-    if (kind === 'air') this.start(p, 'air', [['go_to', { place: pick(['Duck Pond', 'NSSTC front entrance']) }], ['say', { text: pick(AIR) }], ['wait', { seconds: Math.round(rnd(25, 50)) }]]); else this.start(p, 'coffee', [['go_to', { place: 'Kitchen' }], ['say', { text: pick(COFFEE) }], ['wait', { seconds: Math.round(rnd(20, 45)) }]]); return kind;
+    if (kind === 'air') this.start(p, 'air', [['go_to', { place: pick(['Duck Pond', 'NSSTC front entrance']) }], ['say', { text: pick(AIR) }], ['wait', { seconds: Math.round(rnd(25, 50)) }]]); else if (this.runs?.crew(p)) { this.log.coffee++; this.due.set(p, this.now + rnd(240, 540)); this.runs.go(p); } else this.start(p, 'coffee', [['go_to', { place: 'Kitchen' }], ['say', { text: pick(COFFEE) }], ['wait', { seconds: Math.round(rnd(20, 45)) }]]); return kind;
   }
 }

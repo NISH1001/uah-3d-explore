@@ -1,5 +1,6 @@
 // What people notice around them: the room, hall or outdoor spot they are in, who shares it, and where they last saw everybody else.
-const NEAR = 6, SIGHT = 35, EVERY = 1.5, tidy = s => s.replace(/^\d{3,4}[A-Z]?(, \d+)*\s+/, '').replace(/, floor 2$/, '');
+import { storey } from './storey.js';
+const NEAR = 6, SIGHT = 35, EVERY = 1.5, tidy = s => s.replace(/^\d{3,4}[A-Z]?(, \d+)*\s+/, '').replace(/, floor \d.*$/, '');
 export class Aware {
   constructor(errands, indoors, guide, player, lakes) { Object.assign(this, { errands, indoors, guide, player, lakes }); this.seen = new Map(); this.at = new Map(); this.names = new Map(); this.desk = new Map(); this.t = 0; this.now = 0; }
   // The space somebody is in. Two people share it when the ids match.
@@ -8,7 +9,7 @@ export class Aware {
     let b = null, d = 45; for (const t of this.guide.places) { const e = Math.hypot(t.x - P.x, t.z - P.z); if (e < d) { d = e; b = t; } } return { id: 'out ' + (b?.name || ''), in: false, up: 0, name: b ? `outdoors by the ${b.name}` : 'outdoors on campus' };
   }
   name(id, r) {
-    let n = this.names.get(id); if (n) return n; const I = this.indoors, up = +(r[4] > 5), t = [...this.guide.rooms, ...this.guide.rooms2].find(t => { if (!!t.f !== !!up) return false; const [x, y] = I.toPlan(t.x, t.z); return x >= r[0] && x < r[2] && y >= r[1] && y < r[3]; }), w = r[2] - r[0], h = r[3] - r[1];
+    let n = this.names.get(id); if (n) return n; const I = this.indoors, up = storey(r[4]), t = [...this.guide.rooms, ...this.guide.rooms2, ...this.guide.rooms3, ...this.guide.rooms4].find(t => { if ((t.f || 0) !== up) return false; const [x, y] = I.toPlan(t.x, t.z); return x >= r[0] && x < r[2] && y >= r[1] && y < r[3]; }), w = r[2] - r[0], h = r[3] - r[1];
     n = t ? /stair/i.test(t.name) ? 'on the stairs' : `in the ${tidy(t.name).replace(/^The /, '')}` : r[6] === 'tile' || Math.max(w, h) > 5 * Math.min(w, h) ? 'in a hallway' : 'in an office area'; this.names.set(id, n); return n;
   }
   update(dt) {
@@ -27,7 +28,7 @@ export class Aware {
   }
   // The surroundings themselves.
   scene(p) {
-    const s = this.of(p), out = [s.in ? `You are ${s.name}, on the ${s.up ? 'second' : 'first'} floor of NSSTC, the space science building.` : `You are ${s.name}.`]; if (!s.in) { const l = this.lakes.map(l => ({ n: l.name, d: Math.min(...l.pts.map(([x, z]) => Math.hypot(x - p.pos.x, z - p.pos.z))) })).sort((a, b) => a.d - b.d)[0]; if (l && l.d < 60) out.push(l.d < 12 ? 'You are at the edge of a campus lake with turtles in it.' : 'A campus lake is in view.'); }
+    const s = this.of(p), out = [s.in ? `You are ${s.name}, on the ${['first', 'second', 'third', 'fourth'][s.up]} floor of NSSTC, the space science building.` : `You are ${s.name}.`]; if (!s.in) { const l = this.lakes.map(l => ({ n: l.name, d: Math.min(...l.pts.map(([x, z]) => Math.hypot(x - p.pos.x, z - p.pos.z))) })).sort((a, b) => a.d - b.d)[0]; if (l && l.d < 60) out.push(l.d < 12 ? 'You are at the edge of a campus lake with turtles in it.' : 'A campus lake is in view.'); }
     const c = this.cat; if (c && Math.hypot(c.pos.x - p.pos.x, c.pos.z - p.pos.z) < (s.in ? 8 : 15) && Math.abs(c.pos.y - p.pos.y) < 2) out.push('Nessa, the gray campus cat, is right here.'); return out.join(' ');
   }
 }

@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { UP, WELLS } from './upper.js';
+import { WELLS } from './upper.js';
+import { LEVELS, storey, above } from './storey.js';
 // Going somewhere by name: land there at once, or be walked there along the paths, over the crossing, through the doors, down the hallways, and up the stairs or the elevator to the second floor.
 const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), STEER = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
 // On the steps or the ramp of Technology Hall, which lie above the land the ways are looked for on: the spot at the foot of them.
@@ -8,14 +9,14 @@ export class Guide {
   constructor(player, people, indoors, traffic, places, landing) {
     Object.assign(this, { player, people, I: indoors, traffic, note: '', left: 0 });
     this.places = places.map(([name, x, z, tx, tz]) => ({ name, x, z, tx, tz, landing }));
-    const I = indoors, K = I.D.k; [this.rooms, this.offices] = this.list(I.signs, 0); [this.rooms2, this.offices2] = this.list(I.signs2, 1);
-    this.stairs = WELLS.map(({ path }) => { const p = path.map(([x, y, h]) => { const [X, Z] = I.world(x, y); return { x: X, z: Z, h, tight: true }; }); return p; });
+    const I = indoors, K = I.D.k; [this.rooms, this.offices] = this.list(I.signs, 0); [this.rooms2, this.offices2] = this.list(I.signs2, 1); [this.rooms3, this.offices3] = this.list(I.signs3, 2); [this.rooms4, this.offices4] = this.list(I.signs4, 3);
+    this.stairs = [WELLS.map(w => w.path), ...above].map(L => L.map(path => { const p = path.map(([x, y, h]) => { const [X, Z] = I.world(x, y); return { x: X, z: Z, h, tight: true }; }); return p; }));
   }
   // What the signs on a floor lead to: rooms to walk into, and doors to walk up to.
   list(signs, f) {
-    const I = this.I, K = I.D.k, at = f ? I.at2 : I.at, seen = new Set(), been = new Set(), all = [];
+    const I = this.I, K = I.D.k, at = [I.at, I.at2, I.at3, I.at4][f], seen = new Set(), been = new Set(), all = [];
     for (const s of signs) {
-      const [x, y] = s.key.split(',').map(Number), [a, b] = s.n, [no, what] = s.text, word = [no, what].filter(Boolean).join(' '), place = f ? no ? ', floor 2' : `, floor 2, ${x < 38 ? 'west' : y < 616 ? 'back' : 'front'} wing` : '', label = word + place; if (!word || seen.has(label) && no || what === 'Do not enter' || what === 'Exit') continue;
+      const [x, y] = s.key.split(',').map(Number), [a, b] = s.n, [no, what] = s.text, word = [no, what].filter(Boolean).join(' '), place = f ? no ? `, floor ${f + 1}` : `, floor ${f + 1}, ${x < 38 ? 'west' : y < 616 ? 'back' : 'front'} wing` : '', label = word + place; if (!word || seen.has(label) && no || what === 'Do not enter' || what === 'Exit') continue;
       let p = null, enter = false; for (const m of [1.6, 1.3, 2, 1]) { const u = x - a * m / K, v = y - b * m / K; if (at(u, v) && I.free(u, v, f)) { p = [u, v]; enter = true; break; } } p ||= I.spot(x + a * .9 / K, y + b * .9 / K, f); if (!p || seen.has(label) && !enter) continue; const home = enter && at(...p); if (home && been.has(home)) continue; if (home) been.add(home); let name = label; for (let n = 2; seen.has(name); n++) name = `${word} ${n}${place}`;
       const [X, Z] = I.world(...p), q = I.world(p[0] - a * 10, p[1] - b * 10); seen.add(name); all.push({ name, no, enter, x: X, z: Z, tx: q[0], tz: q[1], f, indoor: true });
     }
@@ -25,7 +26,7 @@ export class Guide {
   say(t, s = 3) { this.note = t; this.left = s; }
   jump(t) {
     this.stop(); const P = this.player; let { x, z } = t; if (!t.indoor) { const b = t.landing(x, z); if (!b) return false; [x, z] = b; }
-    P.place(x, z, Math.atan2(x - t.tx, z - t.tz)); const r = t.indoor && this.I.room(x, z, t.f ? UP + this.I.D.base + .5 : undefined); if (r) { P.cur.y = r[4] + this.I.D.base + .05; P.prev.copy(P.cur); P.pos.copy(P.cur); } this.say(t.name); return true;
+    P.place(x, z, Math.atan2(x - t.tx, z - t.tz)); const r = t.indoor && this.I.room(x, z, t.f ? LEVELS[t.f] + this.I.D.base + .5 : undefined); if (r) { P.cur.y = r[4] + this.I.D.base + .05; P.prev.copy(P.cur); P.pos.copy(P.cur); } this.say(t.name); return true;
   }
   walk(t) { this.stop(); this.player.setMode('walk'); this.goal = t; const b = t.indoor ? [t.x, t.z] : t.landing(t.x, t.z); if (b) this.end = b; this.path = b && this.plan(); if (!this.path) { this.goal = null; this.say(`No way to walk to ${t.name} from here`); return false; } this.to = t; this.tries = 0; this.fresh(); return true; }
   fresh() { this.i = 0; this.still = 0; this.mark = [this.player.cur.x, this.player.cur.z]; this.cross = false; }
@@ -65,13 +66,13 @@ export class Guide {
     const n = best(reach(p.n), B), r = n && this.round(n, B, 90000), a = r && this.round(A, p); if (r) return [...(a || [{ x: p.x, z: p.z }]), ...C.way(p.n, n), ...r]; const m = best(reach(q.n), A), u = m && this.round(A, m, 90000); return u ? [...u, ...C.way(m, q.n), ...(this.round(q, B) || [B])] : null;
   }
   // Indoors: turn for the next point only once the straight way there is free, or door frames get in the way.
-  clearTo(p, n) { const I = this.I; if (n.h !== undefined || n.lift || !I.room(p.x, p.z, p.y) || !I.room(n.x, n.z, p.y)) return true; return I.open_(I.toPlan(p.x, p.z), I.toPlan(n.x, n.z), +(p.y - I.D.base > UP - 1)); }
+  clearTo(p, n) { const I = this.I; if (n.h !== undefined || n.lift || !I.room(p.x, p.z, p.y) || !I.room(n.x, n.z, p.y)) return true; return I.open_(I.toPlan(p.x, p.z), I.toPlan(n.x, n.z), storey(p.y - I.D.base)); }
   length(from, pts) { let [x, z] = from, L = 0; for (const p of pts) { L += Math.hypot(p.x - x, p.z - z); x = p.x; z = p.z; } return L; }
-  // Inside, from one spot to another, floors 0 and 1. Between them there is a choice of stairs and elevators; the quickest wins, and an elevator costs some waiting.
+  // Inside, from one spot to another, floors 0 to 3. Between them there is a choice of stairs and elevators; the quickest wins, and an elevator costs some waiting.
   inner(a, f, b, g) {
     const I = this.I, wrap = l => l && l.map(([x, z]) => ({ x, z, tight: true })), way = (p, q, k) => wrap(I.way(p, q, k)); if (f === g) return way(a, b, f); let best = null, m = 1e9;
     const take = (first, mid, last, cost) => { if (Math.hypot(first[0] - a[0], first[1] - a[1]) + cost > m) return; const p = way(a, first, f), q = p && way(last, b, g); if (!q) return; const r = [...p, ...mid, ...q], L = this.length(a, r) + cost; if (L < m) { m = L; best = r; } };
-    for (const s of this.stairs) { const p = f ? [...s].reverse() : s; take([p[0].x, p[0].z], p, [p.at(-1).x, p.at(-1).z], 5); }
+    for (let w = 0; w < WELLS.length; w++) { const s = this.stairs.slice(Math.min(f, g), Math.max(f, g)).flatMap(L => L[w]), p = f > g ? s.reverse() : s; take([p[0].x, p[0].z], p, [p.at(-1).x, p.at(-1).z], 5); }
     if (!this.climb) for (const l of I.lifts.list) take(l.call[f], [{ x: l.call[f][0], z: l.call[f][1], tight: true, lift: l, f }, ...this.ride(l, g)], l.call[g], l.big ? 34 : 24); return best;
   }
   // In the car: ride to floor g and step out.
@@ -79,17 +80,17 @@ export class Guide {
   // From wherever the player stands: in a hallway, in an elevator or halfway up a stair.
   from(b, g, P = this.player.cur) {
     const I = this.I, h = P.y - I.D.base, car = I.lifts.of(P), [x, y] = I.toPlan(P.x, P.z), w = WELLS.findIndex(({ r }) => x > r[0] && x < r[2] && y > r[1] && y < r[3]), a = [P.x, P.z], tries = [];
-    if (car) for (const k of [0, 1]) { const q = this.inner(car.call[k], k, b, g); if (q) tries.push([[...this.ride(car, k), ...q], k === (car.trip ? car.trip.f : car.floor) ? 0 : 20]); }
+    if (car) for (const k of [0, 1, 2, 3]) { const q = this.inner(car.call[k], k, b, g); if (q) tries.push([[...this.ride(car, k), ...q], k === (car.trip ? car.trip.f : car.floor) ? 0 : 20]); }
     else if (w >= 0 && (g || h > WELLS[w].path[0][2] + .25)) {
-      const s = this.stairs[w]; let i = 0, m = 1e9; for (let k = 0; k < s.length - 1; k++) { const p = s[k], q = s[k + 1], X = q.x - p.x, Y = q.h - p.h, Z = q.z - p.z, t = Math.max(0, Math.min(1, ((P.x - p.x) * X + (h - p.h) * Y + (P.z - p.z) * Z) / (X * X + Y * Y + Z * Z))), d = Math.hypot(p.x + X * t - P.x, (p.h + Y * t - h) * 2, p.z + Z * t - P.z); if (d < m) { m = d; i = k; } }
-      for (const [k, p] of [[1, s.slice(i + 1)], [0, s.slice(0, i + 1).reverse()]]) { const e = p.at(-1), q = this.inner([e.x, e.z], k, b, g); if (q) tries.push([[...p, ...q], 0]); }
-    } else return this.inner(a, +(h > UP - 1), b, g);
+      let s, e_ = 0, i = 0, m = 1e9; for (const [L, all] of this.stairs.entries()) for (let s_ = all[w], k = 0; k < s_.length - 1; k++) { const p = s_[k], q = s_[k + 1], X = q.x - p.x, Y = q.h - p.h, Z = q.z - p.z, t = Math.max(0, Math.min(1, ((P.x - p.x) * X + (h - p.h) * Y + (P.z - p.z) * Z) / (X * X + Y * Y + Z * Z))), d = Math.hypot(p.x + X * t - P.x, (p.h + Y * t - h) * 2, p.z + Z * t - P.z); if (d < m) { m = d; i = k; s = s_; e_ = L; } }
+      for (const [k, p] of [[e_ + 1, s.slice(i + 1)], [e_, s.slice(0, i + 1).reverse()]]) { const e = p.at(-1), q = this.inner([e.x, e.z], k, b, g); if (q) tries.push([[...p, ...q], 0]); }
+    } else return this.inner(a, storey(h), b, g);
     let best = null, m = 1e9; for (const [p, c] of tries) { const L = this.length(a, p) + c; if (L < m) { m = L; best = p; } } return best;
   }
   // At an elevator: calls it, or picks the floor once inside. True as soon as its doors stand open where they should.
   board({ lift: l, f, ride }, who = this.player) {
     if (l.floor === f && !l.trip && l.open > .9) { l.want = 1; l.wait = Math.max(l.wait, 4); return true; }
-    this.I.lifts.ask(l, f, ride, who); if (who === this.player) this.why = ride ? `Riding ${f ? 'up' : 'down'}` : 'Waiting for the elevator'; return false;
+    this.I.lifts.ask(l, f, ride, who); if (who === this.player) this.why = ride ? `Riding ${l.floors[f] > l.y - .1 ? 'up' : 'down'}` : 'Waiting for the elevator'; return false;
   }
   // For the player, or for anybody else from P; whichever is quicker, stairs or elevator.
   plan(P = this.player.cur, b = this.end, t = this.goal || this.to) {

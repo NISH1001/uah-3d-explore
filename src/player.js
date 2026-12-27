@@ -171,10 +171,10 @@ export class Player {
     if (this.car) { if (this.eyeY !== undefined && this.carAt !== undefined) this.eyeY += this.car.ry - this.carAt; this.carAt = this.car.ry; } else this.carAt = undefined;      // an elevator takes the eyes along at once; only the knees give
     this.eyeY = this.eyeY === undefined || Math.abs(this.eyeY - eye.y) > 3 ? eye.y : this.eyeY + (eye.y - this.eyeY) * (1 - Math.exp(-12 * dt)); eye.y = this.eyeY + (this.weight?.x || 0);
     this.roll = (this.roll || 0) + ((this.bike ? this.lean || 0 : 0) * .35 - (this.roll || 0)) * (1 - Math.exp(-6 * dt));
-    const fov = (this.fov || 62) + (this.indoors?.room(eye.x, eye.z, eye.y) && eye.y < 8.2 ? 0 : Math.min(12, Math.abs(this.speed) * 1.25));      // the rush of speed is for outdoors
+    const fov = (this.fov || 62) + (this.indoors?.room(eye.x, eye.z, eye.y) && eye.y < 16.4 ? 0 : Math.min(12, Math.abs(this.speed) * 1.25));      // the rush of speed is for outdoors
     if (Math.abs(fov - camera.fov) > .02) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-4 * dt)); camera.updateProjectionMatrix(); }
     camera.rotation.set(this.pitch, this.yaw, this.roll, 'YXZ');
-    const inside = !!this.indoors?.room(eye.x, eye.z, eye.y) && eye.y < 8.2; if ((inside ? .06 : .1) !== camera.near) { camera.near = inside ? .06 : .1; camera.updateProjectionMatrix(); }
+    const inside = !!this.indoors?.room(eye.x, eye.z, eye.y) && eye.y < 16.4; if ((inside ? .06 : .1) !== camera.near) { camera.near = inside ? .06 : .1; camera.updateProjectionMatrix(); }
     if (this.third) {
       // The camera moves as a ball, not a line, so its edges stay out of the walls.
       const I = this.indoors, back = new THREE.Vector3(0, 0, 1).applyEuler(camera.rotation), aim = new THREE.Vector3(), none = { x: 0, y: 0, z: 0 };

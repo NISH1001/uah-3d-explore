@@ -38,3 +38,11 @@ export function tick(on, loud = 1) {
   const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = b; f.type = 'bandpass'; f.frequency.value = on ? 2600 : 1750; f.Q.value = 3.5; g.gain.value = .55 * loud; s.connect(f).connect(g).connect(ctx.destination); s.start(t);
   const o = ctx.createOscillator(), h = ctx.createGain(); o.frequency.value = on ? 1150 : 820; h.gain.setValueAtTime(.05 * loud, t); h.gain.exponentialRampToValueAtTime(.0004, t + .035); o.connect(h).connect(ctx.destination); o.start(t); o.stop(t + .04);
 }
+
+// The machines of the kitchens: grinder, coffee dripping, the motor of a snack machine, and small noises. Filtered noise with a hum under it.
+const NOISES = { grind: [1500, .8, .1, 112, .035], brew: [650, 1.4, .012, 58, .004], vend: [420, 1.2, .03, 86, .03], pour: [1100, 2.5, .03], paper: [3200, .7, .03], coin: [4200, 9, .12], sip: [2100, 3, .025] };
+export function motor(kind, secs, k = 1) {
+  if (!ctx || ctx.state !== 'running' || k <= 0) return; if (kind === 'done') { beep([1320], .12, .7); setTimeout(() => beep([1320], .12, .7), 220); return; } const [f0, Q, loud_, hum, low_ = 0] = NOISES[kind], loud = loud_ * k, low = low_ * k, t = ctx.currentTime, n = ctx.sampleRate, b = ctx.createBuffer(1, n, n), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (kind === 'brew' ? .5 + .5 * Math.sin(i / n * 40) * Math.sin(i / n * 113) : 1);
+  const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = b; s.loop = true; f.type = 'bandpass'; f.frequency.value = f0; f.Q.value = Q; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + .05); g.gain.setValueAtTime(loud, t + Math.max(.06, secs - .15)); g.gain.linearRampToValueAtTime(0, t + secs + .02); s.connect(f).connect(g).connect(ctx.destination); s.start(t); s.stop(t + secs + .05);
+  if (hum) { const o = ctx.createOscillator(), h = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(hum * .5, t); o.frequency.linearRampToValueAtTime(hum, t + .25); h.gain.setValueAtTime(0, t); h.gain.linearRampToValueAtTime(low, t + .08); h.gain.setValueAtTime(low, t + secs - .15); h.gain.linearRampToValueAtTime(0, t + secs); o.connect(h).connect(ctx.destination); o.start(t); o.stop(t + secs + .05); }
+}

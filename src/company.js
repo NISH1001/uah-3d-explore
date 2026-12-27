@@ -41,12 +41,12 @@ export class Company {
   // A seat on a bench or at a table: walk round to it, sit down, and later the same way back.
   take(s) {
     const { player } = this, P = player.cur; if (this.state || player.seat) return; if (player.mode !== 'walk') player.setMode('walk'); this.guide.stop(); this.host = null; this.bench = this.spot = s; this.let = false; this.state = 'walk'; this.c = 0; player.vel.set(0, 0, 0);
-    this.pts = [...this.people.picnic.round(P, s), s.by, ...s.in]; if (Math.hypot(s.by[0] - P.x, s.by[1] - P.z) > Math.hypot(s.in[0][0] - P.x, s.in[0][1] - P.z)) this.pts = this.pts.filter(q => q !== s.by); player.seat = this.hold();
+    this.pts = [...(s.indoor ? [] : this.people.picnic.round(P, s)), s.by, ...s.in]; if (Math.hypot(s.by[0] - P.x, s.by[1] - P.z) > Math.hypot(s.in[0][0] - P.x, s.in[0][1] - P.z)) this.pts = this.pts.filter(q => q !== s.by); player.seat = this.hold();
   }
   hold() { return { c: 0, fixed: !!this.bench, stand: () => this.stand(), leave: () => this.leave() }; }
   // Along the points, at a stroll. True once there.
   go(dt) {
-    const { player } = this, P = player.cur, n = this.pts[0], y = this.people.ground(n ? P.x : this.spot.x, n ? P.z : this.spot.z); P.y += (y - P.y) * (1 - Math.exp(-14 * dt)); if (!n) { player.speed = 0; player.prev.copy(P); return true; }
+    const { player } = this, P = player.cur, n = this.pts[0], y = this.bench?.indoor ? this.bench.y : this.people.ground(n ? P.x : this.spot.x, n ? P.z : this.spot.z); P.y += (y - P.y) * (1 - Math.exp(-14 * dt)); if (!n) { player.speed = 0; player.prev.copy(P); return true; }
     const x = n[0] - P.x, z = n[1] - P.z, r = Math.hypot(x, z), v = 1.5 * dt; if (r <= v) { P.x = n[0]; P.z = n[1]; this.pts.shift(); } else { P.x += x / r * v; P.z += z / r * v; player.heading += turn(player.heading, Math.atan2(-x, -z)) * (1 - Math.exp(-10 * dt)); } player.speed = 1.4; player.prev.copy(P); return false;
   }
   // By yourself, wherever you are, facing the way you face. Indoors and on steps the floor is taken as level. With a wall close behind you, you end up a little further forward.

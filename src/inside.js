@@ -6,6 +6,11 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { upper, UP, WELLS, rooms2, finish2, UPPER, OUT, INNER } from './upper.js';
 import { Lifts, LIFTS, openings } from './lift.js';
+import { UP3, upper3, rooms3, finish3, openWells } from './floor3.js';
+import { hubDoors } from './hub.js';
+import { stairSigns, flush } from './stairsigns.js';
+import { kitchen3, KITCHEN } from './kitchen3.js';
+import { F4, N4, load4, at4, draw4, rooms4, hang4, finish4, doors4 } from './floor4.js';
 import { myDesk } from './mydesk.js';
 import { UNIT } from './mythings.js';
 import { CAVE, setCave, mood, furnishCave, cavePieces, booth } from './cave.js';
@@ -17,6 +22,8 @@ export const TINT = new THREE.MeshStandardMaterial({ color: 0x0c1319, roughness:
 // Room numbers and names live in rooms.local.json, which stays on this computer; everybody else sees what kind of room it is.
 const ROOMS = import.meta.env.DEV ? Object.values(import.meta.glob('../rooms.local.json', { eager: true, import: 'default' }))[0] || {} : {};
 const ROOMS2 = import.meta.env.DEV ? Object.values(import.meta.glob('../rooms2.local.json', { eager: true, import: 'default' }))[0] || {} : {};      // the same for the second floor: numbers only
+const ROOMS3 = import.meta.env.DEV ? Object.values(import.meta.glob('../rooms3.local.json', { eager: true, import: 'default' }))[0] || {} : {}, ROOMS4 = import.meta.env.DEV ? Object.values(import.meta.glob('../rooms4.local.json', { eager: true, import: 'default' }))[0] || {} : {};
+const D_ = (D, x, y) => D.flat.some(r => x >= r[0] && x < r[2] && y >= r[1] && y < r[3]);
 const CLOSE = 7, SOON = 1.2;   // seconds a door stays open once nobody is near: opened by hand, and by walking up to it
 
 class Mesher {   // quads and boxes, gathered by material; what is solid also goes to the physics
@@ -54,8 +61,8 @@ class Mesher {   // quads and boxes, gathered by material; what is solid also go
 }
 
 export class Inside {
-  static async load(scene, physics) { const [D, signs, D2] = await Promise.all(['inside', 'signs', 'floor2'].map(async k => (await fetch(`data/nsstc_${k}.json`)).json())); D.signs = signs; D.up = D2;
-    D.segs = openings(D.segs, 0, D.k); D2.segs = openings(D2.segs, 1, D.k);
+  static async load(scene, physics) { const [D, signs, D2, D3] = await Promise.all(['inside', 'signs', 'floor2', 'floor3'].map(async k => (await fetch(`data/nsstc_${k}.json`)).json())); D.signs = signs; D.up = D2; D.top = D3;
+    D.segs = openings(D.segs, 0, D.k); D2.segs = openings(D2.segs, 1, D.k); D3.segs = openings(D3.segs, 2, D.k); openWells(D, D3); D.last = await load4(); D.last.segs = openings(D.last.segs, N4, D.k);
     // the stairwells have their way out on the second floor: cut the doorways into their walls
     for (const [ax, w, a, b, top] of WELLS.flatMap(w => w.exit ? [w.out, w.exit] : [w.out])) D.segs = D.segs.flatMap(g => { const [x, v, p, q, lo, hi, side, k] = g, c = Math.max(p, a), d = Math.min(q, b); if (x !== ax || v !== w || d - c < .01 || hi < UP) return [g]; return [[x, v, p, c, lo, hi, side, k], [x, v, d, q, lo, hi, side, k], [x, v, c, d, lo, UP, side, k], [x, v, c, d, top, hi, side, 'h']].filter(o => o[3] - o[2] > .01 && o[5] - o[4] > .01); });
     { const [a, b] = SUNK.GAP, top = SUNK.FLOOR + SUNK.TOP; D.segs = D.segs.flatMap(g => { const [x, v, p, q, lo, hi, side, k] = g, c = Math.max(p, a), d = Math.min(q, b); if (x !== 1 || v !== 219 || d - c < .01 || lo > 2) return [g]; return [[x, v, p, c, lo, hi, side, k], [x, v, d, q, lo, hi, side, k], [x, v, c, d, top, hi, side, 'h']].filter(o => o[3] - o[2] > .01); }); }      // and the one at the foot of the west stair, out to the low walk
@@ -65,6 +72,7 @@ export class Inside {
     const X = x => (x - D.px[0]) * K, Z = y => (y - D.px[1]) * K, c = Math.cos(th), s = Math.sin(th); this.world = (x, y) => [ox + X(x) * c - Z(y) * s, oz + X(x) * s + Z(y) * c];
     const at = this.at = (x, y) => D.flat.find(r => x >= r[0] && x < r[2] && y >= r[1] && y < r[3]);
     this.at2 = (x, y) => D.up.flat.find(r => x >= r[0] && x < r[2] && y >= r[1] && y < r[3]);
+    this.at4 = (x, y) => at4(D.last, x, y); this.at3 = (x, y) => D.top.flat.find(r => x >= r[0] && x < r[2] && y >= r[1] && y < r[3]) || at4({ flat: [] }, x, y);
     for (const [x0, y0, x1, y1, f, h, k] of D.flat) {
       const a = X(x0), b = X(x1), e = Z(y0), d = Z(y1), uv = [[a, e], [b, e], [b, d], [a, d]];
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; M.quad(f < 2 ? look(k, cx, cy) : k, [[a, f, e], [b, f, e], [b, f, d], [a, f, d]], [0, 1, 0], uv); M.quad(f < 2 ? look('ceiling', cx, cy) : 'ceiling', [[a, h, e], [b, h, e], [b, h, d], [a, h, d]], [0, -1, 0], uv);
@@ -75,7 +83,7 @@ export class Inside {
       if (kind === 'l' || kind === 'w' && hi - lo > 2.3) M.quad(of('base'), [P(a, lo, .012), P(b, lo, .012), P(b, lo + .1, .012), P(a, lo + .1, .012)], n, [[a, 0], [b, 0], [b, 1], [a, 1]], false);
     }
     // windows over a low wall: the deep frame, the glass and its bars
-    this.panes = []; for (const [x, ya, yb, lo, hi, xo, flat, bars] of [...D.wins, ...D.up.wins]) { const T = flat ? X : Z, U = flat ? Z : X, a = U(x), o = U(xo), p = T(ya), q = T(yb), n = bars ?? Math.max(3, Math.round((q - p) / 1.5)), P = (u, y, t) => flat ? [t, y, u] : [u, y, t], out = Math.sign(o - a), V = e => flat ? [e, 0, 0] : [0, 0, e], bar = (t, y, l, h) => flat ? M.box('dark', t, y, o - .06 * out, l, h, .1) : M.box('dark', o - .06 * out, y, t, .1, h, l);
+    this.panes = []; for (const [x, ya, yb, lo, hi, xo, flat, bars] of [...D.wins, ...D.up.wins, ...D.top.wins, ...D.last.wins]) { const T = flat ? X : Z, U = flat ? Z : X, a = U(x), o = U(xo), p = T(ya), q = T(yb), n = bars ?? Math.max(3, Math.round((q - p) / 1.5)), P = (u, y, t) => flat ? [t, y, u] : [u, y, t], out = Math.sign(o - a), V = e => flat ? [e, 0, 0] : [0, 0, e], bar = (t, y, l, h) => flat ? M.box('dark', t, y, o - .06 * out, l, h, .1) : M.box('dark', o - .06 * out, y, t, .1, h, l);
       const way = flat && x === 831 && ya === 131;      // the upper entrance: doors instead of a pane
       if (!way) M.quad('white', [P(a, lo, p), P(o, lo, p), P(o, lo, q), P(a, lo, q)], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]); M.quad('wall', [P(a, hi, p), P(o, hi, p), P(o, hi, q), P(a, hi, q)], [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
       for (const [z, e] of [[p, 1], [q, -1]]) M.quad('wall', [P(a, lo, z), P(o, lo, z), P(o, hi, z), P(a, hi, z)], V(e), [[0, lo], [.5, lo], [.5, hi], [0, hi]]);
@@ -97,8 +105,8 @@ export class Inside {
     }
     // ceiling lights
     for (let y = 105; y < 1056; y += 12) for (let x = 45; x < 548; x += 12) { if ((Math.round((x - 45) / 12) + 2 * Math.round((y - 105) / 12)) % 5) continue; const r = at(x, y); if (!r || r[5] === CAVE.h || ![[-7, -4], [7, -4], [-7, 4], [7, 4]].every(([a, b]) => at(x + a, y + b)?.[5] === r[5]) || r[5] - r[4] < 2.3 || inHall(x, y)) continue; const a = X(x), b = Z(y), h = r[5] - .012; M.quad('lamp', [[a - .6, h, b - .3], [a + .6, h, b - .3], [a + .6, h, b + .3], [a - .6, h, b + .3]], [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], false); }
-    dressHall(M, X, Z, SUNK.FLOOR, 3.95, K); const n0 = M.things.length; upper(M, D, D.up, X, Z); M.things.length = n0;
-    this.furnish(M, X, Z); { const n = M.solid.length; rooms2(this, M, X, Z); this.solid2 = M.solid.splice(n); } this.pictures(g, X, Z); this.signs = this.plaques(g, X, Z); this.signs2 = this.plaques(g, X, Z, D.up, this.at2, ROOMS2); for (const [x, y, z, w, h, flat] of this.panes) { const o = new THREE.Mesh(flat ? new THREE.BoxGeometry(w, h, .02) : new THREE.BoxGeometry(.02, h, w), TINT); o.position.set(x, y, z); g.add(o); }
+    dressHall(M, X, Z, SUNK.FLOOR, 3.95, K); const n0 = M.things.length; upper(M, D, D.up, X, Z); upper3(M, D, D.top, X, Z); M.things.length = n0; draw4(M, D, D.last, X, Z);
+    this.furnish(M, X, Z); { const n = M.solid.length; rooms2(this, M, X, Z); this.solid2 = M.solid.splice(n); rooms3(this, M, X, Z); this.solid3 = M.solid.splice(n); rooms4(this, M, X, Z); this.solid4 = M.solid.splice(n); hang4(M, X, Z); } this.pictures(g, X, Z); this.signs = this.plaques(g, X, Z); this.signs2 = this.plaques(g, X, Z, D.up, this.at2, ROOMS2); this.signs3 = this.plaques(g, X, Z, D.top, this.at3, ROOMS3); this.signs4 = this.plaques(g, X, Z, D.last, this.at4, ROOMS4); for (const [x, y, z, w, h, flat] of this.panes) { const o = new THREE.Mesh(flat ? new THREE.BoxGeometry(w, h, .02) : new THREE.BoxGeometry(.02, h, w), TINT); o.position.set(x, y, z); g.add(o); }
     const plain = (color, r = .85, more = {}) => new THREE.MeshStandardMaterial({ color, roughness: r, ...more }), map = (t, r) => plain(0xffffff, r, { map: t }), F = 2.4;
     const mats = {
       ...hallMats(tex, speck, plain, map),
@@ -118,7 +126,9 @@ export class Inside {
     this.lifts = new Lifts(this, mats, physics, THREE, RAPIER, Mesher);
     // doors that open. yaw 0: the doorway runs along x
     const add = (x, z, yaw, y, W, h, style, more = {}) => this.addDoor(x, z, yaw, y + D.base, W, h, style, mats, scene, more);
-    for (const w of [...D.ways, ...D.up.ways]) { const [x0, y0, x1, y1] = w.r, ax = x1 - x0 < y1 - y0, p = this.world((x0 + x1) / 2, (y0 + y1) / 2); add(p[0], p[1], -th + (ax ? Math.PI / 2 : 0), w.f, (ax ? y1 - y0 : x1 - x0) * K - .02, w.h || 2.13, w.style); if (w.hold) this.hold(this.doors.at(-1), w.s); }
+    for (const w of [...D.ways, ...D.up.ways]) { const [x0, y0, x1, y1] = flush(w, +(w.f === UP)), ax = x1 - x0 < y1 - y0, p = this.world((x0 + x1) / 2, (y0 + y1) / 2); add(p[0], p[1], -th + (ax ? Math.PI / 2 : 0), w.f, (ax ? y1 - y0 : x1 - x0) * K - .02, w.h || 2.13, w.style); if (w.hold) this.hold(this.doors.at(-1), w.s); }
+    for (const w of D.top.ways) { const [x0, y0, x1, y1] = flush(w, 2), ax = x1 - x0 < y1 - y0, p = this.world((x0 + x1) / 2, (y0 + y1) / 2), flip = w.hinge === (ax ? -1 : 1); add(p[0], p[1], -th + (ax ? Math.PI / 2 : 0) + (flip ? Math.PI : 0), w.f, (ax ? y1 - y0 : x1 - x0) * K - .02, 2.13, w.style); if (w.hold) this.hold(this.doors.at(-1), flip ? -w.s : w.s); } hubDoors(this, add, th);
+    doors4(this, D.last, add);
     for (const e of [-.975, .975]) add(-115.725 + e + .089, -137.07 + (-115.725 + 160.36) * .0288 + e * .0288 - 3.1, -th, 2.54, 1.84, 2.06, 'glass', { name: 'front' });
     add(...this.world(440.4, 570), Math.PI / 2 - th, 1.17, 1.8, 3.35, 'glass', { name: 'back', card: true }); add(-106.84, -198, Math.PI / 2, 1.15, 3.4, 3.0, 'roll', { name: 'slope', card: true, wide: 1.2 }); add(-73.97, -191.2, 0, 1.15, 1.0, 2.14, 'steel', { name: 'exit', out: [0, 1] }); add(...SUNK.DOOR_AT, Math.PI / 2 - th, SUNK.FLOOR + .005, 1.06, 2.14, 'steel', { name: 'west', card: true });
     add(...this.world(UPPER[0], UPPER[1]), -th, UP + .01, UPPER[2], 2.18, 'glass', { name: 'upper' }); add(...this.world(UPPER[0], INNER), -th, UP + .01, UPPER[2], 2.18, 'glass', { name: 'inner', card: true }); { const [x, z] = this.world(OUT[0], OUT[1]); add(x + Math.cos(th) * .4, z + Math.sin(th) * .4, Math.PI / 2 - th, UP + .01, 1.0, 2.16, 'steel', { name: 'stairs', out: [Math.cos(th), Math.sin(th)], sign: true }); }
@@ -130,7 +140,7 @@ export class Inside {
     const D = this.D, K = D.k, [ox, oz, th] = D.origin, c = Math.cos(th), s = Math.sin(th), q = { x: 0, y: Math.sin(-th / 2), z: 0, w: Math.cos(-th / 2) }; this.pieces = [];
     for (const [x, y, z, w, h, d, solid] of M.things) {
       const r = this.level(x / K + D.px[0], z / K + D.px[1], y + D.base + .02); if (!r) continue; const f = r[4], lo = y - f, hi = lo + h, big = Math.max(w, d), thin = Math.min(w, d); if (lo > 1.6 || hi < .34 || big < .28 || thin < .07 && h < .07) continue;   // rails have their own plain wall
-      const stands = lo < 1.15 && thin > .11, a = stands ? 0 : Math.max(0, lo), b = stands ? Math.max(hi, 1.35) : hi; if (stands && !solid) (f > UP - .1 ? this.solid2 : M.solid).push([x - w / 2, z - d / 2, x + w / 2, z + d / 2]);
+      const stands = lo < 1.15 && thin > .11, a = stands ? 0 : Math.max(0, lo), b = stands ? Math.max(hi, 1.35) : hi; if (stands && !solid) (f > F4 - .1 ? this.solid4 : f > UP3 - .1 ? this.solid3 : f > UP - .1 ? this.solid2 : M.solid).push([x - w / 2, z - d / 2, x + w / 2, z + d / 2]);
       const o = physics.world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, (b - a) / 2, d / 2).setTranslation(ox + x * c - z * s, f + D.base + (a + b) / 2, oz + x * s + z * c).setRotation(q).setFriction(.3)); if (hi < 1.45) physics.soft.add(o.handle); if (stands) this.pieces.push([x, z, w, d, f]);   // low things never push the camera about
     }
   }
@@ -194,7 +204,7 @@ export class Inside {
     table(326, 635.5, 3.4, 1.25, F, 4, false); box('dark', 350.6, F + .95, 636, .05, 1.22, 2.12); box('screen', 350.3, F + .99, 636, .03, 1.14, 2.04);
     box('white', 191.8, F + .95, 646, .03, 1.2, 2.4);
     box('table', 421, F + .42, 640, .9, .04, .9); box('dark', 421, F, 640, .5, .42, .5, true); chair(421, 631, 0, F); chair(429, 641, -Math.PI / 2, F); chair(413, 641, Math.PI / 2, F); box('table', 403, F + .72, 616, .8, .04, .8); box('dark', 403, F, 616, .08, .72, .08, true); box('dark', 403, F, 616, .5, .03, .5); chair(395.5, 616, Math.PI / 2 + Math.PI, F); chair(410.5, 616, Math.PI / 2, F);
-    box('cabinet', 296.5, F, 822, .62, .88, 2.9, true); box('counter', 296.4, F + .88, 822, .66, .04, 2.95); box('cabinet', 298, F + 1.45, 822, .34, .7, 2.9); box('white', 296.5, F, 806.8, .7, 1.75, .5, true); table(262, 816, 1.5, .85, F, 2, false); box('dark', 296.8, F + .92, 829, .3, .32, .22);
+    box('cabinet', 296.5, F, 822, .62, .88, 2.9, true); box('counter', 296.4, F + .88, 822, .66, .04, 2.95); box('cabinet', 298, F + 1.45, 822, .34, .7, 2.9); { const { vend, fridge, north } = KITCHEN.first; for (const [[x, w], h, d] of [[vend, 1.78, .74], [fridge, 1.68, .56]]) box('dark', x, F + .07, north + (.04 + d / 2) / this.D.k, w - .04, h - .07, d, true); } table(260, 825, 1.5, .85, F, 2, false); box('dark', 296.8, F + .92, 829, .3, .32, .22); box('metal', 296.2, F + .921, 815, .42, .012, .56); box('dark', 296, F + .934, 815, .32, .002, .46); box('steel', 298.9, F + .92, 815, .03, .26, .03); box('steel', 297.9, F + 1.17, 815, .2, .025, .03);
     // reception: a glazed room straight ahead of the front doors, with a counter through the glass and a slot to pass things
     const GF = 1024, GW = 122.9, wide = (188 - GW) * .0985, mx = (188 + GW) / 2, SLOT = 146, g0 = F + 1.08, top = 5 - g0;
     box('cabinet', mx, F, GF, wide, 1.02, .1, true); box('counter', mx, F + 1.02, GF, wide, .05, .62, true); for (const z of [971.5, 988.5, 1006, 1023.6]) box('dark', GW, F, z, .06, 2.53, .06); box('dark', GW, F, 997.5, .05, .1, 5.2, true); box('dark', GW, F + 2.1, 997.5, .05, .05, 5.2);
@@ -240,7 +250,7 @@ export class Inside {
   }
   // A plaque beside every door, on whichever side of it has wall to hang on.
   plaques(g, X, Z, D = this.D, at = this.at, nums = ROOMS) {
-    const K = this.D.k, up = D !== this.D, named = key => up ? nums[key] && [nums[key], D.signs[key][0]] : nums[key], list = [], S = .3, put = (x, y, half, f, n) => {
+    const K = this.D.k, up = D !== this.D, named = key => up ? nums[key] && (Array.isArray(nums[key]) ? nums[key] : [nums[key], D.signs[key][0]]) : nums[key], list = [], S = .3, put = (x, y, half, f, n) => {
       const key = `${+x.toFixed(2)},${+y.toFixed(2)}`, s = D.signs[key]; if (!s) return; if (s[1]) n = s[1]; const [a, b] = n, t = [-b, a], clear = o => [-1.4, 0, 1.4].every(e => { const u = x + t[0] * (o + e), v = y + t[1] * (o + e); return at(u + a * 3, v + b * 3) && !at(u - a * .4, v - b * .4); }) && !D.ways.some(w => Math.hypot((w.r[0] + w.r[2]) / 2 - x - t[0] * o, (w.r[1] + w.r[3]) / 2 - y - t[1] * o) < 5) && !D.doors.some(d => { const [u, v] = d[0] ? [d[1], d[2]] : [d[2], d[1]]; return Math.hypot(u - x - t[0] * o, v - y - t[1] * o) < d[3] / 2 + 1.7; });
       const o = [half + 2.6, -half - 2.6, half + 4, -half - 4].find(clear) ?? half + 2.6; let e = 0; while (e < 14 && !at(x + t[0] * o + a * (e + .6), y + t[1] * o + b * (e + .6))) e += .5; if (e >= 14) e = 0;      // beside a door set back into the wall, the sign hangs out on the hallway
       const over = !up && x < 90 && y > 1045, q = over ? 0 : o;      // two doors in one tight corner of the front lobby: their signs go on the doors
@@ -261,7 +271,7 @@ export class Inside {
   }
   // People inside ease apart instead of walking through each other, as long as there is floor to step onto.
   apart(p, others, dt, speed = .9) {
-    const clear = (x, z) => { const [a, b] = this.toPlan(x, z); return [[0, 0], [2.2, 0], [-2.2, 0], [0, 2.2], [0, -2.2]].every(([u, v]) => this.level(a + u, b + v, p.y)) && (this.free(a, b, f) || !this.free(...this.toPlan(p.x, p.z), f)); }, f = +(p.y - this.D.base > UP - .6);   // from inside a tight doorway, any step that stays off the walls will do
+    const clear = (x, z) => { const [a, b] = this.toPlan(x, z); return [[0, 0], [2.2, 0], [-2.2, 0], [0, 2.2], [0, -2.2]].every(([u, v]) => this.level(a + u, b + v, p.y)) && (this.free(a, b, f) || !this.free(...this.toPlan(p.x, p.z), f)); }, f = +(p.y - this.D.base > UP - .6) + +(p.y - this.D.base > UP3 - .6) + +(p.y - this.D.base > F4 - .6);   // from inside a tight doorway, any step that stays off the walls will do
     for (const o of others) { const x = p.x - o.x, z = p.z - o.z, r = Math.hypot(x, z); if (r > .68 || r < .001 || Math.abs(p.y - o.y) > 1) continue; const k = Math.min(speed * dt, (.68 - r) * .5), X = x / r, Z = z / r; for (const [a, b] of [[X - Z * .5, Z + X * .5], [X, Z], [Math.sign(X) * +(Math.abs(X) > Math.abs(Z)), Math.sign(Z) * +(Math.abs(Z) >= Math.abs(X))]]) if (clear(p.x + a * k, p.z + b * k)) { p.x += a * k; p.z += b * k; break; } }
   }
   // Somebody explained something here and left it up.
@@ -284,11 +294,11 @@ export class Inside {
       if (k === 2) { for (let i = 0; i < 500; i++) { q.fillStyle = `rgba(255,${220 + R() * 35},${190 + R() * 65},${R()})`; q.fillRect(R() * w, R() * h, 1 + R() * 1.6, 1 + R() * 1.6); } const G = q.createRadialGradient(w * .55, h * .5, 4, w * .55, h * .5, 120); G.addColorStop(0, '#ffd9a0cc'); G.addColorStop(.3, '#b04a8a66'); G.addColorStop(1, '#0000'); q.fillStyle = G; q.fillRect(0, 0, w, h); }
       q.strokeStyle = '#14161a'; q.lineWidth = 12; q.strokeRect(0, 0, w, h); });
     const arts = [0, 1, 2, 0, 1, 2].map(art); let k = 0;
-    for (const [ax, w, p, q, lo, hi, side, kind] of this.D.segs) { if (kind !== 'w' || hi - lo < 2.3 || q - p < 30) continue; const busy = this.D.doors.filter(d => d[0] === ax && Math.abs(d[1] - w) < 4).map(d => [d[2], d[3] / 2 + 3]); for (let t = p + 14; t < q - 12; t += 42) if (busy.every(([c, r]) => Math.abs(c - t) > r + 9) && !this.D.ways.some(o => { const c = [(o.r[0] + o.r[2]) / 2, (o.r[1] + o.r[3]) / 2]; return Math.abs(c[ax ? 0 : 1] - w) < 6 && Math.abs(c[ax ? 1 : 0] - t) < 22; })) { const x = ax ? w : t, y = ax ? t : w; if (WELLS.some(({ r, n }) => n && x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]) || x > 38 && x < 98 && y > 918 && y < 930 || x > 435 && x < 445 || y > 1050 || x < 312 && x > 210 && y < 280 || x > 214 && x < 308 && y > 385 && y < 500 || x > 462 && x < 550 && y > 465 && y < 502 || x > 110 && x < 122 && y > 965 || hi < 5 && inHall(ax ? w + side * 1.2 : t, ax ? t : w + side * 1.2) || x === 505 && y > 430 && y < 464 || x === 409.5 || x === 502 && y < 789 || x > 334 && x < 354 && y < 130 || x === 436 || x === 425.5 || x === 516.5 || x === 351 || y === 838.5 && x < 412 || y === 712.5 && x > 440) continue; wall(arts[k++ % 6], 1.3, .87, x, y, lo + (hi - lo > 4 ? 2.75 : 1.6), ax ? [side, 0] : [0, side]); } }
+    for (const [ax, w, p, q, lo, hi, side, kind] of this.D.segs) { if (kind !== 'w' || hi - lo < 2.3 || q - p < 30) continue; const busy = this.D.doors.filter(d => d[0] === ax && Math.abs(d[1] - w) < 4).map(d => [d[2], d[3] / 2 + 3]); for (let t = p + 14; t < q - 12; t += 42) if (busy.every(([c, r]) => Math.abs(c - t) > r + 9) && !this.D.ways.some(o => { const c = [(o.r[0] + o.r[2]) / 2, (o.r[1] + o.r[3]) / 2]; return Math.abs(c[ax ? 0 : 1] - w) < 6 && Math.abs(c[ax ? 1 : 0] - t) < 22; })) { const x = ax ? w : t, y = ax ? t : w; if (WELLS.some(({ r, n }) => n && x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]) || x > 38 && x < 98 && y > 918 && y < 930 || x > 435 && x < 445 || !ax && w === 804 && x > 243 && x < 270 || ax && w === 300 && y > 804 && y < 839 || y > 1050 || x < 312 && x > 210 && y < 280 || x > 214 && x < 308 && y > 385 && y < 500 || x > 462 && x < 550 && y > 465 && y < 502 || x > 110 && x < 122 && y > 965 || hi < 5 && inHall(ax ? w + side * 1.2 : t, ax ? t : w + side * 1.2) || x === 505 && y > 430 && y < 464 || x === 409.5 || x === 502 && y < 789 || x > 334 && x < 354 && y < 130 || x === 436 || x === 425.5 || x === 516.5 || x === 351 || y === 838.5 && x < 412 || y === 712.5 && x > 440) continue; wall(arts[k++ % 6], 1.3, .87, x, y, lo + (hi - lo > 4 ? 2.75 : 1.6), ax ? [side, 0] : [0, side]); } }
     const sign = (s, bg = '#25486e') => tex(512, 128, (q, w, h) => { q.fillStyle = bg; q.fillRect(0, 0, w, h); q.fillStyle = '#fff'; q.font = '700 64px Arial'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(s, w / 2, h / 2 + 4, w - 30); });
     wall(sign('Elevators  <'), 1.2, .26, 117.5, 936, 4.76, [-1, 0]); wall(sign('Elevators'), .9, .2, 66, 924, 4.84, [0, 1]); wall(sign('Reception', '#1d2329'), 1.5, .36, 160, 1024.4, 4.66, [0, 1]); wall(sign('Loading dock'), 1.3, .2, 362, 516, 3.72, [1, 0]); wall(sign('Stairs'), .6, .15, 386, 675, 4.86, [0, -1]); wall(sign('Elevator'), .8, .2, 409.5, 579, 3.68, [1, 0]); wall(sign('Freight elevator', '#6b4a10'), 1.5, .2, 409.5, 547, 3.85, [1, 0]); wall(sign('Restroom'), .7, .17, 86.5, 867.5, 4.82, [0, -1]); wall(sign('Restroom'), .7, .17, 87.5, 1020.5, 4.82, [0, 1]); wall(sign('Restroom >'), .7, .17, 96, 862, 4.6, [1, 0]); wall(sign('Stairs'), .6, .15, 90, 827.5, 4.82, [0, 1]);
     wall(sign('EXIT', '#b3141b'), .5, .16, 544.3, 500, 3.6, [0, -1], 1.2); wall(sign('EXIT', '#b3141b'), .5, .16, 544.7, 464, 3.5, [0, -1], 1.2); wall(sign('EXIT', '#b3141b'), .5, .16, 436, 570, 4.8, [-1, 0], 1.2); wall(this.whiteboard(), 2.4, 1.2, 516.5, 640, 3.93, [1, 0], .3);
-    finish2(this, wall, sign, arts);
+    finish2(this, wall, sign, arts); finish3(this, wall, sign, arts); finish4(this, wall, sign, arts); stairSigns(wall, sign); kitchen3(this, X, Z);
   }
   addDoor(x, z, yaw, y, W, h, style, mats, scene, more) {
     if (style === 'roll') return this.addRoll(x, z, yaw, y, W, h, scene, more); const two = W > 1.4, n = two ? 2 : 1, lw = W / n - .012, d = { x, z, y, yaw, open: 0, want: 0, left: 0, leaves: [], style, ...more }, w = this.physics.world;
@@ -296,7 +306,9 @@ export class Inside {
       const s = i ? -1 : 1, p = new THREE.Group(), hx = -s * W / 2, box = (m, a, b, ww, hh, t, o = 0) => { const q = new THREE.Mesh(new THREE.BoxGeometry(ww, hh, t), m); q.position.set(s * a, b, o); q.castShadow = m !== this.pane; q.receiveShadow = true; p.add(q); return q; };
       p.position.set(x + Math.cos(yaw) * hx, y, z - Math.sin(yaw) * hx); p.rotation.y = yaw;
       if (style === 'glass' || style === 'clear') { this.pane ||= TINT; const f = mats.dark; box(style === 'clear' ? mats.pane : this.pane, lw / 2, h / 2, lw - .1, h - .2, .02); for (const a of [.035, lw - .035]) box(f, a, h / 2, .07, h, .05); for (const b of [.12, h - .05]) box(f, lw / 2, b, lw, b < 1 ? .24 : .1, .05); for (const o of [-.07, .07]) box(mats.metal, lw - .13, 1.05, .03, .7, .03, o); }
-      else { box(style === 'wood' ? mats.wood : mats.steel, lw / 2, h / 2 + .005, lw, h - .01, .045); for (const o of [-1, 1]) { if (style === 'steel') { box(mats.dark, lw - .28, 1.5, .16, .7, .01, o * .025); if (d.out) box(mats.metal, lw / 2, 1.0, lw * .8, .06, .05, -.05); } box(mats.metal, lw - .1, 1.02, .13, .03, .04, o * .05); } }
+      else { if (style === 'vision') {      // wood, with a tall narrow pane beside the handle
+        const a = lw - .37, b = lw - .2, y0 = .72, y1 = 1.96; box(mats.wood, a / 2, h / 2 + .005, a, h - .01, .045); box(mats.wood, (b + lw) / 2, h / 2 + .005, lw - b, h - .01, .045); box(mats.wood, (a + b) / 2, y0 / 2 + .005, b - a, y0 - .01, .045); box(mats.wood, (a + b) / 2, (y1 + h) / 2, b - a, h - y1, .045); box(mats.pane, (a + b) / 2, (y0 + y1) / 2, b - a, y1 - y0, .01); for (const x of [a, b]) box(mats.dark, x, (y0 + y1) / 2, .014, y1 - y0, .052); for (const y of [y0, y1]) box(mats.dark, (a + b) / 2, y, b - a, .014, .052);
+      } else box(style === 'wood' ? mats.wood : mats.steel, lw / 2, h / 2 + .005, lw, h - .01, .045); for (const o of [-1, 1]) { if (style === 'steel') { box(mats.dark, lw - .28, 1.5, .16, .7, .01, o * .025); if (d.out) box(mats.metal, lw / 2, 1.0, lw * .8, .06, .05, -.05); } box(mats.metal, lw - .1, 1.02, .13, .03, .04, o * .05); } }
       const b = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setUserData('door').setTranslation(p.position.x, y, p.position.z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) })); w.createCollider(RAPIER.ColliderDesc.cuboid(lw / 2, h / 2, .03).setTranslation(s * lw / 2, h / 2, 0), b); scene.add(p); d.leaves.push({ p, b, s });
     }
     if (d.out) { const t = tex(256, 128, (q, w, h) => { q.fillStyle = '#f2f2ee'; q.fillRect(0, 0, w, h); q.fillStyle = '#b3141b'; q.font = '800 46px Arial'; q.textAlign = 'center'; q.fillText('EXIT ONLY', w / 2, 80); }), o = new THREE.Mesh(new THREE.PlaneGeometry(.5, .25), new THREE.MeshStandardMaterial({ map: t })); o.position.set(lw * .42, 1.55, .035); d.leaves[0].p.add(o); }
@@ -339,13 +351,13 @@ export class Inside {
   toPlan(x, z) { const [ox, oz, th] = this.D.origin, c = Math.cos(th), s = Math.sin(th), a = x - ox, b = z - oz, K = this.D.k; return [(a * c + b * s) / K + this.D.px[0], (b * c - a * s) / K + this.D.px[1]]; }
   // y is a height in the world: it picks the floor. Without it, the first floor.
   room(x, z, y) { return this.level(...this.toPlan(x, z), y); }
-  level(x, y, h) { const c = h !== undefined && this.lifts?.room(x, y, h - this.D.base); if (c) return c; if (h === undefined || h - this.D.base < UP - .6 || WELLS.some(({ r }) => x >= r[0] && x < r[2] && y >= r[1] && y < r[3])) return this.at(x, y); if (x >= 278.5 && x < 285.7 && y >= 83.6 && y < 92.8) return [278.5, 83.6, 285.7, 92.8, UP, UP + 2.17, 'tile']; return this.at2(x, y); }
+  level(x, y, h) { const c = h !== undefined && this.lifts?.room(x, y, h - this.D.base); if (c) return c; if (h === undefined || h - this.D.base < UP - .6 || WELLS.some(({ r }) => x >= r[0] && x < r[2] && y >= r[1] && y < r[3])) return this.at(x, y); if (h - this.D.base >= F4 - .6) return this.at4(x, y); if (h - this.D.base >= UP3 - .6) return this.at3(x, y); if (x >= 278.5 && x < 285.7 && y >= 83.6 && y < 92.8) return [278.5, 83.6, 285.7, 92.8, UP, UP + 2.17, 'tile']; return this.at2(x, y); }
   plan() {
     const C = this.cell = 3, H = this.nh = 366, K = this.D.k, [px, py] = this.D.px, r = 2.4, map = (i0, W, at, solid) => {
       const ok = new Uint8Array(W * H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = (i + i0 + .5) * C, y = (j + .5) * C; if ([[-r, -r], [r, -r], [-r, r], [r, r]].every(([a, b]) => at(x + a, y + b))) ok[j * W + i] = 1; }
       for (const [x0, z0, x1, z1] of solid) { const m = 2.2, a = Math.ceil((x0 / K + px - m) / C - .5) - i0, b = Math.floor((x1 / K + px + m) / C - .5) - i0, c = Math.ceil((z0 / K + py - m) / C - .5), d = Math.floor((z1 / K + py + m) / C - .5); for (let j = Math.max(0, c); j <= Math.min(H - 1, d); j++) for (let i = Math.max(0, a); i <= Math.min(W - 1, b); i++) ok[j * W + i] = 0; }
       return { i0, W, ok }; };
-    this.maps = [map(0, 200, this.at, this.solid), map(-106, 306, this.at2, this.solid2)];
+    this.maps = [map(0, 200, this.at, this.solid), map(-106, 306, this.at2, this.solid2), map(-106, 306, this.at3, this.solid3), map(-106, 306, (x, y) => D_(this.D.last, x, y), this.solid4)];
     const w = (x, y) => this.world(x, y); this.gates = { front: { y: 2.47, in: [w(147, 1062), w(147, 1050)], out: [w(127.5, 1062), w(127.5, 1050)] }, back: { y: 1.15, in: [[-81, -185.7], w(438, 571.5), w(428, 571.5)], out: [[-81, -186.6], w(438, 566.5), w(428, 566.5)] }, west: SUNK.GATE };
   }
   // The last argument of these picks the floor: 0 is the first floor, 1 the second.
@@ -367,7 +379,7 @@ export class Inside {
     for (let t = 0; t <= d; t += .06) { const x = eye.x + back.x * t + side.x, y = eye.y + back.y * t + side.y, z = eye.z + back.z * t + side.z; for (const [a, b] of [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]]) { const r = this.room(x + a, z + b, eye.y); if (!r && this.porch(x + a, z + b)) continue; if (!r || y > B + r[5] - .15 || y < B + r[4] + .15) return Math.max(0, t - .08); } } return d;
   }
   within(x, z, y) { if (y !== undefined) return !!this.room(x, z, y); const [ox, oz, th] = this.D.origin, c = Math.cos(th), s = Math.sin(th), a = x - ox, b = z - oz, K = this.D.k; return !!this.at((a * c + b * s) / K + this.D.px[0], (b * c - a * s) / K + this.D.px[1]); }
-  view(camera, dt) { const want = this.within(camera.position.x, camera.position.z, camera.position.y) && camera.position.y < 8.2 ? .38 : .9; TINT.opacity += (want - TINT.opacity) * (1 - Math.exp(-6 * dt)); }
+  view(camera, dt) { const want = this.within(camera.position.x, camera.position.z, camera.position.y) && camera.position.y < 16.4 ? .38 : .9; TINT.opacity += (want - TINT.opacity) * (1 - Math.exp(-6 * dt)); }
   step(h, player) {
     this.lifts.step(h, player); this.approach(player); const P = player.cur; this.group.visible = Math.hypot(P.x + 90, P.z + 185) < 110;
     if (this.slide > 0) { this.slide -= h * 1.6; const k = Math.max(0, this.slide), out = this.taken ? 1 - k : k; this.badge.position.z = this.badgeZ + out * .42; this.badge.visible = !this.taken || k > 0; }

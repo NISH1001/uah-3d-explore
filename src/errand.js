@@ -1,6 +1,7 @@
 // Doing what was agreed in a conversation: follow the player, walk somewhere together or alone, wait. Works for everybody, whatever their usual routine, and hands them back to it afterwards.
 import { nick, nicked } from './nick.js';
 import { hand, tapping } from './hands.js';
+import { storey, nearest } from './storey.js';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { seated } from './picnic.js';
@@ -25,8 +26,8 @@ export class Errands {
     const P = this.player.pos, l = this.trail.at(-1); if (!l || Math.hypot(P.x - l.x, P.z - l.z) > STEP || Math.abs(P.y - l.y) > .8) { this.trail.push({ x: P.x, y: P.y, z: P.z, n: this.n++, wet: !!this.player.physics.lakeAt(P.x, P.z) && P.y < 1 }); if (this.trail.length > 900) this.trail.splice(0, 300); }
   }
   get everyone() { return [...this.people.list, ...this.office.list]; }
-  places() { return [...this.guide.places, ...this.guide.offices, ...this.guide.rooms, ...this.guide.offices2, ...this.guide.rooms2]; }
-  floor(p) { return +(this.indoors.within(p.x, p.z, p.y) && p.y - this.indoors.D.base > 5.2); }
+  places() { return [...this.guide.places, ...this.guide.offices, ...this.guide.rooms, ...this.guide.offices2, ...this.guide.rooms2, ...this.guide.rooms3, ...this.guide.rooms4]; }
+  floor(p) { return this.indoors.within(p.x, p.z, p.y) ? storey(p.y - this.indoors.D.base) : 0; }
   // A place or a person by whatever they were called.
   find(name, me) {
     name = String(name || '').replace(/\bokt\b/i, 'Technology Hall front entrance').replace(/\b(?:student services building|ssb)$/i, 'SSB back plaza').replace(/\bcramer(?: research)?(?: hall)?\b/i, 'NSSTC front entrance');
@@ -91,7 +92,7 @@ class Errand {
   calm(spot, t) { this.settle(false, 'You sat down to meditate.'); Object.assign(this, { chair: null, kind: 'calm', spot, left: t, rest_: 0, over: '', pts: [], queue: this.queue || [] }); if (!this.c) this.c = 0; }
   get inside() { const p = this.p.pos; return this.M.indoors.room(p.x, p.z, p.y + .3); }
   start(o) {
-    this.talkTo = null; if (o.k === 'follow') { const P = this.M.player; if (this.p.haunt && Math.hypot(P.pos.x - this.p.pos.x, P.pos.z - this.p.pos.z) > 40 && this.goTo(this.M.find('visitor', this.p), true)) this.joins = true; else this.follow(); } /* from far off he takes the paths first */ if (o.k === 'wait') this.wait(agency(this.p) < ACTS ? 30 : 120); if (o.k === 'home') this.home(); if (o.k === 'go') { const to = this.M.find(o.to, this.p); return to ? this.goTo(to, o.alone) : !!o.come && this.start({ k: 'follow' }); }
+    this.talkTo = null; if (o.k === 'follow') { const P = this.M.player; if (!this.reach(P)) this.follow(); } /* from far off they take the paths first */ if (o.k === 'wait') this.wait(agency(this.p) < ACTS ? 30 : 120); if (o.k === 'home') this.home(); if (o.k === 'go') { const to = this.M.find(o.to, this.p); return to ? this.goTo(to, o.alone) : !!o.come && this.start({ k: 'follow' }); }
     if (o.k === 'talk') { const w = this.M.whom(o.to, this.p); if (!w) return false; const q = w.who; if (!this.goTo({ name: q.name || 'somebody', who: q, x: q.pos.x, z: q.pos.z, indoor: true, f: this.M.floor(q.pos) }, true)) return false; this.talkTo = q; this.topic = w.topic; } return true;
   }
   // Finished with this: on to the next thing that was asked, or back to the usual life.
@@ -108,7 +109,11 @@ class Errand {
   // On a bench outside. Talking, waiting: they stay where they sit.
   get seated() { return !!this.bench && this.s > .5; }
   done() { if (this.seated && this.kind === 'meet' && this.stay_ > 0 && !this.queue?.length) return this.sit_(this.stay_); if (this.rest_ > 0 && this.c > 0 && !this.queue?.length) { this.kind = 'calm'; this.left = Math.max(20, this.rest_); return; } while (this.queue?.length) if (this.start(this.queue.shift())) return; this.home(); }
-  follow() { this.chair = null; this.kind = 'follow'; this.n = this.M.n - 1; this.lost = 0; this.pts = []; }
+  // Too far away to walk in your footsteps, or on another floor: they find their own way to you, and walk with you from there.
+  reach(P) { const q = this.p.pos; if (Math.hypot(P.pos.x - q.x, P.pos.z - q.z) < 22 && Math.abs(P.pos.y - q.y) < 2.5 || !this.goTo(this.M.find('visitor', this.p), true)) return false; return this.joins = true; }
+  // Nobody may stand there and wait for footsteps that will never come.
+  astray(dt, P) { const q = this.p.pos, d = Math.hypot(P.pos.x - q.x, P.pos.z - q.z) + Math.abs(P.pos.y - q.y) * 4; if (d < 22 || this.p.talking || this.p.calling) { this.gone_ = null; return false; } const g = this.gone_ ||= { d, t: 0 }; if ((g.t += dt) < 5) return false; this.gone_ = null; return d > g.d - 3 && this.reach(P); }
+  follow() { this.gone_ = null; this.chair = null; this.kind = 'follow'; this.n = this.M.n - 1; this.lost = 0; this.pts = []; }
   sit_(t) { Object.assign(this, { kind: 'sit', chair: this.bench, left: t, pts: [] }); }
   wait(t) { if (this.seated && ['sit', 'meet'].includes(this.kind)) return this.sit_(Math.max(20, Math.min(t, 150), this.stay_ || 0)); this.kind = 'wait'; this.left = t; this.pts = []; }
   goTo(to, alone) { const e = this.end(to); let w = e && this.plan(e, to); if (!w) return false; if (this.p.scoot) { this.to = to; w = this.p.scoot.via(this, w); } Object.assign(this, { chair: null, kind: 'go', joins: false, to, alone, stop: e, pts: w, left: 90, tries: 0 }); return true; }
@@ -144,10 +149,10 @@ class Errand {
     p.say(to.who ? pick([`Hey ${to.who.name}!`, `${to.who.name}, got a minute?`]) : this.alone ? pick(['Right, this is the place.', 'Made it.']) : pick([`Here we are, ${to.name}.`, 'And we’re here.', 'This is it.']), 4); if (to.who?.say && !to.who.talking) setTimeout(() => !to.who.talking && to.who.say(pick(['Hey! What’s up?', 'Oh, hi!', 'Hello, you.']), 3), 1800); this.wait(this.queue?.length ? 4 : this.alone ? 25 : 60);
   }
   // At an elevator and in it: call it, let others out, step in, press the floor, face the door, step out. Null while there is no elevator to think of.
-  elevator(dt, player, here) { const k = this.lift_(dt, player, here), l = k && (this.pts[0]?.lift || player.car); if (l) k.y = l.floors[+(this.p.pos.y - this.M.indoors.D.base > (l.floors[0] + l.floors[1]) / 2)]; return k; }
+  elevator(dt, player, here) { const k = this.lift_(dt, player, here), l = k && (this.pts[0]?.lift || player.car); if (l) k.y = l.floors[nearest(l, this.p.pos.y - this.M.indoors.D.base)]; return k; }
   lift_(dt, player, here) {
     const { p, M } = this, I = M.indoors, q = p.pos, n = this.pts[0], P = player.pos, F = this.kind === 'follow', l = F ? here || player.car : (this.kind === 'go' || this.kind === 'home') && n?.lift; if (!l) return this.board_ = null;
-    const f = here ? l.floor : +(q.y - I.D.base > (l.floors[0] + l.floors[1]) / 2), c = l.call[f]; const s = l.btn.hall[f], out = [s.n[0], s.n[1]], side = s.at(V2), w = [side.x - c[0], side.z - c[1]], aw = w[0] * -out[1] + w[1] * out[0] > 0 ? 1 : -1, al = [-out[1] * aw, out[0] * aw], put = (a, o) => [c[0] + al[0] * a + out[0] * o, c[1] + al[1] * a + out[1] * o];      // al: along the wall, towards the button
+    const f = here ? l.floor : nearest(l, q.y - I.D.base), c = l.call[f]; const s = l.btn.hall[f], out = [s.n[0], s.n[1]], side = s.at(V2), w = [side.x - c[0], side.z - c[1]], aw = w[0] * -out[1] + w[1] * out[0] > 0 ? 1 : -1, al = [-out[1] * aw, out[0] * aw], put = (a, o) => [c[0] + al[0] * a + out[0] * o, c[1] + al[1] * a + out[1] * o];      // al: along the wall, towards the button
     const to = ([x, z], slow) => { const r = Math.hypot(x - q.x, z - q.z); return r < .08 ? { want: p.h, go: 0, r } : { want: face(q.x, q.z, x, z), go: slow ? Math.min(1.3, .25 + r * 2) : 1.4, r }; }, open = l.floor === f && !l.trip && l.open > .85, facing = Math.atan2(-out[0], -out[1]);
     // a free place in the car, clear of the player and the others
     const slot = () => { const deep = .5 + l.land[f].d + (l.big ? .8 : .6), S = [[.45, -deep], [-.45, -deep], [.45, -deep - .6], [-.45, -deep - .6]], had = [...M.list].filter(e => e !== this && e.board_?.l === l).map(e => e.board_.i), who = [P, ...M.everyone.filter(o => o !== p && I.lifts.of(o.pos) === l).map(o => o.pos)]; if (this.board_?.l !== l) this.board_ = { l, t: 0, i: (F ? [3, 2, 1, 0] : [0, 1, 3, 2]).find(i => { const [x, z] = put(...S[i]); return !had.includes(i) && who.every(o => Math.hypot(o.x - x, o.z - z) > .42); }) }; return S[this.board_.i ?? 3]; };
@@ -166,7 +171,7 @@ class Errand {
   step(dt, player, time) {
     if (this.p.aboard) return this.M.rides.sit(this, dt, player, time);      // in a car: src/owner.js
     const { p, M } = this, C = M.people, I = M.indoors, P = player.pos, q = p.pos, d = Math.hypot(P.x - q.x, P.z - q.z), to = face(q.x, q.z, P.x, P.z); let go = 0, want = p.h, tight = true, high = null; if (this.kind === 'home' && this.away && d > 90) { this.land(this.from); p.scoot?.back(); return this.free(); } /* out of sight: he is back already */ p.talk -= dt; p.wave -= dt; p.rest = 5; p.cool = 5; p.chat = 0;
-    const L_ = I.lifts.of(q), K = p.talking || this.s > 0 || this.c > 0 ? null : tapping(p, dt) || this.elevator(dt, player, L_), lifting = !!(L_ || p.pushing || K); { const l = p.pushing?.b.l; if (l && K) K.y = l.floors[+(q.y - I.D.base > (l.floors[0] + l.floors[1]) / 2)]; } if (L_ && this.kind === 'follow') this.n = M.n - 1;
+    const L_ = I.lifts.of(q), K = p.talking || this.s > 0 || this.c > 0 ? null : tapping(p, dt) || this.elevator(dt, player, L_), lifting = !!(L_ || p.pushing || K); { const l = p.pushing?.b.l; if (l && K) K.y = l.floors[nearest(l, q.y - I.D.base)]; } if (L_ && this.kind === 'follow') this.n = M.n - 1;
     const B = this.bench; if (B) { if (this.kind === 'sit') this.stay_ = this.left; else if (this.kind !== 'meet' && p.group) { p.group.who = p.group.who.filter(o => o !== p); p.group = null; } if (p.group && this.kind === 'sit') this.left = Math.max(this.left, 3); }
     if (B && (this.kind === 'sit' || this.kind === 'meet' && this.s > 0)) { if (this.s > 0 || !this.in_.length && Math.abs(turn(p.h, B.along(0, AT).h)) < .2) this.s = Math.min(1, this.s + dt * (B.over ? .4 : .75)); } else if (this.kind === 'sit') this.s = Math.min(1, this.s + dt * 1.2); else if (this.s > 0 && !p.talking && this.kind !== 'meet') this.s = Math.max(0, this.s - dt * (B?.over ? .45 : 1.1));
     this.awake = (this.awake || 0) + ((p.talking || this.kind !== 'calm' ? 1 : 0) - (this.awake || 0)) * ease(3, dt); if (this.kind === 'calm') this.rest_ = this.left; else if (this.kind !== 'meet') this.rest_ = 0;
@@ -182,6 +187,8 @@ class Errand {
     else if (K) { want = K.want; go = K.go; }
     else if (this.kind === 'meet') { const o = this.mate?.pos; if (o && !this.s) want = face(q.x, q.z, o.x, o.z); if ((this.left -= dt) < 0) return this.done(); }
     else if (this.s > 0) want = p.h;
+    else if (this.kind === 'go' && this.joins && player.wheel && Math.hypot(P.x - q.x, P.z - q.z) < 7 && Math.abs(P.y - q.y) < 2.5) { this.joins = false; this.follow(); }      // you sit in a car: beside it is as close as one can get, and src/owner.js shows them to a door
+    else if (this.kind === 'follow' && !lifting && this.astray(dt, player)) { /* a route of their own from the next step on */ }
     else if (this.kind === 'follow') {
       const T = M.trail, first = T[0]?.n ?? 0, gap = 1.7 + [...M.list].filter(e => e.kind === 'follow').indexOf(this) * .75, level = Math.abs(P.y - q.y) < 1.3; if (this.n < first) this.n = first;
       let k = this.n - first; while (k < T.length - 1 && Math.hypot(T[k].x - q.x, T[k].z - q.z) < .45 && Math.abs(T[k].y - q.y) < 1.2) k++; for (let j = Math.min(T.length - 1, k + 8); j > k; j--) if (Math.hypot(T[j].x - q.x, T[j].z - q.z) < .4 && Math.abs(T[j].y - q.y) < .6) { k = j; break; } this.n = first + k;

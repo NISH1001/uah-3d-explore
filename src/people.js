@@ -89,7 +89,7 @@ const LAP = [[-110.1, -125.8], [-67.4, -126.4], [-67.2, -174.5], [-68.6, -179], 
 const OUTING = [480, 720];   // seconds Paradox stays at the desk between walks
 const BACK = { k: 'back', x: -75.8, z: -187.2, at: [-70, -189], via: [[-78, -186]] };   // just outside the back entrance
 // Munim's patch: beside the walk to the front doors of Technology Hall, clear of the steps and the ramp. The first one is where he mostly is.
-const HAUNT = [{ k: 'phone', x: -203.9, z: 485.9, at: [-200, 489] }, { k: 'look', x: -201.4, z: 485.2, at: [-196, 478] }, { k: 'look', x: -200.6, z: 480.6, at: [-204, 470] }, { k: 'phone', x: -201.2, z: 490.9, at: [-207, 488.5] }];
+const HAUNT = [{ k: 'phone', x: -200.6, z: 487.6, at: [-196, 484] }, { k: 'look', x: -201.4, z: 485.2, at: [-196, 478] }, { k: 'look', x: -200.6, z: 480.6, at: [-204, 470] }, { k: 'phone', x: -201.2, z: 490.9, at: [-207, 488.5] }];
 const HOST = { k: 'host', x: -118.6, z: -134.5, at: [-118.6, -125], via: [[-116.4, -128.6], [-116.5, -134.1]] };
 
 // Where the one who drives in gets out, and where he likes to stand: beside the car, at the edge of the small lot above the slope.
