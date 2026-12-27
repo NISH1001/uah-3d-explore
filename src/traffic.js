@@ -8,6 +8,8 @@ import { Signal, Turns } from './turns.js';
 import { garageCars, garageFleet } from './garage.js';
 import { Zebra } from './zebra.js';
 import { LADDER, OVER } from './holmes.js';
+import { LIGHTS } from './sparkmanway.js';
+import { mast } from './mastarm.js';
 
 // ---- vehicles, modelled in tools/build_cars.py; nose at -z
 let SPEC, GEO; export const specOf = kind => SPEC[kind];
@@ -32,12 +34,14 @@ export class Fleet {
     for (const k of Object.keys(SPEC)) { const list = cars.filter(o => o.kind === k); if (!list.length) continue; list.forEach((o, i) => o.i = i);
       this.sets[k] = Object.entries(GEO[k]).map(([n, geo]) => { const m = new THREE.InstancedMesh(geo, M[n], list.length); if (n === 'Paint') list.forEach((o, i) => m.setColorAt(i, c.set(o.color))); m.castShadow = ['Paint', 'Glass', 'Rest'].includes(n); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m; }); }
     const w = wheelGeo(); this.wheels = [[w.tyre, S(0x141414, .95)], [w.hub, S(0x17181a, .7, .3)], [w.spokes, S(0xa9adb2, .3, .8)]].map(([g, mt]) => { const m = new THREE.InstancedMesh(g, mt, cars.length * 4); m.castShadow = true; m.frustumCulled = false; scene.add(m); return m; }); cars.forEach((o, i) => o.n = i);
-    this.o = new THREE.Object3D(); this.o.rotation.order = 'YXZ'; this.q = new THREE.Object3D(); this.o.add(this.q);
+    this.c = new THREE.Color(); this.o = new THREE.Object3D(); this.o.rotation.order = 'YXZ'; this.q = new THREE.Object3D(); this.o.add(this.q);
   }
   place(c, x, y, z, heading, pitch, spin = 0, roll = 0) {
     const { o, q } = this, { wb, W, r, wx } = SPEC[c.kind]; o.position.set(x, y, z); o.rotation.set(pitch, heading, roll); o.updateMatrix(); for (const m of this.sets[c.kind]) m.setMatrixAt(c.i, o.matrix);
     let k = c.n * 4; for (const sx of [-1, 1]) for (const sz of [-1, 1]) { q.position.set(sx * (W / 2 - .15), r, sz * wb / 2 - wx); q.rotation.x = -spin / r; q.scale.set(.34, r, r); q.updateMatrix(); q.matrixWorld.multiplyMatrices(o.matrix, q.matrix); for (const m of this.wheels) m.setMatrixAt(k, q.matrixWorld); k++; }
   }
+  // Only the cars of this list are drawn: they get the first places in each set, with their colours. For a fleet whose cars are all placed anew every time.
+  only(list) { const at = {}; let n = 0; for (const c of list) { const i = at[c.kind] = (at[c.kind] ?? -1) + 1, S = this.sets[c.kind]; c.n = n++; if (this.has?.[c.kind]?.[i] !== c) { ((this.has ||= {})[c.kind] ||= [])[i] = c; for (const m of S) if (m.instanceColor) { m.setColorAt(i, this.c.set(c.color)); m.instanceColor.needsUpdate = true; } } c.i = i; } for (const k in this.sets) for (const m of this.sets[k]) m.count = (at[k] ?? -1) + 1; for (const m of this.wheels) m.count = n * 4; }
   flush() { for (const l of Object.values(this.sets)) for (const m of l) m.instanceMatrix.needsUpdate = true; for (const m of this.wheels) m.instanceMatrix.needsUpdate = true; }
 }
 
@@ -74,7 +78,7 @@ export const STAIR_WALK = [[-115.6, -230.6], [-113.6, -230.6]];   // to the stai
 export const WALK = [[-70, -187.2], [-67.6, -189.6], [-64.6, -193], [-64.6, -242.4], [-105, -242.4], [-117.8, -242.4], [-118.3, -200]];
 export const LOT = { pts: [[-163, -274.5], [-118.5, -274.5], [-118.5, -250.8], [-110.9, -250.8], [-110.9, -214], [-118.5, -201], [-163, -212]] };   // right up to the building on the west side
 const EV = ROWS[3], EV2 = ROWS[6]; export const evBay2 = i => { const k = EV2.n - EV2.ev + i; return { x: EV2.x + EV2.dx * BAY * k, z: EV2.z + EV2.dz * BAY * k, h: EV2.h }; }, evBay = i => { const k = EV.n - EV.ev + i; return { x: EV.x + EV.dx * BAY * k, z: EV.z + EV.dz * BAY * k, h: EV.h }; };   // the three charging bays, nearest the building
-const pick = a => a[Math.floor(Math.random() * a.length)], make = (kind = pick(COMMON)) => ({ kind, color: pick(PAINT[kind]) });
+const pick = a => a[Math.floor(Math.random() * a.length)]; export const make = (kind = pick(COMMON)) => ({ kind, color: pick(PAINT[kind]) });
 
 // ---- Sparkman Drive, from the OpenStreetMap carriageways
 export const ROUTES = [{ ids: [54974128, 1473267591, 639183141, 639183142, 384343741], stops: [[-302, 'brad'], [-54, 'know'], [386.3, 'tech']], from: [[-20.5, 603], [-20.4, 594], [-20, 573], [-19.4, 560], [-17.6, 512], [-17.5, 500], [-16.4, 458], [-15.2, 414], [-14.9, 400], [-14.6, 385], [-14, 366], [-13.3, 348]] }, { ids: [7825009, 639183143, 587521334], stops: [[-344, 'brad'], [-92, 'know'], [348.6, 'tech']], to: [[-26.2, 348], [-27, 366], [-27.8, 385], [-27.9, 406], [-29.2, 458], [-29.8, 492], [-30.4, 517], [-32, 560], [-32.6, 573], [-33.4, 594], [-33.6, 603]] }];
@@ -83,15 +87,17 @@ const ROUND = [[-94.38, -116.34], [-58.35, -116.46], [-55.32, -207.49], [-55.7, 
 const LIMIT = 20.1;   // 45 mph
 export class Traffic {
   constructor(world, terrain, physics, scene, perLane = 10) {
-    Object.assign(this, { terrain, physics, clock: 0 }); this.brad = new Signal(this, 0); this.know = new Signal(this, 15); this.tech = new Signal(this, 37); this.holmes = new Hawk(this); this.wright = new Signal(this, 24); this.zebras = [LADDER, OVER].map(z => new Zebra(this, z)); this.lanes = [];
+    Object.assign(this, { terrain, physics, clock: 0 }); this.brad = new Signal(this, 0); this.know = new Signal(this, 15); this.tech = new Signal(this, 37); this.holmes = new Hawk(this); this.wright = new Signal(this, 24); for (const l of LIGHTS) this[l.name] = new Signal(this, l.off); this.zebras = [LADDER, OVER].map(z => new Zebra(this, z)); this.lanes = [];
     for (const R of ROUTES) {
-      const P = []; for (const p of [...(R.from || []), ...R.ids.flatMap(id => world.roads.find(r => r.id === id).pts.filter(p => p[1] < 340)), ...(R.to || [])]) if (!P.length || Math.hypot(P.at(-1).x - p[0], P.at(-1).z - p[1]) > 3) P.push(new THREE.Vector3(p[0], 0, p[1]));
-      const c = new THREE.CatmullRomCurve3(P, false, 'centripetal'), all = c.getSpacedPoints(Math.round(c.getLength())).filter(p => p.z > terrain.g.z0 + 3 && p.z < terrain.g.z0 + terrain.d - 3);
+      const trace = l => { const P = []; for (const p of l) if (!P.length || Math.hypot(P.at(-1).x - p[0], P.at(-1).z - p[1]) > 3) P.push(new THREE.Vector3(p[0], 0, p[1])); const c = new THREE.CatmullRomCurve3(P, false, 'centripetal'); return c.getSpacedPoints(Math.round(c.getLength())); }, here = [...(R.from || []), ...R.ids.flatMap(id => world.roads.find(r => r.id === id).pts.filter(p => p[1] < 340)), ...(R.to || [])], g = terrain.g;
+      // The part on the first map keeps its own points: the junctions of the road net sit on them. What goes on south of it is put on at the end.
+      const all = trace(here).filter(p => p.z > g.z0 + 3 && p.z < g.z0 + terrain.d - 3); let k0 = 0;
+      if (R.before || R.after) { const far = trace([...(R.before || []), ...here, ...(R.after || [])]), e = R.before ? all[0] : all.at(-1); let j = 0; far.forEach((p, i) => { if (p.distanceTo(e) < far[j].distanceTo(e)) j = i; }); const ok = p => terrain.inside(p.x, p.z, 3); if (R.before) { const l = far.slice(0, j).filter(ok); k0 = l.length; all.unshift(...l); } else all.push(...far.slice(j + 1).filter(ok)); }
       for (const off of [-1.75, 1.75]) { const pts = all.map((p, i) => { const a = all[Math.max(0, i - 2)], b = all[Math.min(all.length - 1, i + 2)], L = Math.hypot(b.x - a.x, b.z - a.z); return [p.x - (b.z - a.z) / L * off, p.z + (b.x - a.x) / L * off]; }), dir = Math.sign(pts.at(-1)[1] - pts[0][1]);
-        this.lanes.push({ pts, len: pts.length - 1, sig: R.stops.map(([z, name]) => ({ s: pts.findIndex(p => (p[1] - z) * dir >= 0), at: this[name] })), cars: [] }); this.lanes.at(-1).stop = this.lanes.at(-1).sig[0].s; }
+        this.lanes.push({ pts, k0, len: pts.length - 1, sig: R.stops.map(([z, name]) => ({ s: pts.findIndex(p => (p[1] - z) * dir >= 0), at: this[name] })), cars: [] }); this.lanes.at(-1).stop = this.lanes.at(-1).sig[0].s; }
     }
     this.streets = streets(world, terrain, this); this.all = [...this.lanes, ...this.streets];
-    const moving = []; for (const l of this.all) for (let i = 0, N = l.high ? perLane > 8 ? 7 : 4 : perLane; i < N; i++) { const c = { ...make(l === this.lanes[1] && i === 3 ? 'police' : undefined), s: l.len * (1 - (i + .25 + Math.random() * .5) / N), v: 16, v0: (l.high ? 15.6 : LIMIT) * (.88 + Math.random() * .2), spin: 0, lane: l, stops: [] }; c.p = c.s; for (const g of l.sig) { const d = g.s - c.s - 3; if (g.at.main !== 'green' && d > -3 && d < 70) c.v = Math.min(c.v, Math.sqrt(5 * Math.max(0, d - 3))); } /* nobody starts too fast for a red light */ l.cars.push(c); moving.push(c); }
+    const moving = []; for (const l of this.all) for (let i = 0, N = l.high ? perLane > 8 ? 7 : 4 : Math.round(perLane * Math.max(1, Math.min(1.7, l.len / 1123))); i < N; i++) { const c = { ...make(l === this.lanes[1] && i === 3 ? 'police' : undefined), s: l.len * (1 - (i + .25 + Math.random() * .5) / N), v: 16, v0: (l.high ? 15.6 : LIMIT) * (.88 + Math.random() * .2), spin: 0, lane: l, stops: [] }; c.p = c.s; for (const g of l.sig) { const d = g.s - c.s - 3; if (g.at.main !== 'green' && d > -3 && d < 70) c.v = Math.min(c.v, Math.sqrt(5 * Math.max(0, d - 3))); } /* nobody starts too fast for a red light */ l.cars.push(c); moving.push(c); }
     this.turns = new Turns(this, make, c => SPEC[c.kind].L / 2, perLane > 8 ? 4 : 2); moving.push(...this.turns.cars);
     const ring = []; ROUND.forEach((a, i) => { const b = ROUND[(i + 1) % ROUND.length], n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1])); for (let k = 0; k < n; k++) ring.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); });
     const n = ring.length, soft = ring.map((_, i) => { let x = 0, z = 0; for (let k = -5; k <= 5; k++) { const p = ring[(i + k + n) % n]; x += p[0]; z += p[1]; } return [x / 11, z / 11]; }), track = soft.map((p, i) => { const a = soft[(i + n - 1) % n], b = soft[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0] - (b[1] - a[1]) / L, p[1] + (b[0] - a[0]) / L]; });
@@ -105,13 +111,14 @@ export class Traffic {
     for (const c of moving) { c.body = W.createRigidBody(R.RigidBodyDesc.kinematicPositionBased()); W.createCollider(box(c.kind).setTranslation(0, .85, 0).setRestitution(.3), c.body); this.drive(c, c.s, true); if (c.on === false) c.body.setTranslation({ x: 0, y: -60, z: 0 }, true); }
     this.signals(scene); this.q = q;
   }
-  pose(x, z, h, kind, high) { const a = SPEC[kind].wb / 2, D = this.terrain, T = high ? { heightAt: (x, z) => D.deck.heightAt(x, z) ?? D.heightAt(x, z) } : D, sx = -Math.sin(h) * a, sz = -Math.cos(h) * a, f = T.heightAt(x + sx, z + sz), b = T.heightAt(x - sx, z - sz), u = Math.cos(h) * .8, v = -Math.sin(h) * .8; return { y: (f + b) / 2 + .01, pitch: Math.atan2(f - b, a * 2), roll: Math.atan2(T.heightAt(x + u, z + v) - T.heightAt(x - u, z - v), 1.6) }; }
+  // `high`: on whatever bridge is there; south of z 700 all streets here run over theirs, but for the interstate (`low`).
+  pose(x, z, h, kind, high, low) { const a = SPEC[kind].wb / 2, D = this.terrain, T = high || z > 700 && !low && D.over ? { heightAt: (x, z) => D.deck.heightAt(x, z) ?? D.heightAt(x, z) } : D, sx = -Math.sin(h) * a, sz = -Math.cos(h) * a, f = T.heightAt(x + sx, z + sz), b = T.heightAt(x - sx, z - sz), u = Math.cos(h) * .8, v = -Math.sin(h) * .8; return { y: (f + b) / 2 + .01, pitch: Math.atan2(f - b, a * 2), roll: Math.atan2(T.heightAt(x + u, z + v) - T.heightAt(x - u, z - v), 1.6) }; }
   at(l, s) { if (l.ring) { const n = l.len, q = ((s % n) + n) % n, i = Math.floor(q), f = q - i, a = l.pts[i], b = l.pts[(i + 1) % n], u = l.pts[(i + n - 1) % n], w = l.pts[(i + 2) % n]; return { x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, h: Math.atan2(u[0] - w[0], u[1] - w[1]) }; } const i = Math.min(l.len - 1, Math.max(0, Math.floor(s))), f = s - i, a = l.pts[i], b = l.pts[i + 1], u = l.pts[Math.max(0, i - 2)], w = l.pts[Math.min(l.len, i + 3)]; return { x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, h: Math.atan2(u[0] - w[0], u[1] - w[1]) }; }
   // Where a car is that far along its lane; to one side of it while it goes round somebody.
   spot(c, s) { const g = this.at(c.lane, s), o = c.off; if (o) { g.x += Math.cos(g.h) * o; g.z -= Math.sin(g.h) * o; g.h -= Math.atan(c.lean || 0); } return g; }
   drive(c, s, jump) { const g = this.spot(c, s), f = this.pose(g.x, g.z, g.h, c.kind, c.lane?.high), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(f.pitch, g.h, 0, 'YXZ')), t = { x: g.x, y: f.y, z: g.z }; Object.assign(c, { x: g.x, z: g.z, y: f.y, h: g.h }); if (jump) { c.body.setTranslation(t, true); c.body.setRotation(q, true); } else { c.body.setNextKinematicTranslation(t); c.body.setNextKinematicRotation(q); } }
   step(h, player) {
-    this.clock += h; this.walker ||= () => player.wheel ? null : player.cur; this.know.step(); this.tech.step(); this.holmes.step(player.cur); this.wright.step(); const P = player.cur; this.patrol(h, player); this.turns.step(h, P);
+    this.clock += h; this.walker ||= () => player.wheel ? null : player.cur; this.know.step(); this.tech.step(); this.holmes.step(player.cur); this.wright.step(); for (const l of LIGHTS) this[l.name].step(); const P = this.eye = player.cur; this.patrol(h, player); this.turns.step(h, P);
     const slow = [...this.crossing || [], ...this.turns.edge];
     for (const l of this.all) {
       l.cars.sort((a, b) => b.s - a.s);
@@ -159,7 +166,8 @@ export class Traffic {
   }
   render(alpha, dusk) {
     this.time = dusk; const T = this.clock, B = this.fleet.beacon, on = this.moving.some(c => c.siren), fl = (a, b) => (T * a % 1) < b; B.Red.emissiveIntensity = on ? (fl(2.2, .5) ? 9 : .1) : .15; B.Blue.emissiveIntensity = on ? (fl(2.2, .5) ? .1 : 11) : .15; B.Amber.emissiveIntensity = fl(1.3, .45) ? 6 : .2;
-    for (const c of this.moving) { if (c.on === false) { this.fleet.place(c, 0, -60, 0, 0, 0); continue; } const g = this.spot(c, c.p + (c.s - c.p) * alpha), f = this.pose(g.x, g.z, g.h, c.kind, c.lane?.high); this.fleet.place(c, g.x, f.y, g.z, g.h, f.pitch + Math.max(-.02, Math.min(.02, (c.a || 0) * .004)), c.spin, f.roll); } this.fleet.flush();
+    const seen = [], E = this.eye; for (const c of this.moving) { if (c.on === false) continue; c.g = this.spot(c, c.p + (c.s - c.p) * alpha); if (!E || Math.hypot(c.g.x - E.x, c.g.z - E.z) < 700) seen.push(c); } this.fleet.only(seen);
+    for (const c of seen) { const g = c.g, f = this.pose(g.x, g.z, g.h, c.kind, c.lane?.high); this.fleet.place(c, g.x, f.y, g.z, g.h, f.pitch + Math.max(-.02, Math.min(.02, (c.a || 0) * .004)), c.spin, f.roll); } this.fleet.flush();
     this.fleet.head.emissiveIntensity = [.5, 3, 7][dusk]; this.fleet.tail.emissiveIntensity = [.25, 1.2, 2.5][dusk]; { const w = this.tech.ped; this.sign.color.setScalar((w.walk || w.left) && T * 1.2 % 1 < .6 ? 1 : .07); } for (const s of this.lamps) { const L = s.at[s.way]; for (const k in s.m) s.m[k].emissiveIntensity = k === L ? { red: 2.6, yellow: 2, green: 1.2 }[k] : .03; }
   }
   signals(scene) {
@@ -170,6 +178,7 @@ export class Traffic {
     for (const [x, z, dir, xs, at, ry = 0, sx] of [[15.5, -335, 1, [-10.5, -7], 0], [-19, -299, -1, [9, 12.5], 0], [5, -82.8, 1, [-10.4, -4.8], 1], [-24, -51, -1, [7.4, 10.8], 1],      // Sparkman at Bradford/Holmes and at Knowledge Drive
       [16.5, -306, -1, [7, 10.6, 14], 4, Math.PI / 2], [-19.5, -333.5, 1, [-5.5, -9, -12.7], 4, Math.PI / 2], [6.2, -60.5, -1, [4.2, 7.5], 5, Math.PI / 2], [-26.7, -80, 1, [-4.7, -7.4], 5, Math.PI / 2],      // the side streets there
       [-35, 387.5, -1, [5.4, 8.9], 2, 0], [-6, 354, 1, [-13.2, -9.2, -5.7], 2, 0], [-2, 379, -1, [6.1, 9.7, 13.3], 3, Math.PI / 2, 3.2], [-47.5, 351, 1, [-5, -8.6], 3, Math.PI / 2], ...MASTS.map(([x, z, d, xs, k, ry]) => [x, z, d, xs, k === 'main' ? 6 : 7, ry])]) {      // Technology Drive: places from the lidar
+      if (at === 2 || at === 3) { mast(scene, this.physics, this.terrain.heightAt(x, z), [x, z, dir, xs, at, ry, sx], this.lamps[at].m, this.sign, at === 2 ? 'Technology Dr' : 'Sparkman Dr'); continue; }
       const y = this.terrain.heightAt(x, z), g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; const add = (geo, m, a, b, c) => { const o = new THREE.Mesh(geo, m); o.position.set(a, b, c); o.castShadow = true; g.add(o); return o; }, end = Math.sign(xs[0]) * (Math.max(...xs.map(Math.abs)) + .6);
       add(new THREE.CylinderGeometry(.11, .17, 7, 12), steel, 0, 3.5, 0); const arm = add(new THREE.CylinderGeometry(.06, .1, Math.abs(end), 10), steel, end / 2, 6.5, 0); arm.rotation.z = Math.PI / 2;
       for (const X of xs) { add(new THREE.BoxGeometry(.42, 1.25, .28), shell, X, 6.35, dir * .18); ['red', 'yellow', 'green'].forEach((k, i) => { const l = add(new THREE.SphereGeometry(.14, 14, 10), this.lamps[at].m[k], X, 6.75 - i * .4, dir * .3); l.scale.z = .5; }); }

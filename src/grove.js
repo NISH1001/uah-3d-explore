@@ -15,7 +15,7 @@ const DULL = '#include <lights_physical_fragment>\nmaterial.specularF90=0.;mater
 const rng = s => () => ((s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 | 0) >>> 0) / 4294967296;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // A tube along points with a radius at each. uv: plates round it and metres along it. `lobes` gives the foot its roots.
-function tube(pts, rad, seg, lobes) {
+export function tube(pts, rad, seg, lobes) {
   const pos = [], nor = [], uv = [], idx = [], u = V(), w = V(), t = V(), n = V(); let len = 0; const cells = Math.max(3, Math.round(rad[0] * 6.283 / .07)); u.set(1, 0, .01);
   pts.forEach((p, i) => { t.copy(pts[Math.min(i + 1, pts.length - 1)]).sub(pts[Math.max(i - 1, 0)]).normalize(); u.addScaledVector(t, -u.dot(t)).normalize(); w.crossVectors(t, u); if (i) len += p.distanceTo(pts[i - 1]);
     for (let k = 0; k <= seg; k++) { const a = k / seg * 6.2832, r = rad[i] * (lobes ? 1 + lobes(a, p.y) : 1); n.set(0, 0, 0).addScaledVector(u, Math.cos(a)).addScaledVector(w, Math.sin(a)); pos.push(p.x + n.x * r, p.y + n.y * r, p.z + n.z * r); nor.push(n.x, n.y, n.z); uv.push(k / seg * cells, len); } });
@@ -81,6 +81,7 @@ export function needleMat(U, fine) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 ip=instanceMatrix[3].xyz;transformed.x+=.0045*position.y*sin(uTime*1.1+ip.x*.3+position.z*.6);transformed.z+=.0035*position.y*sin(uTime*1.4+ip.z*.3+position.x*.7);');
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;').replace('#include <lights_physical_fragment>', DULL).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*.06;'); }; return leaf;
 }
+export const leafOf = U => needleMat(U);      // for the pines along the roads (roadwoods.js)
 export function buildGrove(world, terrain, U, grass) {
   const list = pines(world), group = new THREE.Group(); group.name = 'Pine grove'; const bark = barkOf(), o = new THREE.Object3D(), c = new THREE.Color();
   const leaf = needleMat(U);
