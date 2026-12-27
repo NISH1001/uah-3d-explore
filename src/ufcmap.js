@@ -74,7 +74,7 @@ export function joinUfc(terrain, world, o, touch) {
 
 // Lawn on the new grounds: a patch for each, there only while you are near it.
 export function growUfc(terrain, U, n, grass) {
-  const g = new THREE.Group(), list = terrain.more.map(T => { const m = buildGrass(T, U, n); m.visible = false; g.add(m); return [T, m]; }), before = grass.userData.update;
+  const g = new THREE.Group(), list = terrain.more.filter(T => !T.west).map(T => { const m = buildGrass(T, U, n); m.visible = false; g.add(m); return [T, m]; }), before = grass.userData.update;
   grass.userData.update = v => { before(v); showGarage(v); { const near = Math.hypot(v.x - 690, v.z + 370) < 190; inner.k.visible = inner.v.visible = near; for (const s of inner.signs) s.visible = near; } for (const [T, m] of list) { m.visible = T.on(v.x, v.z, -18); if (m.visible) m.userData.update(v); } grass.visible = terrain.on(v.x, v.z, -18); };
   g.userData.hide = list.map(l => l[1]); return g;
 }

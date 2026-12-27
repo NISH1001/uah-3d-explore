@@ -1,0 +1,133 @@
+import * as THREE from 'three';
+import { Terrain } from './terrain.js';
+import { ROWS } from './traffic.js';
+import { buildGrass } from './nature.js';
+import { Kit, looks, treeBlocks, within } from './outer.js';
+import { addTurnLane } from './turnlanes.js';
+import { buildLanding, LANDING_ROWS, LANDING_WALKS, LANDING_PAVED, LANDING_CLEAR, LANDING_STUBS, landingBuildings, LANDING_PLACES } from './landing.js';
+import { buildTown, TOWN_PAVED, TOWN_PLACES, TOWN_ROWS } from './westtown.js';
+import { buildRocketCenter, ROCKET_PLACES, ROCKET_ROWS } from './rocketcenter.js';
+
+// The town west and south-west of Technology Hall: Technology Drive, Wynn Drive and Old Madison Pike to Huntsville Landing, Robinhood Lane and the
+// Rocket Center. Grounds of their own beside the old map, as in ufcmap.js: fine where one walks (2 m), coarse elsewhere (4 m). Data: tools/build_west.py.
+export const WEST_IDS = [], WEST_PLACES = [...LANDING_PLACES, ...TOWN_PLACES, ...ROCKET_PLACES];
+const pairs = f => { const out = []; for (let i = 0; i < f.length; i += 2) out.push([f[i] / 10, f[i + 1] / 10]); return out; }, FOOT = ['footway', 'cycleway', 'steps'];
+// Ways on foot the map does not have: along the verge of Technology Drive, over the side streets, and up Robinhood Lane. Nothing is painted for them.
+const LINKS = [[[-262, 411.4], [-300, 401.6], [-352, 407], [-398, 416.4], [-436, 424.4], [-470, 431], [-560, 451], [-640, 469], [-730, 490], [-800, 506], [-830, 514], [-829, 560], [-821.6, 622]], [[-1327.6, 1103.8], [-1331.5, 1090], [-1332.4, 1070], [-1332.4, 1056], [-1333.4, 1048], [-1326, 1043.4], [-1323.4, 1027.5], [-1316.8, 1027.4]], [[-866.4, 1205.4], [-830, 1201.5], [-782, 1192.4]], [[-753.4, 1281.4], [-753.2, 1287.4]],
+  [[-1319.1, 1124.6], [-1320.6, 1138], [-1323, 1156], [-1333.6, 1160.4], [-1340.4, 1161]], [[-1058.6, 1309.6], [-1057.5, 1322], [-1059, 1345], [-1052, 1374], [-1047, 1389], [-1050, 1400], [-1062, 1400.6], [-1070.4, 1399.4]], [[-982.1, 1385.4], [-982.1, 1396.2]], [[-693, 1339.3], [-707.8, 1330.9]], [[-616.3, 1195.2], [-618.8, 1187.5]]];
+
+// Even roofs in the scan that are no houses: canopies, trailers, and what the files beside this one build by hand.
+const NOHOMES = [[-1318, 1040, -1262, 1102], [-1476, 1056, -1330, 1102], [-1480, 790, -1392, 1058], [-1380, 1130, -1230, 1200], [-1290, 1240, -590, 1480]];
+// Distance to a line; and mapped paths that touch or cross without a common point get one, or nobody could turn from one into the other.
+const foot = (a, b, x, z) => { const u = b[0] - a[0], v = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * u + (z - a[1]) * v) / (u * u + v * v || 1))), p = [a[0] + u * t, a[1] + v * t]; return [Math.hypot(p[0] - x, p[1] - z), p, t]; }, near = (l, x, z) => { let d = 1e9; for (let i = 1; i < l.length; i++) { const a = l[i - 1], b = l[i]; if (Math.min(a[0], b[0]) - x > 12 || x - Math.max(a[0], b[0]) > 12 || Math.min(a[1], b[1]) - z > 12 || z - Math.max(a[1], b[1]) > 12) continue; d = Math.min(d, foot(a, b, x, z)[0]); } return d; };
+function knit(ways) {
+  const key = p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`, put = (r, i, p) => { if (key(r.pts[i - 1]) !== key(p) && key(r.pts[i]) !== key(p)) r.pts.splice(i, 0, p); };
+  for (const r of ways) for (const s of ways) { if (r.id >= s.id) continue; for (let i = 1; i < r.pts.length; i++) for (let j = 1; j < s.pts.length; j++) { const [a, b, c, d] = [r.pts[i - 1], r.pts[i], s.pts[j - 1], s.pts[j]]; if (Math.max(a[0], b[0]) < Math.min(c[0], d[0]) || Math.max(c[0], d[0]) < Math.min(a[0], b[0]) || Math.max(a[1], b[1]) < Math.min(c[1], d[1]) || Math.max(c[1], d[1]) < Math.min(a[1], b[1])) continue; const ux = b[0] - a[0], uz = b[1] - a[1], vx = d[0] - c[0], vz = d[1] - c[1], q = ux * vz - uz * vx; if (Math.abs(q) < 1e-6) continue; const t = ((c[0] - a[0]) * vz - (c[1] - a[1]) * vx) / q, k = ((c[0] - a[0]) * uz - (c[1] - a[1]) * ux) / q; if (t < 0 || t > 1 || k < 0 || k > 1) continue; const p = [+(a[0] + ux * t).toFixed(1), +(a[1] + uz * t).toFixed(1)]; put(r, i, p); put(s, j, p); } }
+  const n = new Map(); for (const r of ways) for (const k of new Set(r.pts.map(key))) n.set(k, (n.get(k) || 0) + 1);
+  for (const r of ways) for (const e of [0, r.pts.length - 1]) { const p = r.pts[e]; if (n.get(key(p)) > 1) continue; let m = 3.6, at = null; for (const s of ways) if (s !== r) for (let j = 1; j < s.pts.length; j++) { const f = foot(s.pts[j - 1], s.pts[j], p[0], p[1]); if (f[0] < m) { m = f[0]; at = [s, j, f[1]]; } } if (at) { const q = at[2].map(v => +v.toFixed(1)); put(at[0], at[1], q); if (e) r.pts.push(q); else r.pts.unshift(q); } }
+}
+const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function heights(p) {
+  const n = p.nx * p.nz, b = new Uint8Array(await new Response(new Blob([bytes(p.h)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), k = new Int32Array(n), h = new Float32Array(n);
+  for (let j = 0, i = 0; j < p.nz; j++) for (let x = 0; x < p.nx; x++, i++) { const v = b[i] | b[n + i] << 8, d = v >>> 1 ^ -(v & 1), a = x ? k[i - 1] : 0, c = j ? k[i - p.nx] : 0; k[i] = d + a + c - (x && j ? k[i - p.nx - 1] : 0); h[i] = k[i] / 50; } return h;
+}
+
+export async function openWest(world, o) {
+  for (const l of [o.roads, o.parking]) for (const r of l) if (typeof r.pts[0] === 'number') r.pts = pairs(r.pts); o.rails = o.rails.map(pairs); o.trees = Array.from({ length: o.trees.length / 4 }, (_, i) => o.trees.slice(i * 4, i * 4 + 4).map(v => v / 10));
+  o.homes = o.homes.filter(([x, z]) => !NOHOMES.some(([a, b, c, d]) => x > a && x < c && z > b && z < d)); o.ends = []; for (const r of o.roads) { r.lines = true; if (r.kind.startsWith('motorway')) r.fast = true; for (const e of [0, r.pts.length - 1]) for (const q of world.roads) for (const f of [0, -1]) { const p = q.pts.at(f); if (Math.hypot(p[0] + .9 - r.pts[e][0], p[1] + 1.1 - r.pts[e][1]) < .2) o.ends.push([r, e, q.id, f]); } }
+  [...LINKS.map(pts => ({ pts, w: 1.5, bare: true })), ...LANDING_WALKS.map(pts => ({ pts, w: 1.4 }))].forEach((r, i) => o.roads.push({ id: -7000 - i, kind: 'footway', ...r }));
+  knit(o.roads.filter(r => FOOT.includes(r.kind))); o.trees = o.trees.filter(t => !o.roads.some(r => near(r.pts, t[0], t[1]) < (FOOT.includes(r.kind) ? .95 : r.w / 2 + .8)));
+  o.own = [...o.buildings]; const flats = landingBuildings(); world.buildings.push(...o.buildings, ...flats); WEST_IDS.push(...o.buildings.map(b => b.id), ...flats.map(b => b.id)); world.roads.push(...o.roads); o.rows = [...LANDING_ROWS, ...TOWN_ROWS, ...ROCKET_ROWS]; ROWS.push(...o.rows);
+  await Promise.all(o.parts.map(async p => { const i = new Image(); i.src = 'data:image/png;base64,' + p.ground; [p.H] = await Promise.all([heights(p), i.decode()]); p.image = i; })); return o;
+}
+
+const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })]; };
+const strip = (a, b, w) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = -(b[1] - a[1]) / L * w, z = (b[0] - a[0]) / L * w; return [[a[0] + x, a[1] + z], [b[0] + x, b[1] + z], [b[0] - x, b[1] - z], [a[0] - x, a[1] - z]]; };
+function pictures(o, p, dots) {
+  const W = (p.nx - 1) * p.cell, H = (p.nz - 1) * p.cell, path = (q, l) => { q.beginPath(); l.forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo'](x, z)); }, place = q => { q.scale(q.canvas.width / W, q.canvas.height / H); q.translate(-p.x0, -p.z0); q.lineCap = q.lineJoin = 'round'; };
+  const [land, q] = canvas(dots, dots); q.imageSmoothingQuality = 'high'; q.drawImage(p.image, 0, 0, dots, dots); q.save(); place(q); const fill = (l, c) => { q.fillStyle = c; for (const a of l) { path(q, a); q.fill(); } }, line = (l, w, c) => { q.strokeStyle = c; q.lineWidth = w; for (const a of l) { path(q, a); q.stroke(); } };
+  q.strokeStyle = '#f00'; q.lineCap = 'butt'; q.lineWidth = 5.6; const stalls = () => { for (const r of o.rows) { path(q, [[r.x - r.dx * r.bay * .6, r.z - r.dz * r.bay * .6], [r.x + r.dx * r.bay * (r.n - .4), r.z + r.dz * r.bay * (r.n - .4)]]); q.stroke(); } }; if (p.x0 > -1200 || p.z0 < 700 || p.z0 > 800) stalls();
+  if (p.x0 < -1200 && p.z0 > 700 && p.z0 < 800) {
+    fill(TOWN_PAVED, '#f00'); fill(LANDING_CLEAR, '#000'); fill(LANDING_PAVED, '#0f0'); line(LANDING_WALKS, 1.4, '#0f0'); q.strokeStyle = '#f00'; q.lineWidth = 5.6; stalls(); q.lineCap = 'round'; const im = q.getImageData(0, 0, dots, dots).data, red = (x, z) => im[(Math.floor((z - p.z0) / H * dots) * dots + Math.floor((x - p.x0) / W * dots)) * 4] > 120;
+    line(LANDING_STUBS.map(([x, z, nx, nz, max]) => { let d = 1; while (d < max && !red(x + nx * (d + .8), z + nz * (d + .8))) d += .2; return [[x, z], [x + nx * d, z + nz * d]]; }), 1.5, '#0f0');      // from every stoop to the walk or the kerb
+  } q.restore();
+  const [air, a] = canvas(Math.round(W * .9), Math.round(H * .9)); a.fillStyle = '#5d6b45'; a.fillRect(0, 0, air.width, air.height); let s = 13; const r = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < W * H / 260; i++) { a.fillStyle = r() < .5 ? '#7a80551c' : '#3f55301c'; a.beginPath(); a.ellipse(r() * air.width, r() * air.height, 5 + r() * 25, 4 + r() * 15, r() * 3, 0, 6.3); a.fill(); }
+  const [ink, k] = canvas(air.width, air.height); k.drawImage(land, 0, 0, air.width, air.height); const im = k.getImageData(0, 0, air.width, air.height), d = im.data; for (let i = 0; i < d.length; i += 4) { const m = Math.max(d[i], d[i + 1]), g = d[i + 1] > d[i]; d[i] = g ? 201 : 112; d[i + 1] = g ? 194 : 114; d[i + 2] = g ? 178 : 116; d[i + 3] = m; } k.putImageData(im, 0, 0); a.drawImage(ink, 0, 0);
+  place(a); a.fillStyle = '#33472a'; for (const [x, z, , R] of o.trees) if (x > p.x0 - 9 && x < p.x0 + W + 9 && z > p.z0 - 9 && z < p.z0 + H + 9) { a.beginPath(); a.arc(x, z, R, 0, 6.3); a.fill(); } a.fillStyle = '#c4c4be'; for (const b of o.own) { path(a, b.pts); a.fill(); } a.fillStyle = '#8a7160'; for (const b of landingBuildings()) { path(a, b.pts); a.fill(); } a.fillStyle = '#8d8a86'; for (const [x, z, L, B, t] of o.homes) { a.save(); a.translate(x, z); a.rotate(t); a.fillRect(-L / 2, -B / 2, L, B); a.restore(); } return [land, air];
+}
+
+// The two bridges of Old Madison Pike, over the railway and over the interstate. The height is a surface fitted to the scan.
+const at = d => (x, z) => { const X = (x - d.at[0]) / 30, Z = (z - d.at[1]) / 30, c = d.co; let k = 0, y = 0; for (let i = 0, a = 1; i < 4; i++, a *= X) for (let j = 0, b = a; j < 4 - i; j++, b *= Z) y += c[k++] * b; return y; };
+let spans = [];
+const deckAt = (x, z) => { if (x < -400 || x > -308 || z < 880 || z > 1075) return undefined; for (const d of spans) if (within(d.pts, x, z)) return d.y(x, z); };
+
+export function joinWest(terrain, world, o, touch) {
+  // streets meet where they met before newLanes() moved the old ones onto their paint
+  const by = id => world.roads.find(r => r.id === id); for (const r of [384343740]) for (const p of by(r).pts) if (p[0] < -452) { p[0] += .9; p[1] += 1.1; } for (const [r, e, id, f] of o.ends) { const q = by(id); if (q) r.pts[e] = [...q.pts.at(f)]; }
+  world.litter = [...(world.litter || [])]; const rails = o.rails.flatMap(l => l.slice(1).map((b, i) => ({ pts: strip(l[i], b, 2.1) })));
+  const parts = o.parts.map(p => { const fine = p.cell === 2 && p.x0 < -1200, dots = touch ? fine ? 2048 : 1024 : fine ? 2560 : p.cell === 2 ? 1280 : 1536, [land, air] = pictures(o, p, dots), t = new THREE.CanvasTexture(air); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4;
+    const T = new Terrain({ ...world, grid: { x0: p.x0, z0: p.z0, nx: p.nx, nz: p.nz, cell: p.cell }, dots, roads: [], parking: [], cleared: [], tarmac: [], islands: [], lawn: [], paved: [], litter: rails }, p.H, t, land); T.air = air; T.west = true; p.H = p.image = null; return T; });
+  const known = new Map(), each = (T, f) => { const { nx, nz, x0, z0, cell } = T.g; for (let i = 0; i < nx; i++) for (const j of [0, nz - 1]) f(j * nx + i, x0 + i * cell, z0 + j * cell); for (let j = 1; j < nz - 1; j++) for (const i of [0, nx - 1]) f(j * nx + i, x0 + i * cell, z0 + j * cell); };
+  for (const T of [terrain, ...parts]) { const n = T.mesh.geometry.attributes.normal; each(T, (k, x, z) => { const key = x * 4096 + z, v = known.get(key); if (v) n.setXYZ(k, ...v); else known.set(key, [n.getX(k), n.getY(k), n.getZ(k)]); }); }
+  terrain.join([...(terrain.more || []), ...parts]);
+  spans = o.decks.map(d => ({ ...d, y: at(d) })); const D = terrain.deck, old = D.heightAt.bind(D); D.heightAt = (x, z) => x < -300 && z > 870 ? deckAt(x, z) : old(x, z);
+  for (const k of ['tar', 'paved']) { const f = terrain[k].bind(terrain); terrain[k] = (x, z) => deckAt(x, z) !== undefined || f(x, z); }
+  // lanes for turning left, beside the median, before Wynn Drive and at both ends of it
+  const lane = (l, way) => addTurnLane(world, l.map(p => p.slice(0, 2)), l.map(p => p.slice(2)), way); lane([[-856, 494, -853.5, 497.4], [-800, 482.6, -799.2, 486], [-760, 473.6, -759.2, 477]], [-.97, .2]);
+  return parts;
+}
+
+// Lines on the streets, laid on the ground or on the bridge under them. White and yellow, in one mesh.
+const Y = [.72, .47, .06], WHITE = [.76, .76, .72];
+function paint(terrain, world, o) {
+  const pos = [], col = [], idx = [], roads = o.roads.filter(r => !FOOT.includes(r.kind)), big = [...roads, ...world.roads.filter(r => [384343740, 384343734].includes(r.id))].filter(r => r.kind !== 'service'), cells = new Map(), key = (i, j) => i * 4096 + j;
+  for (const r of big) for (let i = 1; i < r.pts.length; i++) { const [a, b] = [r.pts[i - 1], r.pts[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / 4) || 1; for (let k = 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n, c = key(Math.floor(x / 16), Math.floor(z / 16)); if (!cells.has(c)) cells.set(c, []); cells.get(c).push([x, z, r, (b[0] - a[0]) / (L || 1), (b[1] - a[1]) / (L || 1)]); } }
+  // no lines where another street crosses or runs in
+  const crossed = (x, z, r, ux, uz) => { const i = Math.floor(x / 16), j = Math.floor(z / 16); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [X, Z, q, vx, vz] of cells.get(key(i + a, j + b)) || []) if (q !== r && Math.abs(ux * vz - uz * vx) > .5 && Math.hypot(X - x, Z - z) < q.w / 2 + 2.6) return true; return false; };
+  const line = (r, off, c, dash = 0, w = .07) => { let run = 0, last = -1; for (let i = 1; i < r.pts.length; i++) { const [a, b] = [r.pts[i - 1], r.pts[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .05) continue; const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, n = Math.ceil(L / 1.5);
+    for (let k = 0; k <= n; k++) { const s = L * k / n, x = a[0] + ux * s - uz * off, z = a[1] + uz * s + ux * off; if (dash && (run + s) % 12 > 3 || !terrain.inside(x, z, 1) || crossed(a[0] + ux * s, a[1] + uz * s, r, ux, uz) || !terrain.tar(x, z)) { last = -1; continue; } const m = pos.length / 3; for (const t of [-w, w]) { const X = x - uz * t, Z = z + ux * t; pos.push(X, terrain.floorAt(X, Z) + .02, Z); col.push(...c); } if (last >= 0) idx.push(last, m, last + 1, last + 1, m, m + 1); last = m; } run += L; } };
+  const twin = r => { line(r, .16, Y); line(r, -.16, Y); };
+  for (const r of roads) { if (r.kind === 'motorway') { for (const o of [-3.6, 0, 3.6]) line(r, o, WHITE, 1); line(r, -7.3, Y); line(r, 7.3, WHITE); } else if (r.kind === 'motorway_link') { line(r, -r.w / 2 + .5, Y); line(r, r.w / 2 - .5, WHITE); } else if (r.kind === 'service') continue; else if (r.mid && r.w > 15) { for (const s of [-1, 1]) { line(r, 1.8 * s, Y); line(r, 5.4 * s, WHITE, 1); line(r, 9.1 * s, WHITE); } } else if (r.one && r.w > 7) { line(r, 0, WHITE, 1); line(r, -3.7, Y); line(r, 3.7, WHITE); } else if (r.kind === 'unclassified' && !r.one) { twin(r); for (const s of [-1, 1]) line(r, s * (r.w / 2 - .3), WHITE); } else if (r.id === 7819429 || r.id === 1463641611) twin(r); }
+  // crosswalks: ladders at the lights
+  const bar = (a, b, w) => { const m = pos.length / 3; for (const [x, z] of strip(a, b, w)) { pos.push(x, terrain.floorAt(x, z) + .022, z); col.push(...WHITE); } idx.push(m, m + 1, m + 2, m, m + 2, m + 3); };
+  for (const [a, b] of [[[-1330, 1103.6], [-1313.6, 1104]], [[-1329.4, 1106], [-1329.8, 1121]], [[-1327.6, 1123.8], [-1315, 1124]], [[-748, 974], [-742.4, 996]], [[-756, 977.6], [-750, 978.6]], [[-746.6, 976], [-733.4, 969.6]]]) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), x = (b[0] - a[0]) / L, z = (b[1] - a[1]) / L; for (let s = .5; s < L; s += 1.3) { const X = a[0] + x * s, Z = a[1] + z * s; bar([X - z * 1.25, Z + x * 1.25], [X + z * 1.25, Z - x * 1.25], .3); } }
+  // bays run through the usual mesh in bays.js
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, name: 'nocollide' })); m.receiveShadow = true; m.name = 'street lines west'; return m;
+}
+
+// Decks, parapets, fascias, piers and the fence along the walks.
+function bridges(terrain) {
+  const L = looks(), K = new Kit(L), SIDES = [[1, 2, 3, 4, 9, 10, 11, 12, 13], [1, 3]]; L.road = new THREE.MeshStandardMaterial({ color: 0x5d5d5b, roughness: .92 }); L.conc = new THREE.MeshStandardMaterial({ color: 0xb3aea2, roughness: .9, side: THREE.DoubleSide });
+  spans.forEach((d, k) => { const P = d.pts, tri = THREE.ShapeUtils.triangulateShape(P.map(p => new THREE.Vector2(...p)), []), pos = [], cut = (a, b, c, n) => { const m = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], l = [[a, b], [b, c], [c, a]].map(([p, q]) => Math.hypot(p[0] - q[0], p[1] - q[1])), i = l.indexOf(Math.max(...l)); if (l[i] < 5 || !n) { const s = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); for (const p of s > 0 ? [a, c, b] : [a, b, c]) pos.push(p[0], d.y(...p), p[1]); return; } const [p, q, r] = [[a, b, c], [b, c, a], [c, a, b]][i], o = m(p, q); cut(p, o, r, n - 1); cut(o, q, r, n - 1); };
+    for (const [a, b, c] of tri) cut(P[a], P[b], P[c], 12); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals(); K.put(L.road, g); const under = g.clone(), a = under.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, a.getY(i) - .95); L.under ||= new THREE.MeshStandardMaterial({ color: 0x8f8a80, roughness: .95, side: THREE.DoubleSide, name: 'nocollide' }); K.put(L.under, under);
+    for (const i of SIDES[k]) { const a = P[i], b = P[(i + 1) % P.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(l / 5)), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l; for (let j = 0; j < n; j++) { const s = l * j / n, e = l * (j + 1) / n, A = [a[0] + ux * s, a[1] + uz * s], B = [a[0] + ux * e, a[1] + uz * e], ya = d.y(...A), yb = d.y(...B); for (const o of [0, .3]) { const f = p => [p[0] - uz * o, p[1] + ux * o]; const [u, v] = [f(A), f(B)]; K.quad(L.conc, [[u[0], ya - 1.1, u[1]], [v[0], yb - 1.1, v[1]], [v[0], yb + .82, v[1]], [u[0], ya + .82, u[1]]]); } K.quad(L.conc, [[A[0], ya + .82, A[1]], [B[0], yb + .82, B[1]], [B[0] - uz * .3, yb + .82, B[1] + ux * .3], [A[0] - uz * .3, ya + .82, A[1] + ux * .3]]); K.bar(L.grey, [A[0] - uz * .15, ya + .8, A[1] + ux * .15], [A[0] - uz * .15, ya + 2, A[1] + ux * .15], .07); K.bar(L.grey, [A[0] - uz * .15, ya + 2, A[1] + ux * .15], [B[0] - uz * .15, yb + 2, B[1] + ux * .15], .06); K.bar(L.grey, [A[0] - uz * .15, ya + 1.4, A[1] + ux * .15], [B[0] - uz * .15, yb + 1.4, B[1] + ux * .15], .04); } }
+    // piers: in the middle of the interstate, and on both banks of the railway
+    for (const [x, z, w, h] of k ? [[-335, 1040, 21, -1.24]] : [[-376, 903.5, 24, -1.1], [-366, 925, 20, -1.25]]) { const c = Math.cos(h + Math.PI / 2 + .15), s = Math.sin(h + Math.PI / 2 + .15); for (let i = 0; i < 4; i++) { const t = (i / 3 - .5) * w * .86, X = x + c * t, Z = z + s * t, y = terrain.heightAt(X, Z); if (deckAt(X, Z) !== undefined) K.tube(L.conc, X, y - .3, Z, .5, .5, d.y(X, Z) - .9 - y + .3, 10); } }
+    // the slopes under the ends
+    for (const [i, j] of k ? [[0, 1], [2, 3]] : [[0, 1], [6, 8]]) { const a = P[i], b = P[j], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(l / 4); for (let s = 0; s < n; s++) { const A = [a[0] + (b[0] - a[0]) * s / n, a[1] + (b[1] - a[1]) * s / n], B = [a[0] + (b[0] - a[0]) * (s + 1) / n, a[1] + (b[1] - a[1]) * (s + 1) / n]; K.quad(L.conc, [[A[0], d.y(...A) - 6, A[1]], [B[0], d.y(...B) - 6, B[1]], [B[0], d.y(...B) - .02, B[1]], [A[0], d.y(...A) - .02, A[1]]]); } }
+  }); return K.build();
+}
+
+// Rails and sleepers on their bed; lights at the crossings, flashing amber: nobody waits there, as no cars but yours drive this side of town.
+function furniture(terrain, world, o) {
+  const L = looks(), K = new Kit(L); L.steel = new THREE.MeshStandardMaterial({ color: 0x6e5a4c, roughness: .6, metalness: .5, name: 'nocollide' }); L.wood = new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 1, name: 'nocollide' });
+  for (const l of o.rails) for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], D = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / D, uz = (b[1] - a[1]) / D, n = Math.ceil(D / 12); for (let k = 0; k < n; k++) for (const t of [-.72, .72]) { const p = [0, 1].map(e => { const s = D * (k + e) / n, x = a[0] + ux * s - uz * t, z = a[1] + uz * s + ux * t; return [x, terrain.heightAt(x, z) + .16, z]; }); K.bar(L.steel, ...p, .11); } for (let s = 0; s < D; s += 1.6) { const x = a[0] + ux * s, z = a[1] + uz * s, y = terrain.heightAt(x, z) + .06, h = [x - uz * 1.25, y, z + ux * 1.25]; K.bar(L.wood, h, [x + uz * 1.25, y, z - ux * 1.25], .2); } }
+  L.mast = new THREE.MeshStandardMaterial({ color: 0x8d9396, roughness: .45, metalness: .6 }); L.amber = new THREE.MeshStandardMaterial({ color: 0x6a3a05, emissive: 0xff9a10, emissiveIntensity: 1.4, name: 'nocollide' }); L.black = new THREE.MeshStandardMaterial({ color: 0x14150f, roughness: .6, name: 'nocollide' });
+  const streets = o.roads.filter(r => ['secondary', 'unclassified', 'residential'].includes(r.kind)); for (const [x, z] of [[-306, 1120.5], [-357, 964], [-855, 496], [-739, 983], [-1070, 1097], [-1319, 1114], [-1523, 1111]]) { const dirs = []; for (const r of [...streets, ...world.roads.filter(r => r.id === 384343740 || r.id === 384343734)]) for (const [e, n] of r.pts.flatMap((_, i) => [[i, i + 1], [i, i - 1]])) { const p = r.pts[e], q = r.pts[n]; if (!q || Math.hypot(p[0] - x, p[1] - z) > 16 || Math.hypot(q[0] - x, q[1] - z) < 16) continue; const l = Math.hypot(q[0] - p[0], q[1] - p[1]), d = [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; if (!dirs.some(e => e[0] * d[0] + e[1] * d[1] > .8)) dirs.push(d); }
+    const ways = [...streets, ...o.roads.filter(r => r.kind === 'service')], off = (X, Z) => ways.every(r => near(r.pts, X, Z) > r.w / 2 + 1.2), walk = (X, Z) => o.roads.some(r => FOOT.includes(r.kind) && near(r.pts, X, Z) < 1.5);
+    for (const [dx, dz] of dirs) { let X, Z, R; for (const hard of [false, true]) { for (R = 9; R < 26; R += 1) { X = x + dx * 13 - dz * R; Z = z + dz * 13 + dx * R; if (!walk(X, Z) && (hard ? off(X, Z) : !terrain.tar(X, Z) && !terrain.tar(X - dz, Z + dx) && !terrain.tar(X + dz * .8, Z - dx * .8))) break; } if (R < 26) break; } if (R > 25 || deckAt(X, Z) !== undefined || deckAt(x, z) !== undefined) continue; const y = terrain.heightAt(X, Z), arm = Math.min(R + 1, 13), E = [X + dz * arm, y + 6.4, Z - dx * arm]; K.tube(L.mast, X, y - .3, Z, .16, .12, 7, 8); K.bar(L.mast, [X, y + 6.2, Z], E, .13); for (const t of [.55, .92]) { const hx = X + dz * arm * t, hz = Z - dx * arm * t, hy = y + 5.5; K.box(L.black, hx, hy, hz, .36, 1, .3, Math.atan2(dx, dz)); const f = Math.abs(dx) > Math.abs(dz); K.box(L.amber, hx + dx * .17, hy + .4, hz + dz * .17, .2, .2, .04, Math.atan2(dx, dz)); } } }
+  return K.build([L.steel, L.wood]);
+}
+
+// Everything that stands on it. Pieces further off than `far` are not drawn; `solid` is what one bumps into.
+export function buildWest(terrain, world, o, U, touch, grass) {
+  const out = new THREE.Group(), solid = new THREE.Group(), things = [], add = (g, x, z, far, wall = true) => { if (!g) return; things.push([g, x, z, far]); (wall ? solid : out).add(g); };
+  add(bridges(terrain), -350, 980, 1100); add(furniture(terrain, world, o), -850, 800, 1500); add(paint(terrain, world, o), -850, 800, 1300, false);
+  for (const f of [buildLanding, buildTown, buildRocketCenter]) for (const [g, x, z, far, wall] of f(terrain, o, touch)) add(g, x, z, far, wall);
+  const mine = o.trees; world.trees.push(...mine); const woods = treeBlocks(mine, terrain, U, touch, [150, 150]); for (const l of woods.children) l.addLevel(new THREE.Object3D(), touch ? 420 : 760); out.add(woods);
+  // grass, made when one first comes near
+  const lawns = terrain.more.filter(T => T.west).map(T => ({ T, m: null })), before = grass.userData.update; let tick = 0; const see = v => { for (const [g, x, z, far] of things) g.visible = Math.hypot(v.x - x, v.z - z) < far; };
+  grass.userData.update = v => { before(v); for (const l of lawns) { const on = l.T.on(v.x, v.z, -18); if (on && !l.m) { l.m = buildGrass(l.T, U, touch ? 26000 : 70000); out.add(l.m); } if (l.m) { l.m.visible = on; if (on) l.m.userData.update(v); } } if (!(tick++ % 12)) see(v); }; see({ x: 0, z: 0 });
+  out.userData.solid = solid; out.add(solid); return out;
+}
