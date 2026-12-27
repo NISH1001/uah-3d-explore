@@ -15,7 +15,7 @@ export class Screens {
   }
   point(p, slot) { p.slot = slot; const x = slot % COLS * TW, y = Math.floor(slot / COLS) * TH, a = (x + 1) / SIZE, b = (x + TW - 1) / SIZE, c = (y + 1) / SIZE, d = (y + TH - 1) / SIZE; this.uv.array.set(p.tall ? [a, d, a, c, b, d, b, c] : [a, c, b, c, a, d, b, d], p.i * 8); this.uv.needsUpdate = true; }
   // Who really sits (or stands, at a raised desk) there now.
-  sitter(seat) { const ok = p => p?.pos && Math.hypot(p.pos.x - seat.at[0], p.pos.z - seat.at[1]) < .55 && Math.abs(p.pos.y - seat.y) < 1 && (p.seat === seat || p.inn?.seat === seat && p.inn.s > .7 || p.errand && (p.errand.s > .7 || seat.stand)); return ok(seat.who) ? seat.who : ok(seat.now?.last) ? seat.now.last : null; }
+  sitter(seat) { const ok = p => p?.pos && Math.hypot(p.pos.x - seat.at[0], p.pos.z - seat.at[1]) < .55 && Math.abs(p.pos.y - seat.y) < 1 && (p.seat === seat || p.inn?.seat === seat && p.inn.s > .7 || p.errand && (p.errand.s > .7 || seat.stand)); if (ok(seat.who)) return seat.who; if (ok(seat.now?.last)) return seat.now.last; const o = seat.own && this.errands?.everyone.find(q => q.kind === seat.own && q.errand?.chair === seat); return ok(o) ? o : null; }
   // Who is there, who left, and what they have open.
   life(dt) {
     for (const seat of this.indoors.seats) {
@@ -24,7 +24,7 @@ export class Screens {
       else if (N.on) { N.on = false; N.left = 25; if (N.last?.showing === N) N.last.showing = null; } else N.left -= dt;
     }
   }
-  types(p) { return !p.talking && !p.mate && (p.inn ? p.inn.typing : p.typing); }
+  types(p) { return !p.talking && !p.mate && (p.inn ? p.inn.typing : p.typing ?? !!p.errand?.chair); }
   glance(p, seat, i) { const a = seat.look ? seat.look[i] : seat.panes.length > 2 ? [0, .5, -.5][i] : seat.panes.length > 1 ? i ? -.36 : .36 : 0; if (p.inn) { p.inn.glance = a; p.inn.next = Math.max(p.inn.next || 0, 2.5); } else { p.glance = a; p.next = Math.max(p.next || 0, 2.5); } }
   // In words, for what people know about themselves and each other.
   about(p) { const N = p.showing, [a, b] = (N?.show || []).map(k => SHOWS[k].is); return a ? `. On your screen right now: ${a}${b ? `; on the screen next to it: ${b}` : ''}` : ''; }
@@ -36,7 +36,7 @@ export class Screens {
     this.tokens = Math.min(2, this.tokens + dt * RATE); if (this.tokens < 1) return; camera.getWorldDirection(this.dir); let best = null, worst = 0;
     for (const p of this.near || []) { p.due -= dt * 1; const d = this.v.copy(p.at).sub(camera.position).length(); if (this.v.dot(this.dir) < d * .35 || this.v.dot(p.out) > 0) continue; const [k, every] = this.want(p), N = p.seat.now; if (k !== p.was) { best = p; break; } if (!every || p.due > 0 || SHOWS[k]?.every <= .5 && !this.types(N.last)) continue; const late = (1 - p.due) / (1 + d / 4); if (late > worst) { worst = late; best = p; } }
     if (!best) return; this.tokens--; const p = best, [k, every] = this.want(p), { q } = this, N = p.seat.now, d = p.at.distanceTo(camera.position); if (k === p.was) { p.s.n++; p.s.typed += 2 + Math.floor(Math.random() * 6); } if (k === 'web') { this.watch = 1.5; p.s.live = this.live; } p.was = k; p.due = every * (1 + d / 7) * (touch ? 1.6 : 1); q.setTransform(TW / W, 0, 0, TH / H, 0, 0); q.globalAlpha = 1; q.textBaseline = 'alphabetic'; if (p.tall) q.setTransform(0, -TH / H, TW / W, 0, 0, TH);
-    if (p.tall) k === 'lock' ? wallpaper(q, H, W) : k === 'dark' ? dark(q) : terminals(q, p.s); else if (this.paint?.(q, p.seat, p.side, k)) { /* the player's own */ } else if (k === 'dark') dark(q); else if (k === 'lock' && p.seat.own === 'paradox') wallpaper(q, W, H); else if (k === 'lock') { const own = p.seat.own, name = N?.last?.name || (own && own !== 'nobody' ? own[0].toUpperCase() + own.slice(1) : ''); lock(q, own, name, this.clock(), p.seat.note); } else SHOWS[k].draw(q, p.s); this.upload(renderer, p.slot);
+    if (p.tall) k === 'lock' ? wallpaper(q, H, W) : k === 'dark' ? (q.fillStyle = '#050608', q.fillRect(0, 0, H, W)) : terminals(q, p.s); else if (this.paint?.(q, p.seat, p.side, k)) { /* the player's own */ } else if (k === 'dark') dark(q); else if (k === 'lock' && p.seat.own === 'paradox') wallpaper(q, W, H); else if (k === 'lock') { const own = p.seat.own, name = N?.last?.name || (own && own !== 'nobody' ? own[0].toUpperCase() + own.slice(1) : ''); lock(q, own, name, this.clock(), p.seat.note); } else SHOWS[k].draw(q, p.s); this.upload(renderer, p.slot);
   }
   // The browser on Paradox's desk shows this game, live: a small copy of the picture just drawn, taken only while that screen is being looked at.
   film(canvas, dt) { if (!((this.watch = (this.watch || 0) - dt) > 0) || (this.shot = (this.shot || 0) - dt) > 0) return; this.shot = .28; const c = this.live ||= Object.assign(document.createElement('canvas'), { width: 480, height: 238 }), a = canvas.width / canvas.height, b = c.width / c.height, w = a > b ? canvas.height * b : canvas.width, h = w / b; c.getContext('2d').drawImage(canvas, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h, 0, 0, c.width, c.height); }

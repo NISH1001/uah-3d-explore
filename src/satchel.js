@@ -4,10 +4,11 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { reach } from './hands.js';
 import { deskPlace } from './say.js';
+import { STAND } from './deskgear.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, t) => { t = clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const W = .36, H = .265, D = .085, END = 6.2, LONG = 560, WHO = 'token';
 // Where it hangs, as seen by the wearer (x right, y up, -z ahead), and which way its front looks. Where things lie at the desk: to the right, ahead, above the floor.
-const HIP = { x: .165, y: .8, z: .135, turn: .82 }, BAG = { r: -.885, f: .7, y: .76 }, TOP = { r: -.63, f: .62, y: .761, turn: .42 }, STEP = .3;
+const HIP = { x: .165, y: .8, z: .135, turn: .82 }, BAG = { r: -.885, f: .7, y: .76 }, TOP = { r: -.63, f: .62, y: .761 + STAND.h, turn: STAND.turn }, STEP = .3;
 
 const hide = () => { const c = document.createElement('canvas'); c.width = c.height = 256; const q = c.getContext('2d'); q.fillStyle = '#7a4524'; q.fillRect(0, 0, 256, 256); let s = 5; const r = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 1500; i++) { q.fillStyle = `rgba(${r() < .5 ? '40,18,6' : '176,112,66'},${.03 + r() * .07})`; const a = r() * 256, b = r() * 256, w = 2 + r() * 16; q.beginPath(); q.ellipse(a, b, w, w * (.2 + r() * .6), r() * 3, 0, 6.3); q.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
 const code = () => { const c = document.createElement('canvas'); c.width = 384; c.height = 240; const q = c.getContext('2d'); q.fillStyle = '#12151c'; q.fillRect(0, 0, 384, 240); let s = 11; const r = () => (s = s * 16807 % 2147483647) / 2147483647, C = ['#7fb4ff', '#c792ea', '#8fd18f', '#e6c07b', '#9aa4b2']; for (let i = 0; i < 17; i++) { let x = 14 + Math.floor(r() * 3) * 14; for (let k = 0; k < 1 + r() * 4; k++) { const w = 16 + r() * 60; q.fillStyle = C[Math.floor(r() * 5)]; q.fillRect(x, 12 + i * 13, w, 5); x += w + 8; if (x > 240) break; } } q.fillStyle = '#1b202b'; q.fillRect(270, 0, 114, 240); q.fillStyle = '#8fd18f'; for (let i = 0; i < 9; i++) q.fillRect(280, 16 + i * 22, 30 + r() * 60, 5); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
