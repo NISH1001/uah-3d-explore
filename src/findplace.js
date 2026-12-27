@@ -1,5 +1,5 @@
 // The search box over the list of places: type a few letters, pick a hit, walk or jump there.
-const ALSO = [[/fitness center/i, 'ufc gym'], [/technology hall/i, 'okt'], [/\bssb\b/i, 'student services building'], [/jones engineering/i, 'eng'], [/duck pond/i, 'lake'], [/parking/i, 'garage car park'], [/restroom|\bmen\b|women/i, 'toilet bathroom wc'], [/kitchen/i, 'coffee break room'], [/conf/i, 'conference meeting room']];
+const ALSO = [[/fitness center/i, 'ufc gym'], [/technology hall/i, 'okt'], [/\bssb\b/i, 'student services building'], [/jones engineering/i, 'eng'], [/duck pond/i, 'lake'], [/parking/i, 'garage car park'], [/summer crossing/i, 'apartments'], [/nexus/i, 'apartments student housing'], [/restroom|\bmen\b|women/i, 'toilet bathroom wc'], [/kitchen/i, 'coffee break room'], [/conf/i, 'conference meeting room']];
 // people say OKT, so its name shows that wherever a place is written out
 export const asOkt = n => n.replace(/^(Olin B\. King )?Technology Hall(?! \()/, 'Technology Hall (OKT)');
 const clean = s => s.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
