@@ -15,7 +15,7 @@ const foot = (p, a, b) => { const x = b[0] - a[0], z = b[1] - a[1], t = clamp(((
 export class Roads {
   constructor(world, terrain, traffic) {
     Object.assign(this, { terrain, traffic }); const inn = p => terrain.inside(p[0], p[1], EDGE), R = [];
-    for (const r of world.roads) { if (!KINDS[r.kind] || /^Sparkman/.test(r.name || '')) continue; let run = []; const end = () => { if (run.length > 1) R.push({ kind: r.kind, w: r.w, one: r.one || ONE.has(r.id), two: r.two, slip: r.slip, os: r.os, at: r.slip && r.pts.map(p => [...p]), deck: !!r.bridge, plain: world.plain?.includes(r.id), pts: run }); run = []; }; for (const p of r.pts) if (inn(p)) run.push([...p]); else end(); end(); }
+    for (const r of world.roads) { if (!KINDS[r.kind] || /^Sparkman/.test(r.name || '')) continue; let run = []; const end = () => { if (run.length > 1) R.push({ kind: r.kind, w: r.w, one: r.one || ONE.has(r.id), two: r.two, off: r.off, slip: r.slip, os: r.os, at: r.slip && r.pts.map(p => [...p]), deck: !!r.bridge, plain: world.plain?.includes(r.id), pts: run }); run = []; }; for (const p of r.pts) if (inn(p)) run.push([...p]); else end(); end(); }
     // Sparkman Drive the way the traffic there goes: two lanes each way
     const L = traffic.lanes; for (let i = 0; i + 1 < L.length; i += 2) { const pts = L[i].pts.map((p, k) => { const q = L[i + 1].pts[Math.min(k, L[i + 1].pts.length - 1)]; return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; }).filter((p, k, a) => (k % 5 === 0 || k === a.length - 1) && inn(p)); R.push({ kind: 'secondary', w: 7.2, one: true, main: [L[i], L[i + 1]], pts }); }
     R.push({ kind: 'unclassified', w: 7.5, one: true, pts: [[-27, 350.5], [-29.8, 353.6], [-33.5, 356], [-42, 357.4]] });      // the corner from Sparkman Drive into Technology Drive, rounded (turns.js)
@@ -36,7 +36,7 @@ export class Roads {
     this.key = key; this.rows();
   }
   // How far right of the middle of the road the lane is.
-  lane(e) { const { r } = e; return r.main ? 1.75 : r.slip ? 0 : r.two ? 1.85 : r.one && r.w <= 9 ? 0 : r.w / 4; }
+  lane(e) { const { r } = e; return r.main ? 1.75 : r.slip ? 0 : r.off ? r.off : r.two ? 1.85 : r.one && r.w <= 9 ? 0 : r.w / 4; }
   // A street drawn without kerbs, as wide as its black top: the middle of its right half, or of all of it if it is one-way.
   bed(p, r) { if (!r.plain) return; const edge = s => { for (let d = .5; d < 8; d += .5) if (!this.road(p.x + p.nx * d * s, p.z + p.nz * d * s)) return d - .25; return 99; }, R = edge(1), L = r.one ? edge(-1) : 0; p.bed = true; if (r.one ? L + R < 11 : R > 2.5 && R < 7) p.o = (R - L) / 2; }
   // On a lane that runs past the lights: how far right of its line, which starts and ends on the middle line of a street.
@@ -116,6 +116,6 @@ export class Roads {
 const cutIn = (f, e, o, len = e.len) => { const c = e.x * f.x + e.z * f.z, s = f.x * e.z - f.z * e.x; return s * o > 0 ? clamp(Math.abs(o) * Math.sqrt(Math.max(0, 1 - c) / Math.max(.05, 1 + c)), 0, len * .45) : 0; };
 // The traffic lights, whichever way Traffic keeps them: where the junction is, and what its two streets see now.
 export const lights = T => {
-  const box = { brad: [-20, -344, 14, -302], know: [-24, -92, 7, -54], tech: [-36, 348.6, -5, 386.3] }, L = []; if (T.know?.main) { for (const k in box) if (T[k]) L.push({ name: k, box: box[k], main: () => T[k].main, side: () => T[k].side, ped: () => { const p = T[k].ped; return p.walk || p.left > 0; }, wait: () => T[k].want?.() }); return L; }
+  const box = { brad: [-20, -344, 14, -302], know: [-24, -92, 7, -54], tech: [-36, 348.6, -5, 386.3] }, L = []; if (T.know?.main) { for (const k in box) if (T[k]) L.push({ name: k, box: box[k], main: () => T[k].main, side: () => T[k].side, ped: () => { const p = T[k].ped; return p.walk || p.left > 0; }, wait: () => T[k].want?.() }); if (T.holmes) L.push({ name: 'holmes', box: [404, -514, 420.4, -488], main: () => 'green', side: () => T.holmes.main, ped: () => { const p = T.holmes.ped; return p.walk || p.left > 0; }, wait: () => {} }); if (T.wright) L.push({ name: 'wright', box: [540, -508.8, 567, -476], main: () => T.wright.side, side: () => T.wright.main, ped: () => { const p = T.wright.ped; return p.walk || p.left > 0; }, wait: () => {} }); return L; }
   const at = off => (T.clock + off()) % 58; for (const [k, off] of [['brad', () => 0], ['know', () => T.know]]) L.push({ name: k, box: box[k], ped: () => k === 'know' && (T.ped.walk || T.ped.left > 0), main: () => T.state({ off: off() }), side: () => { const t = at(off); return k === 'know' && T.serve ? 'red' : t > 35.5 && t < 53 ? 'green' : t >= 53 && t < 56.5 ? 'yellow' : 'red'; } }); return L;
 };

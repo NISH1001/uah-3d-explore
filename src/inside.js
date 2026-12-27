@@ -364,6 +364,8 @@ export class Inside {
       return { i0, W, ok }; };
     this.maps = [map(0, 200, this.at, this.solid), map(-106, 306, this.at2, this.solid2), map(-106, 306, this.at3, this.solid3), map(-106, 306, (x, y) => D_(this.D.last, x, y), this.solid4)];
     const w = (x, y) => this.world(x, y); this.gates = { front: { y: 2.47, in: [w(147, 1062), w(147, 1050)], out: [w(127.5, 1062), w(127.5, 1050)] }, back: { y: 1.15, in: [[-81, -185.7], w(438, 571.5), w(428, 571.5)], out: [[-81, -186.6], w(438, 566.5), w(428, 566.5)] }, west: SUNK.GATE };
+    // The second floor has a door of its own, level with the parking lot on the northwest side. Only the way finding knows it: nobody is sent through it just to vanish inside.
+    this.high = [{ f: 1, via: w(143, 812), at: w(143, 830), in: [w(143, 838), w(143, 848), w(143, 856)], out: [w(143, 848), w(143, 838)] }];
   }
   // The last argument of these picks the floor: 0 is the first floor, 1 the second.
   free(x, y, f = 0) { const m = this.maps[f], i = Math.floor(x / this.cell) - m.i0, j = Math.floor(y / this.cell); return i >= 0 && j >= 0 && i < m.W && j < this.nh && m.ok[j * m.W + i] === 1; }

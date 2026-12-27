@@ -20,11 +20,11 @@ export class Screens {
   life(dt) {
     for (const seat of this.indoors.seats) {
       if (!seat.panes) continue; const N = seat.now ||= { on: false, left: 0, last: null, show: [], next: [] }, p = this.sitter(seat);
-      if (p) { if (!N.on || N.last !== p) { if (N.last?.showing === N) N.last.showing = null; N.on = true; N.last = p; N.woke = 1.4; } p.showing = N; N.woke -= dt; for (let i = 0; i < seat.panes.length; i++) if (!N.show[i] || (N.next[i] -= dt) < 0) { N.show[i] = pickShow(p, i, N.show[i], N.show[1 - i]); N.next[i] = SHOWS[N.show[i]].fun ? rnd(14, 26) : rnd(45, 110); this.glance(p, seat, i); } if (Math.random() < dt * .25 && this.types(p)) this.glance(p, seat, Math.floor(Math.random() * seat.panes.length)); }
+      if (p) { if (!N.on || N.last !== p) { if (N.last?.showing === N) N.last.showing = null; N.on = true; N.last = p; N.woke = 1.4; } p.showing = N; N.woke -= dt; if (p.online) { if (N.show[0] !== 'call') { N.show[0] = 'call'; this.glance(p, seat, 0); } N.next[0] = 5; } else if (N.show[0] === 'call') N.next[0] = 0; for (let i = 0; i < seat.panes.length; i++) if (!N.show[i] || (N.next[i] -= dt) < 0) { N.show[i] = pickShow(p, i, N.show[i], N.show[1 - i]); N.next[i] = SHOWS[N.show[i]].fun ? rnd(14, 26) : rnd(45, 110); this.glance(p, seat, i); } if (Math.random() < dt * .25 && this.types(p)) this.glance(p, seat, Math.floor(Math.random() * seat.panes.length)); }
       else if (N.on) { N.on = false; N.left = 25; if (N.last?.showing === N) N.last.showing = null; } else N.left -= dt;
     }
   }
-  types(p) { return !p.talking && !p.mate && (p.inn ? p.inn.typing : p.typing ?? !!p.errand?.chair); }
+  types(p) { return !p.online && !p.talking && !p.mate && (p.inn ? p.inn.typing : p.typing ?? !!p.errand?.chair); }
   glance(p, seat, i) { const a = seat.look ? seat.look[i] : seat.panes.length > 2 ? [0, .5, -.5][i] : seat.panes.length > 1 ? i ? -.36 : .36 : 0; if (p.inn) { p.inn.glance = a; p.inn.next = Math.max(p.inn.next || 0, 2.5); } else { p.glance = a; p.next = Math.max(p.next || 0, 2.5); } }
   // In words, for what people know about themselves and each other.
   about(p) { const N = p.showing, [a, b] = (N?.show || []).map(k => SHOWS[k].is); return a ? `. On your screen right now: ${a}${b ? `; on the screen next to it: ${b}` : ''}` : ''; }

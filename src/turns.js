@@ -13,6 +13,7 @@ export class Signal {
   get side() { const t = this.t; return this.serve || t < RED + 1.5 || t > CYCLE - 1.5 ? 'red' : t < CYCLE - 5 ? 'green' : 'yellow'; }
   // What the pedestrian display shows. Only a pushed button brings up the walk phase.
   get ped() { const u = this.t - RED - 1.5, on = this.serve && u >= 0; return { walk: on && u < 7, left: on && u >= 7 && u < 21 ? Math.ceil(21 - u) : 0, flash: u % 1 < .55, called: this.call }; }
+  get sideEnd() { return CYCLE - 1.5; }
   get walk() { const u = this.t - RED - 1.5; return this.serve && u >= 0 && u < 5.5; }
   press() { if (this.call) return false; return this.call = true; }
   want() { this.wants = this.traffic.clock; }

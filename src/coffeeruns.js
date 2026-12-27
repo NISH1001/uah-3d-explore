@@ -5,7 +5,7 @@ import { ask, reach } from './hands.js';
 import { MORE } from './say.js';
 import { note } from './lately.js';
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], V = new THREE.Vector3();
-const MUGS = { pixel: 0x3f8f5f, vortex: 0xd8d4c8, vertex: 0x26467a, quasar: 0xb23a32, widget: 0xe0a526, raster: 0x5a3d7c, kernel: 0x22262b, lambda: 0x2c8c93, paradox: 0x6d4a35, void: 0x1a1a22 }, TEA = new Set(['paradox', 'void']);
+const MUGS = { pixel: 0x3f8f5f, vortex: 0xd8d4c8, vertex: 0x26467a, quasar: 0xb23a32, widget: 0xe0a526, raster: 0x5a3d7c, kernel: 0x22262b, lambda: 0x2c8c93, paradox: 0x6d4a35, void: 0x1a1a22, token: 0x35506b }, TEA = new Set(['paradox', 'void']);
 const INVITE = ['Coffee?', 'I’m getting coffee. Coming along?', 'Kitchen run. You in?'], YES = ['Always.', 'Yes. Let me grab my cup.', 'You read my mind.'], NO = ['Not now, I’m in the middle of something.', 'Next round. I just had one.'];
 const EMPTY = ['Empty. Of course it is.', 'Who left the pot empty? There is a sign.', 'Okay, I’ll make a new one.'], GOT = ['That smells good.', 'Finally.', 'Right. That should last an hour.'], HOT = ['Just hot water for me. Tea.', 'Hot water, tea bag, done.'], TALK = [['How is it going?', 'Ask me again after this cup.'], ['Did your run finish?', 'It finished. It was not happy, but it finished.'], ['How many is that today?', 'I stopped counting at three.'], ['Is the grinder always that loud?', 'It’s how you know that it’s fresh.']];
 const JOIN = ['Oh, you’re already making some? I’ll take a cup of that.', 'Perfect timing. Mind if I share that pot?', 'You’re making coffee? Then I’ll just wait.'], DRIP = ['It’s already brewing. I’ll just wait.', 'Somebody started a pot. Good.'], FIRST = ['It’s ready. You made it, you go first.', 'After you. It’s your pot.'], THANKS = ['Thanks for making it.', 'You saved me a whole pot of work. Thanks.', 'Good coffee. Thanks for making it.'], HALF = ['Half done and nobody here. I’ll finish it.', 'Somebody got called away. Let me finish this.'];
@@ -16,7 +16,7 @@ export class CoffeeRuns {
     MORE.coffee_run = async function (T, a) { return R.run(this, T, a); };
   }
   crew(p) { return p.kind in MUGS && !!p.name; }
-  free(p) { const c = this.coffee.counter; if (!this.crew(p) || !p.on || p.errand || p.talking || p.calling || p.car || p.jog || p.group || this.agents.tasks.has(p)) return false; c.getWorldPosition(V); return Math.hypot(V.x - p.pos.x, V.z - p.pos.z) < 130; }
+  free(p) { const c = this.coffee.counter; if (!this.crew(p) || p.kind === 'token' || !p.on || p.errand || p.talking || p.calling || p.car || p.jog || p.group || this.agents.tasks.has(p)) return false; c.getWorldPosition(V); return Math.hypot(V.x - p.pos.x, V.z - p.pos.z) < 130; }
   get list() { return this.errands.everyone.filter(p => this.free(p)); }
   // Who goes, and whom they take along: nobody, or one or two of the others.
   go(p, n = Math.random() < .5 ? 0 : Math.random() < .75 ? 1 : 2) {

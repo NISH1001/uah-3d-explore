@@ -1,0 +1,6 @@
+// Trees come from the laser scan with their crown's middle, which is not always where the trunk stands: a trunk in the middle of a path moves to the grass beside it.
+const near = (x, z, L) => { let d = 1e9; for (let i = 1; i < L.length; i++) { const [a, b] = L[i - 1], u = L[i][0] - a, v = L[i][1] - b, t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v || 1))); d = Math.min(d, Math.hypot(a + u * t - x, b + v * t - z)); } return d; };
+export function clearPaths(world) {
+  const R = world.roads.filter(r => r.pts.length > 1).map(r => { const X = r.pts.map(p => p[0]), Z = r.pts.map(p => p[1]), w = (r.w || 3) / 2; return { r, w, a: Math.min(...X) - 8, b: Math.max(...X) + 8, c: Math.min(...Z) - 8, d: Math.max(...Z) + 8 }; }), on = (x, z, m, L) => L.some(q => near(x, z, q.r.pts) < q.w + m); let n = 0;
+  for (const t of world.trees) { const [x, z] = t, L = R.filter(q => x > q.a && x < q.b && z > q.c && z < q.d); if (!L.length || !on(x, z, .3, L)) continue; search: for (let r = .4; r < 5; r += .4) for (let k = 0; k < 16; k++) { const X = x + Math.cos(k * Math.PI / 8) * r, Z = z + Math.sin(k * Math.PI / 8) * r; if (!on(X, Z, .65, L)) { t[0] = X; t[1] = Z; n++; break search; } } } return n;
+}

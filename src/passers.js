@@ -73,7 +73,7 @@ export function bicycle(color) {
 }
 
 const AT = {};
-class Passer extends Person {
+export class Passer extends Person {
   constructor(M, root, o) { super(M.people, root, { ...o, agency: 0, on: true, hidden: true }); this.M = M; this.sat = 0; this.ride = 0; this.side = 0; this.gait = rnd(1.2, 1.55); if (this.does === 'bike') { this.bike = bicycle(o.color); M.scene.add(this.bike.g); this.g.rotation.order = 'YXZ'; } this.body.setEnabled(false); this.life = this.live(); this.life.next(); }
   get friend() { return false; }
   get riding() { return this.ride > .3; }

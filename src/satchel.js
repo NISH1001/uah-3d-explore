@@ -53,7 +53,7 @@ export class Satchel {
   // Asked by the errand when it sits down: whether this is the desk where the bag comes off. The errand stays on its feet while anything is on the way (`way`).
   unload(s) { if (s?.own !== WHO || this.t >= END || !this.worn) return false; this.seat = s; this.way = 1; return true; }
   // And before leaving for good: true while it still has to be packed, or fetched first.
-  pack(E) { if (!this.t || !this.seat) return false; if (!this.by(this.seat)) { if (!this.tried) { this.tried = true; const d = deskPlace(this.p); if (d && E.goTo(d, true)) return true; } this.tried = false; this.wear(); return false; } this.tried = false; this.way = -1; E.chair = null; E.kind = 'wait'; E.left = 60; E.pts = []; return true; }
+  pack(E) { if (!this.t || !this.seat) return false; if (this.day?.stays(E)) return true; if (!this.by(this.seat)) { if (!this.tried) { this.tried = true; const d = deskPlace(this.p); if (d && E.goTo(d, true)) return true; } this.tried = false; this.wear(); return false; } this.tried = false; this.way = -1; E.chair = null; E.kind = 'wait'; E.left = 60; E.pts = []; return true; }
   wear() { this.t = 0; this.way = 0; this.show(); }
   show() { const t = this.t; this.worn.visible = t < .9; this.bag.visible = t >= .9; this.top.visible = t > 2.9; }
   update(dt) {
