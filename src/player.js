@@ -40,6 +40,8 @@ export class Player {
     for (const [y, r] of [[.083, .035], [-.083, -.035]]) tube([.05, BB[0] + y, BB[1]], [.05, .34 + r, .52], .005, blk);
     return g;
   }
+  // stand at height y, on whatever level of a building that is
+  level(y) { this.cur.y = y + .05; this.prev.copy(this.cur); this.pos.copy(this.cur); }
   place(x, z, yaw, pitch = -.06) {
     this.seat?.leave();
     this.wheel?.drop();
@@ -80,7 +82,7 @@ export class Player {
     if (i.jump && !this.held && !this.bike && !this.kick && this.air < .12) { v.y = this.skate ? 3.9 : 4.5; jumped = true; this.air = 1; } this.held = i.jump;
     v.y += (-9.81 - (this.car ? this.push : 0) + 9.81 * Math.min(1.7, sub / 1.25)) * h;      // a jump in an elevator is heavier or lighter while it gathers or loses speed
     v.y *= 1 - Math.min(.5, 3 * wet * h);
-    const g = this.terrain.g, T = this.terrain, bx = Math.min(g.x0 + T.w - 8, Math.max(g.x0 + 8, c.x + v.x * h)) - c.x, bz = Math.min(g.z0 + T.d - 8, Math.max(g.z0 + 8, c.z + v.z * h)) - c.z, was = this.grounded, fall = v.y;
+    const T = this.terrain, out = !T.inside(c.x, c.z, 8), may = (x, z) => T.inside(x, z, 8) || out && T.inside(x, z, 3), bx = may(c.x + v.x * h, c.z) ? v.x * h : 0, bz = may(c.x + bx, c.z + v.z * h) ? v.z * h : 0, was = this.grounded, fall = v.y;
     const r = this.physics.move(c, { x: bx, y: v.y * h, z: bz }, was && !jumped && sub < 1.1); this.grounded = r.grounded && !jumped;
     if (this.grounded) { if (!was) this.land = Math.min(1, -fall / 7); if (sub < 1.1) v.y = -.1; } else if (r.m.y < v.y * h - 1e-4 && v.y > 0) v.y = 0;
     if (lake && !was && sub > 0 && fall < -2 && !this.dunk) { this.dunk = true; lake.drop(c.x, c.z, .9, -.45); } if (!sub) this.dunk = false;

@@ -108,8 +108,8 @@ export function rooms3(I, M, X, Z) {
 
 // The office of whoever leads the model team: the desk looks at the door, two chairs for visitors, books, a board and a picture of the sun.
 function leadOffice(I, M, X, Z) {
-  const { box, chair, plant } = I.kit, F = UP3, N = Math.PI; I.station(501, 1070, -N / 2, F, { own: 'epoch', up: false }); chair(490, 1065.5, N / 2, F); chair(490, 1074.5, N / 2, F);
-  box('cabinet', 497, F, 1082.6, 1.9, .75, .42, true); box('counter', 497, F + .75, 1082.6, 1.94, .03, .46); for (let i = 0; i < 9; i++) box(['plate', 'rug', 'felt', 'sofa', 'white'][i % 5], 489.5 + i * .55, F + .78, 1083, .045, .2 + i % 3 * .03, .17); plant(475.2, 1081.2, F); plant(513, 1053.4, F);
+  const { box, chair, plant } = I.kit, F = UP3, N = Math.PI; I.station(496, 1069, -N / 2, F, { own: 'epoch', up: false }); chair(485, 1064.5, N / 2, F); chair(485, 1073.5, N / 2, F);
+  box('cabinet', 497, F, 1082.6, 1.9, .75, .42, true); box('counter', 497, F + .75, 1082.6, 1.94, .03, .46); for (let i = 0; i < 9; i++) box(['plate', 'rug', 'felt', 'sofa', 'white'][i % 5], 489.5 + i * .55, F + .78, 1083, .045, .2 + i % 3 * .03, .17); plant(475.2, 1081.2, F); plant(513, 1081.4, F);
 }
 
 // The two restrooms by the elevators, fitted out as the plan has them.

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { hand, tapping } from './hands.js';
 
 // Nexus is always on the way to somebody. A lunch bag in the hand, and round and round: the open space by the back stairs, the two collaborative spaces, the Cave,
-// back again, and up to the fourth floor with the elevator. There is no fourth floor to see yet, so that is where the round takes a break.
+// back again, and up to the fourth floor with the elevator. The last stop is the desk in the shared office up there (src/sharedoffice.js), for a longer sit.
 // Stops are in plan units, like everything in src/inside.js. An order, a call or a talk goes first, and the round goes on from there afterwards.
 const STOPS = [
   { at: [404, 652], stay: [22, 38], say: ['Has anybody seen my other bag?', 'I had lunch in here somewhere.'] },
@@ -40,7 +40,7 @@ export class Rounds {
       p.act.left = 1e9; if (N.seat) { N.seat.who = null; N.seat = null; N.path = []; } const s = STOPS[this.i];
       if (this.state === 'new') { const [x, z] = this.at(s.at); p.pos.set(x, this.I.room(x, z)[4] + this.I.D.base, z); N.y = p.pos.y; N.s = 0; N.path = []; this.state = 'stay'; this.left = rnd(...s.stay); }
       else if (this.held) { this.held = false; if (this.state === 'walk' || this.state === 'press') this.state = 'start'; }      // an order or a talk came between: go on from here
-      else if (this.state === 'start') { this.state = 'walk'; if (!this.go(p, s.lift ? this.lift.call[0] : this.at(s.at))) this.next(); }
+      else if (this.state === 'start') { const A = this.people.errands?.agents; if (s.lift && A && this.I.seats.some(q => q.own === p.kind)) { this.next(); A.run(p, 'work at your desk for a while', { own: true, plan: [['go_to', { place: 'your desk' }]] }); this.carry(p); return; } this.state = 'walk'; if (!this.go(p, s.lift ? this.lift.call[0] : this.at(s.at))) this.next(); }
       else if (this.state === 'walk') { if ((this.walk += dt) > 150) this.next(); else if (!N.path.length) { this.state = s.lift ? 'press' : 'stay'; this.left = s.lift ? 0 : rnd(...s.stay); this.rung = false; if (!s.lift && Math.random() < .6) p.say(pick(s.say), 3.4); } }
       else if (this.state === 'stay') { if ((this.left -= dt) < 0) this.next(); }
       else if (this.state === 'press') this.press(p, dt);

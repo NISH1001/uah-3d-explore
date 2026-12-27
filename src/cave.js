@@ -1,15 +1,16 @@
 // The Cave: the big shared room in the back wing. High ceiling, low light, and one oversized lamp that does most of the work.
 import * as THREE from 'three';
+import { MEET, quarters } from './meetroom.js';
 
 export const CAVE = { r: [333, 128, 423.5, 287.5], f: 1.15, h: 5.75, lamp: [339, 251.5], table: [377, 205, .85, 2.9] };
-let glsl = ''; export const booth = { value: 0 };   // how bright the light in the phone booth is
+let glsl = '', lamps = ''; export const booth = { value: 0 };   // how bright the light in the phone booth is
 // Everything seen inside the room is dimmed, and warmed again near the lamp. Works on any material, whatever else has been done to it.
-export function mood(m) {
+export function mood(m, lamp) {
   if (m.userData.mood) return m; m.userData.mood = true; const before = m.onBeforeCompile, key = m.customProgramCacheKey?.bind(m);
-  m.onBeforeCompile = (s, r) => { before?.call(m, s, r); s.uniforms.uBooth = booth;
+  m.onBeforeCompile = (s, r) => { before?.call(m, s, r); s.uniforms.uBooth = booth; s.uniforms.uRoom = quarters;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCave;').replace('#include <project_vertex>', '#include <project_vertex>\n{vec4 q=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;\n#endif\nvCave=(modelMatrix*q).xyz;}');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCave;uniform float uBooth;').replace('#include <opaque_fragment>', `#include <opaque_fragment>\n${glsl}`); };
-  const k = key ? key() : ''; m.customProgramCacheKey = () => k + 'cave'; m.needsUpdate = true; return m;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCave;uniform float uBooth;uniform vec4 uRoom;').replace('#include <opaque_fragment>', `#include <opaque_fragment>\n${lamp ? lamps : glsl}`); };
+  const k = key ? key() : ''; m.customProgramCacheKey = () => k + (lamp ? 'lamps' : 'cave'); m.needsUpdate = true; return m;
 }
 // Whatever comes very close to the camera dissolves, so nobody's head ever fills the screen.
 export function dissolve(m, lo, hi) {
@@ -26,6 +27,10 @@ export function setCave(D) {
       vec3 e=vec3(q.x,vCave.y,q.y)-vec3(${n(X(CAVE.lamp[0]))},${n(y + 1.75)},${n(Z(CAVE.lamp[1]))});float r=length(e)/2.6;
       float w=uBooth*step(abs(q.x-(${n(X(341.2))})),.66)*step(abs(q.y-(${n(Z(136.2))})),.68)*step(vCave.y,${n(y + 2.33)});
       gl_FragColor.rgb*=vec3(.105,.10,.108)+vec3(1.0,.60,.29)/(1.+r*r*1.25)+w*vec3(1.05,1.,.9);}}`;
+  // the conference room on the fourth floor, a quarter at a time: the light of each reaches a little into the next, only the lamps themselves are on or off
+  const [e, f, g, h] = MEET.r, [i, j] = MEET.bay, [k, l] = MEET.mid, o = D.base + 14.3, part = (far, dark) => `{vec2 q=vCave.xz-vec2(${n(ox)},${n(oz)});q=vec2(q.x*${n(Math.cos(th))}+q.y*${n(Math.sin(th))},q.y*${n(Math.cos(th))}-q.x*${n(Math.sin(th))});
+    if(vCave.y>${n(o - .03)}&&vCave.y<${n(o + 2.78)}&&q.x>${n(X(e) - .12)}&&q.x<${n(X(g) + .12)}&&q.y>${n(Z(f) - .04)}&&q.y<${n(Z(h) + .04)}&&(q.x<${n(X(i) + .04)}||q.y>${n(Z(j) - .04)})){
+      vec2 t=smoothstep(vec2(${n(X(k) - far)},${n(Z(l) - far)}),vec2(${n(X(k) + far)},${n(Z(l) + far)}),q);float a=mix(mix(uRoom.w,uRoom.z,t.x),mix(uRoom.y,uRoom.x,t.x),t.y);gl_FragColor.rgb*=mix(${dark},vec3(1.),a);}}`; glsl += part(2.6, 'vec3(.1,.11,.14)'); lamps = part(.01, 'vec3(.07,.075,.085)');
 }
 
 export function furnishCave(I, M, X, Z, box, station, plant, chair) {

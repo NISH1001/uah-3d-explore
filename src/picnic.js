@@ -8,6 +8,7 @@ import { newGrove } from './grove.js';
 import { touch } from './lite.js';
 
 const TABLES = [[108.25, 24, .35], [106.46, 33.14, .95], [114.86, 37.81, .1]], BENCHES = [[99.6, 27.2, 1.5], [98.4, 33.9, 1.62], [104.2, 40.2, 1.95], [115.9, 28.9, 0.5], [118.6, 94.6, 1.95]], LONG = [[122.1, 37.9, 0.6], [114.6, 44.2, 1.25], [133.4, 95.4, .6]], BINS = [[123.9, 29.6], [104.6, 27.4], [132, 92.6]];      // x, z and which way it faces. The round tables stand where the paved patches already were, the rest straight on the pine needles
+export { BINS };
 const PAD = 1.95, RIM = .62, SEAT = 1, IN = .83, OUT = 1.16, HALF = .52, HIP = .03, BACK = .43, BL = 1.85, BT = .5, TL = 1.85, SIDE = .78;
 const sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), pick = a => a[Math.floor(Math.random() * a.length)], rnd = (a, b) => a + Math.random() * (b - a), flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const ring = (x, z, r, n = 24) => { const p = Array.from({ length: n + 1 }, (_, i) => [x + Math.cos(i / n * 6.2832) * r, z + Math.sin(i / n * 6.2832) * r]); return { pts: p }; };

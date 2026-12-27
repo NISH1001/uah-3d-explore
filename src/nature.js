@@ -19,7 +19,7 @@ vec2 root(){vec2 w=r.xy*${size.toFixed(1)};return uC.xz+mod(w-uC.xz,${size.toFix
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=normalize(vec3(sin(r.z*6.28)*.35,1.,cos(r.z*6.28)*.35));')
       .replace('#include <begin_vertex>', `vec2 w=root();vec2 gp=(w-uG.xy)/uG.z;float y=texture2D(tH,(gp+.5)/uN).r;vec2 mk=texture2D(tM,gp/(uN-1.)).rg;
 float d=distance(w,uC.xz);float k=(1.-smoothstep(.12,.4,max(mk.r,mk.g)))*(1.-smoothstep(${(size * .3).toFixed(1)},${(size * .5).toFixed(1)},d));
-vec3 w1=vec3(w,1.);k*=1.-step(.5,texture2D(tR,vec2(dot(uRx,w1),dot(uRy,w1))).r);
+vec3 w1=vec3(w,1.);k*=step(0.,gp.x)*step(0.,gp.y)*step(gp.x,uN.x-1.)*step(gp.y,uN.y-1.);k*=1.-step(.5,texture2D(tR,vec2(dot(uRx,w1),dot(uRy,w1))).r);
 float ht=(k<.02?0.:1.)*(.055+.085*r.w)*(.65+.8*vn(w*.5))*k;float a=r.z*6.283;float lean=position.y*position.y*(.035+.03*sin(uTime*1.8+w.x*.6+w.y*.4));
 vec3 transformed=vec3(w.x+cos(a)*position.x*.0055+sin(a)*lean,y+position.y*ht-.004,w.y+sin(a)*position.x*.0055+cos(a)*lean);
 if(k<.02)transformed.y-=60.;

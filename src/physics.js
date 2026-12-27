@@ -10,9 +10,11 @@ export class Physics {
   constructor(terrain, solids, trees, lakes, scene) {
     Object.assign(this, { terrain, lakes, scene, items: [], soft: new Set(), folk: new Map() });
     const w = this.world = new R.World({ x: 0, y: -9.81, z: 0 }); w.timestep = STEP;
-    const { nx, nz, cell, x0, z0 } = terrain.g, hs = new Float32Array(nx * nz);
-    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) hs[i * nz + j] = terrain.h[j * nx + i];
-    w.createCollider(R.ColliderDesc.heightfield(nz - 1, nx - 1, hs, { x: (nx - 1) * cell, y: 1, z: (nz - 1) * cell }).setTranslation(x0 + terrain.w / 2, 0, z0 + terrain.d / 2).setFriction(.9));
+    for (const T of [terrain, ...terrain.more || []]) {
+      const { cell } = T.g, m = T === terrain ? 0 : 2, nx = T.g.nx + 2 * m, nz = T.g.nz + 2 * m, hs = new Float32Array(nx * nz);      // more ground reaches two cells over its neighbours: nothing can slip through where they meet
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) hs[i * nz + j] = m ? terrain.heightAt(T.g.x0 + (i - m) * cell, T.g.z0 + (j - m) * cell) : T.h[j * nx + i];
+      w.createCollider(R.ColliderDesc.heightfield(nz - 1, nx - 1, hs, { x: (nx - 1) * cell, y: 1, z: (nz - 1) * cell }).setTranslation(T.g.x0 + T.w / 2, 0, T.g.z0 + T.d / 2).setFriction(.9));
+    }
     const v = new THREE.Vector3();
     for (const s of solids) { s.updateMatrixWorld(true); s.traverse(o => {
       if (!o.isMesh || o.material.name === 'nocollide') return; const p = o.geometry.attributes.position, V = new Float32Array(p.count * 3);

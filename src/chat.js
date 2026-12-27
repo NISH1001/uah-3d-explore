@@ -246,6 +246,12 @@ export function chatUI(chat, people, player, errands, scene, unlock, back, compa
     { const w = A?.line && chat.senses?.check(p, A.line, { asked }); if (w) { A.line = w.line; A.hop = w.hop; if (w.hop) A.acts = []; chat.amend(p, w.line); } }
     return here() ? A : null;
   };
+  // Saying that they are on their way is a promise: when nothing else came of it, they set off for what was asked last, or for you.
+  const COMING = /\b(?:on my way|heading (?:up|over|down|there|back|to)|coming(?: up| over| down| now| right)?|be (?:right )?(?:there|up|over|in (?:your|my|the) \w+)|almost there|see you (?:there|up there|in a))\b/i;
+  const vow = (p, mine, l) => {
+    const c = wish(mine, p), t = performance.now(); if (c && ['do', 'go', 'follow'].includes(c[0].k)) p.hoped = { t, a: { ...c[0], goal: c[0].goal || mine } }; if (!COMING.test(l) || /\?\s*$/.test(l) || NO.test(l.replace(/[’']/g, '')) || errands.agents?.busy(p) || ['go', 'follow'].includes(p.errand?.kind)) return null;
+    const d = (/\b(?:your|ur) (?:own )?(?:desk|office|room)\b/i.test(mine) || /\bmy (?:own )?(?:desk|office|room)\b/i.test(l)) && wish('come to your desk', p)?.[0], a = d?.k === 'do' ? { ...d } : p.hoped && t - p.hoped.t < 24e4 ? p.hoped.a : { k: 'follow', goal: mine }; return may(p, a.k) ? [{ ...a, agreed: true }] : null;
+  };
   // What they are going to do about it.
   const plans_ = (p, A, mine, l) => {
     if (A.hop) return [{ k: 'follow', goal: mine }];
@@ -256,6 +262,7 @@ export function chatUI(chat, people, player, errands, scene, unlock, back, compa
     // a ride, a car or a call that the game understands word for word is done just that way, not improvised
     if (chat.on && !A.local && !NO.test(l.replace(/[’']/g, '').replace(/\bno (?:problem|worries|prob|biggie|trouble)\b|\bwhy not\b|\bnot a problem\b/gi, ''))) { const c = wish(mine, p), a = c?.[0]; if (a?.k === 'do' && a.plan?.some(([k]) => ['give_ride', 'lend_car', 'fetch_car', 'phone'].includes(k)) && may(p, 'do') && (todo.length || /\b(?:sure|yes|yeah|yep|okay|ok|on my way|no problem|of course|will do|got it|be right there|coming)\b/i.test(l))) return [{ ...a, goal: a.goal || mine }]; }
     if (!todo.length && chat.on && !A.local) { const c = wish(mine, p); if (c && (c[0].k === 'home' || may(p, c[0].k)) && !NO.test(l.replace(/[’']/g, ''))) todo = [c[0]]; } for (const a of todo) { a.goal ||= mine; if (a.k === 'do' && a.to && !a.plan && planFor(mine) === null) a.goal = `${mine}" (you said you would: ${a.to}) "`; }
+    if (chat.on && !A.local) { const v = vow(p, mine, l); if (v && !todo.length) todo = v; }
     // they said they would come to you, by way of a place: you are who they look for, not its front door
     if (todo.length && p.sought && performance.now() - p.sought.t < 24e4) { p.wanted = { t: performance.now(), text: p.sought.text }; p.sought = null; }      // only once they have said yes
     if (wanted(p, 240)) todo = todo.map(a => { const w = a.k === 'go' ? a.to : a.k === 'do' && !a.plan?.some(([k]) => !['go_to', 'meet'].includes(k)) && !/\b(?:bring|get|ask|call|then|with)\b/i.test(a.to || '') ? (a.to || '').match(/^(?:go|walk|head|ride|come|run|hurry|meet)\b.*?\b(?:to|at|near|by)\s+(?:the\s+)?(.+)$/i)?.[1] : null, t = w && errands.find(w, p), P = player.pos; return t && (t.who === player || Math.hypot(t.x - P.x, t.z - P.z) < 90) && Math.hypot(p.pos.x - P.x, p.pos.z - P.z) > 5 ? { ...a, k: 'do', to: 'come to the visitor', goal: 'come to the visitor', plan: [['come', {}]] } : a; });

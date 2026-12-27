@@ -9,7 +9,7 @@ const STOPS = [[-26.3, -69.8, -26.3, -64.3, .28], [4.3, -76.4, 4.3, -72.6, .28],
 const SPLIT = [[48, -80, 32, -76.9, .08], [32, -76.9, 27.8, -76.4, .08]];
 const W = .055, L = 2.6, UP = .015;
 export function bayLines(terrain, world) {
-  const pos = [], idx = [], done = new Set(), g = terrain.g, inside = (x, z) => x > g.x0 + 2 && z > g.z0 + 2 && x < g.x0 + terrain.w - 2 && z < g.z0 + terrain.d - 2;
+  const pos = [], idx = [], done = new Set(), inside = (x, z) => terrain.inside(x, z, 2);
   const strip = (x0, z0, x1, z1, w) => { const l = Math.hypot(x1 - x0, z1 - z0), a = (x1 - x0) / l, b = (z1 - z0) / l, m = Math.ceil(l / .9); if (!inside(x0, z0) || !inside(x1, z1)) return;
     for (let k = 0; k <= m; k++) { const n = pos.length / 3; for (const o of [-w, w]) { const X = x0 + (x1 - x0) * k / m - b * o, Z = z0 + (z1 - z0) * k / m + a * o; pos.push(X, terrain.heightAt(X, Z) + UP, Z); } if (k) idx.push(n - 2, n, n - 1, n - 1, n, n + 1); } };
   const line = (x, z, ux, uz) => { const key = `${Math.round(x * 4)},${Math.round(z * 4)}`; if (done.has(key)) return; done.add(key); strip(x - ux * L, z - uz * L, x + ux * L, z + uz * L, W); };

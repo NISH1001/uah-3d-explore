@@ -5,6 +5,8 @@ export const UPPER = [143, 829.8, 1.9];                      // the middle of th
 export const OUT = [95, 818], HOLE = { at: [-119.0697, -162.6825], u: [-.0288, .99959], w: 1.03, y0: 5.25, y1: 7.51, near: -.68, far: -.03 };
 export const INNER = 847.6;                                 // behind the upper entrance, a second pair of doors that asks for a badge (plan y)
 export const SIDE = { at: [-110.360, -162.476], u: [.99959, .0288], y0: 5.252, y1: 7.8, long: 2.334, thick: .089 };
+// The glazed bed beside the upper entrance, with rocks and balloons in it (src/balloons.js): plan x, y, x, y.
+export const BED = [101.5, 831, 130.5, 848.5];
 const ON = true; // the stairs go on up from the second floor (src/floor3.js): no railing where the next flight begins
 const B = 1.15, F1 = 2.47, R = 4.95 / 30;                   // the first floors of the back and the front wing, and one step
 // The stairwells, in plan pixels. r: the well; out: its doorway on the second floor (axis, line, from, to, top). path: the way through it, from the hallway below to the one above, with heights.
@@ -20,7 +22,7 @@ export function upper(M, D, D2, X, Z) {
   const K = D.k, gap = [285.5, 83.6, 92.8];      // the way out of the stairwell beside the Cave
   for (const [x0, y0, x1, y1, f, h, k] of D2.flat) { const a = X(x0), b = X(x1), e = Z(y0), d = Z(y1), uv = [[a, e], [b, e], [b, d], [a, d]]; M.quad(k, [[a, f, e], [b, f, e], [b, f, d], [a, f, d]], [0, 1, 0], uv); M.quad('ceiling', [[a, h, e], [b, h, e], [b, h, d], [a, h, d]], [0, -1, 0], uv); }
   for (const [ax, w, p0, q0, lo, hi, side, kind] of D2.segs) {
-    if (ax === 0 && w === 831 && p0 === 131 && kind === 'l') continue;      // no sill where the upper entrance is
+    if (ax === 0 && w === 831 && p0 === 131 && kind === 'l' || ax === 0 && w === BED[3] && p0 === BED[0] || ax === 1 && w === BED[2] && p0 === BED[1]) continue;      // no sill where the upper entrance is, and glass around the bed beside it
     const parts = ax === 1 && abs(w - gap[0]) < 1 && p0 < gap[1] && q0 > gap[2] ? [[p0, gap[1], lo], [gap[2], q0, lo], [gap[1], gap[2], lo + 2.17]] : [[p0, q0, lo]];
     for (const [p, q, y] of parts) { const L = ax ? X : Z, T = ax ? Z : X, v = L(w), a = T(p), b = T(q), n = ax ? [side, 0, 0] : [0, 0, side], P = (t, h, o = 0) => ax ? [v + side * o, h, t] : [t, h, v + side * o]; M.quad('wall', [P(a, y), P(b, y), P(b, hi), P(a, hi)], n, [[a, y], [b, y], [b, hi], [a, hi]]); if (y === UP && kind !== 'h') M.quad('base', [P(a, lo, .012), P(b, lo, .012), P(b, lo + .1, .012), P(a, lo + .1, .012)], n, [[a, 0], [b, 0], [b, 1], [a, 1]], false); }
   }
@@ -32,6 +34,7 @@ export function upper(M, D, D2, X, Z) {
   for (const [Y_, a, b] of [[829.8, X(131), X(155)], [INNER, X(130.5), X(155.5)]]) { const z = Z(Y_), c = X(UPPER[0]), w = UPPER[2] / 2; for (const x of [a, c - w - .05, c + w + .05, b]) M.box('dark', x, UP, z, .08, 2.3, .1); M.box('dark', (a + b) / 2, UP + 2.2, z, b - a, .1, .1); for (const [p, q] of [[a, c - w - .05], [c + w + .05, b]]) { M.box('dark', (p + q) / 2, UP, z, q - p, .08, .08); M.box('pane', (p + q) / 2, UP + .08, z, q - p, 2.12, .02); M.wall3([p, z], [q, z], UP, UP + 2.3); }
     if (Y_ === INNER) { for (const s of [-1, 1]) M.quad('wall', [[a, UP + 2.3, z + s * .05], [b, UP + 2.3, z + s * .05], [b, 8.85, z + s * .05], [a, 8.85, z + s * .05]], [0, 0, s], [[a, 2.3], [b, 2.3], [b, 2.75], [a, 2.75]]); continue; }
     const e = Z(825), d = Z(831.2); M.quad('tile', [[a, UP + .004, e], [b, UP + .004, e], [b, UP + .004, d], [a, UP + .004, d]], [0, 1, 0], [[a, e], [b, e], [b, d], [a, d]]); }
+  bed(M, X, Z);
   for (const r of D2.flat) { const w = r[2] - r[0], d = r[3] - r[1]; if (min(w, d) < 9.6) continue; const nx = max(1, round(w / (w > d ? 30 : 36))), ny = max(1, round(d / (w > d ? 36 : 30))); for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const a = X(r[0] + w * (i + .5) / nx), b = Z(r[1] + d * (j + .5) / ny), h = r[5] - .012; M.quad('lamp', [[a - .6, h, b - .3], [a + .6, h, b - .3], [a + .6, h, b + .3], [a - .6, h, b + .3]], [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], false); } }
   // the way through the wall at the top of the lobby stairs: jambs, a floor, and two steps down to the grass
   { const x = X(OUT[0]), c = Z(OUT[1]), w = 1.03, d = .59; for (const s of [-1, 1]) M.box('frame', x + d / 2, UP, c + s * (w / 2 + .02), d + .02, 2.2, .05); M.box('frame', x + d / 2, UP + 2.18, c, d + .02, .05, w + .08); M.stair('riser', x + d / 2, UP - .2, c, d + .04, .198, w); }
@@ -53,6 +56,16 @@ export function upper(M, D, D2, X, Z) {
   // rails: something to hold, and a plain wall in the physics so nobody falls off the side
   const zs = Z(92.2), za = Z(91.4); rail(X(xe) - 8 * T, B, X(xe), B + 8 * R, za); rail(X(xe), B + 8 * R, X(xw), B + 19 * R, zs); rail(X(xw), B + 19 * R, X(xe), UP, za);
   if (!ON) { M.fence([X(xe), Z(91.4)], [X(xe), Z(108)], UP, UP, 1.05); for (let i = 0; i <= 6; i++) M.box('dark', X(xe) + .03, UP, Z(91.4) + (Z(108) - Z(91.4)) * i / 6, .025, .92, .025); M.box('metal', X(xe) + .03, UP + .9, (Z(91.4) + Z(108)) / 2, .05, .05, Z(108) - Z(91.4)); }
+}
+
+// The bed beside the upper entrance: clear glass in a dark frame towards the hall and the doors, a plain wall at its far end, and a lid.
+// Open to the hall: a low brick edge (src/balloons.js), a beam under the ceiling, and nothing between them. The physics keep feet out of the balloons.
+function bed(M, X, Z) {
+  const [x0, x1] = [X(BED[0]), X(BED[2])], [z0, z1] = [Z(BED[1]), Z(BED[3])], top = 8.58, C = 8.85, uv = (a, b, c, d) => [[a, c], [b, c], [b, d], [a, d]];
+  const side = (ax, w, p, q) => { M.wall3(ax ? [w, p] : [p, w], ax ? [w, q] : [q, w], UP, C);
+    for (const s of [-1, 1]) { const v = w + s * .045, P = (t, y) => ax ? [v, y, t] : [t, y, v]; M.quad('wall', [P(p, top), P(q, top), P(q, C), P(p, C)], ax ? [s, 0, 0] : [0, 0, s], uv(p, q, top, C), false); } };
+  side(0, z1, x0, x1); side(1, x1, z0 + .1, z1); M.box('wall', x1, top, z1, .11, C - top, .11);
+  M.quad('wall', [[x0 + .01, UP, z0 - .1], [x0 + .01, UP, z1], [x0 + .01, C, z1], [x0 + .01, C, z0 - .1]], [1, 0, 0], uv(z0, z1, UP, C), false); M.quad('ceiling', [[x0, 8.6, z0 - .1], [x1, 8.6, z0 - .1], [x1, 8.6, z1], [x0, 8.6, z1]], [0, -1, 0], uv(x0, x1, z0, z1), false); M.wall3([x0, z0], [x1, z0], UP - .1, C);
 }
 
 // Two flights with a landing between them. The top landing is a plain surface: feet catch on slab edges hidden in a floor.

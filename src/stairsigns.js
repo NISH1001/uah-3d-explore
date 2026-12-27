@@ -4,7 +4,11 @@ import { LEVELS } from './storey.js';
 // The doors of the stairs hang level with the wall of the stairwell, not back in the passage behind it: plan box of the opening, for the way out `r` of a floor f (1 to 3).
 export function flush({ r, style }, f) {
   if (style !== 'steel' || f < 1) return r; const x = (r[0] + r[2]) / 2, y = (r[1] + r[3]) / 2, at = (a, b) => Math.abs(x - a) < 3 && Math.abs(y - b) < 3;
-  if (at(87.7, 837.5)) return f === 2 ? [82.26, 826, 93.21, 826.5] : [83, 826, 92, 826.5]; if (at(385.6, 685)) return [r[0], 686, r[2], 686.5]; if (at(522.7, 464.5)) return [r[0], 466.5, r[2], 467]; if (f === 2 && at(284.1, 80.8)) return [278.5, 75.52, 279, 86.04]; return r;
+  if (at(87.7, 837.5)) return f === 2 ? [82.26, 826, 93.21, 826.5] : [83, 826, 92, 826.5]; if (at(385.6, 685)) return [r[0], 686, r[2], 686.5]; if (at(522.7, 464.5)) return [r[0], 466.5, r[2], 467]; if (f === 2 && at(284.1, 80.8)) return [278.5, 75.52, 279, 86.04]; if (f === 3 && at(284, 80.5)) return [283, r[1], 283.5, r[3]]; return r;
+}
+// That wall is thick. Where the passage opens on the hallway hangs a second door, level with the wall there: its plan box, or null when there is no passage.
+export function hallSide(w, f) {
+  const q = flush(w, f), r = w.r; if (q === r) return null; const i = q[2] - q[0] < q[3] - q[1] ? 0 : 1, c = (q[i] + q[i + 2]) / 2, far = Math.abs(r[i] - c) > Math.abs(r[i + 2] - c) ? r[i] : r[i + 2], o = [...r]; if (Math.abs(far - c) < 1.2) return null; o[i] = far + (c > far ? 0 : -.5); o[i + 2] = o[i] + .5; return o;
 }
 const SPOTS = [
   { end: [278.5, 97, [-1, 0], '\u2190'], door: [278.5, 80.8, [-1, 0]], door2: [278.5, 88.2, [-1, 0]] },

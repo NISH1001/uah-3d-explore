@@ -28,6 +28,7 @@ export function newBacklot(world, H) {
   for (let x = -140; x <= -108; x += 2) { const hold = x >= -122 ? YARD : H[at(x, -186)], ramp = H[at(x, -196)]; if (x >= -122 && x <= -110) H[at(x, -184)] = Math.max(H[at(x, -184)], YARD + .1); for (let z = -194; z <= -186; z += 2) { const k = at(x, z); H[k] = z > NEAR.z(x) + .2 ? hold : Math.min(H[k], ramp); } }
   for (let x = -146; x <= -118; x += 2) { H[at(x, -206)] = H[at(x, -208)] - .05; H[at(x, -204)] = Math.min(H[at(x, -204)], H[at(x, -202)]); }
   world.trees = world.trees.filter(([x, z]) => Math.hypot(x + 120.5, z + 174.5) > .6 && Math.hypot(x + 131.5, z + 189.5) > .6 && !(x > -66 && x < -64 && z > -237 && z < -197));      // one wide crown in the photo, taken for two; one stood in the wall; and the myrtles grow along the building
+  for (const t of world.trees) if (Math.hypot(t[0] + 123.5, t[1] + 170.5) < .6) t[3] = 4.4;      // the big one in front of the shared office on the fourth floor: slimmer than from the air, so that it fills the right half of that window and not all of it
   const near = steps(NEAR, 16), far = steps(FAR, 2);
   world.cleared = [...(world.cleared || []), { pts: [[-141, -194.4], ...near.slice(1), [-107.6, -166], [-141, -166], [-141, -194.4]] }, { pts: [[-118.2, -213], [-109.5, -213], [-109.5, -205.6], [-118.2, -204.4]] }];
   world.tarmac = [...(world.tarmac || []), { pts: LOT }, { pts: [...far, [-110.6, -204.6], [-108.4, -201], [-108.4, -196], [-109.5, -190.1], ...near.slice().reverse().slice(1), [-147.6, -197]] }];

@@ -2,11 +2,12 @@
 import { note } from './lately.js';
 import * as THREE from 'three';
 import { specOf } from './traffic.js';
+import { garage } from './garage.js';
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), pick = a => a[Math.floor(Math.random() * a.length)], FINE = 40;
 export class Tickets {
   constructor(o) { Object.assign(this, o); this.rides.tickets = this; this.list = new Map(); this.tick = 0; this.paper = new THREE.PlaneGeometry(.16, .27); this.mat = null; }      // drive, fsd, rides, traffic, scene, player
   // In a marked space, or where it always stands?
-  fine(c) { const o = this.rides.owners.find(o => o.c === c); return o && far(o.home, c) < 1.6 || Math.hypot(c.x - (c.x0 ?? c.x), c.z - (c.z0 ?? c.z)) < .3 && !o || this.fsd.net().bays.some(b => far(b, c) < 1.6); }
+  fine(c) { const o = this.rides.owners.find(o => o.c === c); return o && far(o.home, c) < 1.6 || Math.hypot(c.x - (c.x0 ?? c.x), c.z - (c.z0 ?? c.z)) < .3 && !o || this.fsd.net().bays.some(b => far(b, c) < 1.6) || garage.inside(c.x, c.z); }
   used(c) { return this.drive.car === c || this.rides.owners.some(o => o.d?.car === c); }
   update(dt) {
     for (const [c, T] of this.list) { if (this.used(c) || T.x !== undefined && far(T, c) > .5) { this.drop(c, T); continue; } T.t += dt; if (T.by) this.write(c, T, dt); }

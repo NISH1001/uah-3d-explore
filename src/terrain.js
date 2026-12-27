@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ROWS, BAY, ISLANDS, LOT, WALK, STAIR_WALK, BANK, MUD } from './traffic.js';
 import { Deck, Q, T } from './bridge.js';
 import noise from './noise.glsl.js';
+import { garage } from './garage.js';
 
 export class Terrain {
   constructor(world, heights, aerial, surface) {
@@ -43,12 +44,25 @@ c=mix(c,vec3(.72),smoothstep(.4,.6,m.b)*smoothstep(.3,.6,max(m.r,m.g))*(.75+.25*
     };
     this.mesh = new THREE.Mesh(geo, mat); this.mesh.receiveShadow = true;
   }
-  paved(x, z) { const i = Math.floor((x - this.g.x0) / this.w * 1024), j = Math.floor((z - this.g.z0) / this.d * 1024), k = (j * 1024 + i) * 4; return i >= 0 && j >= 0 && i < 1024 && j < 1024 && Math.max(this.surf[k], this.surf[k + 1]) > 120; }
+  // More ground beside this one, each part with a picture and a grid of its own (ufcmap.js): this one, and every place on it, stays as it is.
+  join(parts) {
+    this.more = parts; const G = this.g, x1 = Math.max(G.x0 + this.w, ...parts.map(p => p.g.x0 + p.w)), z1 = Math.max(G.z0 + this.d, ...parts.map(p => p.g.z0 + p.d)), x0 = Math.min(G.x0, ...parts.map(p => p.g.x0)), z0 = Math.min(G.z0, ...parts.map(p => p.g.z0)); this.all = { x0, z0, w: x1 - x0, d: z1 - z0 };
+    for (const p of parts) this.mesh.add(p.mesh);
+  }
+  on(x, z, m = 0) { const g = this.g; return x >= g.x0 + m && z >= g.z0 + m && x <= g.x0 + this.w - m && z <= g.z0 + this.d - m; }
+  // Is this on any of the ground, at least m from where all of it ends?
+  inside(x, z, m = 0) { if (this.on(x, z, m)) return true; if (!this.more) return false; const any = (a, b) => this.on(a, b) || this.more.some(p => p.on(a, b)); return any(x, z) && (!m || any(x - m, z) && any(x + m, z) && any(x, z - m) && any(x, z + m) && any(x - m, z - m) && any(x + m, z - m) && any(x - m, z + m) && any(x + m, z + m)); }
+  // The part a spot is on.
+  part(x, z) { return this.more && !this.on(x, z) && this.more.find(p => p.on(x, z)) || this; }
+  // Black top, not a footpath and not grass.
+  tar(x, z) { const p = this.part(x, z), i = Math.floor((x - p.g.x0) / p.w * 1024), j = Math.floor((z - p.g.z0) / p.d * 1024); return i >= 0 && j >= 0 && i < 1024 && j < 1024 && p.surf[(j * 1024 + i) * 4] > 120; }
+  paved(x, z) { const q = this.part(x, z); if (q !== this) return q.paved(x, z); const i = Math.floor((x - this.g.x0) / this.w * 1024), j = Math.floor((z - this.g.z0) / this.d * 1024), k = (j * 1024 + i) * 4; return i >= 0 && j >= 0 && i < 1024 && j < 1024 && Math.max(this.surf[k], this.surf[k + 1]) > 120; }
   // the ground, or the pad or bank that lies on it
   landAt(x, z) { return this.padAt?.(x, z) ?? this.heightAt(x, z); }
   // the bridge deck when standing on it (or arriving from above), otherwise the ground
-  floorAt(x, z, y = 1e9) { const d = this.deck.heightAt(x, z); return d !== undefined && y > d - 1.2 ? d : this.padAt?.(x, z) ?? this.heightAt(x, z); }
+  floorAt(x, z, y = 1e9) { if (y < 1e3) { const f = garage.at(x, z, y); if (f !== undefined) return f; } const d = this.deck.heightAt(x, z); return d !== undefined && y > d - 1.2 ? d : this.padAt?.(x, z) ?? this.heightAt(x, z); }
   heightAt(x, z) {
+    if (this.more) { const p = this.part(x, z); if (p !== this) return p.heightAt(x, z); }
     const { x0, z0, cell, nx, nz } = this.g;
     const u = Math.min(Math.max((x - x0) / cell, 0), nx - 1.001), v = Math.min(Math.max((z - z0) / cell, 0), nz - 1.001);
     const i = u | 0, j = v | 0, a = u - i, b = v - j, h = this.h, k = j * nx + i;
@@ -60,7 +74,7 @@ c=mix(c,vec3(.72),smoothstep(.4,.6,m.b)*smoothstep(.3,.6,max(m.r,m.g))*(.75+.25*
 
 // R asphalt, G concrete, B road paint
 function paintMask(world, t, surface) {
-  const N = 4096, c = document.createElement('canvas'); c.width = c.height = N;
+  const N = world.dots || 4096, c = document.createElement('canvas'); c.width = c.height = N;
   const q = c.getContext('2d', { willReadFrequently: true });
   if (surface) q.drawImage(surface, 0, 0, N, N); else { q.fillStyle = '#000'; q.fillRect(0, 0, N, N); }
   q.scale(N / t.w, N / t.d); q.translate(-t.g.x0, -t.g.z0); q.lineCap = q.lineJoin = 'round';

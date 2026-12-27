@@ -5,6 +5,7 @@ import './fsd.css';
 import { Roads, clamp, lights, turn } from './roads.js';
 import { specOf } from './traffic.js';
 import { Blink } from './blink.js';
+import { garage } from './garage.js';
 const $ = id => document.getElementById(id), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; }, far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), MILE = 1609.34;
 const miles = m => m < 160 ? `${Math.max(1, Math.round(m * 3.281 / 50)) * 50} ft` : `${(m / MILE).toFixed(1)} mi`, SOFT = 2.4;      // braking, m/s²
 const WHEEL = '<svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="16" cy="16" r="12"/><path d="M5 14.5h7M20 14.5h7M16 20v7"/></g><circle cx="16" cy="16" r="4.2" fill="currentColor"/></svg>';
@@ -30,7 +31,7 @@ export class Fsd {
   // A spot on the big map, clicked in the car.
   spot(x, z, jump) { const t = this.guide.places.find(p => Math.hypot(p.x - x, p.z - z) < 14) || { name: 'the spot on the map', x, z, tx: x, tz: z - 1 }; this.show(t.name[0].toUpperCase() + t.name.slice(1), [{ label: 'Drive there (Full Self-Driving)', run: () => this.go(t) }, { label: 'Be there at once, without the car', run: jump }]); }
   // ---- setting off, giving up, arriving
-  go(t) { if (!this.drive.on) return false; this.to = t; this.tries = 0; this.jams = 0; this.trip = 0; this.armed = false; this.said = 0; this.drive.leaving = false; this.pending = null; this.jam = null; this.nose = null; this.stuck = 0; this.hard = []; this.skip = []; this.end = null; this.eta0 = 0; this.on = true; this.why = 'finding the way'; this.path = null; this.wait = .12; this.log = []; this.stat = { from: [this.drive.x, this.drive.z], dev: 0, off: 0, hits: 0, plans: 0 }; this.show_(); return true; }
+  go(t) { if (!this.drive.on) return false; if (garage.inside(this.drive.x, this.drive.z)) { this.drive.say('Full Self-Driving does not work inside the parking garage. Drive out to the street first.', 5); return false; } this.to = t; this.tries = 0; this.jams = 0; this.trip = 0; this.armed = false; this.said = 0; this.drive.leaving = false; this.pending = null; this.jam = null; this.nose = null; this.stuck = 0; this.hard = []; this.skip = []; this.end = null; this.eta0 = 0; this.on = true; this.why = 'finding the way'; this.path = null; this.wait = .12; this.log = []; this.stat = { from: [this.drive.x, this.drive.z], dev: 0, off: 0, hits: 0, plans: 0 }; this.show_(); return true; }
   stop(text, how = 'you') { if (!this.on) return; this.last = { how, t: how === 'take' ? 7 : 3.5 }; this.on = false; this.path = null; this.to = null; this.log.push(text); if (text) this.drive.say(text, 5); this.show_(); }
   arrive() {
     const t = this.to, D = this.drive, d = Math.hypot((t.x0 ?? t.x) - D.x, t.z - D.z), near = d < 45 ? '' : ` It is ${miles(d)} on foot from here.`; this.pending = d > 12 ? t : null; this.put = { x: D.x, z: D.z }; this.stop(`${this.end.bay ? 'Parked in a free bay' : 'Stopped at the side'}: ${t.name}.${near}`, 'done'); D.host?.arrived(true);

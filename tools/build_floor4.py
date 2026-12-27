@@ -23,7 +23,7 @@ for i, j in ((0, 2), (1, 3)):
         for k in (i, j): b[k] = to[b[k]]
 ok = np.zeros((H*S, W*S), bool)
 for b in halls: ok[cut(*b)] = True
-CARPET = ('conference', 'big', 'training')
+CARPET = ('conference', 'big', 'training', 'shared')
 ceil = np.full(ok.shape, np.nan); kind = np.zeros(ok.shape, int); ceil[ok] = C
 hard = lambda x, y: 39 <= x < 191 and 830 <= y < 1048 or 500 < y < 616      # tile by the elevators and in the link, like the floors below
 for j, i in np.argwhere(ok): kind[j, i] = not hard(i/S+OX, j/S+OY)
@@ -109,8 +109,10 @@ for s in L['slants']:
     t_ = (-ny, nx); h = {'NE': (1, -1), 'SE': (1, 1), 'NW': (-1, -1), 'W': (-1, 0)}[s['hinge']]; sdoors.append([x, y, s['width'], F, round(nx, 4), round(ny, 4), 1 if t_[0]*h[0]+t_[1]*h[1] > 0 else -1]); signs[key(x, y)] = ['Office']
 # the long window of the link: line of the wall, from, to, sill, head, where the glass is, runs along x?, bars
 WIN = [(next(g[1] for g in segs if g[0] == 1 and g[7] == 'w' and 436 < g[1] < 439 and g[3]-g[2] > 60), 516.5, 606, 15.19, 16.99, 439.3, 0, 0)]
-for x, a, b, lo, hi, *_ in WIN:
-    i = next(i for i, g in enumerate(segs) if g[0] == 1 and g[1] == x and g[2] <= a and g[3] >= b and g[7] == 'w'); ax, at, p, q, l, h, side, k = segs[i]
+# and the two of the shared office, along x, with a piece of wall between them where the building has its corner outside
+WIN += [(807, -41, -3.4, 15.25, 16.95, 806, 1, 3), (807, 6.6, 36, 15.25, 16.95, 806, 1, 2)]
+for x, a, b, lo, hi, _, flat_, _ in WIN:
+    i = next(i for i, g in enumerate(segs) if g[0] == 1-flat_ and g[1] == x and g[2] <= a and g[3] >= b and g[7] == 'w'); ax, at, p, q, l, h, side, k = segs[i]
     segs[i:i+1] = [[ax, at, p, a, l, h, side, k], [ax, at, b, q, l, h, side, k], [ax, at, a, b, l, lo, side, 'l'], [ax, at, a, b, hi, h, side, 'h']]
 print('area m2', round(live.sum()/S/S*.0985**2), 'pieces', len(flat), 'walls', len(segs), 'closed doors', len(doors)+len(sdoors), 'doorways', len(ways), 'between closed rooms, not built', inner, 'largest shift of a door along its wall, px', round(max(off), 2))
 numbers = {}      # none can be read on the plan

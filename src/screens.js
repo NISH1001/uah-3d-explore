@@ -25,7 +25,7 @@ export class Screens {
     }
   }
   types(p) { return !p.talking && !p.mate && (p.inn ? p.inn.typing : p.typing); }
-  glance(p, seat, i) { const a = seat.panes.length > 2 ? [0, .5, -.5][i] : seat.panes.length > 1 ? i ? -.36 : .36 : 0; if (p.inn) { p.inn.glance = a; p.inn.next = Math.max(p.inn.next || 0, 2.5); } else { p.glance = a; p.next = Math.max(p.next || 0, 2.5); } }
+  glance(p, seat, i) { const a = seat.look ? seat.look[i] : seat.panes.length > 2 ? [0, .5, -.5][i] : seat.panes.length > 1 ? i ? -.36 : .36 : 0; if (p.inn) { p.inn.glance = a; p.inn.next = Math.max(p.inn.next || 0, 2.5); } else { p.glance = a; p.next = Math.max(p.next || 0, 2.5); } }
   // In words, for what people know about themselves and each other.
   about(p) { const N = p.showing, [a, b] = (N?.show || []).map(k => SHOWS[k].is); return a ? `. On your screen right now: ${a}${b ? `; on the screen next to it: ${b}` : ''}` : ''; }
   say(p) { const N = p.showing; return N?.show[0] ? SHOWS[N.show[0]].say : ''; }

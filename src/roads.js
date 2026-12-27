@@ -14,7 +14,7 @@ const foot = (p, a, b) => { const x = b[0] - a[0], z = b[1] - a[1], t = clamp(((
 
 export class Roads {
   constructor(world, terrain, traffic) {
-    Object.assign(this, { terrain, traffic }); const g = terrain.g, box = [g.x0 + EDGE, g.z0 + EDGE, g.x0 + terrain.w - EDGE, g.z0 + terrain.d - EDGE], inn = p => p[0] > box[0] && p[1] > box[1] && p[0] < box[2] && p[1] < box[3], R = [];
+    Object.assign(this, { terrain, traffic }); const inn = p => terrain.inside(p[0], p[1], EDGE), R = [];
     for (const r of world.roads) { if (!KINDS[r.kind] || /^Sparkman/.test(r.name || '')) continue; let run = []; const end = () => { if (run.length > 1) R.push({ kind: r.kind, w: r.w, one: r.one || ONE.has(r.id), two: r.two, slip: r.slip, os: r.os, at: r.slip && r.pts.map(p => [...p]), deck: !!r.bridge, plain: world.plain?.includes(r.id), pts: run }); run = []; }; for (const p of r.pts) if (inn(p)) run.push([...p]); else end(); end(); }
     // Sparkman Drive the way the traffic there goes: two lanes each way
     const L = traffic.lanes; for (let i = 0; i + 1 < L.length; i += 2) { const pts = L[i].pts.map((p, k) => { const q = L[i + 1].pts[Math.min(k, L[i + 1].pts.length - 1)]; return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; }).filter((p, k, a) => (k % 5 === 0 || k === a.length - 1) && inn(p)); R.push({ kind: 'secondary', w: 7.2, one: true, main: [L[i], L[i + 1]], pts }); }
@@ -43,7 +43,7 @@ export class Roads {
   beside(e, x, z) { const { at, os } = e.r; let m = 1e9, o = 0; for (let i = 0; i + 1 < at.length; i++) { const f = foot([x, z], at[i], at[i + 1]); if (f.d < m) { m = f.d; o = os[i] + (os[i + 1] - os[i]) * f.t; } } return o; }
   speed(e) { return e.r.slip ? 13 : KINDS[e.r.kind]; }
   // Black top, not a footpath and not grass.
-  road(x, z) { const T = this.terrain, i = Math.floor((x - T.g.x0) / T.w * 1024), j = Math.floor((z - T.g.z0) / T.d * 1024); return i >= 0 && j >= 0 && i < 1024 && j < 1024 && T.surf[(j * 1024 + i) * 4] > 120; }
+  road(x, z) { return this.terrain.tar(x, z); }
   *around(x, z, r) { for (let i = Math.floor(x - r); i <= x + r; i++) for (let j = Math.floor(z - r); j <= z + r; j++) for (const s of this.grid.get(this.key(i, j)) || []) if (Math.hypot(s.x - x, s.z - z) < r) yield s; }
   // All bays, painted or not, that a car can be left in. The charging ones are for charging.
   rows() { this.bays = ROWS.flatMap(r => Array.from({ length: r.n - (r.ev || 0) }, (_, i) => { const b = r.bay || BAY; return i === r.mine || r.keep?.includes(i) ? null : { x: r.x + r.dx * b * i, z: r.z + r.dz * b * i, h: r.h }; })).filter(b => b && Math.hypot(b.x - KEEP.x, b.z - KEEP.z) > 4 && this.road(b.x, b.z)); }

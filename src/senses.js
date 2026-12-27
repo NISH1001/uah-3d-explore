@@ -8,16 +8,18 @@ const ago = t => { const s = (performance.now() - t) / 1000; return s < 20 ? 'ju
 // ---- their own body
 const body = {
   read(W, p, f) {
-    const A = p.aboard, E = p.errand; f.place = W.aware.space(p.pos).name; f.car = A ? A.D.car : null; f.with = !!A && A.D === W.drive && W.drive.on;
+    const A = p.aboard, E = p.errand; f.road = W.errands.driving(p); f.place = W.aware.space(p.pos).name; f.car = A ? A.D.car : null; f.with = !!A && A.D === W.drive && W.drive.on;
     f.seat = A ? A.own?.p === p && A.own.D === A.D || A.seat < 0 && !A.back ? 'the driver’s seat' : A.back ? 'the back seat' : 'the front passenger seat' : ''; f.moving = A ? Math.abs(A.D.u || 0) > .4 : (p.v || 0) > .25; f.entering = !!A && A.k !== undefined && A.k < 1 && A.to === 1;
     f.posture = A ? 'in a car' : p.scoot?.on ? 'on your scooter' : E?.kind === 'sit' || E?.still || E?.bench && E.s > .5 || !E && (p.seat || p.inn?.seat) ? 'sitting' : f.moving ? 'walking' : 'standing';
   },
-  tell(f) { return f.car ? `You are inside a car, in ${f.seat}${f.entering ? ', just getting in' : ''}, and it is ${f.moving ? 'moving' : 'standing still'}.` : `You are ${f.posture}${f.posture === 'sitting' ? '' : ', on foot'}. You are NOT in a car.`.replace('on your scooter, on foot', 'on your scooter'); },
+  tell(f) { return f.road ? `Right now you are ${f.road}. You are not on foot and not in your room; if you said before that you were coming or walking somewhere, that did not happen, so say so honestly.` : f.car ? `You are inside a car, in ${f.seat}${f.entering ? ', just getting in' : ''}, and it is ${f.moving ? 'moving' : 'standing still'}.` : `You are ${f.posture}${f.posture === 'sitting' ? '' : ', on foot'}. You are NOT in a car.`.replace('on your scooter, on foot', 'on your scooter'); },
   wrong(f, s, o) {
+    if (f.road) return ONFOOT.test(s) ? { line: /away from/.test(f.road) ? 'I’m at home right now. I’ll be back at work later.' : /home/.test(f.road) ? 'Sorry, I’m already in the car, on my way home. I’ll be back later.' : 'I’m still in the car, on my way to work. Give me a few minutes.' } : null;
     if (!f.car && INSIDE.test(s)) { const V = f.visitor, by = V.car && V.d < 60; if (by && o.asked && V.free > 0) return { line: pick(['Okay, getting in!', 'Coming, unlock the door.', 'Sure, one second.']), hop: true }; return { line: by ? V.d < 8 ? 'I’m standing right here, next to the car.' : 'I’m not in the car, I’m standing over here.' : `I’m not in the car. I’m ${f.place}.` }; }
     if (f.with && o.visitor && OUTSIDE.test(s)) return { line: 'I’m right here in the car with you.' };
   }
 };
+const ONFOOT = /\b(?:on foot|walking|almost there|not (?:driving|in (?:the|my|a) car)|heading (?:up|over|to my)|on my way (?:up|over|to (?:my|the|your) (?:desk|room|office))|(?:at|in) my (?:desk|room|office))\b|^(?:i'?m )?on my way$/i;
 const INSIDE = /\b(?:i'?m|i am) (?:(?:already|now|still|right here|here|just|sitting|seated|waiting) )*(?:in|inside) (?:the|my|your|his|her|their) (?:\w+ )?(?:car|truck|tesla|passenger seat|back ?seat|front seat|driver'?s seat)\b|\b(?:i'?m|i am) (?:already |now )*(?:sitting |seated )?(?:already )?(?:inside|aboard|on board|in here)\b(?! (?:the|a|my|nsstc|cramer|jones|okt|ssb|technology)\b)|\b(?:i'?m|i am) already in\b(?= ?$|[,;])|\balready (?:in|inside) (?:the|my|your) (?:car|truck|tesla)\b/i;
 const OUTSIDE = /\b(?:i'?m|i am) (?:\w+ )?(?:standing |waiting )?(?:outside|next to|beside) (?:of )?(?:the|my|your) (?:car|truck|tesla)\b|\b(?:i'?m|i am) not in (?:the|your|my) (?:car|truck|tesla)\b/i;
 
@@ -38,11 +40,11 @@ const around = {
 const visitor = {
   read(W, p, f) {
     const P = W.player, D = W.drive, on = D.on && !!D.car, o = on && W.rides.owners.find(o => o.c === D.car), d = far(p, on ? D : P), y = Math.abs(p.pos.y - P.pos.y) < 2.5;
-    f.visitor = { d, near: y && d < 8, sees: f.with || (on ? y && d < NEAR && !W.aware.of(p).in : W.aware.sees(p, P)), car: on ? D.car : null, own: !!o && o.p === p, whose: o ? o.p.name : D.car?.owner || '', wheel: on && !D.host, driver: D.host?.p, moving: on ? Math.abs(D.u) > .4 : (P.speed || 0) > .4, free: on ? W.rides.free() : 0, how: P.mode };
+    f.visitor = { d, near: y && d < 8, sees: f.with || (on ? y && d < NEAR && !W.aware.of(p).in : W.aware.sees(p, P)), car: on ? D.car : null, own: !!o && o.p === p, whose: o ? o.p.name : D.car?.owner || '', wheel: on && !D.host, driver: D.host?.p, moving: on ? Math.abs(D.u) > .4 : (P.speed || 0) > .4, free: on ? W.rides.free() : 0, how: P.mode, coffee: y && d < 14 && W.coffee?.making ? W.coffee.stage : '' };
   },
   tell(f) {
     const V = f.visitor; if (f.with) return `The visitor is in this same car with you, ${V.wheel ? 'at the wheel' : 'as a passenger'}.`; const where = V.sees ? `${steps(V.d)}, and you can see each other` : V.d < 40 ? `about ${Math.round(V.d)} m away, but out of sight` : `somewhere else, about ${Math.round(V.d / 10) * 10} m away; you cannot see them`;
-    if (!V.car) return `The visitor is ${where}${V.sees ? `, ${{ walk: V.moving ? 'walking' : 'on foot', bike: 'on a bicycle', skate: 'on a skateboard', scooter: 'on an electric scooter' }[V.how] || 'on foot'}` : ''}. The visitor is not in a car.`;
+    if (!V.car) return `The visitor is ${where}${V.sees ? `, ${{ walk: V.moving ? 'walking' : 'on foot', bike: 'on a bicycle', skate: 'on a skateboard', scooter: 'on an electric scooter' }[V.how] || 'on foot'}` : ''}. The visitor is not in a car.${V.coffee ? V.coffee === 'brewing' ? ' A pot of coffee that the visitor has started is brewing right now; you can take a cup of it when it is ready.' : ' The visitor is making a pot of coffee right now; there will be enough for you too.' : ''}`;
     return `The visitor sits in ${V.own ? 'your own car' : V.whose ? `${V.whose}’s car` : 'a car'}, ${V.wheel ? 'at the wheel' : 'as a passenger'}, ${where}. That car is ${V.moving ? 'moving' : 'standing still'}${V.free > 0 ? ' and has a free seat. If they ask you to get in, say yes and follow them: then you walk to the door and get in' : ' and every seat is taken'}.`;
   },
   wrong(f, s, o) {
