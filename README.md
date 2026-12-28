@@ -1,8 +1,8 @@
-# UAH 3D Explore
+# UAH Explore
 
 Walk, bike or skate around a 3D model of the University of Alabama in Huntsville campus, right in the browser. Unofficial, and built from public map data.
 
-**Play it: https://nishparadox.com/uah-3d-explore/** (works on computers and phones; the first load is about 20 MB)
+**Play it: https://nishparadox.com/uah-explore/** (works on computers and phones; the first load is about 20 MB)
 
 ## What is in it
 
