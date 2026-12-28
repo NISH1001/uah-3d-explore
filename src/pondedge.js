@@ -9,7 +9,7 @@ import { atDam, digWaterways, endLake } from './waterways.js';
 
 const TOP = .36, WIDE = 3.1, WALK = [.3, 1.75], NORTH = -50, STEP = .5, SPILL = { x0: 59.6, x1: 73, d: 5.2 };
 const GANG = [109, 308], ROADS = [587521335, 1494754089];
-const LAMPS = [[151.4, 94.6, 1], [148.4, 141, 1], [147.6, 181, 1], [146.6, 232, 1], [144.8, 272, 1], [53, 347.3, 0], [86, 343.6, 0]], SLABS = [[146.2, 219, .25], [147.6, 160, -.1]];
+const LAMPS = [[151.4, 94.6, 1], [148.4, 141, 1], [147.6, 181, 1], [146.6, 232, 1], [144.8, 272, 1], [53, 347.3, 0], [86, 342.2, 0]], SLABS = [[146.2, 219, .25], [147.6, 160, -.1]];
 const mix = (a, b, k) => a + (b - a) * k, sm = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 const DUCK = { name: 'Duck Pond', from: NORTH, len: .44, high: .2, deep: .32, rows: 3, tone: () => 1, walk: (x, z) => z > NORTH + 7 && x > (z < 312 ? 58 : 71) && !spill(x, z) };      // all along the bank away from Sparkman Drive, from the rocks to the spillway
 const west = (x, z) => x < 64 && z < -84, STEPS = [[-101, 3], [-111, 2], [-121, 1]];      // how many more blocks high, up to where
