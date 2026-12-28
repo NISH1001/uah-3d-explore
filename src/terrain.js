@@ -34,7 +34,7 @@ vec3 air=texture2D(uAerial,g,2.5).rgb;
 float far=smoothstep(30.,160.,distance(vW,cameraPosition));
 float n1=fbm(vW.xz*.35),n2=vn(vW.xz*9.),n3=mix(vn(vW.xz*41.),.5,far);
 vec3 grass=mix(vec3(.075,.125,.028),vec3(.17,.19,.06),n1)*(.62+.45*n2+.35*n3);
-float lum=dot(air,vec3(.3,.6,.1));grass=mix(grass,air*vec3(.62,.72,.42),.38)*(.75+lum);
+float lum=dot(air,vec3(.3,.6,.1));grass=mix(grass,air*vec3(.62,.72,.42),.38)*(.75+lum)*vec3(1.05,.93,.6);
 vec3 asphalt=vec3(.105,.107,.11)*(.72+.3*n3+.45*fbm(vW.xz*.6));
 vec3 conc=vec3(.43,.41,.37)*(.8+.16*n3+.22*fbm(vW.xz*1.3));
 vec2 slab=abs(fract(vW.xz/1.6)-.5);conc*=1.-.25*(1.-far)*smoothstep(.485,.497,max(slab.x,slab.y));
@@ -84,7 +84,10 @@ function paintMask(world, t, surface) {
   const isPath = r => ['footway', 'cycleway', 'steps'].includes(r.kind), cars = world.roads.filter(r => !isPath(r) && !r.bridge);
   fills(world.cleared || [], '#000'); fills(world.parking, '#f00'); fills([LOT], '#f00'); fills(ISLANDS, '#000');
   const strokes = (list, col, w) => { q.strokeStyle = col; for (const r of list) { q.lineWidth = w(r); path(r.pts); q.stroke(); } };
-  strokes(cars.filter(r => r.kind !== 'service'), '#0f0', r => r.w + .5);
+  // the pale edge of a street, but not in the middle of wider black top, where it would look like a painted line
+  { const M = 2048, k = document.createElement('canvas'); k.width = k.height = M; const s = k.getContext('2d', { willReadFrequently: true }); if (surface) s.drawImage(surface, 0, 0, M, M); s.scale(M / t.w, M / t.d); s.translate(-t.g.x0, -t.g.z0); s.fillStyle = '#f00'; for (const p of [...world.parking, ...world.tarmac || []]) { s.beginPath(); p.pts.forEach(([x, z], i) => i ? s.lineTo(x, z) : s.moveTo(x, z)); s.fill(); }
+    const D = s.getImageData(0, 0, M, M).data, black = (x, z) => { const i = Math.floor((x - t.g.x0) / t.w * M), j = Math.floor((z - t.g.z0) / t.d * M); if (i < 0 || j < 0 || i >= M || j >= M) return false; const o = (j * M + i) * 4; return D[o] > 128 && D[o + 1] < 100; };
+    q.strokeStyle = '#0f0'; q.lineWidth = .5; q.beginPath(); for (const r of cars) if (r.kind !== 'service') for (let i = 1; i < r.pts.length; i++) { const [a, b] = [r.pts[i - 1], r.pts[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = (b[0] - a[0]) / l, v = (b[1] - a[1]) / l, n = Math.max(1, Math.round(l / 1.5)); if (l < .01) continue; for (const e of [-1, 1]) for (let c = 0; c < n; c++) { const m = (c + .5) / n * l, w = r.w / 2, f = w + 1; if (black(a[0] + u * m - v * e * f, a[1] + v * m + u * e * f)) continue; const g = d => [a[0] + u * d - v * e * w, a[1] + v * d + u * e * w]; q.moveTo(...g(c / n * l)); q.lineTo(...g((c + 1) / n * l)); } } q.stroke(); }
   strokes(world.roads.filter(r => isPath(r) && !r.bare), '#0f0', r => r.w);
   strokes(cars, '#f00', r => r.w); strokes(cars.filter(r => world.plain?.includes(r.id)), '#f00', r => r.w + 2.3); fills(world.tarmac || [], '#f00'); fills(world.islands || [], '#000');
   q.strokeStyle = '#f0f'; q.lineCap = 'butt'; 

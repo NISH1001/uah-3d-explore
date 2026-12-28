@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import * as standing from './standing.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { trunkRadius } from './trees.js';
 import { pine, needles, needleMat, barkOf, pineTall } from './grove.js';
@@ -73,6 +74,7 @@ export function landingTrees(list, terrain, U, touch) {
 
 // Clipped shrubs: x, z, radius, height, and 1 for the low dark ones. Leaves all over, stems showing at the foot, no two quite the same.
 export function landingShrubs(list, terrain, U, touch) {
+  standing.shrubs(list, (x, z) => terrain.heightAt(x, z));
   const R = rng(8), rr = (a, b) => a + R() * (b - a), n = touch ? 190 : 430, shape = seed => { const pos = [], nor = [], uv = [], col = [], idx = [], v = V(), a = V(), b = V(), t = V(); for (let i = 0; i < n; i++) { const y = rr(-1, 1), p = R() * 6.283, s = Math.sqrt(1 - y * y), lump = 1 + .07 * Math.sin(p * 3 + seed) * Math.cos(y * 4 + seed) + .05 * Math.sin(p * 7 + y * 5), wide = (1 - .24 * Math.max(0, -y - .1)) * lump * rr(.86, 1.05); v.set(Math.cos(p) * s, y, Math.sin(p) * s); const flat = Math.sign(y) * Math.abs(y) ** .8 * .92 * rr(.94, 1.03); t.copy(v).add(a.set(R() - .5, R() - .5, R() - .5).multiplyScalar(1.5)).normalize(); a.set(R() - .5, R() - .5, R() - .5).cross(t).normalize(); b.crossVectors(t, a); const z = (touch ? .26 : .19) * rr(.8, 1.25), k = pos.length / 3, L = rr(.5, 1) * (.62 + .38 * (y * .5 + .5)); for (const [e, f] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(v.x * wide + (a.x * e + b.x * f) * z, flat + (a.y * e + b.y * f) * z, v.z * wide + (a.z * e + b.z * f) * z); nor.push(v.x, v.y * .8 + .35, v.z); uv.push(.06 + .88 * (e * .5 + .5), .06 + .88 * (f * .5 + .5)); col.push(L, L, L); } idx.push(k, k + 1, k + 2, k, k + 2, k + 3); }
     const g = new THREE.BufferGeometry(); for (const [k, q, m] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(q, m)); g.setIndex(idx); g.normalizeNormals(); return g; };
   const core = new THREE.IcosahedronGeometry(.66, 2), dark = new THREE.MeshStandardMaterial({ color: 0x12180c, roughness: 1, name: 'nocollide' }), leaf = leafMat(leafMap(300, 9, 17), U, 0), stems = mergeGeometries(Array.from({ length: 6 }, (_, i) => { const a = i * 1.05; return tube([V(Math.cos(a) * .1, -1.35, Math.sin(a) * .1), V(Math.cos(a) * .22, -.9, Math.sin(a) * .22), V(Math.cos(a) * .5, -.3, Math.sin(a) * .5)], [.045, .035, .02], 5); })), stick = new THREE.MeshStandardMaterial({ color: 0x4a3f33, roughness: 1, name: 'nocollide' });

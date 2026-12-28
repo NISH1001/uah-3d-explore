@@ -1,3 +1,4 @@
+import { onBank } from './turtlebank.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import noise from './noise.glsl.js';
@@ -23,7 +24,7 @@ vec3 w1=vec3(w,1.);k*=step(0.,gp.x)*step(0.,gp.y)*step(gp.x,uN.x-1.)*step(gp.y,u
 float ht=(k<.02?0.:1.)*(.055+.085*r.w)*(.65+.8*vn(w*.5))*k;float a=r.z*6.283;float lean=position.y*position.y*(.035+.03*sin(uTime*1.8+w.x*.6+w.y*.4));
 vec3 transformed=vec3(w.x+cos(a)*position.x*.0055+sin(a)*lean,y+position.y*ht-.004,w.y+sin(a)*position.x*.0055+cos(a)*lean);
 if(k<.02)transformed.y-=60.;
-vG=mix(vec3(.045,.08,.018),mix(vec3(.13,.2,.05),vec3(.24,.24,.09),step(.86,r.w)),position.y);`);
+vG=mix(vec3(.05,.075,.014),mix(vec3(.15,.19,.038),vec3(.24,.24,.09),step(.86,r.w)),position.y);`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;').replace('#include <color_fragment>', 'diffuseColor.rgb=vG;').replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;');
   };
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.receiveShadow = true;
@@ -34,7 +35,7 @@ export function buildShore(waters, terrain) {
   const spots = [];
   for (const w of waters) if (!w.small) for (let i = 1; i < w.pts.length; i++) {
     const [ax, az] = w.pts[i - 1], [bx, bz] = w.pts[i], L = Math.hypot(bx - ax, bz - az);
-    for (let d = 0; d < L; d += .38) for (let k = 0; k < 2; k++) { const t = d / L, o = (Math.random() - .5) * 1.5; if (!w.far || w.name === 'Duck Pond' && az < -42) spots.push([ax + (bx - ax) * t - (bz - az) / L * o, az + (bz - az) * t + (bx - ax) / L * o, w.level]); }
+    for (let d = 0; d < L; d += .38) for (let k = 0; k < 2; k++) { const t = d / L, o = (Math.random() - .5) * 1.5; if (!w.far || w.name === 'Duck Pond' && az < -42 && !onBank(ax + (bx - ax) * t, az + (bz - az) * t)) spots.push([ax + (bx - ax) * t - (bz - az) / L * o, az + (bz - az) * t + (bx - ax) / L * o, w.level]); }
   }
   const g = new THREE.IcosahedronGeometry(1, 1), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i), n = 1 + .22 * Math.sin(x * 5 + y * 7) * Math.cos(z * 6 - y * 3); a.setXYZ(i, x * n, y * n, z * n); } g.computeVertexNormals();
   const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ roughness: .95, flatShading: true }), spots.length), o = new THREE.Object3D(), c = new THREE.Color();
@@ -62,10 +63,10 @@ export class Turtles {
   constructor(lake, scene, terrain, basking = 9, swimming = 7) {
     Object.assign(this, { lake, terrain, o: new THREE.Object3D() }); this.o.rotation.order = 'YXZ'; const c = new THREE.Color(), col = (g, f) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const p = g.attributes.position, a = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i += 3) { const h = f((p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3); for (let k = 0; k < 3; k++) c.set(h).toArray(a, (i + k) * 3); } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
     const ball = (x, y, z, a, b, d, h, rx = 0, ry = 0, seg = 14) => { const g = new THREE.SphereGeometry(1, seg, 10); g.scale(a, b, d); g.rotateX(rx); g.rotateY(ry); g.translate(x, y, z); return col(g, typeof h === 'function' ? h : () => h); };
-    const scute = (x, y, z) => { const e = Math.hypot(x / .115, z / .15); return e > .93 ? 0xa08a3a : Math.abs(x) < .008 || (Math.floor((z + .5) / .055) + Math.floor((x + .5) / .06)) % 2 ? 0x343a22 : 0x49502b; };
+    const scute = (x, y, z) => { const e = Math.hypot(x / .115, z / .15); return e > .93 ? 0x8a7440 : Math.abs(x) < .008 || (Math.floor((z + .5) / .055) + Math.floor((x + .5) / .06)) % 2 ? 0x33301f : 0x4a4430; };
     const dome = new THREE.SphereGeometry(1, 28, 12, 0, 6.283, 0, 1.62); dome.scale(.115, .078, .15); dome.translate(0, .035, 0);
-    const parts = [col(dome, scute), ball(0, .036, 0, .108, .018, .142, 0xb79b45), ball(0, .068, -.168, .021, .022, .05, 0x46502c, .55), ball(0, .092, -.212, .024, .021, .034, 0x4b5530), ball(.021, .094, -.205, .006, .007, .02, 0xb5321f, 0, 0, 8), ball(-.021, .094, -.205, .006, .007, .02, 0xb5321f, 0, 0, 8), ball(.017, .101, -.228, .005, .005, .005, 0x0a0a08, 0, 0, 6), ball(-.017, .101, -.228, .005, .005, .005, 0x0a0a08, 0, 0, 6), ball(0, .025, .165, .009, .008, .03, 0x46502c, 0, 0, 8)];
-    for (const s of [-1, 1]) parts.push(ball(s * .112, .022, -.095, .026, .014, .05, 0x4d5831, 0, s * .9), ball(s * .105, .02, .105, .028, .013, .046, 0x4d5831, 0, -s * .8));
+    const parts = [col(dome, scute), ball(0, .036, 0, .108, .018, .142, 0x9c7f42), ball(0, .068, -.168, .021, .022, .05, 0x4a4632, .55), ball(0, .092, -.212, .024, .021, .034, 0x4d4a35), ball(.021, .094, -.205, .006, .007, .02, 0xb5321f, 0, 0, 8), ball(-.021, .094, -.205, .006, .007, .02, 0xb5321f, 0, 0, 8), ball(.017, .101, -.228, .005, .005, .005, 0x0a0a08, 0, 0, 6), ball(-.017, .101, -.228, .005, .005, .005, 0x0a0a08, 0, 0, 6), ball(0, .025, .165, .009, .008, .03, 0x46502c, 0, 0, 8)];
+    for (const s of [-1, 1]) parts.push(ball(s * .112, .022, -.095, .026, .014, .05, 0x4e4833, 0, s * .9), ball(s * .105, .02, .105, .028, .013, .046, 0x4e4833, 0, -s * .8));
     const n = this.n = basking + swimming; this.mesh = new THREE.InstancedMesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .42 }), n); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; scene.add(this.mesh);
     const dry = []; for (let x = 43.5; x < 62; x += .35) for (let z = -62; z < -56; z += .1) { const up = terrain.heightAt(x, z) - lake.level; if (up > .1 && up < .42 && lake.depthAt(x, z + 1.6) > .1) { dry.push([x, z]); break; } }
     this.list = Array.from({ length: n }, (_, i) => { const size = 1.05 + Math.random() * .55, t = { size, v: .1, t: 0, turn: 0, wake: 0, seed: Math.random() * 9 };

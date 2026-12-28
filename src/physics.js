@@ -9,7 +9,7 @@ export class Physics {
   static async create(...a) { await R.init(); return new Physics(...a); }
   constructor(terrain, solids, trees, lakes, scene) {
     Object.assign(this, { terrain, lakes, scene, items: [], soft: new Set(), folk: new Map() });
-    const w = this.world = new R.World({ x: 0, y: -9.81, z: 0 }); w.timestep = STEP;
+    const w = this.world = new R.World({ x: 0, y: -9.81, z: 0 }); w.timestep = STEP; w.mapNewSoftBodies = () => {};      // after every step the engine goes through thousands of walls and trees to look for pieces that torn cloth left behind; there is no cloth here
     for (const T of [terrain, ...terrain.more || []]) {
       const { cell } = T.g, m = T === terrain ? 0 : cell > 2 ? 1 : 2, nx = T.g.nx + 2 * m, nz = T.g.nz + 2 * m, hs = new Float32Array(nx * nz);      // more ground reaches two cells over its neighbours: nothing can slip through where they meet
       for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) hs[i * nz + j] = m ? terrain.heightAt(T.g.x0 + (i - m) * cell, T.g.z0 + (j - m) * cell) : T.h[j * nx + i];

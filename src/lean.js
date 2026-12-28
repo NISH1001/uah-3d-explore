@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { areas } from './cells.js';
 
 // Fewer, bigger pieces: everything in a fixed group that shares a look is drawn in one go. Run it after the colliders are made.
 export function bake(root, skip = []) {
@@ -26,11 +27,14 @@ export class Parked {
   constructor(fleets, scene, close, range = 1e9) {
     this.close = close; this.range = range; this.rows = []; const low = new Map(), light = (g, s) => { if (!low.has(g)) low.set(g, coarse(g, s)); return low.get(g); };
     for (const f of fleets) { const all = new THREE.Sphere(), box = new THREE.Box3(); f.cars.forEach(c => box.expandByPoint(new THREE.Vector3(c.x, 0, c.z))); box.getBoundingSphere(all); all.radius += 12;
-      for (const [list, s] of [...Object.values(f.sets).map(l => [l, .13]), [f.wheels, .1]]) for (const m of list) { const L = new THREE.InstancedMesh(light(m.geometry, s), m.material, m.count); if (m.instanceColor) L.setColorAt(0, new THREE.Color()); L.castShadow = m.castShadow; L.receiveShadow = m.receiveShadow; scene.add(L); L.boundingSphere = all; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), close + 8); m.frustumCulled = true; this.rows.push({ m, L, mat: m.instanceMatrix.array.slice(), col: m.instanceColor?.array.slice(), n: m.count }); } }
+      for (const [list, s] of [...Object.values(f.sets).map(l => [l, .13]), [f.wheels, .1]]) for (const m of list) {
+        const g = light(m.geometry, s), mat = m.instanceMatrix.array.slice(), col = m.instanceColor?.array.slice(), n = m.count, at = Array.from({ length: n }, (_, i) => [mat[i * 16 + 12], mat[i * 16 + 14]]), parts = areas(at, range < 100 ? n : Math.ceil(40000 / (g.index.count / 3))), part = new Uint16Array(n); parts.forEach((ids, k) => { for (const i of ids) part[i] = k; });      // far cars in groups by place, so that those out of sight cost nothing
+        const L = parts.map(ids => { const q = new THREE.InstancedMesh(g, m.material, ids.length); if (col) q.setColorAt(0, new THREE.Color()); q.castShadow = m.castShadow; q.receiveShadow = m.receiveShadow; q.whole = { s: all }; scene.add(q); if (parts.length < 2) q.boundingSphere = all; else { box.makeEmpty(); for (const i of ids) box.expandByPoint(new THREE.Vector3(at[i][0], mat[i * 16 + 13], at[i][1])); q.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); q.boundingSphere.radius += 4; } return q; });
+        m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), close + 8); m.frustumCulled = true; this.rows.push({ m, L, part, k: L.map(() => 0), mat, col, n }); } }
   }
   update(p) {
     if (this.x !== undefined && Math.hypot(p.x - this.x, p.z - this.z) < 3) return; this.x = p.x; this.z = p.z;
-    for (const { m, L, mat, col, n } of this.rows) { let a = 0, b = 0; for (let i = 0; i < n; i++) { const o = i * 16, d = Math.hypot(mat[o + 12] - p.x, mat[o + 14] - p.z); if (d > this.range) continue; const near = d < this.close, t = near ? m : L, k = near ? a++ : b++; t.instanceMatrix.array.set(mat.subarray(o, o + 16), k * 16); if (col) t.instanceColor.array.set(col.subarray(i * 3, i * 3 + 3), k * 3); }
-      m.boundingSphere.center.set(p.x, 0, p.z); for (const [t, k] of [[m, a], [L, b]]) { t.count = k; t.visible = k > 0; if (k) { t.instanceMatrix.needsUpdate = true; if (col) t.instanceColor.needsUpdate = true; } } }
+    for (const { m, L, part, k: K, mat, col, n } of this.rows) { let a = 0; K.fill(0); for (let i = 0; i < n; i++) { const o = i * 16, d = Math.hypot(mat[o + 12] - p.x, mat[o + 14] - p.z); if (d > this.range) continue; const near = d < this.close, t = near ? m : L[part[i]], k = near ? a++ : K[part[i]]++; t.instanceMatrix.array.set(mat.subarray(o, o + 16), k * 16); if (col) t.instanceColor.array.set(col.subarray(i * 3, i * 3 + 3), k * 3); }
+      m.boundingSphere.center.set(p.x, 0, p.z); const show = (t, k) => { t.count = k; t.visible = k > 0; if (k) { t.instanceMatrix.needsUpdate = true; if (col) t.instanceColor.needsUpdate = true; } }; show(m, a); L.forEach((t, i) => show(t, K[i])); }
   }
 }

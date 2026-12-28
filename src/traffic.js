@@ -1,3 +1,4 @@
+import { roadside } from './pondroad.js';
 import * as THREE from 'three';
 import { Hawk, streets } from './hawk.js';
 import { MASTS } from './junction.js';
@@ -105,7 +106,7 @@ export class Traffic {
     const n = ring.length, soft = ring.map((_, i) => { let x = 0, z = 0; for (let k = -5; k <= 5; k++) { const p = ring[(i + k + n) % n]; x += p[0]; z += p[1]; } return [x / 11, z / 11]; }), track = soft.map((p, i) => { const a = soft[(i + n - 1) % n], b = soft[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0] - (b[1] - a[1]) / L, p[1] + (b[0] - a[0]) / L]; });
     this.loop = { ring: true, pts: track, len: n, cars: [['parking', 0, 5.2], ['police', n * .55, 6.5]].map(([k, s, v0]) => ({ ...make(k), s, p: s, v: 0, v0, spin: 0, wait: 0, next: s + 25, on: false, duty: k === 'police' ? 40 : 0 })) }; for (const c of this.loop.cars) { c.lane = this.loop; moving.push(c); }
     const parked = []; for (const r of ROWS) for (let i = 0, B = r.bay || BAY; i < r.n; i++) { const x = r.x + r.dx * B * i, z = r.z + r.dz * B * i; if (r.ev && i >= r.n - r.ev) { if (i === r.n - 2) parked.push({ kind: r === EV2 ? 'modely' : 'model3', color: r === EV2 ? 0xeeeeec : 0x3b4350, owner: r === EV2 ? undefined : 'Volt', x, z, h: r.h + Math.PI }); continue; } if (i === r.mine) { parked.push({ kind: 'accord07', color: 0x43474b, x, z, h: r.h }); continue; } if (r.keep?.includes(i) || (r.h === 0 && i < 1) || Math.random() > (r.some ?? .68) || world.trees.some(t => Math.hypot(t[0] - x, t[1] - z) < 2.6)) continue; const what = make(); if (r.slant && r.worn && ['f150', 'sierra'].includes(what.kind)) Object.assign(what, make('rav4')); parked.push({ ...what, far: r.far, x: x + (r.dz ? (Math.random() - .5) * .3 : 0), z: z + (r.dx ? (Math.random() - .5) * .3 : 0), h: r.h + (Math.random() - .5) * .03 }); }
-    parked.push(...garageCars(make, perLane < 10));
+    parked.push(...garageCars(make, perLane < 10), ...roadside(make));
     this.moving = moving; this.fleet = new Fleet(scene, moving); for (const c of parked) { const o = SPEC[c.kind].L / 2 - 2.48; if (o > 0) { c.x += Math.sin(c.h) * o; c.z += Math.cos(c.h) * o; } }   // long trucks stick out behind, not over the walkway
     this.parked = parked; this.lots = [c => !c.far && c.x > 0, c => !c.far && c.x < -105, c => !c.far && c.x >= -105 && c.x <= 0, c => c.far && c.z > 300 && c.x < -245 && c.x >= -410, c => c.x < -1290, c => c.far && c.x < -950 && c.x >= -1290, c => c.far && c.x < -410 && c.x >= -950, c => c.far && c.z > 300 && c.x >= -245 && c.x < 0, c => c.far && c.x > 0 && c.x < 300, c => c.far && c.x >= 300 && c.z < 300 && c.y === undefined, c => c.y > 11, c => c.y <= 11, c => c.far && c.x >= 300 && c.z > 300, c => c.far && c.x < 0 && c.z < 300].map(f => parked.filter(f)).filter(a => a.length).map(a => Object.assign(new Fleet(scene, a), { far: a[0].far }));   // one group per area, so lots out of view are not drawn
     const W = physics.world, R = RAPIER, q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), box = k => R.ColliderDesc.cuboid(SPEC[k].W / 2, .6, SPEC[k].L / 2);
@@ -168,9 +169,13 @@ export class Traffic {
   }
   render(alpha, dusk) {
     this.time = dusk; const T = this.clock, B = this.fleet.beacon, on = this.moving.some(c => c.siren), fl = (a, b) => (T * a % 1) < b; B.Red.emissiveIntensity = on ? (fl(2.2, .5) ? 9 : .1) : .15; B.Blue.emissiveIntensity = on ? (fl(2.2, .5) ? .1 : 11) : .15; B.Amber.emissiveIntensity = fl(1.3, .45) ? 6 : .2;
-    const seen = [], E = this.eye; for (const c of this.moving) { if (c.on === false) continue; c.g = this.spot(c, c.p + (c.s - c.p) * alpha); if (!E || Math.hypot(c.g.x - E.x, c.g.z - E.z) < 700) seen.push(c); } this.fleet.only(seen);
-    for (const c of seen) { const g = c.g, f = this.pose(g.x, g.z, g.h, c.kind, c.lane?.high); this.fleet.place(c, g.x, f.y, g.z, g.h, f.pitch + Math.max(-.02, Math.min(.02, (c.a || 0) * .004)), c.spin, f.roll); } this.fleet.flush();
+    const seen = this.seen = [], E = this.eye; for (const c of this.moving) { if (c.on === false) continue; c.g = this.spot(c, c.p + (c.s - c.p) * alpha); if (!E || Math.hypot(c.g.x - E.x, c.g.z - E.z) < 700) seen.push(c); }
     this.fleet.head.emissiveIntensity = [.5, 3, 7][dusk]; this.fleet.tail.emissiveIntensity = [.25, 1.2, 2.5][dusk]; { const w = this.tech.ped; this.sign.color.setScalar((w.walk || w.left) && T * 1.2 % 1 < .6 ? 1 : .07); } for (const s of this.lamps) { const L = s.at[s.way]; for (const k in s.m) s.m[k].emissiveIntensity = k === L ? { red: 2.6, yellow: 2, green: 1.2 }[k] : .03; }
+  }
+  // Just before the picture is drawn, when it is known where the eye looks: puts the cars that `sees` lets through in their places, all of them without it.
+  show(sees) {
+    const seen = []; for (const c of this.seen) { const g = c.g; c.f = this.pose(g.x, g.z, g.h, c.kind, c.lane?.high); if (!sees || sees(g.x, c.f.y + 1, g.z, 6)) seen.push(c); } this.fleet.only(seen);
+    for (const c of seen) { const { g, f } = c; this.fleet.place(c, g.x, f.y, g.z, g.h, f.pitch + Math.max(-.02, Math.min(.02, (c.a || 0) * .004)), c.spin, f.roll); } this.fleet.flush();
   }
   signals(scene) {
     { const c = document.createElement('canvas'), q = c.getContext('2d'); c.width = 176; c.height = 216; q.fillStyle = '#050505'; q.fillRect(0, 0, 176, 216); q.lineCap = 'butt'; q.lineJoin = 'miter'; q.strokeStyle = q.fillStyle = '#fff'; q.lineWidth = 17; q.beginPath(); q.moveTo(70, 122); q.lineTo(70, 76); q.lineTo(100, 76); q.stroke(); q.beginPath(); q.moveTo(98, 52); q.lineTo(130, 76); q.lineTo(98, 100); q.fill();

@@ -10,7 +10,7 @@ function leafTexture() {
   for (let i = 0; i < 520; i++) {
     const a = r() * 6.283, d = Math.sqrt(r()) * 104, l = 34 + r() * 44;
     q.save(); q.translate(128 + Math.cos(a) * d, 128 + Math.sin(a) * d); q.rotate(r() * 6.283);
-    q.fillStyle = `rgb(${l * 1.25},${l * 1.75},${l * .62})`;
+    q.fillStyle = `rgb(${l * 1.2},${l * 1.5},${l * .55})`;
     q.beginPath(); q.ellipse(0, 0, 7.5, 3.6, 0, 0, 6.283); q.fill();
     q.restore();
   }
@@ -54,17 +54,17 @@ vec3 ip=instanceMatrix[3].xyz;transformed.x+=.018*position.y*sin(uTime*1.3+ip.x*
   return { leaf, bark };
 }
 
+const made = new Map(), once = (k, f) => made.get(k) || made.set(k, f()).get(k);      // the same shape again: one copy for every wood
 // `o`: V kinds of crown, cards in each and their size, bare: no limbs, kit: leaf and bark materials to share.
 export function buildTrees(trees, terrain, uniforms, lite, { V = 4, first = 0, cards = lite ? 330 : 760, size = lite ? 1.4 : 1, bare = false, kit = woods(uniforms) } = {}) {
   const group = new THREE.Group(), { leaf, bark } = kit;
-  const trunk = new THREE.CylinderGeometry(.45, 1, 1, 7); trunk.translate(0, .5, 0);
-  const limbs = [], q0 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0); for (let i = 0; i < 7; i++) { const t = i * 2.4, g = new THREE.CylinderGeometry(.012, .045, 1, 5); g.translate(0, .5, 0); g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(0, .42 + i * .055, 0), q0.setFromUnitVectors(up, new THREE.Vector3(Math.cos(t), .75, Math.sin(t)).normalize()), new THREE.Vector3(1, 1, 1))); limbs.push(g); }
-  const wood = mergeGeometries(limbs);
+  const trunk = once('trunk', () => new THREE.CylinderGeometry(.45, 1, 1, 7).translate(0, .5, 0));
+  const wood = once('wood', () => { const limbs = [], q0 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0); for (let i = 0; i < 7; i++) { const t = i * 2.4, g = new THREE.CylinderGeometry(.012, .045, 1, 5); g.translate(0, .5, 0); g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(0, .42 + i * .055, 0), q0.setFromUnitVectors(up, new THREE.Vector3(Math.cos(t), .75, Math.sin(t)).normalize()), new THREE.Vector3(1, 1, 1))); limbs.push(g); } return mergeGeometries(limbs); });
   const sets = Array.from({ length: V }, () => []); trees.forEach((t, i) => sets[i % V].push(t));
   const o = new THREE.Object3D(), col = new THREE.Color();
   sets.forEach((set, k) => {
     if (!set.length) return;
-    const L = new THREE.InstancedMesh(crown((k + first) * 91 + 5, cards, size), leaf, set.length), T = new THREE.InstancedMesh(trunk, bark, set.length), M = new THREE.InstancedMesh(wood, bark, set.length);
+    const L = new THREE.InstancedMesh(once(`${(k + first) * 91 + 5},${cards},${size}`, () => crown((k + first) * 91 + 5, cards, size)), leaf, set.length), T = new THREE.InstancedMesh(trunk, bark, set.length), M = new THREE.InstancedMesh(wood, bark, set.length);
     set.forEach(([x, z, h, r], i) => {
       const y = terrain.heightAt(x, z), q = Math.abs(Math.sin(x * 12.9 + z * 78.2)) ;
       o.position.set(x, y, z); o.rotation.y = q * 6.283; o.scale.set(r * 1.05, h, r * 1.05); o.updateMatrix(); L.setMatrixAt(i, o.matrix);

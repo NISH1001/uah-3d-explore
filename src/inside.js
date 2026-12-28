@@ -13,6 +13,7 @@ import { kitchen3, KITCHEN } from './kitchen3.js';
 import { F4, N4, load4, at4, draw4, rooms4, hang4, finish4, doors4 } from './floor4.js';
 import { myDesk } from './mydesk.js';
 import { UNIT } from './mythings.js';
+import { bake } from './lean.js';
 import { CAVE, setCave, mood, furnishCave, cavePieces, booth } from './cave.js';
 
 const tex = (w, h, draw, repeat) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / repeat, 1 / repeat); } return t; };
@@ -314,7 +315,7 @@ export class Inside {
       else { if (style === 'vision') {      // wood, with a tall narrow pane beside the handle
         const a = lw - .37, b = lw - .2, y0 = .72, y1 = 1.96; box(mats.wood, a / 2, h / 2 + .005, a, h - .01, .045); box(mats.wood, (b + lw) / 2, h / 2 + .005, lw - b, h - .01, .045); box(mats.wood, (a + b) / 2, y0 / 2 + .005, b - a, y0 - .01, .045); box(mats.wood, (a + b) / 2, (y1 + h) / 2, b - a, h - y1, .045); box(mats.pane, (a + b) / 2, (y0 + y1) / 2, b - a, y1 - y0, .01); for (const x of [a, b]) box(mats.dark, x, (y0 + y1) / 2, .014, y1 - y0, .052); for (const y of [y0, y1]) box(mats.dark, (a + b) / 2, y, b - a, .014, .052);
       } else box(style === 'wood' ? mats.wood : mats.steel, lw / 2, h / 2 + .005, lw, h - .01, .045); for (const o of [-1, 1]) { if (style === 'steel') { box(mats.dark, lw - .28, 1.5, .16, .7, .01, o * .025); if (d.out) box(mats.metal, lw / 2, 1.0, lw * .8, .06, .05, -.05); } box(mats.metal, lw - .1, 1.02, .13, .03, .04, o * .05); } }
-      const b = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setUserData('door').setTranslation(p.position.x, y, p.position.z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) })); w.createCollider(RAPIER.ColliderDesc.cuboid(lw / 2, h / 2, .03).setTranslation(s * lw / 2, h / 2, 0), b); scene.add(p); d.leaves.push({ p, b, s, w: lw });
+      const b = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setUserData('door').setTranslation(p.position.x, y, p.position.z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) })); w.createCollider(RAPIER.ColliderDesc.cuboid(lw / 2, h / 2, .03).setTranslation(s * lw / 2, h / 2, 0), b); bake(p); scene.add(p); d.leaves.push({ p, b, s, w: lw });
     }
     if (d.out) { const t = tex(256, 128, (q, w, h) => { q.fillStyle = '#f2f2ee'; q.fillRect(0, 0, w, h); q.fillStyle = '#b3141b'; q.font = '800 46px Arial'; q.textAlign = 'center'; q.fillText('EXIT ONLY', w / 2, 80); }), o = new THREE.Mesh(new THREE.PlaneGeometry(.5, .25), new THREE.MeshStandardMaterial({ map: t })); o.position.set(lw * .42, 1.55, .035); d.leaves[0].p.add(o); }
     if (d.sign) { const t = tex(256, 128, (q, w, h) => { q.fillStyle = '#f4f3ee'; q.fillRect(0, 0, w, h); q.fillStyle = '#c0161d'; q.font = '800 92px Arial'; q.textAlign = 'center'; q.fillText('EXIT', w / 2, 97); }), o = new THREE.Mesh(new THREE.PlaneGeometry(.34, .17), new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .5 })); o.position.set(x - Math.sin(yaw) * .36, y + h + .22, z - Math.cos(yaw) * .36); o.rotation.y = yaw + Math.PI; scene.add(o); }

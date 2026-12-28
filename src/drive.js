@@ -1,4 +1,5 @@
 // Getting into a parked car and driving it. The car is moved by simple rules, one step at a time: it rolls along its heading, is pushed out of anything solid, and goes back to where it was if that does not help, so it never ends up inside something.
+import { bumpAt } from './bumps.js';
 import { sit } from './sit.js';
 import { Doors } from './doors.js';
 import { comeIn, goOut, near, work, shape, stride } from './climb.js';
@@ -94,7 +95,7 @@ export class Drive {
   rows(c) { const lot = this.traffic.lots.find(f => f.cars.includes(c)), out = []; lot.sets[c.kind].forEach((m, i) => out.push([m, c.i, 'sets', i])); lot.wheels.forEach((m, i) => { for (let k = 0; k < 4; k++) out.push([m, c.n * 4 + k, 'wheels', i, k]); }); return out.map(r => [this.parked.rows.find(q => q.m === r[0]), ...r.slice(1)]); }
   vanish(c) { c.x0 ??= c.x; c.z0 ??= c.z; const none = new Float32Array(16); none[12] = 1e6; for (const [r, i] of this.rows(c)) r.mat.set(none, i * 16); this.parked.x = undefined; }
   settle(c) {
-    for (const [r, i, part, j, k = 0] of this.rows(c)) { const m = part === 'sets' ? this.rig.sets[c.kind][j] : this.rig.wheels[j]; r.mat.set(m.instanceMatrix.array.subarray(k * 16, k * 16 + 16), i * 16); if (!r.own) { r.own = true; r.L.boundingSphere = r.L.boundingSphere.clone(); } r.L.boundingSphere.expandByPoint(new THREE.Vector3(c.x, c.y, c.z)); r.L.boundingSphere.radius += 3; }
+    for (const [r, i, part, j, k = 0] of this.rows(c)) { const m = part === 'sets' ? this.rig.sets[c.kind][j] : this.rig.wheels[j]; r.mat.set(m.instanceMatrix.array.subarray(k * 16, k * 16 + 16), i * 16); const L = r.L[r.part[i]], at = new THREE.Vector3(c.x, c.y, c.z); if (!L.own) { L.own = true; L.boundingSphere = L.boundingSphere.clone(); L.whole = { s: L.whole.s.clone() }; } for (const b of [L.boundingSphere, L.whole.s]) { b.expandByPoint(at); b.radius += 3; } }
     this.parked.x = undefined; c.moved = true; this.M.position.set(c.x, c.y, c.z); this.M.rotation.set(c.pitch, c.h, c.roll); c.col.setTranslation(new THREE.Vector3(0, .85, 0).applyEuler(this.M.rotation).add(this.M.position)); c.col.setRotation(new THREE.Quaternion().setFromEuler(this.M.rotation)); c.col.setEnabled(true);
   }
   // One full model for each kind of car, kept for the next time.
@@ -135,7 +136,7 @@ export class Drive {
     if (hit) { const S = Math.sin(h), C = Math.cos(h); u = -vx * S - vz * C; w = vx * C - vz * S; if (hit > 1.2) { this.bang(Math.min(1, hit / 9)); this.dipV -= Math.min(.9, hit * .09) * (sign || 1); this.shake = Math.min(.05, hit * .005); } }
     const real = u - this.u; this.crash = Math.max(hit, (this.crash || 0) - dt * 8); this.u = u; this.w = w; this.x = x; this.z = z; this.h = h; this.spin += u * dt;
     // wheels on the ground: height, slope and tilt; it drops if the land falls away faster
-    const X = s.W / 2 - .15, F = [[-X, -1], [X, -1], [-X, 1], [X, 1]].map(([a, k]) => { const [px, pz] = this.world(a, k * s.wb / 2 - s.wx); return this.floor(px, pz, this.y); }), ground = (F[0] + F[1] + F[2] + F[3]) / 4 + .01; const e = ease(14, dt);
+    const X = s.W / 2 - .15, F = [[-X, -1], [X, -1], [-X, 1], [X, 1]].map(([a, k]) => { const [px, pz] = this.world(a, k * s.wb / 2 - s.wx); const o = bumpAt(px, pz, .14); if (o > .05 && !this.onKerb?.[k + a] && Math.abs(u) > 2.5) { this.bang(Math.min(.35, Math.abs(u) / 24)); this.dipV -= k * Math.min(.5, Math.abs(u) * .05); } (this.onKerb ||= {})[k + a] = o > .02; return Math.max(this.floor(px, pz, this.y), T.heightAt(px, pz) + o); }), ground = (F[0] + F[1] + F[2] + F[3]) / 4 + .01; const e = ease(14, dt);
     this.pitch += (clamp(Math.atan2((F[0] + F[1] - F[2] - F[3]) / 2, s.wb), -.75, .75) - this.pitch) * e; this.roll += (clamp(Math.atan2((F[1] + F[3] - F[0] - F[2]) / 2, X * 2), -.6, .6) - this.roll) * e;
     if (ground >= this.y - .03) { if (this.vy < -2) this.dipV += this.vy * .06; this.vy = 0; this.y += (ground - this.y) * (ground > this.y ? ease(22, dt) : 1); } else { this.vy -= 9.81 * dt; this.y = Math.max(ground, this.y + this.vy * dt); }
     // tilting or dropping into something: not that way either

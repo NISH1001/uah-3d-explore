@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { thinShadow } from './thinshadow.js';
+import { meet } from './bumps.js';
 import { mine } from './hands.js';
 import { throwing } from './throw.js';
 import { spin, feet, CRANK, BB, onStairs } from './pedals.js';
@@ -91,7 +92,7 @@ export class Player {
     const r = this.physics.move(c, { x: bx, y: v.y * h, z: bz }, was && !jumped && sub < 1.1); this.grounded = r.grounded && !jumped;
     if (this.grounded) { if (!was) this.land = Math.min(1, -fall / 7); if (sub < 1.1) v.y = -.1; } else if (r.m.y < v.y * h - 1e-4 && v.y > 0) v.y = 0;
     if (lake && !was && sub > 0 && fall < -2 && !this.dunk) { this.dunk = true; lake.drop(c.x, c.z, .9, -.45); } if (!sub) this.dunk = false;
-    const real = Math.hypot(r.m.x, r.m.z) / h, want = Math.hypot(v.x, v.z); if (r.wall && want > .3 && real < want * .7) { const q = real / want; if (this.skate) this.along(r.m, real, q, h); else { v.x *= q; v.z *= q; if (this.bike) this.speed *= q; } } else this.bump = 0; if (!wheels) this.speed = Math.hypot(v.x, v.z);
+    const real = Math.hypot(r.m.x, r.m.z) / h, want = Math.hypot(v.x, v.z); if (r.wall && want > .3 && real < want * .7) { const q = real / want; if (this.skate) this.along(r.m, real, q, h); else { v.x *= q; v.z *= q; if (this.bike) this.speed *= q; } } else this.bump = 0; if (!wheels) this.speed = Math.hypot(v.x, v.z); meet(this, h);
     if (lake && sub > .03 && Math.abs(this.speed) > .3 && (this.splash -= h) < 0) { this.splash = .14; if (this.swim > .5) { const k = (this.stroke % 6.283 < 3.14 ? 1 : -1) * .3, q = this.speed > .4 ? .75 : .3, S = Math.sin(this.heading), C = Math.cos(this.heading); lake.drop(c.x - S * q + C * k, c.z - C * q - S * k, .4, -.09); lake.drop(c.x + S * .8, c.z + C * .8, .4, -.07); } else lake.drop(c.x, c.z, .5, -.05 - .02 * Math.min(3, Math.abs(this.speed))); }
   }
   // On the board, a kerb or a bump that holds it for a moment does not stop it, and a wall met at an angle turns it along the wall.
@@ -110,7 +111,7 @@ export class Player {
     if (this.skate) this.carve(i, dt);
     else if (this.bike) { const lim = .62; this.steer += (-i.s * lim - this.steer) * (1 - Math.exp(-5 * dt)); const u = this.speed, rate = Math.sign(u) * Math.min(Math.abs(u * Math.tan(Math.abs(this.steer)) / 1.04), 4.6 / Math.max(Math.abs(u), .8)) * Math.sign(this.steer); this.heading += rate * dt; this.yaw += rate * dt; this.wantLean = Math.atan(u * rate / 9.81); }
     else { this.wantLean = 0; if (this.speed > .25 && (i.f || i.s) && !(this.pushing && this.auto)) { const t = Math.atan2(-this.vel.x, -this.vel.z), d = Math.atan2(Math.sin(t - this.heading), Math.cos(t - this.heading)); this.heading += d * (1 - Math.exp(-11 * dt)); } }
-    this.pos.lerpVectors(this.prev, this.cur, alpha); this.animate(dt); throwing(this, dt, this.scene); mine(this, dt); this.follow(camera, dt);
+    this.pos.lerpVectors(this.prev, this.cur, alpha); if (this.bumps && !this.seat) this.pos.y += this.bumps.y; this.animate(dt); throwing(this, dt, this.scene); mine(this, dt); this.follow(camera, dt);
   }
   // The head follows the camera: up only when you look up, and to the side as far as a neck allows.
   look(dt, lean, base = 0) {
@@ -122,7 +123,7 @@ export class Player {
     this.body.position.copy(this.pos); this.body.rotation.y = this.heading; this.body.visible = this.third; this.cycle.visible = this.bike; this.board.visible = !!this.skate && !this.kick;
     this.lean = (this.lean || 0) + ((this.wantLean || 0) - (this.lean || 0)) * (1 - Math.exp(-8 * dt));
     const fx = -Math.sin(this.heading), fz = -Math.cos(this.heading), T = this.terrain, slope = this.bike || this.skate ? Math.atan2(T.floorAt(this.pos.x + fx * .52, this.pos.z + fz * .52, this.pos.y) - T.floorAt(this.pos.x - fx * .52, this.pos.z - fz * .52, this.pos.y), 1.04) : 0;
-    this.tilt = (this.tilt || 0) + (slope - (this.tilt || 0)) * (1 - Math.exp(-10 * dt)); this.body.rotation.order = 'YXZ'; this.body.rotation.x = this.tilt; this.body.rotation.z = this.lean;
+    this.tilt = (this.tilt || 0) + (slope - (this.tilt || 0)) * (1 - Math.exp(-10 * dt)); this.body.rotation.order = 'YXZ'; this.body.rotation.x = this.tilt + (this.bumps?.tilt || 0); this.body.rotation.z = this.lean;
     const dash = this.bike || this.skate ? 0 : Math.min(1, Math.max(0, (this.speed - 5.7) / 2.2));      // flat out
     this.phase += this.speed * dt * (this.speed > this.walks + .4 ? 2.3 - .45 * dash : 3.4 - .5 * Math.min(1, Math.max(0, this.speed - 1.9))); const p = this.phase;
     const R = this.rig; if (!R) return; if (this.sat) return this.sat(dt, R); const sides = ['L', 'R'], ease = 1 - Math.exp(-10 * dt);
@@ -188,7 +189,7 @@ export class Player {
     const eye = new THREE.Vector3(this.pos.x, this.pos.y + (this.bike ? 1.67 : 1.57) - (this.seat?.c || 0) * (this.third ? this.seat?.fixed ? .3 : .55 : this.seat?.fixed ? .42 : .8), this.pos.z);
     // Ease the eye, not the aim: mouse look stays immediate while steps and slopes are smoothed out.
     if (this.car) { if (this.eyeY !== undefined && this.carAt !== undefined) this.eyeY += this.car.ry - this.carAt; this.carAt = this.car.ry; } else this.carAt = undefined;      // an elevator takes the eyes along at once; only the knees give
-    this.eyeY = this.eyeY === undefined || Math.abs(this.eyeY - eye.y) > 3 ? eye.y : this.eyeY + (eye.y - this.eyeY) * (1 - Math.exp(-12 * dt)); eye.y = this.eyeY + (this.weight?.x || 0);
+    this.eyeY = this.eyeY === undefined || Math.abs(this.eyeY - eye.y) > 3 ? eye.y : this.eyeY + (eye.y - this.eyeY) * (1 - Math.exp(-12 * dt)); eye.y = this.eyeY + (this.weight?.x || 0) + (this.bumps?.jolt > .02 ? this.bumps.jolt * .035 * Math.sin(performance.now() * .05) : 0);
     this.roll = (this.roll || 0) + ((this.bike ? this.lean || 0 : 0) * .35 - (this.roll || 0)) * (1 - Math.exp(-6 * dt));
     const fov = (this.fov || 62) + (this.indoors?.room(eye.x, eye.z, eye.y) && eye.y < 16.4 ? 0 : Math.min(12, Math.abs(this.speed) * 1.25));      // the rush of speed is for outdoors
     if (Math.abs(fov - camera.fov) > .02) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-4 * dt)); camera.updateProjectionMatrix(); }

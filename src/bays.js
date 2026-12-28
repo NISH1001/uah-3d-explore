@@ -18,8 +18,8 @@ export function bayLines(terrain, world) {
   // the dashed line down the middle of the larger roads, except where they have lines of their own or cross
   for (const r of world.roads) if (['secondary', 'tertiary', 'trunk'].includes(r.kind) && !r.bridge && !r.lines) for (let i = 1, s = 0; i < r.pts.length; i++) { const [a, b] = [r.pts[i - 1], r.pts[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), at = t => [a[0] + (b[0] - a[0]) * t / l, a[1] + (b[1] - a[1]) * t / l];
     for (let d = -(s % 9); d < l; d += 9) { const p = at(Math.max(0, d)), q = at(Math.min(l, d + 3)); if (d + 3 > .2 && !(world.junctions || []).some(j => p[0] > j[0] && p[0] < j[2] && q[1] > j[1] && p[1] < j[3])) strip(...p, ...q, .1); } s += l; }
-  for (let x = -17.4; x < .4; x += 1.25) strip(x, -85.5, x, -82.5, .31);          // crossing at Knowledge Drive
-  for (let x = 148.75; x < 155.8; x += 1.12) strip(x, 201.1, x, 204.1, .28); for (const z of [199.4, 205.8]) strip(z < 202 ? 148.5 : 152.3, z, z < 202 ? 151.8 : 155.6, z, .16);          // crossing by the pond on John Wright Drive, with its stop lines
+  for (let x = -17.2; x < .4; x += 1.55) strip(x, -85.5, x, -82.5, .42); for (const z of [-85.6, -82.4]) strip(-17.9, z, .5, z, .3);          // crossing at Knowledge Drive
+  for (let x = 147.3; x < 157; x += 1.12) strip(x, 201.1, x, 204.1, .28); for (const z of [199.4, 205.8]) strip(z < 202 ? 147 : 153.9, z, z < 202 ? 153.1 : 156.9, z, .16);          // crossing by the pond on John Wright Drive, with its stop lines
   for (const l of [...STOPS, ...SPLIT, ...world.lines || []]) strip(...l);
   const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setIndex(idx); o.computeVertexNormals();
   const m = new THREE.Mesh(o, new THREE.MeshStandardMaterial({ color: 0xd2d2cc, roughness: .9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.receiveShadow = true; m.name = 'bay lines'; return m;

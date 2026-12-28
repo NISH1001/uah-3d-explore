@@ -64,8 +64,8 @@ s=(s+cap)*gust*calm;
 vec2 rip=vec2(texture2D(tH,g+vec2(px.x,0)).r-texture2D(tH,g-vec2(px.x,0)).r,texture2D(tH,g+vec2(0,px.y)).r-texture2D(tH,g-vec2(0,px.y)).r)/.7;
 vec3 wk=wakes(vW.xz,dist);s+=rip+wk.xy;vec3 N=normalize(vec3(-s.x,1.,-s.y));
 float F=.02+.98*pow(1.-max(dot(N,V),0.),5.);
-vec2 uv=vR.xy/vR.w+N.xz*vec2(.55,.9)*mix(.25,.10,smoothstep(5.,120.,dist));
-vec3 R=texture2D(tR,clamp(uv,.002,.998)).rgb;
+vec2 uv=vR.xy/vR.w+N.xz*vec2(.55,.9)*mix(.25,.035,smoothstep(5.,90.,dist));
+float bl=.011*smoothstep(12.,90.,dist);vec3 R=(texture2D(tR,clamp(uv+vec2(0.,bl),.002,.998)).rgb+texture2D(tR,clamp(uv+vec2(bl*.12,bl*.33),.002,.998)).rgb+texture2D(tR,clamp(uv-vec2(bl*.12,bl*.33),.002,.998)).rgb+texture2D(tR,clamp(uv-vec2(0.,bl),.002,.998)).rgb)*.25;
 float path=depth*(1.+1./max(V.y,.18));vec3 T=exp(-path*vec3(1.35,.72,.95));
 vec3 body=vec3(.018,.050,.040)*(amb*1.2+sunC*max(sun.y,0.)*.28);
 vec3 H=normalize(V+sun);float sp=pow(max(dot(N,H),0.),mix(900.,260.,smoothstep(10.,150.,dist)));
@@ -77,7 +77,14 @@ gl_FragColor=vec4(col/max(a,.05),a);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` });
-    this.mesh = new THREE.Mesh(geo, this.mat); this.mesh.position.y = this.level; this.mesh.renderOrder = 2;
+    this.mesh = new THREE.Mesh(geo, this.mat); this.mesh.position.y = this.level; this.mesh.renderOrder = 2; this.out = true;
+  }
+  // Asks the graphics chip whether a single dot of the water gets past the buildings and hills in front of it; the answer (`out`) comes a frame or two later.
+  watch(renderer) {
+    const gl = renderer.getContext(); let q = null, busy = false, asked = false;
+    this.mesh.onBeforeRender = () => { if (busy || renderer.getRenderTarget()) return; q ||= gl.createQuery(); gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, q); asked = true; };
+    this.mesh.onAfterRender = () => { if (!asked) return; asked = false; gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE); busy = true; };
+    this.ask = () => { if (busy && gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) { busy = false; this.out = !!gl.getQueryParameter(q, gl.QUERY_RESULT); } };
   }
   depthAt(x, z) { const [nx, nz, d] = this.dn, i = Math.floor((x - this.x0) / this.w * nx), j = Math.floor((z - this.z0) / this.d * nz); return i < 0 || j < 0 || i >= nx || j >= nz ? -1 : d[j * nx + i]; }
   drop(x, z, r, power) { const u = (x - this.x0) / this.w, v = (z - this.z0) / this.d; if (u > 0 && u < 1 && v > 0 && v < 1 && this.drops.length < 64) this.drops.push([u, v, r, power]); }

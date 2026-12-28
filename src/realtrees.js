@@ -1,5 +1,6 @@
 // The trees east of campus: a trunk that forks, limbs that reach every bunch of leaves, and gaps to see the sky through. Height and width of each are measured, and so is whether it was still
 // green on the aerial of January 2026: those are pines, cedars, magnolias. Which of the other kinds a tree is follows from its shape. Drawn in blocks that get plainer with distance.
+import * as standing from './standing.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lots } from './town.js';
@@ -49,6 +50,7 @@ function mats(U) {
 }
 
 export function realTrees(trees, y, U, touch, size = touch ? [80, 80] : [70, 70]) {
+  standing.trees(trees, y);
   const out = new THREE.Group(), M = mats(U), stock = KINDS.map((K, k) => [0, 1].slice(0, touch ? 1 : 2).map(v => { const g = grow(k, 71 + k * 37 + v * 13); return touch ? [[fewer(g.leaves, .34, 1.75), g.wood, 0], [fewer(g.leaves, .1, 3), null, 55]] : [[g.leaves, g.all, 0], [fewer(g.leaves, .4, 1.6), g.wood, 48], [fewer(g.leaves, .12, 2.7), g.wood, 170], [fewer(g.leaves, .055, 3.7), null, 340]]; })), sets = new Map(), O = new THREE.Object3D(), C = new THREE.Color();
   for (const t of trees) { const k = `${Math.floor(t[0] / size[0])},${Math.floor(t[1] / size[1])}`; sets.get(k)?.push(t) || sets.set(k, [t]); }
   for (const s of sets.values()) {

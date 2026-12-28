@@ -6,7 +6,8 @@ import { Terrain } from './terrain.js';
 import { Kit, looks, within } from './outer.js';
 import { addTurnLane } from './turnlanes.js';
 import { SIGNS } from './campusstops.js';
-import { techWest, beside, NORTH, SOUTH, REST, YELLOW as WEST_Y, WHITE, LEG, POND, CUTS, CROSS } from './techwest.js';
+import { pondRoad, paintPondRoad, KERBS as POND_KERBS } from './pondroad.js';
+import { techWest, beside, NORTH, SOUTH, REST, YELLOW as WEST_Y, WHITE, LEG, POND, CUTS, CROSS, LOTS } from './techwest.js';
 import { heights, canvas, KERB, platesOf } from './sparkman.js';
 import { dress, wearOf, Paint, Along, concrete, zinc, board, still } from './roadlook.js';
 import { pineBlocks, leafBlocks, scrub } from './roadwoods.js';
@@ -62,11 +63,11 @@ export async function openCampusRoads(world, o) {
   const bays = { ...old[0], id: -8201, off: 1.85, w: 6.2, pts: [J[0], ...mid, N[0]] }; world.roads.push(bays); old[1].pts = [N[0], N[0]]; old[1].kind = 'closed'; Object.assign(old[2], { pts: [N[0], ...top, ...end], w: 11.6, off: 4.15, mid: true, lines: true }); const mine = [old[0], bays, old[2]];
   for (const r of world.roads) { if (old.includes(r) || r === bays || ['footway', 'steps', 'cycleway'].includes(r.kind)) continue; for (const e of [0, r.pts.length - 1]) { const p = r.pts[e]; if (p[1] < -61 || !were.some(l => l.some((q, i) => i + l.length > 0 && Math.hypot(q[0] - p[0], q[1] - p[1]) < .7)) || Math.hypot(p[0] - start[0], p[1] - start[1]) < 1) continue; let b = null; for (const m of mine) { const q = near(m.pts, ...p); if (!b || q.d < b.q.d) b = { m, q }; } const q = b.q; if (q.d > 7) continue; r.pts[e] = [...q.p]; if (!b.m.pts.some(s => Math.hypot(s[0] - q.p[0], s[1] - q.p[1]) < .3)) b.m.pts.splice(q.i, 0, [...q.p]); } }
   { const l = lane(() => -1, S(200, 374), S(236, 391)), m = lane(i => mix(i, Y0), S(200, 374), S(236, 391)); addTurnLane(world, l, m, [-.9, -.4]); }
-  world.tarmac = [...(world.tarmac || []), ...SHAPES.map(pts => ({ pts }))]; CURBS.push([REST, 1]);
+  world.tarmac = [...(world.tarmac || []), ...SHAPES.map(pts => ({ pts }))]; CURBS.push([REST, 1], [[...LOTS[0]].reverse(), 1], [LOTS[1], 1], ...POND_KERBS.map(l => [l, 1]));
   // grass between kerb and walk on the first stretch, where the old map had pavement
   world.lawn = [...(world.lawn || []), { pts: [...line(i => R(i) + .28, 2, 12), ...line(i => R(i) + 1.15, 2, 12).reverse()] }, { pts: [[71, 376], [92, 374], [94, 402], [70, 402]] }]; for (const id of [54974130, 1494754089]) by(id).lines = true;
   // the side street of Sparkman Drive has yellow lines in the middle, not white ones
-  world.lines = world.lines.filter(l => !(l[4] === .08 && l[0] > 2 && l[0] < 80 && l[1] > 340 && l[1] < 370 && l[2] < 80 && l[3] > 340)); world.lines = world.lines.filter(l => !(l[4] === .12 && l[0] > -71 && l[0] < 80 && l[1] > 344 && l[1] < 375 && !(l[0] < -45 && l[1] > 360 && l[1] < 364 && l[3] < 364))); for (const l of world.lines) if (l[4] === .1 && l[0] === 3 && l[1] === 363) l[4] = .065; techWest(world);
+  world.lines = world.lines.filter(l => !(l[4] === .08 && l[0] > 2 && l[0] < 80 && l[1] > 340 && l[1] < 370 && l[2] < 80 && l[3] > 340)); world.lines = world.lines.filter(l => !(l[4] === .12 && l[0] > -71 && l[0] < 80 && l[1] > 344 && l[1] < 375 && !(l[0] < -45 && l[1] > 360 && l[1] < 364 && l[3] < 364))); for (const l of world.lines) if (l[4] === .1 && l[0] === 3 && l[1] === 363) l[4] = .065; techWest(world); pondRoad(world, LOTS_LINE);
   // trees: none in the wider street; the rest near these roads are grown ones
   world.trees = world.trees.filter(([x, z]) => !(x > 90 && x < 640 && z > -62 && z < 430) || !SHAPES.some(s => within(s, x, z) || within(s, x + 1, z) || within(s, x - 1, z) || within(s, x, z + 1) || within(s, x, z - 1)));
   const pine = new Set(); for (let i = 0; i < GREEN.length; i += 2) pine.add(GREEN[i] * 4096 + GREEN[i + 1]); o.leafy = []; o.firs = []; for (const t of world.trees) { const [x, z, h, R] = t; if (t.pine || t.own || t.east || isOld(t) || x < -85 || x > 640 || z < -60 || z > 604 || x < -40 && z < 60) continue; t.own = true; (pine.has(Math.floor(x) * 4096 + Math.floor(z)) ? o.firs : o.leafy).push([x, z, h, Math.max(1, Math.min(R || h * .35, h * .48))]); }
@@ -95,7 +96,7 @@ export function buildCampusRoads(terrain, world, o, U, touch) {
   for (const l of [WEST_Y, LEG, POND]) both(l); P.line(fine(WHITE), .065); P.arrow(10.5, 363.3, [-1, .16], -1); P.arrow(10.2, 360, [-1, .16], 2); twin(y0, S(188.5, 367.2), S(248, 395)); twin(y0, S(259, 398), S(359, 408)); twin(y0, S(374, 408), S(575.6, 246)); P.strip([180, 362.4], [178, 368.1], .27);
   // these three as the 2024 scan shows them: the white line and the arrow in the middle of the lane for turning left, and the double yellow line of the road to the lots by the Student Services Building
   P.line(fine([[191.5, 364.3], [195, 367.5], [198.7, 370.4], [202.3, 373], [205.7, 375.3], [211, 378.8]]), .07); P.arrow(199.3, 372.5, [-.84, -.54], -1);
-  both(LOTS_LINE);
+  both(LOTS_LINE); paintPondRoad(P, both, fine);
   for (const [a, b] of [[S(578, 234), S(582, 203.6)], [S(583, 181), S(584, 121.6)], [S(584, 106), S(585, 62)], [S(586, -5), S(586, -43)]]) for (const f of [y0, y1]) { let l = run(f, a, b); if (a === S(586, -5)) { const i = l.findIndex(p => p[1] < STOP), p = l[Math.max(0, i - 1)], q = l[i], t = (STOP - p[1]) / (q[1] - p[1] || 1); l = [i ? [p[0] + (q[0] - p[0]) * t, STOP] : q, ...l.slice(i)]; } P.line(l, .055, P.Y); }      // the last ones end at the line where one stops
   // on the way north to the stop: a double yellow line, then a lane of its own for turning left behind a white one
   twin(y0, S(585, 62), S(585.4, 27)); P.line(run(y1, S(585, 62), S(585.4, 27)), .06); for (const z of [34, 52]) { const i = S(585.3, z), u = at(i, (y0(i) + y1(i)) / 2), a = o.mid[i - 1], b = o.mid[i + 1]; P.arrow(u[0], u[1], [b[0] - a[0], b[1] - a[1]], -1); }

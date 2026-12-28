@@ -50,8 +50,8 @@ export function buildRailing(terrain, RAIL) {
   const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x1d2123, roughness: .45, metalness: .6, name: 'nocollide' }), A = new THREE.Vector3(), B = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), pts = [];
   for (let i = 1; i < RAIL.length; i++) { const [a, b] = [RAIL[i - 1], RAIL[i]], n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.8); for (let k = i > 1 ? 1 : 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n; pts.push(new THREE.Vector3(x, terrain.heightAt(x, z), z)); } }
   const bar = (a, b, r) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, a.distanceTo(b), 8), m); o.position.copy(a).add(b).multiplyScalar(.5); o.quaternion.setFromUnitVectors(up, B.copy(b).sub(a).normalize()); o.castShadow = true; g.add(o); };
-  pts.forEach((p, i) => { bar(p.clone().setY(p.y - .2), p.clone().setY(p.y + 1.07), .028); if (!i) return; const q = pts[i - 1]; for (const [h, r] of [[1.07, .028], [.12, .016]]) bar(q.clone().setY(q.y + h), p.clone().setY(p.y + h), r);
-    for (let k = 1; k < 14; k++) { A.lerpVectors(q, p, k / 14); bar(A.clone().setY(A.y + .12), A.clone().setY(A.y + 1.06), .008); }
+  pts.forEach((p, i) => { bar(p.clone().setY(p.y - .2), p.clone().setY(p.y + 1.11), .036); if (!i) return; const q = pts[i - 1]; for (const [h, r] of [[1.07, .02], [.9, .015], [.12, .016]]) bar(q.clone().setY(q.y + h), p.clone().setY(p.y + h), r);
+    for (let k = 1; k < 18; k++) { A.lerpVectors(q, p, k / 18); bar(A.clone().setY(A.y + .12), A.clone().setY(A.y + 1.06), .008); }
     const s = new THREE.Mesh(new THREE.BoxGeometry(q.distanceTo(p), 1.3, .06), new THREE.MeshBasicMaterial()); s.position.copy(q).add(p).multiplyScalar(.5).y += .5; s.rotation.y = Math.atan2(-(p.z - q.z), p.x - q.x); s.visible = false; g.add(s); }); return g;
 }
 

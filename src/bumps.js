@@ -1,0 +1,25 @@
+// Every kerb there is, as something to step up on, roll over or run into. The ground itself is a smooth surface with a point every two metres; the kerbs are drawn on it, and tell this file where they stand.
+const CELL = 4, cells = new Map(), key = (i, j) => i * 65536 + j;
+export function bump(a, b, off, half, h) {      // from a to b, its top `off` to the side of that line and `half` to each side wide, h high
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .02) return; const u = (b[0] - a[0]) / l, v = (b[1] - a[1]) / l, s = { x: a[0] - v * off, z: a[1] + u * off, u, v, l, half, h };
+  const X = [s.x, s.x + u * l], Z = [s.z, s.z + v * l]; for (let i = Math.floor((Math.min(...X) - .6) / CELL); i <= (Math.max(...X) + .6) / CELL; i++) for (let j = Math.floor((Math.min(...Z) - .6) / CELL); j <= (Math.max(...Z) + .6) / CELL; j++) { const k = key(i, j); if (cells.has(k)) cells.get(k).push(s); else cells.set(k, [s]); }
+}
+// How high something stands there; `soft`: over how many metres it rises, for a foot or a wheel that meets the edge.
+export function bumpAt(x, z, soft = .1) {
+  const L = cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL))); let out = 0; if (!L) return 0;
+  for (const s of L) { const dx = x - s.x, dz = z - s.z, t = dx * s.u + dz * s.v, e = t < 0 ? -t : t > s.l ? t - s.l : 0; if (e > soft) continue; const d = Math.hypot(Math.max(0, Math.abs(dz * s.u - dx * s.v) - s.half), e); if (d < soft) { const k = 1 - d / soft; out = Math.max(out, s.h * k * (2 - k)); } } return out;
+}
+
+const WHEELS = { bike: [.52, .16], skate: [.25, .05], scooter: [.42, .09] };      // how far from the middle, and how soon they meet the edge
+// One step of the game: what the kerbs do to somebody on foot or on wheels. P: the player.
+export function meet(P, h) {
+  const { cur: c, terrain: T } = P, w = WHEELS[P.mode], g = T.heightAt(c.x, c.z), up = c.y - g, near = Math.abs(up) < 1.6, fx = -Math.sin(P.heading), fz = -Math.cos(P.heading), lift = b => Math.max(0, b - Math.max(0, up - .04)), B = P.bumps ||= { y: 0, tilt: 0, f: 0, b: 0, jolt: 0 }; let y = 0, tilt = 0;
+  if (near && w) {
+    const [d, soft] = w, f = lift(bumpAt(c.x + fx * d, c.z + fz * d, soft)), b = lift(bumpAt(c.x - fx * d, c.z - fz * d, soft)), u = P.speed, rise = Math.max(0, u >= 0 ? f - B.f : b - B.b) + .6 * Math.max(0, u >= 0 ? b - B.b : f - B.f);
+    if (rise > 0 && P.grounded && Math.abs(u) > .8) {      // up the face of it: that costs speed, on small hard wheels nearly all of it
+      const was = u; if (P.mode === 'bike') P.speed *= Math.max(.2, 1 - 1.5 * rise); else P.speed = Math.sign(u) * Math.max(.8, Math.abs(u) * (1 - (P.mode === 'skate' ? 9 : 5) * rise)); const j = Math.min(1, rise * Math.abs(was) * .9); B.jolt = Math.min(1, B.jolt + j); if (j > .1) P.knock?.(Math.min(.4, j * .5));
+    }
+    B.f = f; B.b = b; y = (f + b) / 2; tilt = Math.atan2(f - b, d * 2);
+  } else { B.f = B.b = 0; if (near) { const r = .12 + Math.min(.16, P.speed * .04); y = lift(Math.max(bumpAt(c.x, c.z, .16), P.speed > .4 ? bumpAt(c.x + P.vel.x / P.speed * r, c.z + P.vel.z / P.speed * r, .1) : 0)); } }
+  const e = 1 - Math.exp(-h * (w ? 45 : y > B.y ? 22 : 14)); B.y += (y - B.y) * e; B.tilt += (tilt - B.tilt) * e; B.jolt *= Math.exp(-7 * h);
+}
