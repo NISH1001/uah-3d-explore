@@ -3,7 +3,7 @@ import { hand, tapping } from './hands.js';
 import { Scooter } from './scoot.js';
 import { RACK } from './okt.js';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadModel } from './models.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Rig } from './character.js';
@@ -245,8 +245,8 @@ export class Person {
 const V = new THREE.Vector3(), W1 = new THREE.Vector3(), Q = new THREE.Quaternion();
 
 export class People {
-  static async load(...a) { const L = new GLTFLoader(), names = [...CAST, ...KINDS], [sk, ...g] = await Promise.all([L.loadAsync('models/skulls.glb'), ...names.map(n => L.loadAsync(`models/people/${n}.glb`))]), skulls = {}; sk.scene.updateMatrixWorld(true); sk.scene.traverse(o => { if (o.isMesh) skulls[o.name] = o.geometry.clone().applyMatrix4(o.matrixWorld); });
-    return new People(Object.fromEntries(names.map((n, i) => [n, g[i].scene])), skulls, ...a); }
+  static async load(...a) { const names = [...CAST, ...KINDS], [sk, ...g] = await Promise.all([loadModel('skulls'), ...names.map(n => loadModel('people/' + n))]), skulls = {}; sk.updateMatrixWorld(true); sk.traverse(o => { if (o.isMesh) skulls[o.name] = o.geometry.clone().applyMatrix4(o.matrixWorld); });
+    return new People(Object.fromEntries(names.map((n, i) => [n, g[i]])), skulls, ...a); }
   constructor(models, skulls, scene, world, terrain, physics, traffic, open, indoors) {
     this.indoors = indoors; if (indoors) indoors.visitors = [];
     Object.assign(this, { models, skulls, door: {}, now: 0, groups: [], parts: { staff: 0, jog: 0, student: 0 }, tick: 0, log: { frontIn: 0, frontOut: 0, backIn: 0, backOut: 0, laps: 0, stall: 0, deep: 0, outings: 0, duo: 0 }, scene, terrain, physics, traffic, open, list: [], all: [], cast: [], eye: new THREE.Vector3(), count: 0 }); this.cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82, side: THREE.DoubleSide, shadowSide: THREE.BackSide, envMapIntensity: .8 }); dissolve(mood(this.cloth), .25, .45); this.cloth.onBeforeCompile = s => {
@@ -400,7 +400,7 @@ export class People {
     const c = new THREE.Color(), two = new THREE.Color(second); root.traverse(m => { if (!m.isSkinnedMesh) return; m.geometry = m.geometry.clone(); const a = m.geometry.attributes.color, out = new Float32Array(a.count * 3), pat = new Float32Array(a.count * 4), keys = Object.entries(KEY).filter(([k]) => want[k] !== undefined).map(([k, v]) => { const q = new THREE.Color(v); return [q.r, q.g, q.b, new THREE.Color(want[k]), k === 'top']; });
       for (let j = 0; j < a.count; j++) { const r = a.getX(j), g = a.getY(j), b = a.getZ(j), k = keys.find(k => Math.abs(k[0] - r) + Math.abs(k[1] - g) + Math.abs(k[2] - b) < .12); if (k) k[3].toArray(out, j * 3); else c.setRGB(r, g, b).toArray(out, j * 3); two.toArray(pat, j * 4); pat[j * 4 + 3] = k?.[4] ? weave : PLAIN; } m.geometry.setAttribute('color', new THREE.BufferAttribute(out, 3)); m.geometry.setAttribute('aPat', new THREE.BufferAttribute(pat, 4)); }); return root;
   }
-  async fetch(n) { return this.models[n] ||= (await new GLTFLoader().loadAsync(`models/people/${n}.glb`)).scene; }
+  async fetch(n) { return this.models[n] ||= await loadModel('people/' + n); }
   // Somebody for the desks indoors: a dressed figure and something to talk about.
   extra(i, set, look, weave, second) { const kinds = KINDS.filter(k => !k.endsWith('tee')), kind = set || kinds[(i * 5 + Math.floor(i / kinds.length)) % kinds.length], want = look || { top: pick(TOP), leg: pick(LEG), hair: pick(HAIR), skin: pick(SKIN), shoe: pick(SHOE) }; if (!look && want.skin < 0x950000) want.hair = pick(HAIR.slice(0, 3)); const root = this.dress(clone(this.models[kind]), want, weave, second); if (KINDS.includes(kind)) root.scale.multiplyScalar(.95 + Math.random() * .1); root.traverse(m => { if (m.isSkinnedMesh) m.material = this.cloth; }); return { root, kind, talkAs: role(kind, i, false, true) }; }
   // One of the generic figures in clothes picked at random; with `no`, no two in a row wear the same colour.

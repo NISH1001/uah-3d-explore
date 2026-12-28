@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadModel } from './models.js';
 import { dissolve } from './cave.js';
 
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
@@ -33,7 +33,7 @@ function cosmos(s) {
 }
 // Ink body with a cream line of constant screen width around its silhouette.
 export class Character extends Rig {
-  static async load(name) { return new Character((await new GLTFLoader().loadAsync(`models/${name}.glb`)).scene); }
+  static async load(name) { return new Character(await loadModel(name)); }
   constructor(root) {
     super(root);
     const ink = new THREE.MeshBasicMaterial({ color: 0x060405 }), cream = new THREE.MeshBasicMaterial({ color: 0xffeedd, toneMapped: false });

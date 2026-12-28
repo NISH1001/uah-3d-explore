@@ -4,7 +4,7 @@ Nose towards +Y in Blender, which is -Z in the game. One object per material: <m
 import bpy, bmesh, math, json
 from pathlib import Path
 from mathutils import Vector
-OUT = Path(__file__).resolve().parent.parent/'public/models'
+ROOT = Path(__file__).resolve().parent.parent; OUT = ROOT/'models'   # then: npm run models
 MATS = ['Paint', 'Glass', 'Dark', 'Head', 'Tail', 'Chrome', 'Plate', 'Trim', 'Livery', 'Red', 'Blue', 'Amber']
 def ip(p, x):
     if x <= p[0][0]: return p[0][1]
@@ -170,4 +170,4 @@ if __name__ == '__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for n, c in C.items(): build(n, c)
     bpy.ops.object.select_all(action='SELECT'); bpy.ops.export_scene.gltf(filepath=str(OUT/'cars.glb'), use_selection=True, export_yup=True, export_animations=False, export_materials='PLACEHOLDER', export_texcoords=False, export_apply=True)
-    (OUT/'cars.json').write_text(json.dumps({n: {k: c[k] for k in ('L', 'W', 'wb', 'wx', 'r')} for n, c in C.items()}))
+    (ROOT/'public/models/cars.json').write_text(json.dumps({n: {k: c[k] for k in ('L', 'W', 'wb', 'wx', 'r')} for n, c in C.items()}))

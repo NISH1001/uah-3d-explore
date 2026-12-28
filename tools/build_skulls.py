@@ -5,7 +5,7 @@ from pathlib import Path
 from mathutils import Vector, noise
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_people import hull, tube, sel
-OUT = Path(__file__).resolve().parent.parent/'public/models/skulls.glb'
+OUT = Path(__file__).resolve().parent.parent/'models/skulls.glb'
 # w l h: braincase half sizes; cz: its centre height; brow: ridge radius; slope: how far the forehead falls back; prog: jaw forward; fw: face half width; crest: sagittal crest
 SP = {
  'sapiens':     dict(w=.069, l=.090, h=.070, cz=.103, brow=.0062, slope=.000, prog=.004, fw=.046, orb=.0185, crest=0),

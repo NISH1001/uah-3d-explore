@@ -4,7 +4,7 @@ Faces +Y in Blender, which is forward (-Z) in the game. The head, tail and right
 import bpy, bmesh, math
 from pathlib import Path
 from mathutils import Vector, noise
-OUT = Path(__file__).resolve().parent.parent/'public/models/nessa.glb'
+OUT = Path(__file__).resolve().parent.parent/'models/nessa.glb'
 lin = lambda c: c/12.92 if c <= .04045 else ((c+.055)/1.055)**2.4
 rgb = lambda h: tuple(lin(int(h[i:i+2], 16)/255) for i in (0, 2, 4)); mix = lambda a, b, t: tuple(x+(y-x)*max(0, min(1, t)) for x, y in zip(a, b)); st = lambda a, b, x: (lambda t: t*t*(3-2*t))(max(0, min(1, (x-a)/(b-a))))
 RUDDY, DARK, PALE, WHITE, PINK, NOSE = map(rgb, ('8c6844', '35271d', 'cfae86', 'f1e6d8', 'cf9486', 'a8583f'))

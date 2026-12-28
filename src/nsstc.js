@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadModel } from './models.js';
 import { TINT } from './inside.js';
 import noise from './noise.glsl.js';
 
@@ -17,7 +17,7 @@ diffuseColor.rgb*=mix(vec3(.62,.66,.7),vec3(1.25,1.02,.8),fract(id*7.3))*(.55+.9
   Roof: `diffuseColor.rgb*=.75+.4*fbm(vP.xz*.5);`,
 };
 export async function loadNSSTC() {
-  const [{ scene }, ao] = await Promise.all([new GLTFLoader().loadAsync('models/nsstc.glb'), new THREE.TextureLoader().loadAsync('models/nsstc_ao.png')]);
+  const [scene, ao] = await Promise.all([loadModel('nsstc'), new THREE.TextureLoader().loadAsync('models/nsstc_ao.png')]);
   ao.flipY = false; ao.anisotropy = 8;
   scene.traverse(o => {
     if (!o.isMesh) return; const n = o.material.name.replace(/\.\d+$/, ''), m = o.material = new THREE.MeshStandardMaterial({ color: o.material.color, roughness: .9 });

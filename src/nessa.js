@@ -1,6 +1,6 @@
 // Nessa the cat. The couch in the front lobby is hers, but she would rather be wherever you are.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadModel } from './models.js';
 import { card } from './people.js';
 
 const ease = (r, dt) => 1 - Math.exp(-r * dt), turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -14,7 +14,7 @@ const SEAT = [167.5, 1050.6], FLOOR = [167.5, 1040.5], SIZE = 1.12;   // plan po
 const PLACES = [[128, 1034], [152, 1036], [106, 1034], [107, 990], [172, 1035], [210, 1033]];
 
 export class Nessa {
-  static async load(scene, indoors) { return new Nessa((await new GLTFLoader().loadAsync('models/nessa.glb')).scene, scene, indoors); }
+  static async load(scene, indoors) { return new Nessa(await loadModel('nessa'), scene, indoors); }
   constructor(root, scene, indoors) {
     const g = this.g = new THREE.Group(), part = this.part = {}; for (const o of [...root.children]) { part[o.name] = o; o.traverse(m => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); }
     Object.assign(this, { indoors, cat: true, inn: { s: 1 }, seat: true, state: 'couch', t: rnd(3, 8), h: 0, v: 0, phase: 0, look: 0, nod: 0, tilt: 0, away: 0, idle: 0, bat: 0, purr: 0, talk: 0, form: '', squash: 0, re: 0, pos: new THREE.Vector3() });

@@ -4,7 +4,7 @@ Faces +Y in Blender, which is forward (-Z) in the game."""
 import bpy, math
 from pathlib import Path
 from mathutils import Vector
-OUT = Path(__file__).resolve().parent.parent/'public/models'
+OUT = Path(__file__).resolve().parent.parent/'models'
 SHAPES = {   # half widths in metres
   'figure': dict(sh=.178, shr=.060, chest=.105, waist=.088, hip=.088, hipr=.080, arm=.043, thigh=.072, neck=.052, k=1.0),
 }

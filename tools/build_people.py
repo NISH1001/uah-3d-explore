@@ -5,7 +5,7 @@ import bpy, bmesh, math, sys, random
 from pathlib import Path
 from mathutils import Vector, noise
 from mathutils.bvhtree import BVHTree
-OUT = Path(__file__).resolve().parent.parent/'public/models/people'; OUT.mkdir(parents=True, exist_ok=True)
+OUT = Path(__file__).resolve().parent.parent/'models/people'; OUT.mkdir(parents=True, exist_ok=True)
 lin = lambda c: c/12.92 if c <= .04045 else ((c+.055)/1.055)**2.4
 def rgb(h): return tuple(lin(int(h[i:i+2], 16)/255) for i in (0, 2, 4))
 KEY = {'KTOP': 'ff00ff', 'KLEG': '00ffff', 'KHAIR': 'ffff00', 'KSKIN': '00ff00', 'KSHOE': '0000ff'}

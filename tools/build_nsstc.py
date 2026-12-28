@@ -345,6 +345,6 @@ for o in baked: nt = o.data.materials[0].node_tree; nt.nodes.remove(nt.nodes.act
 bpy.ops.object.select_all(action='DESELECT')
 for o in [*objs.values(), *signs]: o.location.z += BASE if o in objs.values() else 0; o.select_set(True)
 for o in signs: o.location.z += BASE
-bpy.ops.export_scene.gltf(filepath=str(R/'public/models/nsstc.glb'), use_selection=True, export_apply=True, export_yup=True)
+bpy.ops.export_scene.gltf(filepath=str(R/'models/nsstc.glb'), use_selection=True, export_apply=True, export_yup=True)
 bpy.ops.wm.save_as_mainfile(filepath=str(R/'tools/nsstc.blend'))
 print('NSSTC faces', sum(len(o.data.polygons) for o in [*objs.values(), *signs]))

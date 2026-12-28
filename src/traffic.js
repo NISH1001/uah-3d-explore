@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Hawk, streets } from './hawk.js';
 import { MASTS } from './junction.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadModel } from './models.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Signal, Turns } from './turns.js';
 import { garageCars, garageFleet } from './garage.js';
@@ -20,7 +20,7 @@ const REST = { Dark: 0x141517, Trim: 0x232427, Plate: 0xe4e4df, Chrome: 0xb4b8bc
 const mono = [0xeeeeec, 0xeeeeec, 0x101215, 0x101215, 0xa3a8ad, 0x565b61], PAINT = { model3: [...mono, 0x24406e, 0x8a1620], modely: [...mono, 0x24406e], accord: [...mono, 0x1d2f4f], accord07: [0x43474b], camry: [...mono, 0x7a1a1f, 0x9fa9b3], cx5: [0x7d0d15, 0x7d0d15, 0x7d0d15, ...mono, 0x1e3350], rav4: [...mono, 0x49657d, 0x5a6650], f150: [...mono, 0x1f3f77, 0x7c1b1e], sierra: [...mono, 0x5b1518], explorer: mono, police: [0xf4f4f2], parking: [0xf4f4f2] };
 const COMMON = ['model3', 'model3', 'modely', 'modely', 'accord', 'accord', 'accord', 'camry', 'camry', 'camry', 'cx5', 'cx5', 'rav4', 'rav4', 'f150', 'f150', 'sierra', 'explorer'];
 export async function loadCars() {
-  const [spec, { scene }] = await Promise.all([fetch('models/cars.json').then(r => r.json()), new GLTFLoader().loadAsync('models/cars.glb')]); SPEC = spec; GEO = {};
+  const [spec, scene] = await Promise.all([fetch('models/cars.json').then(r => r.json()), loadModel('cars')]); SPEC = spec; GEO = {};
   scene.updateMatrixWorld(true); const bins = {}; scene.traverse(o => { if (!o.isMesh) return; const i = o.name.lastIndexOf('_'), k = o.name.slice(0, i), m = o.name.slice(i + 1); if (!spec[k]) return; const g = o.geometry.clone().applyMatrix4(o.matrixWorld); for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal') g.deleteAttribute(n);
     const part = m in REST ? 'Rest' : m; if (part === 'Rest') { const c = new THREE.Color(REST[m]), a = new Float32Array(g.attributes.position.count * 3); for (let j = 0; j < a.length; j += 3) c.toArray(a, j); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); } ((bins[k] ??= {})[part] ??= []).push(g); });
   for (const k in bins) { GEO[k] = {}; for (const p in bins[k]) GEO[k][p] = mergeGeometries(bins[k][p]); }
