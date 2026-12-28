@@ -3,13 +3,14 @@ import { useTurnLanes } from './turnlanes.js';
 import { BAY, KEEP, ROWS, specOf } from './traffic.js';
 import { TURN, PAST } from './lanes.js';
 import { TURNS, LIGHTS } from './sparkmanway.js';
+import { SOUTH_TURNS } from './pikesouth.js';
 export const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const KINDS = { service: 6, unclassified: 11, residential: 9, secondary: 19 }, EDGE = 10.4;      // metres per second; and how far from the edge of the map roads end
 // One-way halves of divided roads, driven in the order of their points (OpenStreetMap ways).
 const ONE = new Set([184049917, 7824402, 54149355, 406366694, 610302555, 610302554, 7824718, 79874580, 587521339, 639183140, 587521336, 59580411, 587521337, 587521338, 59580412, 384343740, 1463738444, 384343734]);
 // Where a road is wider before a junction: the box, which way one drives there, how far right of the middle of the road to be for a left turn, straight on and a right turn
 // (_ is the usual place), and the junction. Lanes from the lidar where the paint shows them (south.js), else each to its own side of a wide half.
-const _ = undefined, WIDE = [...TURN, ...TURNS, [-27, 366, -8, 474, 0, -1, -5.4, _, _, -14, 366], [-27, 366, -8, 530, 0, -1, _, _, 5.3, -14, 366], [-30, 481, -8, 554, 0, -1, -5.4, _, _, -17, 481], [-28, 340, 52, 370, -1, 0, 1.65, 5.3, 5.3, -20, 365],
+const _ = undefined, WIDE = [...TURN, ...TURNS, ...SOUTH_TURNS, [-27, 366, -8, 474, 0, -1, -5.4, _, _, -14, 366], [-27, 366, -8, 530, 0, -1, _, _, 5.3, -14, 366], [-30, 481, -8, 554, 0, -1, -5.4, _, _, -17, 481], [-28, 340, 52, 370, -1, 0, 1.65, 5.3, 5.3, -20, 365],
   [-75, -80, -1, -60, 1, 0, 1.75, _, 2.6, -8, -71], [-1, -92, 60, -66, -1, 0, -1.8, 1.8, 1.8, -8, -71], [-16, -80, -1, -66, -1, 0, 0, _, _, -8, -71],
   [-1328, 1066, -1312, 1106, 0, 1, 1.5, 4.4, 4.4, -1318.4, 1114.8]];      // Robinhood Lane south to Old Madison Pike
 class Heap { constructor() { this.a = []; } get size() { return this.a.length; } push(k, v) { const a = this.a; let i = a.push([k, v]) - 1; while (i) { const p = (i - 1) >> 1; if (a[p][0] <= a[i][0]) break; [a[p], a[i]] = [a[i], a[p]]; i = p; } } pop() { const a = this.a, t = a[0], l = a.pop(); if (a.length) { a[0] = l; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= a.length) break; if (c + 1 < a.length && a[c + 1][0] < a[c][0]) c++; if (a[i][0] <= a[c][0]) break; [a[i], a[c]] = [a[c], a[i]]; i = c; } } return t; } }
