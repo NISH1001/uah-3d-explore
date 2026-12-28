@@ -47,7 +47,7 @@ const SLIP = [
   [[[49.7, -80.3], 0], [[41, -80], 0], [[32, -80.4], 0], [[25, -82], 0], [[19.5, -85.2], 0], [[14.3, -89.4], 0], [[9.5, -94.4], 0], [[5.8, -100], 0], [[3.7, -106.5], 0], [[1.9, -114], 0], [[-.55, -130], 1.75]],      // Knowledge Drive to Sparkman north
   [[[-3.45, -18], 1.75], [[-1, -27], .3], [[1.6, -35.5], 0], [[4.6, -42.5], 0], [[8.8, -48.6], 0], [[14, -53.8], 0], [[20.5, -58.3], 0], [[27, -61.4], 0], [[34, -64.5], 0], [[45, -69.9], 0]]];          // Sparkman north to Knowledge Drive
 // Where one gives way at the end of such a lane: the line across it, which way one drives there, and the rectangle the others come through. The signs stand there in reality too, but I know only of the first and the last two from a visitor.
-export const PAST = [[0, -318], [-8, -71]];          // junctions where nobody turns right at the lights
+export const PAST = [[0, -318], [-8, -71], [4, 843]];          // junctions where nobody turns right at the lights
 export const YIELDS = [{ a: [27.2, -306.6], b: [29.6, -303.2], h: [.84, -.54], sign: [30.6, -301.8], box: [-6, -319, 42, -309], dir: [1, 0] }, { a: [-27.8, -331.6], b: [-31.6, -334.6], h: [-.82, .57], sign: [-32.6, -335.6], box: [-46, -330, 8, -321.5], dir: [-1, 0] },
   { a: [-13.75, -292.25], b: [-17.05, -290.35], h: [.5, .87], sign: [-18.6, -289.5], box: [-12, -340, -2.5, -284], dir: [0, 1] },      // Bradford east to Sparkman south
   { a: [7.1, -94.4], b: [9.9, -96.5], h: [-.62, -.78], sign: [12.9, -98.9], box: [-6, -104, 4.2, -42], dir: [0, -1] }];      // Knowledge Drive to Sparkman north, behind the place where people cross
@@ -73,6 +73,7 @@ export function newLanes(world) {
   for (const [id] of SP) { const r = by(id); r.lines = true; r.w = 6.4; } for (const id of [384343742, 1494785724, 1494790614]) by(id).lines = true;
   SLIP.forEach((l, i) => world.roads.push({ id: -900 - i, kind: 'unclassified', w: 3.4, slip: true, one: true, os: l.map(q => q[1]), pts: l.map(q => [...q[0]]) }));
   const f = l => l.map(pts => ({ pts })); world.tarmac = [...(world.tarmac || []), ...f([[...EAST, ...WEST], TECH])]; world.islands = [...(world.islands || []), ...f([...MED, ...ISLE])]; world.paved = [...(world.paved || []), ...f([...WALK, ...THIN])];
+  { const r = world.roads.find(r => r.id === 1494754095); if (r) r.off = 2.5; }          // two lanes and a yellow line lie on the road to the front of NSSTC
   world.junctions = [...(world.junctions || []), [-126, -342, 95, -303]];
 }
 
@@ -110,6 +111,9 @@ export function buildLanes(terrain, world, physics) {
   // Knowledge Drive
   const c0 = [[-10.4, -104.5], [-11, -86.7]], c1 = [[-10.4, -104.5], [-9.1, -86.5]]; line(c0, .08); line(c1, .08); chev(c0, c1, -98.6, -86.8, -1, 3.75); dots([[-10.3, -119], [-10.4, -106]]); mark(-7.5, -94.6, s, -1, 9); line([[-6.1, -56], [-6.5, -32], [-7.1, -10], [-7.9, 13], [-8.3, 28]], .07); dots([[-8.4, 29], [-9.2, 57], [-10.2, 97]]); mark(-8.4, -42.5, n, -1, 13); mark(-9.8, 14.5, n, -1, 11.6);
   for (const o of [0, .3]) line([[-9.4 + o, -122], [-7.8 + o, -115], [-5.4 + o, -106.5], [-5.6 + o, -86.6]], .05, 0, 0, C.yellow); line([[-12.2, -54], [-12.2, -44]], .05, 0, 0, C.yellow); line([[-10.3, -54], [-10.2, -44]], .05, 0, 0, C.yellow);
+  // the road from the lights to the front of NSSTC: yellow in the middle, and two lanes that wait at the lights
+  for (const l of [[[-250, -65.9], [-190, -67.9], [-157, -67.9]], [[-149, -67.8], [-133, -68.7], [-121, -69.9]], [[-105, -70.9], [-60, -70.9], [-46, -70.4], [-26.3, -70.1]]]) for (const o of [-.15, .15]) line(l.map(([x, z]) => [x, z + o]), .05, 0, 0, C.yellow);
+  line([[-43, -66.6], [-26.3, -66.5]], .07); arrow(-34, -64.9, e, 1); only(-41, -64.9, e); arrow(-34, -68.2, e, -1); strip(-35.4, -68.2, -32.4, -68.2, .09); tri([-32.5, -68.55], [-32.5, -67.85], [-31.4, -68.2]);
   // Technology Drive
   const d0 = [[-22.3, 338.5], [-22.8, 354]], d1 = [[-22.3, 338.5], [-20.8, 354]]; line(d0, .08); line(d1, .08); chev(d0, d1, 342.8, 353, -1, 3.4); dots([[-21.9, 324], [-22.2, 337]]); mark(-19.4, 347.6, s, -1, 8); mark(-31, 343.4, s, 1); for (const o of [0, .3]) line([[-21.6 + o, 319.6], [-17.3 + o, 335], [-17.4 + o, 349]], .05, 0, 0, C.yellow); mark(-20.2, 395.5, n, -1, 12.4); mark(-9.3, 395.5, n, 1, 12.4);
   dash(WB, 0, -400, -42); dash(EB, 0, -400, -110); line(cut(EB, 0, -110, -70), .07); line([[-138, 365.7], [-110, 366], [-90, 366.4], [-70, 366.9]], .07); dots([[-164, 363.9], [-150, 364.8], [-139, 365.6]]); line([[-164, 358.7], [-128, 358.9]], .07); dots([[-127, 358.9], [-112, 360.7]]); mark(-158, 360.4, w, -1); mark(-138, 360.5, w, -1); for (const x of [-77.5, -130]) { mark(x, x < -100 ? 364.6 : 365, e, -1); mark(x, x < -100 ? 370.9 : 372.3, e, 1, x < -100 ? 8 : 0); }

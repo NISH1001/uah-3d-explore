@@ -71,6 +71,7 @@ import { Desk } from './desk.js';
 import { Nessa } from './nessa.js';
 import { Actions } from './actions.js';
 import { Drive } from './drive.js';
+import { CarMirrors } from './carmirrors.js';
 import { Charger } from './charger.js';
 import { Fsd } from './fsd.js';
 import { Rides } from './owner.js';
@@ -229,7 +230,7 @@ const bubble = new Bubble($('talk')), office = new Office(indoors, people, scene
 // What can be done with things: src/actions.js. Cars: src/drive.js.
 const relock = () => { if (!touch && playing && !paused && !typing() && !mapOpen()) { canvas.focus(); lock(); } }, acts = new Actions({ player, camera, idle: () => !playing || paused || typing() || mapOpen() || !!people.talk || drive.on || !!drive.fading || nessa.driven || desk.still, unlock: () => { if (document.pointerLockElement) document.exitPointerLock(); }, back: relock }); acts.busy = () => !playing || paused || typing() || mapOpen(); addEventListener('keydown', e => { if (playing && !paused && keys.key_(e)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 const labels = new Labels(physics.world, camera), rounds = new Rounds(people, indoors, player);
-const charger = new Charger(chargers.userData.posts, traffic, t => drive.say(t, 6)), drive = new Drive({ player, traffic, physics, terrain, scene, people, commuter, indoors, guide, charger, touch, parked: { rows: near.filter(n => n instanceof Parked).flatMap(n => n.rows), set x(v) { for (const n of near) if (n instanceof Parked) n.x = v; } }, renderer, cat: nessa, critters: () => turtles.list, busy: () => mapOpen() });
+const mirrors = new CarMirrors({ renderer, scene, touch }), charger = new Charger(chargers.userData.posts, traffic, t => drive.say(t, 6)), drive = new Drive({ mirrors, player, traffic, physics, terrain, scene, people, commuter, indoors, guide, charger, touch, parked: { rows: near.filter(n => n instanceof Parked).flatMap(n => n.rows), set x(v) { for (const n of near) if (n instanceof Parked) n.x = v; } }, renderer, cat: nessa, critters: () => turtles.list, busy: () => mapOpen() });
 acts.add(p => drive.actions(p));
 const fsd = new Fsd({ drive, traffic, terrain, world, physics, people, guide, player, touch, places: () => guide.places, unlock: () => { if (document.pointerLockElement) document.exitPointerLock(); }, back: relock, still: () => typing() || mapOpen() });
 drive.walk = t => acts.open({ title: t.name, at: { x: player.pos.x, y: player.pos.y + 1, z: player.pos.z }, r: 1, actions: [{ label: 'Walk me there', run: () => guide.walk(t) }, { label: 'I will find it', run: () => {} }] });
@@ -343,7 +344,7 @@ function tick(dt) {
   sky.position.copy(camera.position); frustum.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   for (const l of lakes) { l.wakes([...birds.list.filter(b => !b.song && b.state !== 'fly' && b.L.lake === l).map(b => ({ x: b.x, z: b.z, a: b.a, v: b.v, r: b.kind === 'goose' ? .5 : .34 })), ...l === duck ? turtles.list.filter(t => !t.dry && (t.deep || 0) < .15).map(t => ({ x: t.x, z: t.z, a: t.a, v: t.v, r: .22 * t.size })) : []], camera.position, U.uTime.value); l.step(renderer, dt); const far = l.sphere.distanceToPoint(camera.position), every = far > 150 ? 12 : far > 70 || touch ? 2 : 1; if ((drawn + (l === duck ? 0 : 1)) % every === 0 && frustum.intersectsBox(l.sphere)) l.reflect(renderer, scene, camera, hide); }
   if (touch) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = drawn % 2 === 0; } drawn++;   // phones redraw shadows and reflections every other frame
-  fit.before(dt, time); afar.update(camera.position); renderer.render(scene, camera); fit.after(); screens.film(canvas, dt); if (playing && frame++ % 6 === 0) drawMap();
+  fit.before(dt, time); mirrors.before(camera, drive, hide); afar.update(camera.position); renderer.render(scene, camera); fit.after(); screens.film(canvas, dt); if (playing && frame++ % 6 === 0) drawMap();
 }
 const fit = new FitRoom({ inner: fitInside, shell: fitShell, scene, renderer, camera, player, people, acts, hemi, sun, sky, physics, touch, life: ufclife });
 const workout = new Workout({ scene, player, acts, guide, life: ufclife, say: (s, n = 4) => drive.say(s, n) });
