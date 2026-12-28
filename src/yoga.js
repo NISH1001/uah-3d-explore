@@ -53,9 +53,9 @@ export class Yoga {
     if (this.state || this.player.mode !== 'walk' || this.player.swim > .1) return null; const { has, mine } = this, at = { x: p.x, y: p.y + 1.1, z: p.z }, m = this.under(p), L = [];
     if (m) {
       if (this.taken(m)) return null; const go = steps => () => this.start(m, steps);
-      L.push({ label: 'Start yoga practice…', more: () => ({ title: 'Yoga practice', actions: [{ label: 'Sun salutation', run: go(SUN) }, { label: 'Three sun salutations', run: go([...SUN, ...SUN, ...SUN]) }, { label: 'Everything: sun salutation, warriors, meditation', run: go([...SUN, ...WAR.slice(1), ['calm']]) }] }) }, { label: 'Warrior sequence', run: go(WAR) }, { label: 'Meditate', run: go([['calm']]) });
+      const practice = { title: 'Yoga practice', actions: [{ label: 'Sun salutation', run: go(SUN) }, { label: 'Three sun salutations', run: go([...SUN, ...SUN, ...SUN]) }, { label: 'Warrior sequence', run: go(WAR) }, { label: 'Meditate', run: go([['calm']]) }, { label: 'Everything: sun salutation, warriors, meditation', run: go([...SUN, ...WAR.slice(1), ['calm']]) }] };
       if (has.blocks) L.push({ label: 'Put the blocks on the mat', run: () => this.lay(m) }); else if (this.at_ === (m.key || 'mine')) L.push({ label: 'Pick up the blocks', run: () => this.take() }); if (m === mine) L.push({ label: 'Roll up the mat', run: () => this.up() });
-      return { title: 'Yoga mat', hint: 'do yoga', at, first: .5, r: .4, actions: L };
+      const o = { hint: 'start yoga practice', at, first: .5, r: .4 }; return L.length ? { title: 'Yoga mat', ...o, actions: [{ label: 'Start yoga practice…', more: () => practice }, ...L] } : { ...practice, ...o };
     }
     const room = this.room.inside(p) && p.y > F0 - .5; if (has.mat && !this.moving) L.push({ label: 'Roll out the yoga mat', run: () => this.out() });
     if (room) { if (!has.mat && !mine) L.push({ label: 'Bring a yoga mat', run: () => { has.mat = true; this.say('You have a yoga mat. Roll it out anywhere level.'); } }); if (has.mat) L.push({ label: 'Put the mat back', run: () => { has.mat = false; } }); if (has.blocks) L.push({ label: 'Put the blocks back', run: () => { has.blocks = false; } }); else if (!this.at_) L.push({ label: 'Bring yoga blocks', run: () => { has.blocks = true; this.say('You have two yoga blocks. Stand on a mat to put them down.'); } }); }

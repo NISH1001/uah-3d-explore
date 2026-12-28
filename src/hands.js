@@ -33,21 +33,27 @@ export function ask(who, b, done) {
 // How far to turn past facing it so that the shoulder comes near enough; null if it stays out of reach from here.
 function twist(who, t, aim) {
   const a = arm(who.rig, t.s, t.b.at(P)), L = t.b.lean || 0, tall = L ? S.y - who.rig.bones.spine.o.getWorldPosition(E).y : 0, p = at(who), h = who.cur ? who.heading : who.h, dx = S.x - p.x, dz = S.z - p.z, c = Math.cos(h), n = Math.sin(h), x = dx * c - dz * n, z = dx * n + dz * c - tall * Math.sin(L), y = S.y - tall * (1 - Math.cos(L));
-  for (const f of t.f ? [t.f] : t.go > 1.2 ? [0, .35, .7] : [0]) { const H = aim + (t.s === 'R' ? f : -f), C = Math.cos(H), K = Math.sin(H); if (Math.hypot(p.x + x * C + z * K - P.x, y - P.y, p.z - x * K + z * C - P.z) < a.all * .93) { t.f = f; return H; } } return null;
+  for (const f of t.f ? [t.f] : t.go > 1.2 || t.halt ? [0, .35, .7] : [0]) { const H = aim + (t.s === 'R' ? f : -f), C = Math.cos(H), K = Math.sin(H); if (Math.hypot(p.x + x * C + z * K - P.x, y - P.y, p.z - x * K + z * C - P.z) < a.all * .93) { t.f = f; return H; } } return null;
 }
 const at = who => who.cur || who.pos, scale = who => who.rig.root.scale.y;
 // Where to stand for it, the pressing shoulder in front of the thing: the lower it is, the closer.
 function stand(who, t, out) { t.b.at(T); const [x, z] = t.b.n, k = t.s === 'R' ? -.13 : .13, s = scale(who), low = 1.43 * s - (T.y - at(who).y), d = t.b.lean ? .44 : Math.max(.32, Math.min(.47, Math.sqrt(Math.max(0, (.56 * s) ** 2 - low * low)))); return out.set(T.x + x * d + k * z, 0, T.z + z * d - k * x); }
 const drop = who => { who.pushing = null; if (who.cur) who.auto = null; };
+// The player meets solid things on the way: after a quarter of a second without getting nearer, once around it by way of the open side, and then it is done from where they stand.
+function blocked(who, t, r, dt) {
+  if (t.halt || t.on) return; if (t.round > 0) { t.round -= dt; t.best = r; t.held = 0; return; } if (r < (t.best ?? 99) - .02) { t.best = r; t.held = 0; } else t.held = (t.held || 0) + dt; if (t.held < .25) return;
+  const p = at(who), [x, z] = t.b.n; if (t.round === undefined && Math.hypot(p.x - T.x, p.z - T.z) > .8) { const k = Math.sign((N.x - p.x) * z - (N.z - p.z) * x) || 1; t.round = .55; t.way = [x * .75 + z * k * .66, z * .75 - x * k * .66]; } else t.halt = true;
+}
 // Once per frame while they are at it: where to turn and how fast to walk. Null when there is nothing to press.
 export function tapping(who, dt) {
   const t = who.pushing; if (!t) return null; const p = at(who), h = who.cur ? who.heading : who.h; t.idle = 0; stand(who, t, N); const dx = N.x - p.x, dz = N.z - p.z, r = Math.hypot(dx, dz), aim = Math.atan2(p.x - T.x, p.z - T.z); let want = aim;
   if (t.on) { want = t.want; const was = t.t; t.t += dt; if (was < TOUCH && t.t >= TOUCH) { t.t = TOUCH; t.hit = true; t.done(); t.done = null; } if (t.t > END) drop(who); return { want, go: 0 }; }
-  t.go += dt; const d = Math.hypot(p.x - T.x, p.z - T.z), front = ((p.x - T.x) * t.b.n[0] + (p.z - T.z) * t.b.n[1]) / (d || 1), H = d > .3 && d < .75 && front > .55 ? twist(who, t, aim) : null, ok = H !== null; if (ok && (who.cur || t.go > 1.6 || r < .1)) want = H;
-  if ((r < .1 || ok && (who.cur || t.go > 1.6)) && Math.abs(turn(h, want)) < .12) { t.on = true; t.want = want; return { want, go: 0 }; }
+  t.go += dt; if (who.cur) { blocked(who, t, r, dt); if (t.round > 0) return { want: Math.atan2(-t.way[0], -t.way[1]), go: .8, x: t.way[0], z: t.way[1], r }; } const d = Math.hypot(p.x - T.x, p.z - T.z), front = ((p.x - T.x) * t.b.n[0] + (p.z - T.z) * t.b.n[1]) / (d || 1), H = d > .3 && d < .75 && front > .55 ? twist(who, t, aim) : null, ok = H !== null; if (ok && (who.cur || t.go > 1.6 || r < .1)) want = H;
+  if (who.cur) { if (ok) { t.halt = true; t.last = H; } else if (t.halt) want = t.last ?? aim; }      // once near enough the feet stay where they are
+  if ((r < .1 || t.halt || ok && (who.cur || t.go > 1.6)) && Math.abs(turn(h, want)) < .12) { t.on = true; t.want = want; return { want, go: 0 }; }
   if (t.go > 4.5) { t.done(); drop(who); return { want, go: 0 }; }      // somebody or something in the way: it works all the same
   if (!who.cur && r < .4) { const k = Math.min(1, dt * .8 / r); p.x += dx * k; p.z += dz * k; return { want, go: 0 }; }      // the last bit in side steps, already facing it
-  return r < .1 || ok && who.cur ? { want, go: 0 } : { want: r < (who.cur ? .6 : .25) ? want : Math.atan2(-dx, -dz), go: Math.min(1.2, .22 + r * 1.7), x: dx / r, z: dz / r, r };
+  return r < .1 || t.halt || ok && who.cur ? { want, go: 0 } : { want: r < (who.cur ? .6 : .25) ? want : Math.atan2(-dx, -dz), go: Math.min(1.2, .22 + r * 1.7), x: dx / r, z: dz / r, r };
 }
 // After the pose of the frame. For people whose story has moved on it lets go by itself.
 export function hand(who, dt) {

@@ -108,7 +108,7 @@ export class Player {
     const i = this.input();
     if (this.skate) this.carve(i, dt);
     else if (this.bike) { const lim = .62; this.steer += (-i.s * lim - this.steer) * (1 - Math.exp(-5 * dt)); const u = this.speed, rate = Math.sign(u) * Math.min(Math.abs(u * Math.tan(Math.abs(this.steer)) / 1.04), 4.6 / Math.max(Math.abs(u), .8)) * Math.sign(this.steer); this.heading += rate * dt; this.yaw += rate * dt; this.wantLean = Math.atan(u * rate / 9.81); }
-    else { this.wantLean = 0; if (this.speed > .25 && (i.f || i.s)) { const t = Math.atan2(-this.vel.x, -this.vel.z), d = Math.atan2(Math.sin(t - this.heading), Math.cos(t - this.heading)); this.heading += d * (1 - Math.exp(-11 * dt)); } }
+    else { this.wantLean = 0; if (this.speed > .25 && (i.f || i.s) && !(this.pushing && this.auto)) { const t = Math.atan2(-this.vel.x, -this.vel.z), d = Math.atan2(Math.sin(t - this.heading), Math.cos(t - this.heading)); this.heading += d * (1 - Math.exp(-11 * dt)); } }
     this.pos.lerpVectors(this.prev, this.cur, alpha); this.animate(dt); throwing(this, dt, this.scene); mine(this, dt); this.follow(camera, dt);
   }
   // The head follows the camera: up only when you look up, and to the side as far as a neck allows.
