@@ -1,0 +1,6 @@
+#workout{position:absolute;left:50%;top:18px;transform:translateX(-50%);display:flex;align-items:baseline;gap:16px;padding:9px 18px;border-radius:14px;background:#0b1d30e6;color:#fff;font:500 16px/1.2 system-ui;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+#workout[hidden]{display:none}#workout b{font-size:21px;font-weight:650;min-width:88px;text-align:right}
+.touch #workout{top:calc(var(--t) + 172px);gap:12px;font-size:15px}.mapping #workout,.picking #workout{display:none}
+@media(max-width:1000px){#workout{top:58px}}
+.touch #workout{top:calc(var(--t) + 172px)}
+@media(orientation:landscape) and (max-height:480px){.touch #workout{top:calc(var(--t) + 2px)}}

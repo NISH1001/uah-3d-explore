@@ -1,4 +1,4 @@
-// Yoga on a mat: meditating, a sun salutation, and the warriors on both sides. The mats of the class room, the matted floor for stretching upstairs, and a mat you carry along and roll out wherever the ground is level.
+// Yoga on a mat: meditating, a sun salutation, and the warriors on both sides. The mats of the class room, and a mat you carry along and roll out wherever the ground is level.
 // A pose says where the hips, feet and hands are and which way the trunk looks; arms and legs are worked out from that, so hands and feet stay where they are put down.
 import * as THREE from 'three';
 import { figure, calm, upright, along, still } from './calm.js';
@@ -34,7 +34,7 @@ const side = (e, n) => [['lunge' + e, 1.7, .3, ''], ['warrior1' + e, 1.5, 5, `Wa
 const std = (color, roughness = .92) => new THREE.MeshStandardMaterial({ color, roughness });
 
 export class Yoga {
-  // o: scene, player, acts, physics, terrain, say, room (the class room), spots [[x, z, h]] of its mats, area [x0, z0, x1, z1] upstairs, life, guide, busy
+  // o: scene, player, acts, physics, terrain, say, room (the class room), spots [[x, z, h]] of its mats, life, guide, busy
   constructor(o) {
     Object.assign(this, o); this.g = new THREE.Group(); this.g.name = 'yoga'; this.scene.add(this.g); this.state = null; this.has = { mat: false, blocks: false }; this.mine = null; this.on = null;
     const M = { mat: std(0x5a2f78), core: std(0x3b1f50), block: std(0x2f6f9c) }, box = (w, h, d, m) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.castShadow = q.receiveShadow = true; return q; };
@@ -46,7 +46,7 @@ export class Yoga {
   under(p) {
     const on = (m, w = .55, l = 1.05) => { const x = p.x - m.x, z = p.z - m.z, c = cos(m.h), s = sin(m.h); return Math.abs(p.y - m.y) < .5 && Math.abs(x * c - z * s) < w && Math.abs(x * s + z * c) < l; }; if (this.mine && this.mine.k === 1 && on(this.mine)) return this.mine;
     for (const [x, z, h] of this.spots) { const m = { x, z, h, y: F0, key: `${x},${z}` }; if (on(m)) return m; }
-    const [x0, z0, x1, z1] = this.area; if (Math.abs(p.y - F1) < .5 && p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1) { const h = this.player.heading; return { x: p.x + sin(h) * FRONT, z: p.z + cos(h) * FRONT, h, y: F1, key: 'up', wide: true }; } return null;
+    return null;
   }
   taken(m) { return (this.life?.on || []).some(q => !q.hidden && Math.abs(q.pos.y - m.y) < 1 && hypot(q.pos.x - m.x, q.pos.z - m.z) < 1.05); }
   menu(p) {
@@ -95,6 +95,6 @@ export class Yoga {
   pose(t) {
     const { player } = this, R = player.rig; if (!R || this.state !== 'do' && this.state !== 'out') return; const fall = this.m.fall || [0, 0];
     if (this.calming) { R.root.position.x = R.root.position.z = 0; return calm(R, this.c, t, { fall }); }
-    player.body.rotation.x = Math.atan(fall[0]) * sm(this.w); figure(R, { a: this.now || POSES.mountain, b: this.to, k: sm(this.k), w: sm(this.w), z: FRONT, y: this.m.wide ? .012 : .008, t: still.matches ? 0 : t, sway: (this.to.sway || 0) * this.k });
+    player.body.rotation.x = Math.atan(fall[0]) * sm(this.w); figure(R, { a: this.now || POSES.mountain, b: this.to, k: sm(this.k), w: sm(this.w), z: FRONT, y: .008, t: still.matches ? 0 : t, sway: (this.to.sway || 0) * this.k });
   }
 }

@@ -1,6 +1,7 @@
 // What you can do with whatever is in front of you. One sensible choice: O does it at once. Several: O opens a small list beside it, with the usual one marked, so O again takes it.
 // A thing joins in with acts.add(p => ({ title, at: { x, y, z }, actions: [{ label, run, when }] })), or null when it is out of reach of p, the player's position. `when` may hide a choice; `r` is how far away its middle still counts, `top` where its middle is drawn, `first` lets a small thing win from a big one next to it.
 // `hint` is what the line on screen says after O, `note` a message instead of it. `who`: a person. `lead`: comes before people unless you clearly look at them. `info` gives lines to read above the list. An action with `more` gives { title, actions } of a further list.
+import { touch } from './lite.js';
 import * as THREE from 'three';
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; }, v = new THREE.Vector3();
 export class Actions {
@@ -18,11 +19,11 @@ export class Actions {
   off(o) { o = o.pos || o; const P = this.player, a = Math.atan2(P.pos.x - o.x, P.pos.z - o.z) - P.yaw; return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); }
   find() {
     let b = null, q = null, m = 1e9; if (this.idle?.()) return this.best = null; const P = this.player.pos;
-    for (const f of this.list) { const o = f(P); if (!o || this.player.seat && !o.who) continue; const L = o.actions.filter(a => !a.when || a.when()); if (!L.length) continue; if (o.who) { q = { ...o, actions: L }; continue; } const d = Math.hypot(o.at.x - P.x, o.at.z - P.z), off = d < .8 ? 0 : this.off(o.at); if (off > 1.5) continue; const n = d + off * 1.5 - (o.first || 0); if (n < m) { m = n; b = { ...o, actions: L }; } }
+    for (const f of this.list) { const o = f(P); if (!o || this.player.seat && !o.who && !o.seated) continue; const L = o.actions.filter(a => !a.when || a.when()); if (!L.length) continue; if (o.who) { q = { ...o, actions: L }; continue; } const d = Math.hypot(o.at.x - P.x, o.at.z - P.z), off = d < .8 ? 0 : this.off(o.at); if (off > 1.5) continue; const n = d + off * 1.5 - (o.first || 0); if (n < m) { m = n; b = { ...o, actions: L }; } }
     // With a person within reach as well: a thing comes first only if you clearly look at it and not at them.
     if (q && b) { const o = this.off(b.at), w = this.off(q.at); if (b.lead ? !(w < .7 && w + .3 < o) : o < .7 && o + .3 < w) q = null; } return this.best = q || b;
   }
-  get hint() { const b = this.best; if (!b || this.on) return ''; return b.note || 'O  ' + (b.hint || b.actions.length > 1 ? b.hint || b.title.toLowerCase() : b.actions[0].label.replace(/^./, c => c.toLowerCase())); }
+  get hint() { const b = this.best; if (!b || this.on || b.seated && !touch) return ''; return b.note || 'O  ' + (b.hint || b.actions.length > 1 ? b.hint || b.title.toLowerCase() : b.actions[0].label.replace(/^./, c => c.toLowerCase())); }
   use() { const b = this.find(); if (!b) return false; if (b.actions.length > 1) this.open(b); else b.actions[0].run(); return true; }
   open(b, trail = []) {
     this.moved = false;      // with a question of theirs, Enter is for typing until a row has been picked with the arrows
