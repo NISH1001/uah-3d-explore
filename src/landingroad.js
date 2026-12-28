@@ -36,6 +36,8 @@ export const fade = (m, much = .5) => { const old = m.onBeforeCompile; m.onBefor
 // the grass with a kerb round it at the entrance of the station, cut out of the paving
 // The west side of the loop is wider in the aerial of January 2026 than the map's line says: 4.5 m free beside the parked cars.
 export const WIDE = [[[-1465, 900], [-1466.4, 900], [-1467.6, 915], [-1468.3, 930], [-1468.5, 945], [-1468.5, 976], [-1468.1, 992], [-1465, 992]]];
+// Robinhood Lane before the lights has room for three lanes: the grass on its west side starts further out.
+export const LANES = [[[-1319, 1060.4], [-1322.6, 1060.4], [-1323.4, 1062], [-1323.8, 1065], [-1324.2, 1071], [-1324.4, 1081], [-1324.7, 1087], [-1325, 1092.5], [-1319, 1094]]];
 export const GRASS = [[[-1313.9, 1097.4], [-1312.6, 1096.2], [-1309.7, 1096.3], [-1308.4, 1097.6], [-1308.3, 1101], [-1310.8, 1102.4], [-1313.8, 1101.2]]];
 export const HUMPS = [[[-1467.6, 1009.4], [-1463.8, 1009.2]], [[-1461.9, 858.6], [-1455.2, 857.2]], [[-1385, 1051.6], [-1385.2, 1058]]], HATCH = [[[-1464.6, 1040.4], [-1460.8, 1046], [-1455, 1050.6], [-1457.6, 1052.4], [-1463, 1048.4], [-1466.4, 1042]], [[-1448.6, 832.6], [-1443, 837.4], [-1444.6, 843.4], [-1450, 842.4]]];
 const inside = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };

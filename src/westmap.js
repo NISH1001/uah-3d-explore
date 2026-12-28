@@ -6,7 +6,7 @@ import { Kit, looks, treeBlocks, within } from './outer.js';
 import { addTurnLane } from './turnlanes.js';
 import { buildLanding, LANDING_ROWS, LANDING_WALKS, LANDING_PAVED, LANDING_STUBS, LANDING_BEDS, landingBuildings, nosed, LANDING_PLACES } from './landing.js';
 import { buildTown, TOWN_PLACES, TOWN_ROWS } from './westtown.js';
-import { wearGround, fade, buildLandingRoad, GRASS, WIDE } from './landingroad.js';
+import { wearGround, fade, buildLandingRoad, GRASS, WIDE, LANES } from './landingroad.js';
 import { landingTrees, landingEvergreens, inLanding, LEAN, EVERGREENS } from './westwoods.js';
 import { buildRocketCenter, ROCKET_PLACES, ROCKET_ROWS } from './rocketcenter.js';
 
@@ -52,7 +52,7 @@ function pictures(o, p, dots) {
   // walks, then the asphalt over them with a pale kerb all along, islands left out: outlines, so the edges are as clean as on campus
   const spread = (l, f) => { for (const a of l) { if (a.box[0] > p.x0 + W + 2 || a.box[1] < p.x0 - 2 || a.box[2] > p.z0 + H + 2 || a.box[3] < p.z0 - 2) continue; q.beginPath(); for (const r of a.rings) { r.forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo'](x, z)); q.closePath(); } f(); } }, stalls = (w, c) => { q.strokeStyle = c; q.lineCap = 'butt'; q.lineWidth = w; for (const r of o.rows) { const e = (w - 6.8) / 2 / r.bay; path(q, [[r.x - r.dx * r.bay * (.55 + e), r.z - r.dz * r.bay * (.55 + e)], [r.x + r.dx * r.bay * (r.n - .45 + e), r.z + r.dz * r.bay * (r.n - .45 + e)]]); q.stroke(); } q.lineCap = 'round'; }, flat = p.x0 < -1200 && p.z0 > 700 && p.z0 < 800;
   q.fillStyle = '#0f0'; spread(o.pave[1], () => q.fill('evenodd')); if (flat) { fill(LANDING_PAVED, '#0f0'); line(LANDING_WALKS, 1.4, '#0f0'); }
-  q.strokeStyle = '#0f0'; q.lineWidth = .5; spread(o.pave[0], () => q.stroke()); stalls(7.3, '#0f0'); q.fillStyle = '#f00'; spread(o.pave[0], () => q.fill('evenodd')); stalls(6.8, '#f00'); if (flat) fill(WIDE, '#f00');      // bays long enough for a pickup, and one mask dot more
+  q.strokeStyle = '#0f0'; q.lineWidth = .5; spread(o.pave[0], () => q.stroke()); stalls(7.3, '#0f0'); if (flat) { q.lineWidth = .5; for (const l of LANES) { path(q, l); q.stroke(); } } q.fillStyle = '#f00'; spread(o.pave[0], () => q.fill('evenodd')); stalls(6.8, '#f00'); if (flat) fill([...WIDE, ...LANES], '#f00');      // bays long enough for a pickup, and one mask dot more
  
   if (flat) {
     fill(GRASS, '#000');
@@ -101,6 +101,11 @@ function paint(terrain, world, o) {
   for (const [a, b] of [[[-1330, 1103.6], [-1313.6, 1104]], [[-1329.4, 1106], [-1329.8, 1121]], [[-1327.6, 1123.8], [-1315, 1124]], [[-748, 974], [-742.4, 996]], [[-756, 977.6], [-750, 978.6]], [[-746.6, 976], [-733.4, 969.6]]]) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), x = (b[0] - a[0]) / L, z = (b[1] - a[1]) / L; for (let s = .5; s < L; s += 1.3) { const X = a[0] + x * s, Z = a[1] + z * s; bar([X - z * 1.25, Z + x * 1.25], [X + z * 1.25, Z - x * 1.25], .3); } }
   // at Robinhood Lane each has a line along both sides
   for (const [a, b] of [[[-1330, 1103.6], [-1313.6, 1104]], [[-1329.4, 1106], [-1329.8, 1121]], [[-1327.6, 1123.8], [-1315, 1124]]]) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), x = (b[0] - a[0]) / L, z = (b[1] - a[1]) / L; for (const e of [-1.4, 1.4]) for (let s = 0; s < L; s += 2) { const t = Math.min(L, s + 2); bar([a[0] + x * s - z * e, a[1] + z * s + x * e], [a[0] + x * t - z * e, a[1] + z * t + x * e], .13); } }
+  // Robinhood Lane before the lights: a lane to turn left, and one for straight on and right, with a line to stop at
+  const shape = l => { const m = pos.length / 3; for (const [x, z] of l) { pos.push(x, terrain.floorAt(x, z) + .022, z); col.push(...WHITE); } for (let i = 2; i < l.length; i++) idx.push(m, m + i - 1, m + i); }, trace = (l, w) => { for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / 1.5), at = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; for (let k = 0; k < n; k++) shape(strip(at(k / n), at((k + 1) / n), w)); } };
+  trace([[-1321, 1066], [-1321.2, 1082], [-1321.4, 1100.4]], .06); trace([[-1326, 1100.6], [-1318.6, 1100.7]], .2);
+  trace([[-1320.4, 1077], [-1320.35, 1078], [-1320.1, 1078.7], [-1319.7, 1079]], .1); shape([[-1319.7, 1078.4], [-1318.9, 1079.1], [-1319.7, 1079.7]]);
+  trace([[-1322.4, 1077], [-1322.5, 1080.2]], .1); shape([[-1323, 1080.2], [-1322, 1080.2], [-1322.5, 1081.4]]); trace([[-1322.45, 1077.8], [-1322.7, 1078.4], [-1323.2, 1078.6]], .1); shape([[-1323.2, 1078], [-1323.2, 1079.2], [-1324, 1078.6]]);
   // bays run through the usual mesh in bays.js
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
   const m = new THREE.Mesh(g, fade(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, name: 'nocollide' }), .42)); m.receiveShadow = true; m.name = 'street lines west'; return m;

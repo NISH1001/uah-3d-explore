@@ -51,7 +51,8 @@ const box = p => { const F = frame(p); return [F.at(.1, .2), F.at(F.L - .1, .2),
 // The outlines others keep away from are a little small: the paths here pass close by the ends of the blocks, and the walls themselves are solid.
 const slim = p => { const X = p.reduce((s, a) => s + a[0], 0) / p.length, Z = p.reduce((s, a) => s + a[1], 0) / p.length; return p.map(([x, z]) => { const L = Math.hypot(x - X, z - Z); return [x + (X - x) / L * 1.7, z + (Z - z) / L * 1.7]; }); };
 export const landingBuildings = () => [...BLOCKS.flatMap(b => b.parts.map((p, i) => ({ id: -7100 - b.no * 10 - i, pts: slim(box(p)), base: p.front, h: p.eave - p.front, top: p.ridge - p.front }))), { id: -7170, name: 'Huntsville Landing', pts: slim(box(CLUBHOUSE)), base: CLUBHOUSE.front, h: 3.2, top: 5.2 }];
-export const LANDING_PLACES = [['Huntsville Landing', -1353.2, 986, -1362, 968], ['Huntsville Landing pool', -1388.2, 932.4, -1400, 918]];
+// One arrives at the door of the clubhouse, where the office is.
+export const LANDING_PLACES = [['Huntsville Landing', -1397.4, 895.4, -1399.4, 900.2]];
 
 // Walks, traced on the aerial picture; the short ones from the doors are LANDING_STUBS.
 const A = l => l.map(([x, z]) => [x + 1, z + 1]);
