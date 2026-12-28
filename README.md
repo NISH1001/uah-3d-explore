@@ -21,6 +21,8 @@ Walk, bike or skate around a 3D model of the University of Alabama in Huntsville
 - Students who come and go at Technology Hall, cross with the walk signal and ride bicycles to the lake
 - Computers at the desks: a real small Linux system that runs in the page, and a simple web browser
 - A pine grove with concrete benches and tables by the Duck Pond, an old picnic table behind the NSSTC, and an old tree to meditate under, alone or with somebody
+- The University Fitness Center from the inside: scan your card at the turnstile, use the treadmills and exercise bikes, do yoga on a mat, change the lights and fans in the class room, and see the weight room, the courts and the track upstairs
+- A bigger map: Summer Crossing and Nexus on Holmes, Sparkman Drive down to the interstate, Technology Drive, Huntsville Landing and the U.S. Space & Rocket Center
 - The Student Services Building's back entrance, the plaza behind it and the Charger Union
 - Nessa, the cat who runs the front lobby. Pet her, play ball with her, or be her for a while
 - Mallards and geese on the lakes, songbirds and crows in the trees, and turtles: they all keep out of your way
@@ -37,6 +39,7 @@ Walk, bike or skate around a 3D model of the University of Alabama in Huntsville
 | M | map and travel |
 | P | pet Nessa, when she is near |
 | F | in a car: Full Self-Driving; by the water: skip a stone |
+| W, S, Space | on a treadmill or an exercise bike: faster, slower, get off |
 | H | honk, while driving |
 | ? | all keys |
 | Esc | pause |
