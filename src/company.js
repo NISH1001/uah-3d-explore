@@ -80,6 +80,6 @@ export class Company {
   start() { const { player } = this; this.was = player.third; this.state = 'sit'; this.c = 0; player.third = true; player.vel.set(0, 0, 0); this.view = 2.2; player.seat = this.hold(); }
   // Laid over the player's own standing pose.
   pose(t, talking) { const { player } = this; if (!player.seat || !this.state) return; if (this.bench) { if (this.c > 0) { const o = seated(this.bench, soft(this.c)); sit(player.rig, o.s, t, { lookX: player.lookX * .8, lookY: player.lookY, ...o }); } return; } calm(player.rig, this.c, t + 1.3, { lookY: 0, awake: talking ? 1 : 0, fall: this.spot.fall }); }
-  hint(touch) { return this.state === 'sit' ? touch ? 'Use the stick to stand up.' : 'Move to stand up.' : this.state === 'lead' ? 'Walk with Paradox to his tree' : this.state === 'wait' ? 'Come closer to sit down beside Paradox' : ''; }
+  hint(touch) { return this.state === 'sit' ? touch ? 'Use the left stick to stand up.' : 'Move to stand up.' : this.state === 'lead' ? 'Walk with Paradox to his tree' : this.state === 'wait' ? 'Come closer to sit down beside Paradox' : ''; }
 }
 const V = { x: 0, z: 0 }, soft = c => c * c * (3 - 2 * c);

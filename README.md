@@ -46,7 +46,7 @@ Walk, bike or skate around a 3D model of the University of Alabama in Huntsville
 
 "What they remember" in a person's menu shows their talks, what they keep in mind and who they know. Doors open by themselves as you walk up to them.
 
-On a phone or tablet, touch controls appear by themselves. The left thumb walks (push past the ring to run), the view follows you, and dragging on the right looks around. Tap the ground to walk there. One large button does whatever fits the moment. In a car there are Go and Brake pedals. To try this on a computer, add `?touch` to the address.
+On a phone or tablet, touch controls appear by themselves. The left stick walks (push past the ring to run) and the view follows you; the right stick, or a drag anywhere, looks around. The pause screen can take the right stick away. Tap the ground to walk there. One large button does whatever fits the moment. In a car there are Go and Brake pedals. To try this on a computer, add `?touch` to the address.
 
 ## NPC Agent Mode
 
