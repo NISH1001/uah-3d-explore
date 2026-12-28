@@ -1,6 +1,7 @@
 // Passers-by around Technology Hall: in and out of its two doors, to the cars and back, and on foot or by bicycle over the crossing to the lake and NSSTC.
 // They keep to a small net of their own, checked for walls, trees and water, so that they cost little and never get stuck. They only know a few written lines.
 import * as THREE from 'three';
+import { thinShadow } from './thinshadow.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hand, tapping } from './hands.js';
@@ -65,11 +66,11 @@ const V = new THREE.Vector3(), Q = new THREE.Quaternion(), PARTS = ['hips', 'spi
 let parts = null;
 export function bicycle(color) {
   if (!parts) {
-    const h = {}, g = Player.prototype.makeBike.call(h); g.updateMatrixWorld(true); const frame = [], wheel = [], crank = [], C = new THREE.Color(), put = (o, m, to) => { const q = o.geometry.toNonIndexed().applyMatrix4(m), n = q.attributes.position.count, a = new Float32Array(n * 3); C.copy(o.material.color); for (let i = 0; i < n; i++) C.toArray(a, i * 3); q.setAttribute('color', new THREE.BufferAttribute(a, 3)); q.deleteAttribute('uv'); to.push(q); };
+    const h = {}, g = Player.prototype.makeBike.call(h); g.updateMatrixWorld(true); const frame = [], wheel = [], crank = [], C = new THREE.Color(), put = (o, m, to) => { const q = o.geometry.toNonIndexed().applyMatrix4(m), n = q.attributes.position.count, a = new Float32Array(n * 3); C.copy(o.material.color); for (let i = 0; i < n; i++) C.toArray(a, i * 3); q.setAttribute('color', new THREE.BufferAttribute(a, 3)); q.deleteAttribute('uv'); q.setAttribute('thick', new THREE.BufferAttribute(new Float32Array(n).fill(o.geometry.parameters?.radiusTop < .005 ? 0 : 1), 1)); to.push(q); };
     for (const o of g.children) if (o.isMesh) put(o, o.matrixWorld, frame); const w = h.wheels[0]; for (const o of w.children) if (o.isMesh) put(o, o.matrix, wheel); for (const o of h.cranks.children) put(o, o.matrix, crank); parts = { crank: mergeGeometries(crank), frame: mergeGeometries(frame), wheel: mergeGeometries(wheel), blue: new THREE.Color(0x0077c8), m: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4, metalness: .25 }) };
   }
   const f = parts.frame.clone(), a = f.attributes.color = parts.frame.attributes.color.clone(), C = new THREE.Color(color); for (let i = 0; i < a.count; i++) if (Math.abs(a.getX(i) - parts.blue.r) + Math.abs(a.getZ(i) - parts.blue.b) < .02) a.setXYZ(i, C.r, C.g, C.b);
-  const g = new THREE.Group(); g.rotation.order = 'YXZ'; g.add(new THREE.Mesh(f, parts.m)); const wheels = [-.52, .52].map(z => { const h = new THREE.Group(), w = new THREE.Mesh(parts.wheel, parts.m); h.rotation.y = Math.PI / 2; h.position.set(0, .34, z); h.add(w); g.add(h); return w; }), cranks = new THREE.Mesh(parts.crank, parts.m); cranks.position.set(0, BB[0], BB[1]); g.add(cranks); return { g, wheels, cranks };
+  const g = new THREE.Group(); g.rotation.order = 'YXZ'; g.add(new THREE.Mesh(f, parts.m)); const wheels = [-.52, .52].map(z => { const h = new THREE.Group(), w = new THREE.Mesh(parts.wheel, parts.m); h.rotation.y = Math.PI / 2; h.position.set(0, .34, z); h.add(w); g.add(h); return w; }), cranks = new THREE.Mesh(parts.crank, parts.m); cranks.position.set(0, BB[0], BB[1]); g.add(cranks); for (const o of [g.children[0], ...wheels, cranks]) o.customDepthMaterial = thinShadow(true); return { g, wheels, cranks };
 }
 
 const AT = {};

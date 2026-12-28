@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { thinShadow } from './thinshadow.js';
 import { mine } from './hands.js';
 import { throwing } from './throw.js';
 import { spin, feet, CRANK, BB, onStairs } from './pedals.js';
@@ -11,7 +12,7 @@ export class Player {
     Object.assign(this, { scene, terrain, physics, lakes, vel: new THREE.Vector3(), cur: new THREE.Vector3(), prev: new THREE.Vector3(), grounded: true, air: 0, steer: 0, sub: 0, lookX: 0, lookY: 0, pos: new THREE.Vector3(), yaw: 0, pitch: -.08, speed: 0, heading: 0, bike: false, third: true, phase: 0, keys: new Set(), splash: 0 });
     this.body = new THREE.Group(); scene.add(this.body);
     this.person = new THREE.Group(); this.body.add(this.person);
-    this.cycle = this.makeBike(); this.board = this.makeBoard(); this.body.add(this.cycle, this.board);
+    this.cycle = this.makeBike(); this.board = this.makeBoard(); this.body.add(this.cycle, this.board); this.cycle.traverse(o => { if (o.isMesh) { o.customDepthMaterial = thinShadow(); o.thin = o.geometry.parameters?.radiusTop < .005; } });
     this.body.traverse(o => { if (o.isMesh) o.castShadow = true; });
   }
   setCharacter(c) { if (this.rig) this.person.remove(this.rig.root); this.rig = c; this.person.add(c.root); c.root.scale.multiplyScalar(.9716); }   // 5 ft 5.5
