@@ -196,7 +196,7 @@ export class Player {
     if (this.third) {
       // The camera moves as a ball, not a line, so its edges stay out of the walls.
       const I = this.indoors, back = new THREE.Vector3(0, 0, 1).applyEuler(camera.rotation), aim = new THREE.Vector3(), none = { x: 0, y: 0, z: 0 };
-      const reach = (from, dir, far) => { let d = this.physics.roam(from, dir, far, inside ? .17 : .16); if (I) d = Math.min(d, I.boom(from, dir, none, d)); return d; };
+      const reach = (from, dir, far) => { let d = this.physics.roam(from, dir, far, inside ? .17 : .16); if (I) d = Math.min(d, I.boom(from, dir, none, d)); return this.leaves ? this.leaves(from, dir, d) : d; };
       const grow = (want, dt) => { if (this.boom === undefined) this.boom = want; if (want < this.boom) this.boom += (want - this.boom) * (1 - Math.exp(-(inside ? 22 : 12) * dt)); else this.boom += (want - this.boom) * (1 - Math.exp(-(inside ? 3 : 4) * dt)); return this.boom; };
       if (inside && !this.bike && !this.intro) {
         // Indoors it follows straight behind you. With a wall close behind, it climbs over your head and looks down past it instead of backing into it, so you never drop out of the picture.

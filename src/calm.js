@@ -89,9 +89,32 @@ export function calm(R, c, t, o) {
   const g = R.root.parent, m = K.blob ||= blob(); if (m.parent !== g) g.add(m); m.visible = set > .02; if (m.visible) { m.position.set(0, .018 + .16 * ff, -.16); m.rotation.set(-Math.PI / 2 + Math.atan(ff), Math.atan(-fs), 0); m.scale.setScalar(.6 + .4 * set); }
   if (first < 1) for (let i = 0; i < MIX.length; i++) { const b = B_[MIX[i]].o.quaternion; q1.copy(b); b.copy(WAS[i]).slerp(q1, first); }
 }
+// Any other pose, from src/yoga.js: between a and b at k, laid over the present one by w. Everything as seen by the body, -z ahead, z added because it stands that far from the origin of the pose.
+const qa = q(), qb = q(), qc = q(), va = v(), vb = v(), vc = v(), Wa = q(), at_ = v(), was2 = ENDS.map(q);
+const way = ([up, face], out) => aim(out, Y, F, va.fromArray(up), vb.fromArray(face)), swing = (a, b, k, out) => { const la = a.length(), lb = b.length(); qa.setFromUnitVectors(va.copy(a).normalize(), vb.copy(b).normalize()); return out.copy(va).applyQuaternion(qb.identity().slerp(qa, k)).multiplyScalar(la + (lb - la) * k); }, blend = (a, b, k, out) => out.set(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k);
+export function figure(R, { a, b, k, w, z, y, t, sway }) {
+  const K = R.calm ||= joints(R), s_ = K.k, B_ = R.bones, air = Math.sin(t * 1.5); for (let i = 0; i < MIX.length; i++) WAS[i].copy(B_[MIX[i]].o.quaternion); look(K.eyes, false); if (K.blob) K.blob.visible = false;
+  const turnTo = (n, out) => { way(a[n], out); way(b[n], qc); return out.slerp(qc, k); }; turnTo('pel', Wh); turnTo('chest', Ws); turnTo('head', Wt); if (sway) { q3.setFromAxisAngle(F, Math.sin(t * 2.3) * .018 * sway + Math.sin(t * 3.7) * .008 * sway); Wh.premultiply(q3); Ws.premultiply(q3); }
+  const H = blend(a.hip, b.hip, k, v()); H.z += z; H.y += y;
+  // where the ankles are; a foot that moves on the ground is lifted a little, one after the other if it goes far
+  const feet = SIDES.map((S, i) => { const p = a.feet[i], n = b.feet[i], far = Math.hypot(p.p[0] - n.p[0], p.p[1] - n.p[1], p.p[2] - n.p[2]), both = Math.hypot(a.feet[1 - i].p[2] - b.feet[1 - i].p[2]) > .5 && far > .5, e = both ? sm(i ? .35 : 0, i ? 1 : .65, k) : k, o = blend(p.p, n.p, e, v()); o.z += z; o.y += y + (far > .12 && Math.max(p.p[1], n.p[1]) < .2 ? Math.sin(Math.PI * e) * Math.min(.12, far * .16) : 0); return { o, e }; });
+  // the hips come along where a leg would be too short
+  for (let r = 0; r < 3; r++) for (const [i, S] of SIDES.entries()) { hip.copy(K.hip).multiplyScalar(s_); hip.x = Math.abs(hip.x) * S.s; hip.applyQuaternion(Wh).add(H); A.subVectors(feet[i].o, hip); const m = (K.thigh + K.shin) * s_ * .998, l = A.length(); if (l > m) H.addScaledVector(A, (l - m) / l); }
+  R.root.position.lerpVectors(D.set(0, 0, 0), C.set(H.x, H.y - K.up * s_, H.z), w); put(R, 'hips', Wh, q3.identity()); put(R, 'spine', Ws, Wh); put(R, 'head', Wt, Ws); B_.spine.o.scale.set(1 + .008 * air, 1 + .004 * air, 1 + .018 * air);
+  for (const [i, S] of SIDES.entries()) {
+    const { s } = S; hip.copy(K.hip).multiplyScalar(s_); hip.x = Math.abs(hip.x) * s; hip.applyQuaternion(Wh).add(H); foot.copy(feet[i].o); blend(a.knee[i], b.knee[i], k, pole); if (pole.lengthSq() < .01) pole.set(0, 0, -1); bend(hip, foot, K.thigh * s_, K.shin * s_, pole, knee); palm.copy(u);
+    aim(Wa, K.dir[S.thigh], F, A.subVectors(knee, hip), palm); put(R, S.thigh, Wa, Wh); aim(Wl, K.dir[S.shin], F, A.subVectors(foot, knee), palm); put(R, S.shin, Wl, Wa); aim(We, F, Y, va.fromArray(a.feet[i].toe), vb.fromArray(a.feet[i].up)); aim(qc, F, Y, va.fromArray(b.feet[i].toe), vb.fromArray(b.feet[i].up)); We.slerp(qc, feet[i].e); put(R, S.foot, We, Wl);
+    // the hand: a place on the ground, a direction from the shoulder, or a place before the chest
+    sho.copy(K.sho).multiplyScalar(s_); sho.x = Math.abs(sho.x) * s; sho.applyQuaternion(Ws).add(A.set(0, K.spine * s_, 0).applyQuaternion(Wh)).add(H); at_.set(0, K.spine * s_, 0).applyQuaternion(Wh).add(H).add(A.set(0, K.sho.y * s_, 0).applyQuaternion(Ws)); const long = (K.arm + K.fore) * s_ * .985, rel = (h, W, out) => h.p ? out.fromArray(h.p).add(A.set(0, y, z)).sub(sho) : h.c ? out.fromArray(h.c).applyQuaternion(W).add(at_).sub(sho) : out.fromArray(h.d).normalize().multiplyScalar(long);
+    const p = a.arms[i], n = b.arms[i]; rel(p, Ws, vc); rel(n, Ws, wri); if (p.p && n.p) vc.lerp(wri, k); else swing(vc, D.copy(wri), k, vc); wri.copy(sho).add(vc); blend(p.pole, n.pole, k, pole); if (pole.lengthSq() < .01) pole.set(0, 0, 1); bend(sho, wri, K.arm * s_, K.fore * s_, pole, elb); u.negate(); aim(Wa, K.dir[S.arm], F, A.subVectors(elb, sho), u); put(R, S.arm, Wa, Ws);
+    // the palm: as asked for, or towards the body in line with the arm
+    const ref = v().copy(u), arm_ = v().subVectors(wri, elb), hold = (h, out) => { const f = h.f ? va.fromArray(h.f) : va.copy(arm_); if (h.n) return aim(out, K.dir[S.fore], S.palm, f, vb.fromArray(h.n)); return aim(out, K.dir[S.fore], F, f, vb.copy(ref)); }; hold(p, We); hold(n, qc); We.slerp(qc, k); aim(Wl, K.dir[S.fore], F, arm_, ref); palm.copy(S.palm).applyQuaternion(Wl).lerp(C.copy(S.palm).applyQuaternion(We), .55).normalize(); aim(Wl, K.dir[S.fore], S.palm, arm_, palm); put(R, S.fore, Wl, Wa); put(R, S.hand, We, Wl);
+  }
+  if (w < 1) { for (let i = 0; i < MIX.length; i++) { const o = B_[MIX[i]].o.quaternion; q1.copy(o); o.copy(WAS[i]).slerp(q1, w); } for (let i = 0; i < ENDS.length; i++) { const o = B_[ENDS[i]].o.quaternion; was2[i].copy(o); o.identity().slerp(was2[i], w); } }
+}
 let G_, M_; const blob = () => { G_ ||= new THREE.PlaneGeometry(1.25, 1); M_ ||= new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'varying vec2 vP;void main(){vP=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 vP;void main(){gl_FragColor=vec4(.01,.02,.01,.62*smoothstep(1.,.25,length(vP)));}' }); return new THREE.Mesh(G_, M_); };
 // On their feet again: everything back to how the other poses expect it.
-export function upright(R) { const K = R?.calm; if (!K) return; K.blob.visible = false; look(K.eyes, false); R.root.position.y = 0; R.bones.spine.o.scale.set(1, 1, 1); for (const n of ENDS) R.bones[n].o.quaternion.identity(); }
+export function upright(R) { const K = R?.calm; if (!K) return; if (K.blob) K.blob.visible = false; look(K.eyes, false); R.root.position.y = 0; R.bones.spine.o.scale.set(1, 1, 1); for (const n of ENDS) R.bones[n].o.quaternion.identity(); }
 
 // A few small stars that drift around him while he sits, wider with every breath. One draw call, and only while somebody is near enough to see them.
 export class Motes {
