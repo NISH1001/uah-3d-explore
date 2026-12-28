@@ -1,4 +1,4 @@
-// Working out upstairs in the Fitness Center: running on a treadmill and riding an exercise bike. The place stays, the legs go; W is faster, S is slower, and a small sign counts the time and the distance.
+// Working out upstairs in the Fitness Center: running on a treadmill and riding an exercise bike. The place stays, the legs go; W is faster, S is slower, and a small sign counts the time, the distance and the calories.
 import * as THREE from 'three';
 import { F1 } from './fitin.js';
 import { MILLS } from './ufclife.js';
@@ -12,6 +12,8 @@ const KIND = {
   mill: { title: 'Treadmill', back: 1.4, y: .186, low: .45, top: 5.4, levels: [['Walk', 1.35], ['Jog', 2.7], ['Run', 4.2]] },
   bike: { title: 'Exercise bike', back: 1, y: 0, low: 1, top: 13, levels: [['Easy ride', 4.5], ['Steady ride', 7], ['Hard ride', 10]] } };
 export const MACHINES = ZS.flatMap((z, i) => [i > 2 && ['bike', 660.9, z], i % 2 === 0 && ['mill', 657.6, z], i % 2 === 0 && i < 14 && ['mill', 654.3, z]]).filter(Boolean).map(([kind, x, z]) => ({ kind, x, z, run: kind === 'mill' && x > 656 ? MILLS.find(m => abs(m[1] - z) < .1) : null }));
+// Calories in a second for somebody of 70 kg: walking and running after the usual formulas for oxygen, riding by its effort. Standing still burns next to nothing and is not counted.
+const burn = (kind, v) => v < .3 ? 0 : kind === 'mill' ? (3.5 + v * 60 * (.1 + .1 * sm((v - 1.9) / .5))) * 70 / 200 / 60 : (.6 + .8 * v) * 70 / 3600;
 // The bike: its pedals go round this point, so far from the middle, and this far out
 const CRANK = { y: .34, z: -.03, r: .155, x: .13 }, P = a => [[0, cos(a), sin(a)], [0, sin(a), -cos(a)]];
 const riding = (a, bob) => { const foot = s => { const q = a + (s > 0 ? PI : 0), dip = -.12 - .2 * cos(q); return { p: [s * CRANK.x, CRANK.y + CRANK.r * cos(q) + .095, CRANK.z - CRANK.r * sin(q) + .06], toe: [0, dip, -1], up: [0, 1, dip] }; }; return { hip: [bob * .012, 1.035, .33], pel: P(-.3), chest: P(-.52), head: P(-.12), feet: [foot(-1), foot(1)], knee: [[-.05, .2, -1], [.05, .2, -1]], arms: [-1, 1].map(s => ({ p: [s * .2, 1.15, -.4], f: [0, -.15, -1], n: [0, -1, 0], pole: [s * .5, -1, .2] })) }; };
@@ -35,12 +37,12 @@ export class Workout {
     return { title: K.title, hint: this.taken(b) ? '' : b.kind === 'mill' ? 'use the treadmill' : 'ride the exercise bike', note: this.taken(b) ? 'Somebody is on this treadmill' : '', at: { x: b.x, y: F1 + 1.1, z: b.z }, first: .4, r: .6, actions: this.taken(b) ? [{ label: 'Somebody is on this treadmill', run: () => this.say('Try the next one.', 3) }] : K.levels.map(([label, v]) => ({ label, run: () => this.start(b, v) })) };
   }
   set(v) { const K = KIND[this.m.kind]; if (v < K.low * .9) return this.stand(); this.want = min(K.top, max(K.low, v)); }
-  start(m, v) { const { player } = this; if (this.state || player.seat) return; this.guide.stop(); this.m = m; this.want = v; this.state = 'walk'; this.t = 0; this.k = 0; this.v = 0; this.secs = 0; this.far = 0; player.keys.clear(); if (m.run) this.life?.taken.add(m.run); }
+  start(m, v) { const { player } = this; if (this.state || player.seat) return; this.guide.stop(); this.m = m; this.want = v; this.state = 'walk'; this.t = 0; this.k = 0; this.v = 0; this.secs = 0; this.far = 0; this.kcal = 0; player.keys.clear(); if (m.run) this.life?.taken.add(m.run); }
   stand() { if (this.state === 'walk') this.end(); else if (this.state === 'on' || this.state === 'up') this.state = 'slow'; }
   // At once, wherever the player is: also when they are carried off to another place.
   leave() { this.end(); }
   end() { const { player, m } = this; if (!this.state) return; this.state = null; player.auto = null; if (player.seat === this.seat) player.seat = null; this.seat = null; player.speed = 0; player.vel.set(0, 0, 0); if (player.rig) { if (m.kind === 'bike') upright(player.rig); player.rig.root.position.set(0, 0, 0); } if (m.run) this.life?.taken.delete(m.run); this.sign.hidden = true; if (this.secs > 5) this.say(`${m.kind === 'mill' ? 'Treadmill' : 'Bike'}: ${this.count()}`, 5); }
-  count() { const s = Math.floor(this.secs); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}, ${(this.far / 1609.34).toFixed(2)} miles`; }
+  count() { const s = Math.floor(this.secs); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}, ${(this.far / 1609.34).toFixed(2)} miles, ${Math.floor(this.kcal)} cal`; }
   place(x, y, z) { const P_ = this.player; for (const q of [P_.cur, P_.prev, P_.pos]) q.set(x, y, z); }
   update(dt) {
     const { player } = this, P_ = player.cur; this.g.visible = P_.x > 620 && P_.x < 745 && P_.z > -412 && P_.z < -335; if (!this.state) return; const m = this.m, K = KIND[m.kind], x0 = this.behind(m), stick = player.stick || {}, on = (...k) => k.some(q => player.keys.has(q));
@@ -51,10 +53,10 @@ export class Workout {
     if (this.state === 'on') { if (f) { const v = this.want + max(-1, min(1, f)) * K.top * .2 * dt; if (v < K.low) this.stand(); else this.want = min(K.top, v); } } else if (this.guide.on) this.stand();
     const to = this.state === 'on' ? this.want : 0; this.v += max(-dt * K.top * .45, min(dt * K.top * .22, to - this.v)); if (this.state === 'slow' && this.v < .05) { this.v = 0; this.state = 'down'; }
     if (this.state === 'up') { this.k = min(1, this.k + dt / 1.5); if (this.k === 1) this.state = 'on'; } else if (this.state === 'down') { this.k -= dt / 1.5; if (this.k <= 0) { this.place(this.from.x, F1 + .02, this.from.z); return this.end(); } }
-    if (this.state === 'on' || this.state === 'slow') { this.secs += dt; this.far += this.v * dt; }
+    if (this.state === 'on' || this.state === 'slow') { this.secs += dt; this.far += this.v * dt; this.kcal += burn(m.kind, this.v) * dt; }
     const k = sm(this.k), bike = m.kind === 'bike', x = this.from.x + (m.x + (bike ? 0 : -.12) - this.from.x) * k, z = this.from.z + (m.z - this.from.z) * k, side = bike ? sin(PI * k) * .42 : 0; this.place(x, F1 + .02 + (K.y - .02) * sm((this.k - .15) * 3), z + side); player.heading = EAST; player.grounded = true; player.air = 0; player.vel.set(0, 0, 0); this.seat.c = bike ? -.1 * k : 0;
     player.speed = this.state === 'up' || this.state === 'down' ? sin(PI * k) * 1.1 : bike ? 0 : this.v; if (bike) { this.a += this.v * dt * 1.05; this.crank(this.bikes.indexOf(m), this.a); }
-    const s = `${(this.v * MPH).toFixed(1)} mph`, c = this.count().split(', '), line = `${s}|${c[0]}|${c[1]}`; if (line !== this.line) { this.line = line; this.sign.replaceChildren(...[s, ...c].map((t, i) => Object.assign(document.createElement(i ? 'span' : 'b'), { textContent: t }))); }
+    const s = `${(this.v * MPH).toFixed(1)} mph`, c = this.count().split(', '), line = `${s}|${c}`; if (line !== this.line) { this.line = line; this.sign.replaceChildren(...[s, ...c].map((t, i) => Object.assign(document.createElement(i ? 'span' : 'b'), { textContent: t }))); }
   }
   // After the body has been put in its standing or running pose for this frame.
   pose(t) { const R = this.player.rig; if (!R || !this.seat || this.m.kind !== 'bike') return; const p = riding(this.a, sin(this.a) * min(1, this.v / 6)); figure(R, { a: p, b: p, k: 1, w: sm((this.k - .35) / .65), z: 0, y: 0, t, sway: 0 }); }
