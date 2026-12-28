@@ -2,6 +2,7 @@ import { asOkt } from './findplace.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { WELLS } from './upper.js';
 import { fitPlan, roomY } from './fitroute.js';
+import { cafePlan } from './cafe.js';
 import { LEVELS, storey, above } from './storey.js';
 // Going somewhere by name: land there at once, or be walked there along the paths, over the crossing, through the doors, down the hallways, and up the stairs or the elevator to the second floor.
 const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), STEER = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
@@ -50,10 +51,12 @@ export class Guide {
     const A = step(a), B = step(b); if (!A && !B) return this.across(a, b); if (A && B && A === B) return [{ x: b[0], z: b[1] }]; const w = this.across(A || a, B || b); return w && [...(A ? [{ x: A[0], z: A[1], tight: true }] : []), ...w, ...(B ? [{ x: b[0], z: b[1], tight: true }] : [])];
   }
   across(a, b) {
-    const C = this.people, A = { x: a[0], z: a[1] }, B = { x: b[0], z: b[1] }; if (Math.hypot(A.x - B.x, A.z - B.z) < 45 && C.safe(A, B)) return [B]; const p = C.join(A.x, A.z), q = C.join(B.x, B.z), D = Math.hypot(A.x - B.x, A.z - B.z); if (this.side(A) !== this.side(B) && (!p || !q || D < 25 || !this.linked(p.n, q.n))) return this.over(A, B); if (!p || !q || D < 25) return this.round(A, B); if (D < p.d + q.d) { const r = this.round(A, B); if (r) return r; }      // the paths are further away than the place itself
+    const C = this.people, A = { x: a[0], z: a[1] }, B = { x: b[0], z: b[1] }; if (Math.hypot(A.x - B.x, A.z - B.z) < 45 && this.open(A, B)) return [B]; const p = C.join(A.x, A.z), q = C.join(B.x, B.z), D = Math.hypot(A.x - B.x, A.z - B.z); if (this.side(A) !== this.side(B) && (!p || !q || D < 25 || !this.linked(p.n, q.n))) return this.over(A, B); if (!p || !q || D < 25) return this.round(A, B); if (D < p.d + q.d) { const r = this.round(A, B); if (r) return r; }      // the paths are further away than the place itself
     const leg = (u, v) => this.round(u, v) || [v], w = C.way(p.n, q.n); if (!w.length || Math.hypot(w.at(-1).x - q.n.x, w.at(-1).z - q.n.z) > .1) return this.gap(A, B, p, q);
-    while (w.length > 1 && !w[1].cross && C.safe(p, w[1])) w.shift(); while (w.length > 1 && !w.at(-1).cross && C.safe(w.at(-2), q)) w.pop(); const P = { x: p.x, z: p.z }, Q = { x: q.x, z: q.z }; return [...leg(A, P), ...w, Q, ...leg(Q, B)];
+    while (w.length > 1 && !w[1].cross && this.open(p, w[1])) w.shift(); while (w.length > 1 && !w.at(-1).cross && this.open(w.at(-2), q)) w.pop(); const P = { x: p.x, z: p.z }, Q = { x: q.x, z: q.z }; return [...leg(A, P), ...w, Q, ...leg(Q, B)];
   }
+  // A straight line with nothing in the way: no road, and nothing solid such as a hedge.
+  open(a, b) { if (!this.people.safe(a, b)) return false; const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / .5); for (let i = 1; i < n; i++) if (!this.clear(Math.round((a.x + (b.x - a.x) * i / n) / .8), Math.round((a.z + (b.z - a.z) * i / n) / .8))) return false; return true; }
   // Which side of Sparkman Drive, and whether the mapped paths alone lead from one corner to another.
   side(p) { let s = 0; for (const l of this.traffic.lanes) { let b = l.pts[0]; for (const q of l.pts) if (Math.abs(q[1] - p.z) < Math.abs(b[1] - p.z)) b = q; s += b[0]; } return p.x > s / this.traffic.lanes.length; }
   linked(a, b) { const s = new Set([a]); for (const m of s) for (const o of m.to) s.add(o); return s.has(b); }
@@ -96,7 +99,7 @@ export class Guide {
   }
   // For the player, or for anybody else from P; whichever is quicker, stairs or elevator.
   plan(P = this.player.cur, b = this.end, t = this.goal || this.to) {
-    if (!t.indoor) { const r = fitPlan(this, P, b, t.y ?? roomY(...b)); if (r !== undefined) return r; }
+    if (!t.indoor) { const r = fitPlan(this, P, b, t.y ?? roomY(...b)); if (r !== undefined) return r; const c = cafePlan(this, P, b); if (c !== undefined) return c; }
     this.climb = this.stairsOnly; const I = this.I, g = t.f || 0, a = [P.x, P.z], ia = !!I.lifts.of(P) || !!I.room(...a, P.y), ib = !!t.f || !!I.room(...b), wrap = l => l && l.map(([x, z]) => ({ x, z, tight: true })), last = { x: b[0], z: b[1], tight: true };
     if (ia && ib) return this.from(b, g, P)?.concat(last) || null; if (!ia && !ib) return this.outdoors(a, b);
     let best = null, m = 1e9; const all = [...Object.entries(I.gates).map(([k, q]) => { const D = this.people.doorways.find(d => d.name === k); return [q, 0, D.via, [D.x, D.z]]; }), ...I.high.map(q => [q, q.f, q.via, q.at])]; for (const [q, f, V, A] of all) {

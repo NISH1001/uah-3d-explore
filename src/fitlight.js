@@ -17,19 +17,19 @@ const DAY = [[1, .97, .92], [1, .78, .52], [.16, .18, .28]], glows = [];
 export function hour(time, exposure) { const g = .5 / exposure; light.uDay.value.setRGB(...DAY[time] || DAY[0]).multiplyScalar(g * .98); light.uLamp.value.setRGB(1, .93, .82).multiplyScalar(g * 1.25); for (const m of glows) if (m.userData.day) m.color.copy(light.uDay.value).multiplyScalar(m.userData.s); else m.color.setScalar(m.userData.s * g); }
 
 const HEAD = `uniform highp sampler3D uAir;uniform vec3 uDay,uLamp;varying vec3 vP;${noise}
-vec3 roomLight(vec3 p,vec3 n){vec3 q=(p+n*.55-vec3(${N.x}.,${N.y},${N.z}.))/vec3(${N.nx}.,${N.ny}.,${N.nz}.);vec4 a=texture(uAir,q.xzy);a*=a*1.6;float u=.5+.5*n.y;return (uDay*mix(a.g,a.r,u)+uLamp*mix(a.a,a.b,u))*(1.+.13*n.x-.1*n.z);}`;
+`, HERE = `vec3 roomLight(vec3 p,vec3 n){vec3 q=(p+n*.55-vec3(${N.x}.,${N.y},${N.z}.))/vec3(${N.nx}.,${N.ny}.,${N.nz}.);vec4 a=texture(uAir,q.xzy);a*=a*1.6;float u=.5+.5*n.y;return (uDay*mix(a.g,a.r,u)+uLamp*mix(a.a,a.b,u))*(1.+.13*n.x-.1*n.z);}`;
 // code: works on `col` from `w` (metres along the surface), `px` (how large a dot of the screen is there) and `vP`; it may change `rough`. bump: slope along x and z of a floor.
 export function indoor(m, code = '', o = {}) {
   m.name = 'nocollide'; m.onBeforeCompile = s => {
     Object.assign(s.uniforms, light);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <project_vertex>', '#include <project_vertex>\n{vec4 q=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;\n#endif\nvP=(modelMatrix*q).xyz;}');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${HEAD}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${HEAD}${o.room || HERE}`)
       .replace('#include <roughnessmap_fragment>', `vec3 wn=inverseTransformDirection(normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))),viewMatrix),an=abs(wn);vec2 w=an.y>.6?vP.xz:an.x>an.z?vP.zy:vP.xy;float px=max(length(fwidth(vP)),.0005),rough=roughness,wet=1.;vec3 col=diffuseColor.rgb;${code}\ndiffuseColor.rgb=col;float roughnessFactor=rough;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${o.bump ? `{vec2 slope=vec2(0.);${o.bump}\nnormal=normalize(normal-mat3(viewMatrix)*vec3(slope.x,0.,slope.y));}` : ''}`)
       .replace('#include <opaque_fragment>', `vec3 N_=inverseTransformDirection(normal,viewMatrix),L_=roomLight(vP,N_)*${(o.gain ?? 1).toFixed(2)};float lum=dot(L_,vec3(.33));outgoingLight=diffuseColor.rgb*(1.-metalnessFactor*.6)*L_+mix(vec3(dot(reflectedLight.indirectSpecular,vec3(.33))),reflectedLight.indirectSpecular,.25)*vec3(1.,.98,.95)*min(1.4,lum*${(o.sheen ?? 1.1).toFixed(2)})*wet+totalEmissiveRadiance;
 ${o.lamps ? shine(o.lamps) : ''}\n#include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'indoor' + code + (o.bump || '') + (o.lamps ? JSON.stringify(o.lamps) : '') + (o.sheen ?? '') + (o.gain ?? ''); return m;
+  m.customProgramCacheKey = () => 'indoor' + code + (o.bump || '') + (o.lamps ? JSON.stringify(o.lamps) : '') + (o.sheen ?? '') + (o.gain ?? '') + (o.room || ''); return m;
 }
 // Rows of ceiling lights seen again in a waxed floor: height, first lamp, steps, how many, half sizes, strength.
 const shine = l => l.map(([y, x0, z0, dx, dz, nx, nz, hx, hz, k]) => `{vec3 r=reflect(normalize(vP-cameraPosition),N_);if(r.y>.02){float t=(${y.toFixed(2)}-vP.y)/r.y;vec2 h=vP.xz+r.xz*t,c=vec2(${x0.toFixed(2)},${z0.toFixed(2)}),d=vec2(${dx.toFixed(2)},${dz.toFixed(2)});vec2 i=clamp(floor((h-c)/d+.5),vec2(0.),vec2(${nx - 1}.,${nz - 1}.)),e=abs(h-c-i*d)-vec2(${hx.toFixed(2)},${hz.toFixed(2)});float b=.05+.045*t,f=1.-r.y;outgoingLight+=uLamp*${k.toFixed(2)}*wet*(.06+.94*f*f*f)*(1.-smoothstep(-b,b,e.x))*(1.-smoothstep(-b,b,e.y));}}`).join('');

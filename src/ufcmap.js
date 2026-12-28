@@ -12,10 +12,13 @@ import { ROADSIDE } from './librarywalk.js';
 import { LIBRARY, buildLibrary, LIBRARY_DOOR } from './library.js';
 import { showEast } from './eastmap.js';
 import { worn } from './worn.js';
+import { CTC, buildCtc, levelCtc, shrubsCtc } from './ctc.js';
+import { buildCafe } from './cafe.js';
+import { buildShrubs } from './shrubs.js';
 
 // The ground round the fitness center and the library: a strip north of the map before it and one to the east, drawn as grounds of their own
 // that share their edges with it, so nothing on the first map moves or loses detail. Data: tools/build_ufc.py.
-export const UFC_IDS = [UFC, LIBRARY], UFC_PLACES = [['University Fitness Center', ...UFC_DOOR], ...FIT_ROOMS, ['Salmon Library', ...LIBRARY_DOOR]];
+export const UFC_IDS = [UFC, LIBRARY, CTC], UFC_PLACES = [['University Fitness Center', ...UFC_DOOR], ...FIT_ROOMS, ['Salmon Library', ...LIBRARY_DOOR]];
 const D = Math.PI / 2;
 
 // Bays from the paint in the lidar's brightness: first line, direction, spacing, how many, which way the cars look, how full.
@@ -68,7 +71,7 @@ function pictures(world, o, p, dots) {
 export function joinUfc(terrain, world, o, touch) {
   const parts = o.parts.map((p, i) => {
     const dots = touch ? [2048, 1024][i] : [3072, 2048][i], [land, air] = pictures(world, o, p, dots), t = new THREE.CanvasTexture(air); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8;
-    const T = new Terrain({ ...world, grid: { x0: p.x0, z0: p.z0, nx: p.nx, nz: p.nz, cell: 2 }, dots, roads: [], parking: [], cleared: [], tarmac: [], islands: [], lawn: [], paved: [], litter: [], look: worn }, level(p, decode(p)), t, land); T.air = air; return T;
+    const T = new Terrain({ ...world, grid: { x0: p.x0, z0: p.z0, nx: p.nx, nz: p.nz, cell: 2 }, dots, roads: [], parking: [], cleared: [], tarmac: [], islands: [], lawn: [], paved: [], litter: [], look: worn }, levelCtc(p, level(p, decode(p))), t, land); T.air = air; return T;
   }); parts.push(...o.more?.(world, touch) || []);
   // the light runs on over the seams: a corner two grounds share leans the same way in both
   const known = new Map(), all = [terrain, ...parts], each = (T, f) => { const g = T.g; for (let i = 0; i < g.nx; i++) for (const j of [0, g.nz - 1]) f(j * g.nx + i, g.x0 + i * 2, g.z0 + j * 2); for (let j = 1; j < g.nz - 1; j++) for (const i of [0, g.nx - 1]) f(j * g.nx + i, g.x0 + i * 2, g.z0 + j * 2); };
@@ -86,7 +89,7 @@ export function growUfc(terrain, U, n, grass) {
 const RED = 'vec3(.4,.13,.075)', DARK = 'vec3(.12,.112,.108)';
 const bricks = `vec2 q=vP.xy/vec2(.2,.1);q.x+=.5*mod(floor(q.y),2.);vec2 f=fract(q);float fd=clamp(1.-px*9.,0.,1.);vec3 b=(vP.z>.5?${RED}:${DARK})*(.82+.36*mix(.5,h21(floor(q)),fd))*(.88+.24*fbm(W*.7));c=vec4(b*(1.-.35*fd*max(step(.94,f.x),step(.88,f.y))),1.);`;
 export function buildUfc(terrain, touch) {
-  const out = new THREE.Group(), solid = new THREE.Group(); solid.add(buildFitness(), buildLibrary());
+  const out = new THREE.Group(), solid = new THREE.Group(); solid.add(buildFitness(), buildLibrary()); const ctc = buildCtc((x, z) => terrain.heightAt(x, z)), cafe = buildCafe(touch); solid.add(ctc, cafe.solid); out.add(buildShrubs(shrubsCtc(), (x, z) => terrain.heightAt(x, z), touch)); out.userData.cafe = { shell: ctc, inner: cafe };
   const N = terrain.more[0], brick = sheet(), round = sheet(), strip = (x0, z0, x1, z1, w, tone, off = 0) => { const L = Math.hypot(x1 - x0, z1 - z0), a = (x1 - x0) / L, b = (z1 - z0) / L, X = x0 - b * off, Z = z0 + a * off; drape(N, [[X - b * w, Z + a * w], [X + a * L - b * w, Z + b * L + a * w], [X + a * L + b * w, Z + b * L - a * w], [X + b * w, Z - a * w]], (x, z) => [(x - x0) * a + (z - z0) * b, -(x - x0) * b + (z - z0) * a, tone, 0], brick); };
   for (const l of WALKS) { let run = 0; for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L; strip(...a, ...b, .2, 0); strip(...a, ...b, .16, 0, 2.1); strip(...a, ...b, .16, 0, -2.1); for (let s = 9 - run % 9; s < L; s += 9) { const x = a[0] + ux * s, z = a[1] + uz * s; strip(x - uz * -2, z + ux * -2, x - uz * 2, z + ux * 2, .16, 0); } run += L; } }
   for (const p of PANELS) strip(...p, 1);
