@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lenses } from './townlights.js';
 
 // The crossing of Old Madison Pike and Wynn Drive, traced on aerial pictures: islands, paint, signals and the two right-turn lanes that give way. Measured to about half a metre.
 // B, N, E: dots on three crops of the picture (the crossing, Wynn Drive north of it, the pike east of it) as metres here.
@@ -39,16 +40,15 @@ export function paintWynn(trace, shape, Y) {
 
 // Three long arms, each on the far side of those who look at it: the pole, the end of the arm, how far along the heads hang, and where they look.
 const ARMS = [[...B(100, 865, 220, 1110), [.26, .5], [.93, -.37]], [...B(1243, 908, 1105, 620), [.45, .62, .95], [-.93, .37]], [...B(690, 1168, 990, 1040), [.39, .62, .85], [-.37, -.93]]];
-export function arms(K, L, terrain, list) {
-  L.dark ||= new THREE.MeshStandardMaterial({ color: 0x2a0f0b, roughness: .5, name: 'nocollide' });
+export function arms(K, L, terrain, list, junction) {
   for (const [[x, z], [X, Z], heads, [a, b]] of list) {
-    const y = terrain.heightAt(x, z), t = Math.atan2(a, b); K.tube(L.mast, x, y - .3, z, .32, .32, .4, 12); K.tube(L.mast, x, y, z, .17, .12, 7.4, 12); K.bar(L.mast, [x, y + 6.5, z], [X, y + 6.9, Z], .15);
-    for (const s of heads) { const hx = x + (X - x) * s, hz = z + (Z - z) * s, hy = y + 5.35 + .4 * s; K.box(L.black, hx, hy, hz, .38, 1.15, .22, t); K.box(L.black, hx - a * .1, hy - .14, hz - b * .1, .8, 1.43, .03, t); for (let i = 0; i < 3; i++) K.put(i === 1 ? L.amber : L.dark, new THREE.CylinderGeometry(.14, .14, .04, 16).rotateX(Math.PI / 2).rotateY(t).translate(hx + a * .12, hy + .22 + i * .36, hz + b * .12)); }
+    const y = terrain.heightAt(x, z), t = Math.atan2(a, b), lens = lenses(junction(x, z), [a, b]); K.tube(L.mast, x, y - .3, z, .32, .32, .4, 12); K.tube(L.mast, x, y, z, .17, .12, 7.4, 12); K.bar(L.mast, [x, y + 6.5, z], [X, y + 6.9, Z], .15);
+    for (const s of heads) { const hx = x + (X - x) * s, hz = z + (Z - z) * s, hy = y + 5.35 + .4 * s; K.box(L.black, hx, hy, hz, .38, 1.15, .22, t); K.box(L.black, hx - a * .1, hy - .14, hz - b * .1, .8, 1.43, .03, t); for (let i = 0; i < 3; i++) K.put(lens[i], new THREE.CylinderGeometry(.14, .14, .04, 16).rotateX(Math.PI / 2).rotateY(t).translate(hx + a * .12, hy + .22 + i * .36, hz + b * .12)); }
   }
 }
 export function wynnSignals(K, L, terrain) {
   L.pale ||= new THREE.MeshStandardMaterial({ color: 0xc9ccca, roughness: .6, name: 'nocollide' });
-  arms(K, L, terrain, ARMS);
+  arms(K, L, terrain, ARMS, () => 'wynn');
   // short posts for those on foot, on both islands
   for (const [[x, z], [a, b]] of [[B(545, 600)[0], [.45, .9]], [B(955, 425)[0], [-.9, .43]]]) { const y = terrain.heightAt(x, z); K.tube(L.mast, x, y - .2, z, .06, .05, 3, 8); K.box(L.black, x + a * .14, y + 2.35, z + b * .14, .4, .42, .2, Math.atan2(a, b)); K.box(L.pale, x + a * .08, y + 1.05, z + b * .08, .12, .2, .06, Math.atan2(a, b)); }
   for (const { sign: [x, z], h: [a, b] } of WYNN_YIELDS) { const y = terrain.heightAt(x, z), t = Math.atan2(-a, -b); K.tube(L.mast, x, y - .2, z, .03, .03, 2.7, 8); const tri = (m, r, o) => { const s = new THREE.Shape([[-.46 * r, .3 * r], [.46 * r, .3 * r], [0, -.5 * r]].map(p => new THREE.Vector2(...p))); K.put(m, new THREE.ShapeGeometry(s).rotateY(t).translate(x - a * o, y + 2.3, z - b * o)); }; L.red ||= new THREE.MeshStandardMaterial({ color: 0xb01c24, roughness: .5, side: THREE.DoubleSide, name: 'nocollide' }); tri(L.red, 1, .05); tri(L.pale, .55, .06); }

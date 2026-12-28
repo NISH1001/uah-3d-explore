@@ -71,6 +71,7 @@ import { Desk } from './desk.js';
 import { Nessa } from './nessa.js';
 import { Actions } from './actions.js';
 import { Drive } from './drive.js';
+import { runTownLights } from './townlights.js';
 import { CarMirrors } from './carmirrors.js';
 import { Charger } from './charger.js';
 import { Fsd } from './fsd.js';
@@ -182,7 +183,7 @@ const apron = new THREE.Mesh(new THREE.RingGeometry(380, 3000, 64), new THREE.Me
 await stage('Making the ground solid'); const sunken = buildSunken(nsstc, terrain); scene.add(sunken); const physics = await Physics.create(terrain, [nsstc, sunken, others, yard, railing, fence, gate, bridge, chargers, bins, plaza, north, frontwalk.userData.solid, woven, ...hall.userData.solid, town.userData.solid, ramps.userData.solid, campusroads.userData.solid], world.trees, lakes, scene), player = new Player(scene, terrain, physics, lakes); picnic.solid(physics); backlot.solid(physics); backlot.ready(); solidPondedge(pondedge, physics.world, RAPIER); solidWaterways(waterways, physics.world, RAPIER); solidRoundabout(roundabout, physics.world, RAPIER); solidRoundabout(westwalk, physics.world, RAPIER); solidRoundabout(swirll, physics.world, RAPIER); scene.add(buildLanes(terrain, world, physics), buildWright(terrain, physics), buildFront(terrain, physics));
 await stage('Parking the cars'); await loadCars();
 await stage('Furnishing the rooms'); const indoors = player.indoors = await Inside.load(scene, physics); lit = e => indoors.light(e); lit(TIMES[time].exp); grass.userData.rooms(indoors.rooms());
-const yardGate = new YardGate(yard, physics), traffic = new Traffic(world, terrain, physics, scene, touch ? 8 : 10), crosswalk = new Crosswalk(scene, terrain, physics, traffic), ramplife = liveSparkman(terrain, traffic, scene, ramps, makeCar, touch), hawk = buildHawk(terrain, physics, traffic, scene), crossing = buildJunction(terrain, scene), libwalk = scene.add(buildLibraryWalk(terrain)), truck = traffic.truck = new GarbageTruck(scene, terrain, physics, traffic, bins);
+const yardGate = new YardGate(yard, physics), traffic = new Traffic(world, terrain, physics, scene, touch ? 8 : 10), townlit = runTownLights(traffic), crosswalk = new Crosswalk(scene, terrain, physics, traffic), ramplife = liveSparkman(terrain, traffic, scene, ramps, makeCar, touch), hawk = buildHawk(terrain, physics, traffic, scene), crossing = buildJunction(terrain, scene), libwalk = scene.add(buildLibraryWalk(terrain)), truck = traffic.truck = new GarbageTruck(scene, terrain, physics, traffic, bins);
 if (touch) { shore.castShadow = false; for (const f of [traffic.fleet, ...traffic.lots]) { f.wheels.forEach(m => m.castShadow = false); Object.values(f.sets).flat().forEach(m => m.castShadow &&= !!m.material.clearcoat); } }   // only car bodies cast shadows
 const near = touch ? [new Parked(traffic.lots, scene, 13, 70), new Near([shore], 50), new Near(bushes.children, 80)] : [new Parked(traffic.lots.filter(l => !l.far), scene, 32, 900), new Parked(traffic.lots.filter(l => l.far), scene, 26, 260)];
 for (const g of [railing, fence, gate, bridge]) bake(g); bake(chargers, chargers.userData.posts.flatMap(p => [p.plug, p.hook])); bake(yard, yard.userData.gate.leaves.map(l => l.p));

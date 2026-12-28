@@ -1,0 +1,23 @@
+import * as THREE from 'three';
+import { Signal } from './turns.js';
+
+// The traffic lights on the west side of town. Each junction runs its own round on the clock all lights share; `area` ends at the stop lines, and the car that drives itself waits outside it on red.
+// off: seconds ahead of that clock, so that not all turn green at once; main: the street that runs north and south.
+export const TOWN = {
+  pike: { off: 20, area: [[-379, 952], [-368.2, 959.1], [-361.4, 956.8], [-346, 957], [-342, 968.2], [-342.3, 987.2], [-348.7, 989.3], [-374, 976]] },
+  base: { off: 6, area: [[-324.6, 1100.4], [-314.6, 1096.8], [-288, 1104], [-288, 1122], [-294.2, 1128.1], [-299.4, 1129.9], [-320.6, 1130], [-324.6, 1118.5]] },
+  wynn: { off: 44, area: [[-753.7, 972.2], [-747.4, 969.9], [-741, 967], [-734, 970], [-729.7, 971.6], [-727.1, 977.7], [-724, 988], [-750.2, 998.8], [-754, 988.9]] },
+  robinhood: { off: 30, area: [[-1330.8, 1100.8], [-1311, 1100.8], [-1311, 1125.4], [-1330.8, 1125.4]] },
+  lakes: { off: 12, area: [[-869, 482], [-841, 482], [-841, 510], [-869, 510]] },
+  middle: { off: 50, area: [[-1084, 1083], [-1056, 1083], [-1056, 1111], [-1084, 1111]] },
+  west: { off: 3, area: [[-1537, 1097], [-1509, 1097], [-1509, 1125], [-1537, 1125]] },
+};
+const lamps = new Map(), COLOR = { red: [0x300505, 0xff2010], yellow: [0x302305, 0xffb010], green: [0x052a10, 0x00e060] };
+// The three lenses for a head at junction `name` that looks towards (a, b): green, yellow, red, from below.
+export function lenses(name, [a, b]) {
+  const way = Math.abs(b) > .7 ? 'main' : 'side', key = name + way; if (!lamps.has(key)) lamps.set(key, { name, way, m: Object.fromEntries(Object.entries(COLOR).map(([k, [color, emissive]]) => [k, new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity: .03, roughness: .5, name: 'nocollide' })])) });
+  const { m } = lamps.get(key); return [m.green, m.yellow, m.red];
+}
+export function runTownLights(traffic) { for (const k in TOWN) traffic[k + 'Light'] = new Signal(traffic, TOWN[k].off); for (const { name, way, m } of lamps.values()) traffic.lamps.push({ at: traffic[name + 'Light'], way, m }); }
+export const townStops = T => Object.entries(TOWN).filter(([k]) => T[k + 'Light']).map(([k, { area }]) => { const s = T[k + 'Light'], xs = area.map(p => p[0]), zs = area.map(p => p[1]); return { name: k, area, box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], main: () => s.main, side: () => s.side, ped: () => false, wait: () => {} }; });
+export const inArea = (l, x, z) => { let c = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if ((l[i][1] > z) !== (l[j][1] > z) && x < (l[j][0] - l[i][0]) * (z - l[i][1]) / (l[j][1] - l[i][1]) + l[i][0]) c = !c; return c; };
