@@ -8,6 +8,8 @@ import { Signal, Turns } from './turns.js';
 import { garageCars, garageFleet } from './garage.js';
 import { Zebra } from './zebra.js';
 import { LADDER, OVER } from './holmes.js';
+import { CROSSING, CROSSING2 } from './wright.js';
+import { TRACK_CROSS } from './campusroads.js';
 import { LIGHTS } from './sparkmanway.js';
 import { mast } from './mastarm.js';
 
@@ -87,7 +89,7 @@ const ROUND = [[-94.38, -116.34], [-58.35, -116.46], [-55.32, -207.49], [-55.7, 
 const LIMIT = 20.1;   // 45 mph
 export class Traffic {
   constructor(world, terrain, physics, scene, perLane = 10) {
-    Object.assign(this, { terrain, physics, clock: 0 }); this.brad = new Signal(this, 0); this.know = new Signal(this, 15); this.tech = new Signal(this, 37); this.holmes = new Hawk(this); this.wright = new Signal(this, 24); for (const l of LIGHTS) this[l.name] = new Signal(this, l.off); this.zebras = [LADDER, OVER].map(z => new Zebra(this, z)); this.lanes = [];
+    Object.assign(this, { terrain, physics, clock: 0 }); this.brad = new Signal(this, 0); this.know = new Signal(this, 15); this.tech = new Signal(this, 37); this.holmes = new Hawk(this); this.wright = new Signal(this, 24); for (const l of LIGHTS) this[l.name] = new Signal(this, l.off); this.zebras = [LADDER, OVER, CROSSING, CROSSING2, TRACK_CROSS].map(z => new Zebra(this, z)); this.lanes = [];
     for (const R of ROUTES) {
       const trace = l => { const P = []; for (const p of l) if (!P.length || Math.hypot(P.at(-1).x - p[0], P.at(-1).z - p[1]) > 3) P.push(new THREE.Vector3(p[0], 0, p[1])); const c = new THREE.CatmullRomCurve3(P, false, 'centripetal'); return c.getSpacedPoints(Math.round(c.getLength())); }, here = [...(R.from || []), ...R.ids.flatMap(id => world.roads.find(r => r.id === id).pts.filter(p => p[1] < 340)), ...(R.to || [])], g = terrain.g;
       // The part on the first map keeps its own points: the junctions of the road net sit on them. What goes on south of it is put on at the end.

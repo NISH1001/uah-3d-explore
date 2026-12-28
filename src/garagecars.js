@@ -76,7 +76,7 @@ class Car {
   }
 }
 
-export const CROSS = [{ z0: -376, z1: -373.4 }, { z0: -261.3, z1: -258.6 }];
+export const CROSS = [{ z0: -376, z1: -373.4 }, { z0: -261.3, z1: -258.6 }, { z0: -160.2, z1: -156.9 }];
 export class GarageCars {
   constructor(o) {
     Object.assign(this, o, { cars: [], folk: [], moving: [] }); this.eye = o.camera.position; this.dir = { x: 0, z: 1 }; this.V = this.eye.clone();

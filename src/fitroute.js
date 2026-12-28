@@ -3,7 +3,7 @@ import { LANE } from './fitgate.js';
 import { STAIR, F0, F1 } from './fitin.js';
 import { NET, UPSTAIRS } from './ufclife.js';
 
-const N = 'Fitness Center: ', LIST = [['lobby', 648, -380.6, 660, -381.4], ['weight room', 652.5, -390.4, 664, -398], ['courts', 679.5, -379.6, 700, -377], ['class room', 671, -350.2, 667, -353], ['locker room', 670.75, -372.4, 667, -366], ['corridor', 659, -355.93, 670, -355.9], ['running track', 676.8, -374, 684, -368, F1], ['exercise machines', 662.5, -371.9, 655, -366, F1], ['stretching area', 669.2, -379.4, 668.4, -386, F1], ['restroom', 673.6, -367.9, 674, -369, F1]];
+const N = 'Fitness Center: ', LIST = [['lobby', 648, -380.6, 660, -381.4], ['weight room', 652.5, -390.4, 664, -398], ['hall A', 643.9, -396, 639, -396], ['courts', 679.5, -379.6, 700, -377], ['class room', 671, -350.2, 667, -353], ['locker room', 670.75, -372.4, 667, -366], ['corridor', 659, -355.93, 670, -355.9], ['running track', 676.8, -374, 684, -368, F1], ['exercise machines', 662.5, -371.9, 655, -366, F1], ['stretching area', 669.2, -379.4, 668.4, -386, F1], ['restroom', 673.6, -367.9, 674, -369, F1]];
 export const FIT_ROOMS = LIST.map(([n, ...p]) => [N + n, ...p.slice(0, 4)]);
 export const roomY = (x, z) => LIST.find(l => l[1] === x && l[2] === z)?.[5] ?? (LIST.some(l => l[1] === x && l[2] === z) ? F0 : undefined);
 export const inFit = p => p.x > 638.4 && p.x < 738.2 && p.z > -406.3 && p.z < -339.5 && (p.y === undefined || p.y > 5.6 && p.y < 11.4);

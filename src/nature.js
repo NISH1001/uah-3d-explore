@@ -10,7 +10,7 @@ export function buildGrass(terrain, U, count = 70000, size = 34) {
   const r = new Float32Array(count * 4); for (let i = 0; i < r.length; i++) r[i] = Math.random();
   g.setAttribute('r', new THREE.InstancedBufferAttribute(r, 4)); g.instanceCount = count;
   const { x0, z0, nx, nz, cell } = terrain.g, h = new THREE.DataTexture(terrain.h, nx, nz, THREE.RedFormat, THREE.FloatType); h.minFilter = h.magFilter = THREE.LinearFilter; h.needsUpdate = true;
-  const mask = new THREE.CanvasTexture(terrain.mask); mask.flipY = false; mask.generateMipmaps = false; mask.minFilter = THREE.LinearFilter;
+  const mask = new THREE.CanvasTexture(terrain.bare || terrain.mask); mask.flipY = false; mask.generateMipmaps = false; mask.minFilter = THREE.LinearFilter;
   const none = new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat); none.needsUpdate = true; const rooms = { t: { value: none }, x: { value: new THREE.Vector3() }, y: { value: new THREE.Vector3() } }, c = { value: new THREE.Vector3() }, m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .9 });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uTime: U.uTime, uC: c, tH: { value: h }, tM: { value: mask }, uG: { value: new THREE.Vector4(x0, z0, cell, 0) }, uN: { value: new THREE.Vector2(nx, nz) }, uLv: U.wet, tR: rooms.t, uRx: rooms.x, uRy: rooms.y });

@@ -20,6 +20,8 @@ uniform sampler2D uDet;
 vec3 road(vec2 p,float far,float w){vec4 a=texture2D(uDet,p/9.7),b=texture2D(uDet,vec2(p.y,-p.x)/23.+.37);float age=fbm(p*.045),g=mix(a.b,.5,far*.7),wet=vn(p*.31+40.);
 vec3 c=vec3(.152,.143,.123)*(.62+.6*g*mix(1.,.65+.7*texture2D(uDet,p/2.3).b,1.-far)+.3*fbm(p*.33)+.2*(age-.45));c*=.42+1.16*w;
 float cr=max(a.r*smoothstep(.4,.7,vn(p*.07+9.)),b.r*.3*smoothstep(.3,.6,vn(p*.05)))*(.3+.7*age);c*=1.-.5*clamp(cr,0.,1.);c=mix(c,vec3(.047,.046,.046),clamp(b.g*1.15,0.,1.)*.55*smoothstep(.5,.72,vn(p*.06+70.)));
+// round the all-way stop at Charger Way: pale worn islands with ragged edges, and more cracks
+float u=smoothstep(556.,572.,p.x)*(1.-smoothstep(604.,616.,p.x))*smoothstep(-70.,-44.,p.y)*(1.-smoothstep(70.,110.,p.y));if(u>.01){vec2 q=p+(vec2(vn(p*1.9),vn(p*1.9+21.))-.5)*1.1+(vec2(vn(p*7.),vn(p*7.+5.))-.5)*.22;float n=fbm(q*vec2(.27,.17)+4.),is=smoothstep(.45,.50,n);c*=mix(1.,mix(.84,1.13,is),u);vec4 d=texture2D(uDet,p/6.3+.21);c*=1.-u*(1.-far*.6)*.62*clamp(max(d.r,a.r),0.,1.);c=mix(c,vec3(.05),u*.35*d.g);}
 return mix(c,c*vec3(1.05,1.,.93),wet*.5);}`;
 
 const once = (T, f, key) => { const m = T.mesh.material, old = m.onBeforeCompile; m.onBeforeCompile = s => { old(s); f(s); }; m.customProgramCacheKey = () => key; m.needsUpdate = true; };

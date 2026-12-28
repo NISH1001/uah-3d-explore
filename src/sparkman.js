@@ -38,6 +38,8 @@ export async function openSparkman(world, o, west) {
   // the ground stays below a deck, except right at its ends; and a word painted beside the middle strip was taken for a piece of it
   { const { x0, z0, nx, nz, cell, H } = o.part; for (const d of o.decks) { const y = at(d), P = d.pts, end = (x, z, i, j) => Math.abs((P[j][0] - P[i][0]) * (z - P[i][1]) - (P[j][1] - P[i][1]) * (x - P[i][0])) / Math.hypot(P[j][0] - P[i][0], P[j][1] - P[i][1]); for (let j = 0, k = 0; j < nz; j++) for (let i = 0; i < nx; i++, k++) { const x = x0 + i * cell, z = z0 + j * cell; if (z < 740 || z > 980 || !within(P, x, z)) continue; if (Math.min(end(x, z, 0, 1), end(x, z, 2, 3)) > 1.2) H[k] = Math.min(H[k], y(x, z) - .35); } } }
   for (const q of o.pave[0]) q.forEach((r, i) => { q[i] = r.filter(([x, z]) => !(x > -16.4 && x < -12.4 && z > 745.4 && z < 750.6)); });
+  // a building that lies across the edge of the older map is only a sliver there: the whole one takes its place, or it would never be built
+  { const size = b => Math.abs(b.pts.reduce((s, p, i) => { const q = b.pts.at(i - 1); return s + q[0] * p[1] - p[0] * q[1]; }, 0)) / 2, whole = new Map(o.buildings.map(b => [b.id, size(b)])); world.buildings = world.buildings.filter(b => !(whole.get(b.id) > size(b) * 4)); world.trees = world.trees.filter(([x, z]) => z < 590 || !o.buildings.some(b => within(b.pts, x, z))); }
   const old = new Set(world.buildings.map(b => b.id)); o.buildings = o.buildings.filter(b => !old.has(b.id)); world.buildings.push(...o.buildings.map(b => ({ ...b, pts: b.pts.length && Math.hypot(b.pts[0][0] - b.pts.at(-1)[0], b.pts[0][1] - b.pts.at(-1)[1]) > .1 ? [...b.pts, b.pts[0]] : b.pts }))); return o;
 }
 
