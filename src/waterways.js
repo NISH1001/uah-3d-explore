@@ -14,12 +14,22 @@ const each = (x0, x1, z0, z1, f) => { for (let z = z0; z <= z1; z += G.cell) for
 
 export const atDam = (x, z) => z > DAM - 1.6 && z < -84 && x > POOL.x0 - .5 && x < POOL.x1 + .5;
 export const inRun = (x, z) => x > RUN.x0 && x < RUN.x1 && z > 334 && z < RUN.z(x) + 1;
+// The two sidewalks of Knowledge Drive at the sign walls: right along the railings and as wide there as anywhere else, with the road beside them. The map has the north one half in the road, and the black top of the junction reached across the south one.
+const NORTH = [[35.1, -84.9], [46, -85.7], [55, -86.5], [61.8, -87.95], [70.4, -92], [74.9, -93.7]], SOUTH = [[17.4, -51.85], [28.6, -58], [32.7, -60.2], [54.7, -67.25], [84, -78.1]];
+const beside = (l, d) => l.map((p, i) => { const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0] - (b[1] - a[1]) / L * d, p[1] + (b[0] - a[0]) / L * d]; });
+function sidewalks(world) {
+  const { pts } = world.roads.find(r => r.id === 1494748876), n = pts.findIndex(p => p[0] > 50), m = pts.findIndex(p => p[0] > 74); pts.splice(n, m - n, ...NORTH.slice(1, -1));
+  for (const r of world.roads) if ([1494744724, 1494744727, 1494744728].includes(r.id)) for (const p of r.pts) if (p[1] > -84 && p[1] < -60) p[0] = 28.6;      // over the bricks (BRICKS in site.js)
+  world.paved = [...(world.paved || []), ...[[NORTH, .95], [SOUTH, 1.05]].map(([l, w]) => ({ pts: [...beside(l, -w), ...beside(l, w).reverse()] }))]; world.tarmac = [...(world.tarmac || []), { pts: [...beside(NORTH, .8).slice(2, 5), ...beside(NORTH, 3).slice(2, 5).reverse()] }];
+}
+
 // First: the lake ends at the dam, clear of the sidewalk. It used to reach across it.
 export function endLake(world, H) {
   G = world.grid; first = new Map(); each(50, 82, 334, 376, (x, z, k) => first.set(k, H[k]));
   const w = world.water.find(w => w.id === 87456880), P = w.pts, a = P.findIndex(p => Math.hypot(p[0] - 62.5, p[1] + 89.7) < 1), b = P.findIndex(p => Math.hypot(p[0] - 50.7, p[1] + 87.2) < 1), cut = [[70.4, -105.2], [68, DAM], [64, DAM], [60, DAM], [56, DAM], [52, DAM], [48, DAM], [45.4, -102.6]];
   if (a < b) P.splice(a, 2, ...cut); else P.splice(b, 2, ...cut.reverse());
   for (const t of world.trees) if (Math.hypot(t[0] - 75.5, t[1] + 95.5) < 1) { t[0] = 80; t[1] = -92.5; }      // it stood in the middle of the sidewalk
+  sidewalks(world);
 }
 // Then, when the banks have been shaped: the pool, the run to the tunnels, the brook.
 export function digWaterways(world, H) {

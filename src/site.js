@@ -55,6 +55,15 @@ export function buildRailing(terrain, RAIL) {
     const s = new THREE.Mesh(new THREE.BoxGeometry(q.distanceTo(p), 1.3, .06), new THREE.MeshBasicMaterial()); s.position.copy(q).add(p).multiplyScalar(.5).y += .5; s.rotation.y = Math.atan2(-(p.z - q.z), p.x - q.x); s.visible = false; g.add(s); }); return g;
 }
 
+// ---- the crosswalk over Knowledge Drive between the two sign walls: orange-brown brick pavers from kerb to kerb, through the gap in the median (place and colour from the aerial photo)
+export const BRICKS = { x: 28.6, half: 1.45, z0: -84.6, z1: -59.6 };
+function brickWalk(terrain) {
+  const { x, half, z0, z1 } = BRICKS, tones = ['#a5583a', '#b4663f', '#9a4f35', '#ad6a49', '#bb7049'], map = canvasTex(512, 512, (q, w, h) => { q.fillStyle = '#7d6a58'; q.fillRect(0, 0, w, h); const n = 8, u = w / n; for (let r = 0; r < n * 2; r++) for (let c = -1; c < n / 2; c++) { q.fillStyle = tones[(r * 7 + ((c + n / 2) % (n / 2)) * 3 + (r * c) % 5 + 10) % 5]; q.fillRect((c + (r % 2) / 2) * u * 2 + 2, r * u / 2 + 1.5, u * 2 - 4, u / 2 - 3); } }, true);
+  const n = Math.round((z1 - z0) / .5), p = [], uv = [], ix = []; for (let i = 0; i <= n; i++) for (let k = 0; k < 4; k++) { const a = x - half + k * half * 2 / 3, b = z0 + (z1 - z0) * i / n; p.push(a, terrain.heightAt(a, b) + .024, b); uv.push(a / .9, b / .9); if (i && k) { const o = i * 4 + k; ix.push(o - 5, o - 1, o, o - 5, o, o - 4); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map, color: 0xc2b6ab, roughness: .92, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, name: 'nocollide' })); m.receiveShadow = true; return m;
+}
+
 // ---- the main entrance on Knowledge Drive: curved brick sign walls either side of the road, limestone caps, square piers (plan from the aerial photo, look from photographs)
 export const GATE_HEDGES = [[22.4, -111.6, 25.4, -105.4, .55, .85], [25.8, -104.8, 31.6, -101.6, .55, .85], [22.4, -32.6, 25.2, -38.4, .55, .85], [25.6, -39.0, 31.2, -42.6, .55, .85]];
 export function buildGate(terrain) {
@@ -87,6 +96,7 @@ export function buildGate(terrain) {
   };
   for (const s of sides) { wall(s.out, 1.5); const top = wall(s.sign, 2.45); alongText(s.sign, top, s); pier(...s.big, 3.55, 1.15, 0, true); const d = Math.sign(s.small[1] - s.big[1]); wall([[s.big[0], s.big[1] + d * .55], [s.small[0], s.small[1] - d * .4]], 1.15); pier(...s.small, 2.05, .8, 0); pier(s.out[0][0] - .4, s.out[0][1], 2.05, .8, 0); }
   pier(65.6, -58, 2.05, .8, 0); pier(70.7, -93.4, 2.05, .8, .4);
+  g.add(brickWalk(terrain));
   g.traverse(o => { if (o.isMesh && o.userData.thin) { o.material = o.material.clone(); o.material.name = 'nocollide'; } }); return g;
 }
 

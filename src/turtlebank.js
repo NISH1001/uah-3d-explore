@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import noise from './noise.glsl.js';
 
 const L = -5.22, CORNERS = [[42.7, -54.8], [43.3, -57.4], [44.3, -59.5], [45.7, -61.1], [47.6, -62], [50, -62.2], [53, -62.1], [56, -61.75], [59, -61.4], [61.2, -60.8], [62.9, -59.6], [64, -58], [64.5, -56.2], [64.6, -54.4]];
-const OUT = 4.4, FOOT = 1.12, PIPES = [49.3, 52.6, 55.8, 59.2], R = .56, AXIS = -.14;
+const OUT = 5.1, FOOT = 1.12, PIPES = [49.3, 52.6, 55.8, 59.2], R = .56, AXIS = -.14;
 const mix = (a, b, k) => a + (b - a) * k, sm = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }, dice = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 // the line of the wall, a point every quarter of a metre: [x, z, towards the water x, z, how far along]
 const LINE = (() => { const P = [], C = CORNERS; for (let i = 0; i + 1 < C.length; i++) { const a = C[Math.max(0, i - 1)], b = C[i], c = C[i + 1], d = C[Math.min(C.length - 1, i + 2)], n = Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) / .25); for (let k = 0; k < n; k++) { const t = k / n; P.push([0, 1].map(j => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3))); } } P.push(C.at(-1));
