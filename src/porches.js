@@ -1,6 +1,7 @@
 // Things people keep on their balconies at the apartments, made up by chance for every one of them. What really stands on a balcony is private: it lives in porches.local.json, which stays on this computer and takes the place of the made-up things there.
 // { "<id of the apartment>": [{ kind, s, o, y, turn, size, color }] }: `s` metres to the right of the middle of the door as seen from in front, `o` out from the wall, `turn` in radians, 0 faces out. With `back` it stands on the balcony behind the house, `s` from its middle.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const LIST = import.meta.env?.DEV ? Object.values(import.meta.glob('../porches.local.json', { eager: true, import: 'default' }))[0] || {} : {};
 const mats = new Map(), mat = (color, o) => { const k = color + JSON.stringify(o || ''); if (!mats.has(k)) mats.set(k, new THREE.MeshStandardMaterial({ color, roughness: .85, side: THREE.DoubleSide, name: 'nocollide', ...o })); return mats.get(k); };
 
@@ -38,12 +39,28 @@ function chance(flat) {
 }
 const FIRM = { chair: [.7, .85, .75], carton: 0, bench: [1, .45, .4] };
 
-export function dressPorches({ S, K, M, flats }) {
+const HOMES = new Map(), sizes = t => FIRM[t.kind] || t.size || [.5, .4, .4];
+// one piece in its place: `put` takes its parts, and back comes the box that makes it solid
+function place(flat, t, put) {
+  const f = t.back ? flat.balcony : flat.front, [nx, nz] = f.out, x = f.at[0] + nz * t.s + nx * t.o, z = f.at[1] - nx * t.s + nz * t.o, y = f.y + (t.y || 0), a = Math.atan2(nx, nz) + (t.turn || 0);
+  make[t.kind](t, (m, g) => { if (t.tilt) g.rotateZ(t.tilt); g.rotateY(a); g.translate(x, y, z); put(m, g); }); if (!(t.kind in FIRM)) return null; const [w, h, d] = sizes(t); return { x, y, z, a, w, h: t.lie ? d : h, d: t.lie ? h : d };
+}
+export function dressPorches({ K, flats }) {
   for (const flat of flats) {
-    for (const t of LIST[flat.id] || chance(flat)) {
-      if (!make[t.kind]) continue; const f = t.back ? flat.balcony : flat.front, [nx, nz] = f.out, rx = nz, rz = -nx, turn = Math.atan2(nx, nz), x = f.at[0] + rx * t.s + nx * t.o, z = f.at[1] + rz * t.s + nz * t.o, y = f.y + (t.y || 0), a = turn + (t.turn || 0);
-      make[t.kind](t, (m, g) => { if (t.tilt) g.rotateZ(t.tilt); g.rotateY(a); g.translate(x, y, z); K.put(m, g); });
-      if (t.kind in FIRM) { const [w, h, d] = FIRM[t.kind] || t.size || [.5, .4, .4]; S.box(M.wall, x, y, z, w, t.lie ? d : h, t.lie ? h : d, a); }
-    }
+    const H = { flat, parts: [], firm: [], cols: [] }; HOMES.set(flat.id, H);
+    for (const t of LIST[flat.id] || chance(flat)) { if (!make[t.kind]) continue; const b = place(flat, t, (m, g) => { const L = K.parts.get(m) || [], from = L.reduce((n, q) => n + q.attributes.position.count, 0); K.put(m, g); H.parts.push([m, from, K.parts.get(m).at(-1).attributes.position.count]); }); if (b) H.firm.push(b); }
   }
+}
+const firm = (world, R, L) => L.map(b => world.createCollider(R.ColliderDesc.cuboid(b.w / 2, b.h / 2, b.d / 2).setTranslation(b.x, b.y + b.h / 2, b.z).setRotation({ x: 0, y: Math.sin(b.a / 2), z: 0, w: Math.cos(b.a / 2) }).setFriction(.8)));
+export function firmPorches(world, R) { for (const H of HOMES.values()) H.cols = firm(world, R, H.firm); }
+// While a home is open, other things (`list`, from the locked room) stand on its balcony instead of the made-up ones. Gives back what undoes it.
+export function swapPorch(id, list, scene, world, R) {
+  const H = HOMES.get(id), n = (v, a, b, or) => Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : or; if (!H || !Array.isArray(list)) return () => {};
+  const L = list.slice(0, 24).filter(t => t && Object.hasOwn(make, t.kind)).map(t => ({ kind: t.kind, back: !!t.back, lie: !!t.lie, shut: !!t.shut, s: n(t.s, -4, 4, 0), o: n(t.o, 0, 3, .5), y: n(t.y, 0, 3, 0), turn: n(t.turn, -7, 7, 0), tilt: n(t.tilt, -7, 7, 0), color: /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : undefined, size: Array.isArray(t.size) ? t.size.slice(0, 3).map(v => n(v, .02, 3, .4)) : t.kind === 'tinsel' ? n(t.size, .1, 6, 2) : undefined }));
+  const own = new Map(), solid = [], back = []; for (const t of L) { const b = place(H.flat, t, (m, g) => { if (g.index) g = g.toNonIndexed(); own.set(m, [...own.get(m) || [], g]); }); if (b) solid.push(b); }
+  const g = new THREE.Group(); for (const [m, G] of own) { const o = new THREE.Mesh(mergeGeometries(G), m); o.castShadow = o.receiveShadow = true; g.add(o); for (const q of G) q.dispose(); } scene.add(g); const cols = firm(world, R, solid);
+  const meshes = new Map(), used = new Set(H.parts.map(p => p[0])); scene.traverse(o => { if (o.isMesh && used.has(o.material) && o.parent !== g) meshes.set(o.material, o); });
+  for (const [m, from, count] of H.parts) { const a = meshes.get(m)?.geometry.attributes.position; if (!a || a.count < from + count) continue; back.push([a, from * 3, a.array.slice(from * 3, (from + count) * 3)]); a.array.fill(0, from * 3, (from + count) * 3); a.needsUpdate = true; }
+  for (const c of H.cols) c.setEnabled(false);
+  return () => { scene.remove(g); for (const o of g.children) o.geometry.dispose(); for (const c of cols) world.removeCollider(c, false); for (const c of H.cols) c.setEnabled(true); for (const [a, at, old] of back) { a.array.set(old, at); a.needsUpdate = true; } };
 }
