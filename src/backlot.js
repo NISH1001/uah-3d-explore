@@ -1,5 +1,6 @@
 // Behind the NSSTC. East side: a weathered blue-green picnic table on pine straw under the oak beside the parked cars, and crape myrtles along the building. North-west side: the yard under the big trees,
 // a grass strip and two long concrete retaining walls with the ramp to the loading dock sunk between them, dividing islands and light poles in the car park beyond. After photos taken there and the aerial photo.
+import { bump } from './bumps.js';
 import { over } from './picnic.js';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
@@ -99,7 +100,7 @@ export class Backlot {
     }
     { const e = this.fills[1].P.at(-1), n = 4, d = 3.2 / n; for (let i = 0; i < n; i++) { const z = e.z - d * (i + .5), b = new THREE.BoxGeometry(.3, 3.4, d + .01), u = b.attributes.uv, p = b.attributes.position, t = e.top - .1 * i - .02; for (let k = 0; k < p.count; k++) u.setXY(k, z + p.getZ(k), 1.7 - p.getY(k)); add('wall', b.translate(e.x, t - 1.7, z)); this.solids.push([e.x, t - 1.7, z, .3, 3.4, d, 0]); } }      // its end turns back into the bank
     // ---- kerbs: along the yard, round the dividing islands and the trees
-    const kerb = pts => { for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 2)); for (let k = 0; k < n; k++) { const p = t => { const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t; return new THREE.Vector3(x, this.ground(x, z), z); }, A = p(k / n), B = p((k + 1) / n), g = new THREE.BoxGeometry(.15, .3, A.distanceTo(B) + .02); g.lookAt(B.clone().sub(A)); add('kerb', g.translate((A.x + B.x) / 2, (A.y + B.y) / 2 - .05, (A.z + B.z) / 2)); } } };
+    const kerb = pts => { for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 2)); bump(a, b, 0, .075, .1); for (let k = 0; k < n; k++) { const p = t => { const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t; return new THREE.Vector3(x, this.ground(x, z), z); }, A = p(k / n), B = p((k + 1) / n), g = new THREE.BoxGeometry(.15, .3, A.distanceTo(B) + .02); g.lookAt(B.clone().sub(A)); add('kerb', g.translate((A.x + B.x) / 2, (A.y + B.y) / 2 - .05, (A.z + B.z) / 2)); } } };
     kerb([[-140.8, -186.35], [PAD[0], -186.35]]); ISLES.forEach(b => kerb(box(b))); kerb([[-51.6, -237.2], [-51.6, -222.4], [-47.2, -221.4], [-47, -219.7]]);
     // ---- tables
     for (const t of TABLES) {

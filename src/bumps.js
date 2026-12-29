@@ -10,6 +10,11 @@ export function bumpAt(x, z, soft = .1) {
   for (const s of L) { const dx = x - s.x, dz = z - s.z, t = dx * s.u + dz * s.v, e = t < 0 ? -t : t > s.l ? t - s.l : 0; if (e > soft) continue; const d = Math.hypot(Math.max(0, Math.abs(dz * s.u - dx * s.v) - s.half), e); if (d < soft) { const k = 1 - d / soft; out = Math.max(out, s.h * k * (2 - k)); } } return out;
 }
 
+// How high the middle of a wheel is lifted there: a round tyre meets the edge before its middle does. `s`, `c`: which way it rolls; `r`: its radius.
+export function tyreAt(x, z, s, c, r = .36) {
+  let out = bumpAt(x, z, .05); for (const d of [.09, .18, .27]) for (const e of [-1, 1]) out = Math.max(out, bumpAt(x + s * d * e, z + c * d * e, .05) - r + Math.sqrt(r * r - d * d)); return out;
+}
+
 const WHEELS = { bike: [.52, .16], skate: [.25, .05], scooter: [.42, .09] };      // how far from the middle, and how soon they meet the edge
 // One step of the game: what the kerbs do to somebody on foot or on wheels. P: the player.
 export function meet(P, h) {

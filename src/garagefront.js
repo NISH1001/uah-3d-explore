@@ -1,6 +1,7 @@
 // The drives in front of the parking garage, as the 2024 lidar shows them: in from John Wright Drive by the north one, south along the garage, out by the south one.
 // Its bright paint shows the stop lines and three long bays beside the street trees; the kerbs show the waves in the edge of the patterned walk.
 // From the user: 20 minutes in those bays, "Enter" over the way in, "Exit" and "Do not enter" at the way out. Guessed: arrows, looks and exact places of the signs.
+import { bump } from './bumps.js';
 import { later } from './letgo.js';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
@@ -33,7 +34,7 @@ export function buildFront(terrain, physics) {
   const paint = new THREE.Mesh(o, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); paint.receiveShadow = true; g.add(paint);
 
   const M = { kerb: new THREE.MeshStandardMaterial({ color: 0xb9b4a6, roughness: .95 }), steel: new THREE.MeshStandardMaterial({ color: 0x8d9296, roughness: .45, metalness: .7 }), dark: new THREE.MeshStandardMaterial({ color: 0x24272b, roughness: .5, metalness: .4 }) }, K = new Kit(M);
-  for (const l of [PLAZA, LAWN]) for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3), at = f => { const x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f; return [x, G(x, z) + .025, z]; }; for (let k = 0; k < n; k++) K.bar(M.kerb, at(k / n), at((k + 1) / n), .16); }
+  for (const l of [PLAZA, LAWN]) for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], n = (bump(a, b, 0, .08, .105), Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3)), at = f => { const x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f; return [x, G(x, z) + .025, z]; }; for (let k = 0; k < n; k++) K.bar(M.kerb, at(k / n), at((k + 1) / n), .16); }
 
   const face = (b, x, y, z, h) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(b.w, b.h), b.m); m.position.set(x, y, z); m.rotation.y = h; g.add(m); };
   // a post with a board: h is where its face looks (0 south, a quarter turn east)

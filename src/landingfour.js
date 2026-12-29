@@ -1,6 +1,7 @@
 // The blocks on the later half of Karen Davie Drive: not town houses but four apartments to a bay, two up and two down. The bay is open to the front over both storeys, with one steel
 // stair in its middle that splits at a landing to a balcony on either side; white brick stands between the bays. Bays and roofs are measured (lidar), the look of the front is from a photo of one bay.
 // Inferred, not seen: everything at the back, where each apartment has a balcony (a patio below) made like the front, and the windows there.
+import { flight } from './flights.js';
 const DEEP = 1.75, EAVE = .32, DOOR = [.92, 2.05];
 // The bays of a block's stretch: middle, half width, how far the roof steps forward, and the ends of the two apartments beside it, half way over to the next bay.
 export function bays(p) {
@@ -40,11 +41,11 @@ export function buildFour({ S, K, M, ground, bushes, parts, p, T, panes }) {
     { const low = Math.min(...[s0 + .8, s1 - .8].map(s => ground(...T.at(s, -of - .6)))); for (let y = F - .17, o = of + .36, i = 0; y > low + .08 && i < 6; y -= .17, o += .32, i++) for (const e of [-1, 1]) f.box(M.pad, c + e * (h - .8), foot, o, 1.3, y - foot, .32); }
     // the landing, one flight down from it to the path, and two up to the balconies
     f.box(M.steel, c, yL - .09, (ob + of) / 2, lh * 2, .09, DEEP); for (const e of [-1, 1]) for (const o of [ob + .15, of - .08]) g.box(M.iron, c + e * (lh - .06), F, o, .08, yL - F, .08);
-    let ny = 8, yg = F; for (let i = 0; i < 3; i++) { yg = ground(...T.at(c, -(of + ny * .28))); ny = Math.max(4, Math.round((yL - yg) / .172)); } const far = of + ny * .28, rise = (yL - yg) / ny, sw = .74; for (let i = 1; i < ny; i++) { g.box(M.tread, c, yL - rise * i - .05, of + (i - .5) * .28, sw * 2, .05, .27); g.box(M.iron, c, yL - rise * i - .1, of + i * .28 - .02, sw * 2, .1, .02); }
+    let ny = 8, yg = F; for (let i = 0; i < 3; i++) { yg = ground(...T.at(c, -(of + ny * .28))); ny = Math.max(4, Math.round((yL - yg) / .172)); } const far = of + ny * .28, rise = (yL - yg) / ny, sw = .74; flight(T.at(c, -of), T.at(c, -far), yL, yg, ny, sw); for (let i = 1; i < ny; i++) { g.box(M.tread, c, yL - rise * i - .05, of + (i - .5) * .28, sw * 2, .05, .27); g.box(M.iron, c, yL - rise * i - .1, of + i * .28 - .02, sw * 2, .1, .02); }
     for (const e of [-1, 1]) { K.bar(M.iron, at(c + e * sw, yL - .12, of), at(c + e * sw, yg + .04, far), .2); const a = at(c + e * (sw + .04), yL, of - .04); rail(at(c + e * (sw + .04), yg + rise * .8, far - .2), a); }
     S.quad(M.wall, [at(c - lh, yg - .12, far + .22), at(c + lh, yg - .12, far + .22), at(c + lh, yL, of), at(c - lh, yL, of)]);
     for (const e of [-1, 1]) {
-      const a = c + e * lh, z = c + e * (lh + run), end = e < 0 ? s0 + .14 : s1 - .14, m = Math.max(5, Math.round((yB - yL) / .172)), oi = ob + .03; for (let i = 1; i < m; i++) { const s = a + e * run * (i - .5) / m, y = yL + (yB - yL) * i / m; g.box(M.tread, s, y - .05, (oi + fr) / 2, run / m + .02, .05, fr - oi); }
+      const a = c + e * lh, z = c + e * (lh + run), end = e < 0 ? s0 + .14 : s1 - .14, m = Math.max(5, Math.round((yB - yL) / .172)), oi = ob + .03; flight(T.at(a, -(oi + fr) / 2), T.at(z, -(oi + fr) / 2), yL, yB, m, (fr - oi) / 2); for (let i = 1; i <= m; i++) { const s = a + e * run * (i - .5) / m, y = yL + (yB - yL) * i / m - (i === m ? .002 : 0); g.box(M.tread, s, y - .05, (oi + fr) / 2, run / m + .02, .05, fr - oi); }
       for (const o of [oi, fr]) K.bar(M.iron, at(a, yL - .1, o), at(z, yB - .14, o), .2); S.quad(M.wall, [at(a, yL, ob), at(a, yL, of), at(z, yB, of), at(z, yB, ob)]); rail(at(a, yL, fr), at(z, yB, fr));
       f.box(M.slab, (z + end) / 2, yB - .2, (ob + of) / 2, Math.abs(end - z), .2, DEEP); rail(at(z, yB, fr), at(end, yB, fr)); g.box(M.iron, z + e * .06, F, fr, .1, yB - F - .18, .1); g.box(M.iron, z + e * .06, F, oi, .08, yB - F - .18, .08);
       for (const y of [F, yB]) { door(g, c + e * ds, y, ob, e < 0 && y > F ? M.dusk : M.beige); lamp(g, c + e * (ds + .85), y + 1.72, ob); stop(at(c + e * ds - w2, y, ob), at(c + e * ds + w2, y, ob), DOOR[1]); }

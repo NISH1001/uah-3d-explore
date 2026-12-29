@@ -1,3 +1,4 @@
+import { bump } from './bumps.js';
 import * as THREE from 'three';
 import { Kit, looks, sign, drape, draped, sheet, paving } from './outer.js';
 import { skin } from './jones.js';
@@ -146,7 +147,7 @@ export function buildGarage(terrain, touch) {
   out.add(draped(front, paving('vec2 q=vec2(W.x+W.y,W.x-W.y)/3.1;vec2 f=abs(fract(q)-.5)*3.1;float b=max(ln(1.55-f.x,.17,px),ln(1.55-f.y,.17,px));c=vec4(mix(conc(W,n)*1.12,vec3(.14,.115,.1)*(.8+.3*n),b),1.);', 2), 3));
 
   // the lot: kerbs, the hatched space with a stall for a wheelchair on both sides, two lamp posts
-  const kerb = (l, close) => { for (let i = 1; i < l.length + (close ? 1 : 0); i++) { const [a, b] = [l[i - 1], l[i % l.length]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / 4); for (let k = 0; k < n; k++) { const p = [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n], r = [a[0] + (b[0] - a[0]) * (k + 1) / n, a[1] + (b[1] - a[1]) * (k + 1) / n]; V.bar(M.kerb, [p[0], G(...p) + .045, p[1]], [r[0], G(...r) + .045, r[1]], .17); } } };
+  const kerb = (l, close) => { for (let i = 1; i < l.length + (close ? 1 : 0); i++) { const [a, b] = [l[i - 1], l[i % l.length]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / 4); bump(a, b, 0, .085, .13); for (let k = 0; k < n; k++) { const p = [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n], r = [a[0] + (b[0] - a[0]) * (k + 1) / n, a[1] + (b[1] - a[1]) * (k + 1) / n]; V.bar(M.kerb, [p[0], G(...p) + .045, p[1]], [r[0], G(...r) + .045, r[1]], .17); } } };
   kerb([[461.45, -419.7], [459.2, -386.6]]); kerb([[488.6, -453], [464.1, -454.4], [461.75, -422.6]]); kerb([[497.2, -391], [500.9, -440.9], [496.4, -441.4], [495.2, -443.3], [498.6, -453], [501, -455.8], [503.6, -456.7], [515, -457.4], [519.2, -456.2], [524.4, -450.7], [529, -448.6], [541, -448.1]]); for (const l of ISLES) kerb(l, true);
   { const u = [-.067, .9978], v = [.9978, .067], p = (i, a, b) => { const x = 479.11 + u[0] * (i * 2.735 + b) + v[0] * a, z = -439.6 + u[1] * (i * 2.735 + b) + v[1] * a; return [x, G(x, z) + .02, z]; }, go = (a, b, w, m = M.ada) => line(m, ...a, ...b, w); for (let k = 0; k < 6; k++) go(p(7, -2.5 + k * .85, .15), p(7, -2.5 + k * .85 + .8, 2.58), .06);
     for (const i of [6, 8]) { const at = (a, b) => p(i, a - .3, b + 1.37), c = at(0, 0); V.quad(M.ada, [at(-.75, -.75), at(.75, -.75), at(.75, .75), at(-.75, .75)].reverse()); const up = q => [q[0], q[1] + .008, q[2]], w = (a, b) => go(up(at(...a)), up(at(...b)), .045, M.paint); w([-.5, -.05], [-.38, -.05]); w([-.35, 0], [.08, 0]); w([.08, 0], [.08, .34]); w([.08, .34], [.42, .42]); for (let k = 0; k < 9; k++) { const f = j => [.2 + .32 * Math.cos(.6 + j * .5), .02 - .32 * Math.sin(-1 + j * .5)]; w(f(k), f(k + 1)); } } }

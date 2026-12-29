@@ -9,7 +9,7 @@ export class Rooms {
   // Looks where the floor is free; the walls have to be in the physics world for a step already.
   scan() {
     const { world_: world, at } = this, box = new RAPIER.Cuboid(BODY, .14, BODY), down = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
-    for (let j = 0; j < this.H; j++) for (let i = 0; i < this.W; i++) { const [x, z] = this.world(...this.mid(i, j)), hit = world.intersectionWithShape({ x, y: at[1] + .2, z }, { x: 0, y: 0, z: 0, w: 1 }, box, F.EXCLUDE_DYNAMIC | F.EXCLUDE_KINEMATIC | F.EXCLUDE_SENSORS); Object.assign(down.origin, { x, y: at[1] + .3, z }); this.ok[j * this.W + i] = !hit && world.castRay(down, .5, true, F.ONLY_FIXED) ? 1 : 0; }
+    for (let j = 0; j < this.H; j++) for (let i = 0; i < this.W; i++) { const [x, z] = this.world(...this.mid(i, j)), hit = world.intersectionWithShape({ x, y: at[1] + .2, z }, { x: 0, y: 0, z: 0, w: 1 }, box, F.EXCLUDE_DYNAMIC | F.EXCLUDE_KINEMATIC | F.EXCLUDE_SENSORS); Object.assign(down.origin, { x, y: at[1] + .3, z }); this.ok[j * this.W + i] = !this.bar?.(x, z) && !hit && world.castRay(down, .5, true, F.ONLY_FIXED) ? 1 : 0; }
     const s = this.id(...this.spot(0, 1.2) || [0, 1.2]), q = [s], got = new Uint8Array(this.ok.length); if (s >= 0) got[s] = 1; for (let h = 0; h < q.length; h++) { const k = q[h], x = k % this.W; for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = k + v * this.W + u; if (x + u >= 0 && x + u < this.W && this.ok[n] && !got[n]) { got[n] = 1; q.push(n); } } } this.ok = got;      // only what can be reached from the door
   }
   mid(i, j) { return [this.u0 + (i + .5) * CELL, this.d0 + (j + .5) * CELL]; }

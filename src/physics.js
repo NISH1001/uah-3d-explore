@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { trunkRadius } from './trees.js';
+import { push } from './movers.js';
 
 export const STEP = 1 / 60;
 const R = RAPIER, FEET = .8;   // capsule centre above the soles
@@ -27,15 +28,16 @@ export class Physics {
       w.createCollider(R.ColliderDesc.trimesh(V, o.geometry.index ? new Uint32Array(o.geometry.index.array) : Uint32Array.from({ length: p.count }, (_, i) => i)).setFriction(.8));
     }); }
     for (const [x, z, h] of trees) { const c = w.createCollider(R.ColliderDesc.cylinder(h * .25, trunkRadius(h)).setTranslation(x, terrain.heightAt(x, z) + h * .25 - .2, z)); this.soft.add(c.handle); }
-    this.body = w.createRigidBody(R.RigidBodyDesc.kinematicPositionBased()); this.capsule = w.createCollider(R.ColliderDesc.capsule(.5, .3), this.body);
+    this.body = w.createRigidBody(R.RigidBodyDesc.kinematicPositionBased()); this.capsule = w.createCollider(R.ColliderDesc.capsule(.5, .3).setCollisionGroups(0x0001ffff), this.body);
     const c = this.ctl = w.createCharacterController(.02); c.enableAutostep(.32, .2, false); c.setMaxSlopeClimbAngle(.87); c.setMinSlopeSlideAngle(.96); this.ray = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });
     w.step();
   }
   lakeAt(x, z) { return this.lakes.find(l => l.depthAt(x, z) > 0); }
   // Move the walker's feet; returns the distance really covered after sliding along walls.
   // Between furniture one turns sideways: a narrower body of the same height, for small rooms, that steps over what lies about below the knee.
-  slim(on) { const r = on ? .17 : .3; this.capsule.setRadius(r); this.capsule.setHalfHeight(FEET - r); this.ctl.enableAutostep(on ? .5 : .32, on ? .08 : .2, false); }
+  slim(on, low) { const r = on ? .17 : .3; this.capsule.setRadius(r); this.capsule.setHalfHeight(FEET - r); this.ctl.enableAutostep(on && !low ? .5 : .32, on ? .08 : .2, false); }
   move(feet, d, snap) {
+    if (this.load > .01) { const k = 1 - .6 * this.load; d = { x: d.x * k, y: d.y, z: d.z * k }; }      // something heavy in front of you slows you down
     this.body.setTranslation({ x: feet.x, y: feet.y + FEET, z: feet.z }, true); this.world.propagateModifiedBodyPositionsToColliders();
     if (snap) this.ctl.enableSnapToGround(.35); else this.ctl.disableSnapToGround();
     // People are soft: you slide round them and get eased apart, so nobody can lock together.
@@ -72,9 +74,11 @@ export class Physics {
     const it = { mesh, b, r, buoy, kick, life, wet: 0, cool: 0, a: p.clone(), c: p.clone(), qa: new THREE.Quaternion(), qc: new THREE.Quaternion() }; this.items.push(it); this.scene.add(mesh); return it;
   }
   step(player) {
+    let load = 0;
     for (let i = this.items.length; i--;) {
       const it = this.items[i], b = it.b, p = b.translation(), v = b.linvel(); it.life -= STEP; it.cool -= STEP;
       if (it.life < 0 || p.y < -40) { this.world.removeRigidBody(b); this.scene.remove(it.mesh); this.items.splice(i, 1); continue; }
+      if (it.mover) { const c = player.cur; load = Math.max(load, push(it, c.y, c.x, c.z, player.vel.x, player.vel.z, .3, 170, STEP)); const n = this.cat; if (n && n.v > .1) push(it, n.pos.y, n.pos.x - Math.sin(n.h) * .16, n.pos.z - Math.cos(n.h) * .16, -Math.sin(n.h) * n.v, -Math.cos(n.h) * n.v, .13, 16, STEP); if (p.y < it.floor - 1) { b.setTranslation(it.mover.home[0], true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); } continue; }
       const l = this.lakeAt(p.x, p.z), sub = l ? Math.min(1, Math.max(0, (l.level - p.y + it.r) / (2 * it.r))) : 0;
       if (sub > 0) {
         const flat = Math.hypot(v.x, v.z), hit = it.wet === 0 && v.y < -.4;
@@ -88,10 +92,10 @@ export class Physics {
       if (it.kick && it.cool < 0 && player.speed > .4) { const dx = p.x - player.cur.x, dz = p.z - player.cur.z, d = Math.hypot(dx, dz), vx = player.vel.x, vz = player.vel.z, s = Math.hypot(vx, vz);
         if (d < .62 && Math.abs(p.y - player.cur.y) < .9 && dx * vx + dz * vz > 0) { it.cool = .22; b.setLinvel({ x: vx * 1.35 + dx / d * s * .45, y: .5 + s * .42, z: vz * 1.35 + dz / d * s * .45 }, true); } }
     }
-    this.world.step();
+    this.load = load; this.world.step();
     for (const it of this.items) { it.a.copy(it.c); it.qa.copy(it.qc); it.c.copy(it.b.translation()); it.qc.copy(it.b.rotation()); }
   }
-  render(alpha) { for (const it of this.items) { it.mesh.position.lerpVectors(it.a, it.c, alpha); it.mesh.quaternion.slerpQuaternions(it.qa, it.qc, alpha); } }
+  render(alpha) { for (const it of this.items) { it.mesh.position.lerpVectors(it.a, it.c, alpha); it.mesh.quaternion.slerpQuaternions(it.qa, it.qc, alpha); if (it.shade) { const s = it.shade, h = it.mesh.position.y - it.floor - it.r; s.position.set(it.mesh.position.x, it.floor + .008, it.mesh.position.z); s.rotation.y = Math.atan2(2 * (it.mesh.quaternion.w * it.mesh.quaternion.y + it.mesh.quaternion.x * it.mesh.quaternion.z), 1 - 2 * (it.mesh.quaternion.y ** 2 + it.mesh.quaternion.x ** 2)); s.visible = h < .5; } } }
 }
 
 export function soccerBall() {

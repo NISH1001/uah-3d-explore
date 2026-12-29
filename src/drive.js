@@ -1,5 +1,5 @@
 // Getting into a parked car and driving it. The car is moved by simple rules, one step at a time: it rolls along its heading, is pushed out of anything solid, and goes back to where it was if that does not help, so it never ends up inside something.
-import { bumpAt } from './bumps.js';
+import { tyreAt } from './bumps.js';
 import { sit } from './sit.js';
 import { Doors } from './doors.js';
 import { comeIn, goOut, near, work, shape, stride } from './climb.js';
@@ -58,7 +58,7 @@ export class Drive {
     if (mine) { c.state = 'lent'; c.body.setTranslation({ x: 0, y: -80, z: 0 }, true); this.rig = c.fleet; } else { this.vanish(c); c.col.setEnabled(false); this.rig = this.fleet(c); }
     { const G = this.rig, [zb, yb] = CAB[c.kind]; G.doors ||= new Doors(this.scene, G, c.kind, yb, .32 + yb - .95, zb); G.doors.paint(c.color); G.doors.show(true); G.doors.shut(); this.doors = G.doors; for (const m of G.doors.mats) m.clippingPlanes ??= [this.cut]; }
     for (const m of this.rig.sets[c.kind]) m.material.clippingPlanes ??= [this.cut];      // from the driver's seat only the part ahead of the windscreen is drawn
-    const f = this.traffic.pose(c.x, c.z, c.h, c.kind); Object.assign(this, { x: c.x, y: c.y ?? f.y, z: c.z, h: c.h, pitch: c.pitch ?? f.pitch, roll: c.roll || 0, u: 0, w: 0, vy: 0, steer: 0, spin: c.spin || 0, dip: 0, dipV: 0, sway: 0, stuck: 0, quiet: 0, leaving: false, halt: false, age: 0, calm: 0, gas: 0, brakes: false, free: false }); this.box = new R.Cuboid(this.halfW - .03, .45, this.halfL - .03); this.hull.setShape(new R.Cuboid(this.halfW, .55, this.halfL)); this.move(true); this.old = this.pose(); this.trail = [this.pose()]; this.mark = null; this.seen = undefined; this.cabin(c.kind);
+    const f = this.traffic.pose(c.x, c.z, c.h, c.kind); Object.assign(this, { x: c.x, y: c.y ?? f.y, z: c.z, h: c.h, pitch: c.pitch ?? f.pitch, roll: c.roll || 0, u: 0, w: 0, vy: 0, steer: 0, spin: c.spin || 0, dip: 0, dipV: 0, sway: 0, stuck: 0, quiet: 0, leaving: false, halt: false, age: 0, calm: 0, gas: 0, brakes: false, free: false, up: [0, 0, 0, 0] }); this.box = new R.Cuboid(this.halfW - .03, .45, this.halfL - .03); this.hull.setShape(new R.Cuboid(this.halfW, .55, this.halfL)); this.move(true); this.old = this.pose(); this.trail = [this.pose()]; this.mark = null; this.seen = undefined; this.cabin(c.kind);
   }
   take(c, inside) {
     const P = this.player; this.load(c); this.me = { seat: this.host ? 1 : -1 }; this.first = false; this.stepping = null;
@@ -136,9 +136,11 @@ export class Drive {
     if (hit) { const S = Math.sin(h), C = Math.cos(h); u = -vx * S - vz * C; w = vx * C - vz * S; if (hit > 1.2) { this.bang(Math.min(1, hit / 9)); this.dipV -= Math.min(.9, hit * .09) * (sign || 1); this.shake = Math.min(.05, hit * .005); } }
     const real = u - this.u; this.crash = Math.max(hit, (this.crash || 0) - dt * 8); this.u = u; this.w = w; this.x = x; this.z = z; this.h = h; this.spin += u * dt;
     // wheels on the ground: height, slope and tilt; it drops if the land falls away faster
-    const X = s.W / 2 - .15, F = [[-X, -1], [X, -1], [-X, 1], [X, 1]].map(([a, k]) => { const [px, pz] = this.world(a, k * s.wb / 2 - s.wx); const o = bumpAt(px, pz, .14); if (o > .05 && !this.onKerb?.[k + a] && Math.abs(u) > 2.5) { this.bang(Math.min(.35, Math.abs(u) / 24)); this.dipV -= k * Math.min(.5, Math.abs(u) * .05); } (this.onKerb ||= {})[k + a] = o > .02; return Math.max(this.floor(px, pz, this.y), T.heightAt(px, pz) + o); }), ground = (F[0] + F[1] + F[2] + F[3]) / 4 + .01; const e = ease(14, dt);
+    const X = s.W / 2 - .15, F = [[-X, -1], [X, -1], [-X, 1], [X, 1]].map(([a, k]) => { const [px, pz] = this.world(a, k * s.wb / 2 - s.wx); const o = tyreAt(px, pz, Math.sin(h), Math.cos(h)); if (o > .02 && !this.onKerb?.[k + a]) this.u *= 1 - Math.min(.12, Math.abs(u) * .02); if (o > .02 && !this.onKerb?.[k + a] && Math.abs(u) > 2.5) { this.bang(Math.min(.35, Math.abs(u) / 24)); this.dipV -= k * Math.min(.5, Math.abs(u) * .05); } (this.onKerb ||= {})[k + a] = o > .02; return Math.max(this.floor(px, pz, this.y), T.heightAt(px, pz) + o); }), ground = (F[0] + F[1] + F[2] + F[3]) / 4 + .01; const e = ease(14, dt);
     this.pitch += (clamp(Math.atan2((F[0] + F[1] - F[2] - F[3]) / 2, s.wb), -.75, .75) - this.pitch) * e; this.roll += (clamp(Math.atan2((F[1] + F[3] - F[0] - F[2]) / 2, X * 2), -.6, .6) - this.roll) * e;
     if (ground >= this.y - .03) { if (this.vy < -2) this.dipV += this.vy * .06; this.vy = 0; this.y += (ground - this.y) * (ground > this.y ? ease(22, dt) : 1); } else { this.vy -= 9.81 * dt; this.y = Math.max(ground, this.y + this.vy * dt); }
+    // every wheel on its own spring: one on a kerb goes up by itself, the body follows only partly
+    { const U = this.up ||= [0, 0, 0, 0], sp = Math.sin(this.pitch), sr = Math.sin(this.roll); [[-X, -1], [X, -1], [-X, 1], [X, 1]].forEach(([a, k], i) => { const body = this.y - .01 - sp * (k * s.wb / 2 - s.wx) + sr * a, j = (a > 0 ? 2 : 0) + (k > 0 ? 1 : 0), want = clamp(F[i] - body, -.05, .13); U[j] += (want - U[j]) * ease(want > U[j] ? 60 : 16, dt); }); }
     // tilting or dropping into something: not that way either
     if (this.free && this.touching(this.x, this.z, this.h).some(k => k.o && !k.o.parent() && k.d > .03)) { Object.assign(this, this.old, { u: 0, w: 0, vy: 0 }); vx = vz = 0; }
     // a speed bump: the springs give, and a knock when the wheels hit it fast
@@ -180,7 +182,7 @@ export class Drive {
   // ---- what you see
   lerp(a) { const o = this.old, L = k => o[k] + (this[k] - o[k]) * a; return { x: L('x'), y: L('y'), z: L('z'), h: o.h + turn(o.h, this.h) * a, pitch: L('pitch'), roll: L('roll'), spin: L('spin'), steer: L('steer') }; }
   draw(p) {
-    const { M, Q, s, rig } = this, k = this.car.kind; M.position.set(p.x, p.y, p.z); M.rotation.set(p.pitch, p.h, p.roll); M.updateMatrix(); let n = 0; for (const sx of [-1, 1]) for (const sz of [-1, 1]) { Q.position.set(sx * (s.W / 2 - .15), s.r, sz * s.wb / 2 - s.wx); Q.rotation.set(-p.spin / s.r, sz < 0 ? p.steer : 0, 0); Q.scale.set(.34, s.r, s.r); Q.updateMatrix(); Q.matrixWorld.multiplyMatrices(M.matrix, Q.matrix); for (const m of rig.wheels) m.setMatrixAt(n, Q.matrixWorld); n++; }
+    const { M, Q, s, rig } = this, k = this.car.kind; M.position.set(p.x, p.y, p.z); M.rotation.set(p.pitch, p.h, p.roll); M.updateMatrix(); let n = 0; for (const sx of [-1, 1]) for (const sz of [-1, 1]) { Q.position.set(sx * (s.W / 2 - .15), s.r + (this.up?.[n] || 0), sz * s.wb / 2 - s.wx); Q.rotation.set(-p.spin / s.r, sz < 0 ? p.steer : 0, 0); Q.scale.set(.34, s.r, s.r); Q.updateMatrix(); Q.matrixWorld.multiplyMatrices(M.matrix, Q.matrix); for (const m of rig.wheels) m.setMatrixAt(n, Q.matrixWorld); n++; }
     M.rotation.set(p.pitch + this.dip, p.h, p.roll + this.sway); M.updateMatrix(); for (const m of rig.sets[k]) m.setMatrixAt(0, M.matrix); rig.flush(); rig.doors?.update(0, M.matrix); this.fsd?.roof(M.matrix, CAB[k][3], CAB[k][2]);
   }
   follow(camera, dt, a) {

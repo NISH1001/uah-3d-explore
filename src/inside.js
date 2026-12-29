@@ -15,7 +15,7 @@ import { F4, N4, load4, at4, draw4, rooms4, hang4, finish4, doors4 } from './flo
 import { myDesk } from './mydesk.js';
 import { UNIT } from './mythings.js';
 import { bake } from './lean.js';
-import { aside } from './leaf.js';
+import { aside, gap } from './leaf.js';
 import { CAVE, setCave, mood, furnishCave, cavePieces, booth } from './cave.js';
 
 const tex = (w, h, draw, repeat) => { const t = later(w, h, draw); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / repeat, 1 / repeat); } return t; };
@@ -412,8 +412,10 @@ export class Inside {
       for (const v of this.visitors || []) if (v.inn && !(v.cat && d.name) && Math.hypot(v.pos.x - d.x, v.pos.z - d.z) < 1.9 && Math.abs(v.pos.y - d.y) < 1.2) { if (!d.want) d.want = this.side(d, v.pos); d.left = Math.max(d.left, 1.6); }
       if (d.want) { const q = Math.hypot(P.x - d.x, P.z - d.z) - (d.wide || 0); if (q < 2) d.left = d.auto ? SOON : CLOSE; else if ((d.left -= h) < 0) d.want = 0; }
       if (!d.roll) this.aside(d, P, h);
-      if (Math.abs(d.want - d.open) < 1e-4) continue; const rate = h * (d.roll ? .75 : 1.7); d.open += Math.max(-rate, Math.min(rate, d.want - d.open)); if (d.roll) { const r = d.roll, u = Math.abs(d.open), up = u * u * (3 - 2 * u) * .97; r.p.scale.y = 1 - up; r.map.repeat.y = 1 - up; r.b.setNextKinematicTranslation({ x: d.x, y: d.y + r.h / 2 + r.h * up, z: d.z }); continue; } const k = Math.abs(d.open), e = k * k * (3 - 2 * k) * this.wide(d, Math.sign(d.open)) * Math.sign(d.open);
+      if (Math.abs(d.want - d.open) < 1e-4) continue; const rate = h * (d.roll ? .75 : 1.7), was = d.open, turned = d.leaves?.map(l => l.p.rotation.y), room = d.roll ? null : d.leaves.map(l => gap(l, P)); d.open += Math.max(-rate, Math.min(rate, d.want - d.open)); if (d.roll) { const r = d.roll, u = Math.abs(d.open), up = u * u * (3 - 2 * u) * .97; r.p.scale.y = 1 - up; r.map.repeat.y = 1 - up; r.b.setNextKinematicTranslation({ x: d.x, y: d.y + r.h / 2 + r.h * up, z: d.z }); continue; } const k = Math.abs(d.open), e = k * k * (3 - 2 * k) * this.wide(d, Math.sign(d.open)) * Math.sign(d.open);
       for (const l of d.leaves) { const a = d.yaw + l.s * e; l.p.rotation.y = a; l.b.setNextKinematicRotation({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) }); }
+      // somebody in the way with no room to go: the door waits a moment before it lets them through
+      this.aside(d, P, h); if (d.leaves.some((l, i) => { const q = gap(l, P); return q < .28 && q < room[i]; }) && (d.held = (d.held || 0) + h) < 1.2) { d.open = was; d.leaves.forEach((l, i) => { const a = l.p.rotation.y = turned[i]; l.b.setNextKinematicRotation({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) }); }); } else if (d.held) d.held = Math.max(0, d.held - h * .5);
     }
   }
 }

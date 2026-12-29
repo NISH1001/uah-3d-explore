@@ -3,7 +3,8 @@ import { thinShadow } from './thinshadow.js';
 import { meet } from './bumps.js';
 import { mine } from './hands.js';
 import { throwing } from './throw.js';
-import { spin, feet, CRANK, BB, onStairs } from './pedals.js';
+import { stepAt, settle } from './flights.js';
+import { spin, feet, CRANK, BB, onStairs, stride } from './pedals.js';
 import { crawlArm, rolled, breath, Spray } from './crawl.js';
 
 const mat = (c, r = .8) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
@@ -145,8 +146,11 @@ export class Player {
       R.pose('hips', 0, Math.sin(p) * .035 * A); R.pose('spine', breathe - .05 * run + lx - L * .3, -Math.sin(p) * .05 * A, ly);
       // On stairs the ground under you is a slope through the middle of the treads: stand a little higher, and set the feet on the steps.
       { const at = this.wasAt ||= new THREE.Vector3().copy(this.pos), run_ = Math.hypot(this.pos.x - at.x, this.pos.z - at.z), up = this.pos.y - at.y, g = this.grounded && !this.car && run_ > 1e-4 && run_ < 1 && this.speed > .3 ? Math.max(-.9, Math.min(.9, up / run_)) : Math.abs(this.speed) > .3 ? 0 : this.grade || 0; at.copy(this.pos); this.grade = (this.grade || 0) + (g - (this.grade || 0)) * (1 - Math.exp(-9 * dt)); }
-      const C = Math.min(1, Math.max(0, (Math.abs(this.grade) - .28) / .14)) * (1 - J); this.person.position.y += .06 * C;
-      sides.forEach((s, i) => { const a = p + i * Math.PI, d = i ? 1 : -1; R.pose('thigh' + s, Math.sin(a) * A * (1 - J * .6) + J * (i ? .55 : .15) + L * .6); R.pose('shin' + s, -Math.max(0, Math.cos(a)) * A * 1.35 * (1 - J) - .03 - J * (i ? .9 : .5) - L * 1.15); R.pose('arm' + s, -Math.sin(a) * A * .85, -d * (.27 - J * .5)); R.pose('fore' + s, .08 + A * .35 + run * .8 + dash * .35, -d * .05); if (C > .01) onStairs(R, s, a, Math.sin(a) * A, -Math.max(0, Math.cos(a)) * A * 1.35 - .03, this.grade, C); });
+      const C = Math.min(1, Math.max(0, (Math.abs(this.grade) - .28) / .14)) * (1 - J); {      // where the steps are known, the body comes down to the lower foot and each foot stands on its own step
+        const Q = this.steps ||= { k: 0, y: 0, s: 0, f: [0, 0] }, fx = -Math.sin(this.heading), fz = -Math.cos(this.heading), e = q => 1 - Math.exp(-q * dt), Y = this.pos.y, still = Math.abs(this.speed) < .3 && this.grounded && !this.car, to = still ? settle(this.pos.x, this.pos.z, Y, fx, fz) : 0, look = d => stepAt(this.pos.x + fx * (d + Q.s), this.pos.z + fz * (d + Q.s), Y), h = [0, 1].map(i => { if (!this.grounded || this.car) return null; const a = p + i * Math.PI, d = stride(R, a, A), s = look(d); return s !== null && Math.cos(a) > .1 && A > .1 ? Math.max(s, look(d + .1) ?? s) : s; }), on = h[0] !== null && h[1] !== null;
+        if (on) { const r = h.map(v => Math.max(Y - .34, Math.min(Y + .3, v))), low = Math.min(...r) + .012 - .05 * Math.min(1, A * 1.6) - Y; if (Q.k < .02) { Q.f = [...r]; Q.y = low; } r.forEach((v, i) => { Q.f[i] += (v - Q.f[i]) * e(v > Q.f[i] ? 40 : 26); }); Q.y += (low - Q.y) * e(12); } Q.k += ((on ? 1 : 0) - Q.k) * e(12); Q.s += (to - Q.s) * e(still ? 9 : 6); this.person.position.z -= Q.s; this.person.position.y += .06 * C * (1 - Q.k) + Q.y * Q.k * (1 - J);
+      }
+      sides.forEach((s, i) => { const a = p + i * Math.PI, d = i ? 1 : -1; R.pose('thigh' + s, Math.sin(a) * A * (1 - J * .6) + J * (i ? .55 : .15) + L * .6); R.pose('shin' + s, -Math.max(0, Math.cos(a)) * A * 1.35 * (1 - J) - .03 - J * (i ? .9 : .5) - L * 1.15); R.pose('arm' + s, -Math.sin(a) * A * .85, -d * (.27 - J * .5)); R.pose('fore' + s, .08 + A * .35 + run * .8 + dash * .35, -d * .05); const Q = this.steps, c = Math.max(C, Q.k * (1 - J)); if (c > .01) onStairs(R, s, a, Math.sin(a) * A, -Math.max(0, Math.cos(a)) * A * 1.35 - .03, this.grade, c, Q.k > .01 ? [Q.k, Q.f[i] - this.pos.y - Q.y, A] : null); });
     }
   }
   // On a scooter: one foot behind the other, both hands on the bar.
