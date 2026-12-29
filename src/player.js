@@ -81,7 +81,7 @@ export class Player {
     } else {
       // set faster than normal: the first two seconds are normal, then it builds up; standing still starts it over
       { const k = this.pace || 1; this.moved = i.f || i.s ? Math.min(5, (this.moved || 0) + h) : Math.max(0, (this.moved || 0) - 5 * h); const q = Math.min(1, Math.max(0, (this.moved - 2) / 2)); this.going = k > 1 ? 1 + (k - 1) * q * q * (3 - 2 * q) : k; }
-      const n = Math.hypot(i.f, i.s) || 1, top = (i.fast ? 6.2 * (this.going || 1) : this.walks) * (1 - .55 * wet), S = Math.sin(this.yaw), C = Math.cos(this.yaw), tx = (-S * i.f + C * i.s) / n * top, tz = (-C * i.f - S * i.s) / n * top;
+      const n = Math.hypot(i.f, i.s) || 1, top = (i.fast ? 6.2 * (this.going || 1) : this.walks) * (this.auto ? 1 : Math.min(1, Math.max(.35, n))) * (1 - .55 * wet), S = Math.sin(this.yaw), C = Math.cos(this.yaw), tx = (-S * i.f + C * i.s) / n * top, tz = (-C * i.f - S * i.s) / n * top;
       const g = 1 - Math.exp(-h * (this.grounded ? (i.f || i.s ? 9 : 13) : sub > .8 ? 4 : 1.6)); v.x += (tx - v.x) * g; v.z += (tz - v.z) * g;
     }
     this.air = this.grounded ? 0 : this.air + h; let jumped = false;

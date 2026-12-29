@@ -120,5 +120,5 @@ export class Guide {
           let p = null; if (!this.I.room(c.x, c.z, c.y)) { this.cells = null; let k = this.i, L = 0; const Q = this.path; while (k < Q.length - 1 && !Q[k + 1].cross && L < 6 + this.tries * 6) { L += Math.hypot(Q[k + 1].x - Q[k].x, Q[k + 1].z - Q[k].z); k++; } const r = this.round(c, Q[k], 20000); if (r) p = [...r, ...Q.slice(k + 1)]; } p ||= this.plan(); if (!p) return this.stop('Something is in the way'); this.path = p; this.fresh(); return; } this.still = 0; this.mark = [c.x, c.z]; }
     if (this.set !== undefined && Math.abs(turn(this.set, P.yaw)) > .002) this.look = 1.6; if ((this.look = (this.look || 0) - h) < 0) P.yaw += turn(P.yaw, Math.atan2(-dx, -dz)) * (1 - Math.exp(-3 * h)); this.set = P.yaw; P.auto = { x: dx / r, z: dz / r };
   }
-  hint(touch) { if (this.to) return this.why || `Walking to ${asOkt(this.to.name)}. ${touch ? 'Use the stick to stop' : 'Shift to run, any move key to stop'}`; return this.left > 0 ? this.note : ''; }
+  hint(touch) { if (this.to) return this.why || `Walking to ${asOkt(this.to.name)}. ${touch ? 'Use the left stick to stop' : 'Shift to run, any move key to stop'}`; return this.left > 0 ? this.note : ''; }
 }
