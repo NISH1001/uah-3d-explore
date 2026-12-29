@@ -1,0 +1,48 @@
+The Linux machine on the desk
+
+This folder holds a real Linux system. It is not part of the game's own code: it is
+other people's free software, copied here unchanged except where noted, and only
+fetched when somebody first uses the computer in the game.
+
+web.js, core.js   unkernel 0.3.0-261211-8c60aa6, the part that runs in the page. MIT.
+                  Copyright (C) 2026 Pooya Parsa. From the npm package "unkernel"
+                  (dist/web.mjs and dist/_chunks/core.mjs). Changed: file names, and
+                  the one line in web.js that names core.js.
+kernel.bin        "unkernel-up.wasm.gz" from the same release, renamed. Linux 7.3 with
+                  unkernel's patches, GPL-2.0, and BusyBox 1.37.0, GPL-2.0.
+alpine.erofs      A small Alpine Linux 3.24 image from the same release. Each package in
+                  it keeps its own licence (GPL-2.0, MIT, BSD and others).
+
+Where it comes from
+  https://github.com/pithings/unkernel/releases/tag/v0.3.0-261211-8c60aa6
+Source code
+  unkernel and its Linux patches   https://github.com/pithings/unkernel
+  Linux                            https://www.kernel.org
+  BusyBox                          https://busybox.net
+  Alpine packages                  https://gitlab.alpinelinux.org/alpine/aports
+Licence texts
+  GPL-2.0   GPL-2.0.txt in this folder
+  MIT       below
+
+SHA-256
+  kernel.bin    5013712ef17298b0c014631d4272654e7f12d16e84421253a2216bd56fab307a
+  alpine.erofs  562fe5903b78ff621cb06ba89c16a07a62eb951fbbad3a2873975a09541c28bc
+
+MIT License
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

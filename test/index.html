@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>UAH Explore</title>
+<link rel="icon" href="data:,">
+  <script type="module" crossorigin src="./assets/index-CFIT4f7y.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BUchD1mc.css">
+<meta name="robots" content="noindex"></head>
+<body>
+<canvas id="view" tabindex="0"></canvas>
+<div id="hud" hidden>
+  <div id="place"></div>
+  <div id="modes" role="group" aria-label="How to move"><button data-mode="walk"><b>1</b> Walk</button><button data-mode="bike"><b>2</b> Bicycle</button><button data-mode="skate"><b>3</b> Skateboard</button></div>
+  <div id="travel" hidden><p>Pick a spot on the map to jump there</p><button id="closemap">Close map</button><label id="show"><input id="names" type="checkbox"> Show where people are</label><div id="goto"><label for="where">Go to a room or place</label><select id="where"></select><span><button id="walkto">Walk there</button><button id="jumpto">Jump there</button></span></div><p>Or jump straight to</p><div class="places"></div></div>
+  <canvas id="map" width="360" height="360"></canvas>
+  <div id="cross" role="status" hidden></div>
+  <div id="talk" aria-live="polite" hidden><div id="who"></div><p id="said"></p></div>
+  <section id="listen" aria-label="Conversations near you" hidden><div class="tabs"></div><ol></ol><p class="mouse"><span class="pickone"><b>← →</b> who </span><b>↑ ↓</b> or wheel scroll <b>L</b> close</p><button type="button" class="shut">Close</button></section>
+  <div id="oops" role="status" hidden></div>
+  <button type="button" id="note" hidden></button><button type="button" id="mail" hidden></button>
+  <section id="phone" role="dialog" aria-label="Your phone" hidden><header><button type="button" class="back" aria-label="All contacts">‹</button><div><h2>Phone</h2><p class="sub"></p></div><button type="button" class="hang">Call</button><button type="button" class="shut" aria-label="Put the phone away"><span class="mouse">Esc </span>×</button></header><input class="find" type="search" placeholder="Find somebody" aria-label="Find somebody"><div class="list" aria-live="polite"></div><form autocomplete="off"><input type="text" maxlength="300" enterkeyhint="send" aria-label="What you say"><button>Say</button></form></section>
+  <section id="choose" role="dialog" aria-label="What to do" hidden><header><button type="button" class="back" aria-label="Back" hidden>‹</button><h2></h2><button type="button" class="shut" aria-label="Close">×</button></header><div class="info" hidden></div><div class="rows"></div></section>
+  <section id="mind" role="dialog" aria-label="What somebody remembers" hidden><header><select aria-label="Whose memory"></select><button type="button" class="shut" aria-label="Close"><span class="mouse">Esc </span>×</button></header><div tabindex="0"></div></section>
+  <section id="allkeys" role="dialog" aria-label="All keys" hidden><header><h2></h2><button type="button" class="shut" aria-label="Close"><span class="mouse">Esc </span>×</button></header><div class="keylist"></div></section>
+  <div id="wheel"><div id="speed"></div></div>
+  <div id="busy" aria-hidden="true" hidden><span></span><i></i><i></i><i></i></div>
+  <form id="say" autocomplete="off" hidden><input id="sayline" type="text" maxlength="300" enterkeyhint="send" aria-label="What you say"><button>Say</button></form>
+  <div id="cat" hidden><h2>You are Nessa</h2><ul></ul></div>
+  <div id="touch">
+    <button id="menu" aria-label="Pause and settings"><i></i><i></i></button>
+    <div id="lookhere" aria-hidden="true" hidden><span>Drag to look around</span><span>Tap the ground to walk there</span></div>
+    <div id="stick" aria-hidden="true"><i></i></div>
+    <div id="aim" aria-hidden="true"><i></i></div>
+    <div id="deeds"><button id="jump">Jump</button><button id="horn">Horn</button><button id="act" hidden></button><button id="type" hidden>Type</button><button id="be" hidden>Be yourself</button></div>
+    <button id="brake">Brake</button><button id="gas">Go</button>
+  </div>
+  <div id="keys" class="mouse"></div>
+</div>
+<div id="fade" aria-hidden="true"></div>
+<div id="pause" role="dialog" aria-modal="true" aria-labelledby="paused" hidden>
+  <h2 id="paused">Paused</h2>
+  <button id="resume">Resume</button>
+  <button id="pausemap">Map and travel</button>
+  <button id="pausephone">Phone somebody</button>
+  <button id="ptime"></button>
+  <button id="pview"></button>
+  <button id="pstick"></button>
+  <label class="people">People around campus <input type="range" min="0" step="4"><output></output></label>
+  <label class="people pace">Walking speed <input type="range" min="0.6" max="2" step="0.1"><output></output></label>
+  <button id="paiset">NPC Agent Mode</button>
+  <details id="shortcuts"><summary><span class="mouse">All keys</span><span class="thumb">What your fingers do</span></summary><div class="keylist"></div></details>
+</div>
+<div id="start">
+  <h1>UAH Explore</h1>
+  <p>Walk, bike or skate around NSSTC and the campus lakes in Huntsville, Alabama</p>
+  <div id="setup">
+    <label id="at"><span>Start at</span><select></select></label>
+    <label class="people"><span>People around campus</span><input type="range" min="0" step="4"><output></output></label>
+    <label class="people pace"><span>Walking speed</span><input type="range" min="0.6" max="2" step="0.1"><output></output></label>
+    <section id="agents">
+      <label class="switch"><input id="mode" type="checkbox" role="switch" aria-describedby="modeis"><i aria-hidden="true"></i><b>NPC Agent Mode</b></label>
+      <p id="modeis">Off: people follow their routines and understand simple requests, like “bring Cipher here” or “follow me”.</p>
+      <form id="ai" autocomplete="off" hidden>
+        <label>API address <input name="url" type="url" placeholder="https://api.example.com/v1" spellcheck="false"></label>
+        <label>API key <input name="key" type="password" autocomplete="off"></label>
+        <label>Model <input name="model" type="text" placeholder="chosen for you if left empty" spellcheck="false"></label><select id="aipick" aria-label="Models of this service" hidden></select>
+        <details><summary>More settings</summary>
+          <label>Thinking <span class="slide"><input name="think" type="range" min="0" max="3" step="1" value="0"><output id="thinkis">None, quickest</output></span></label>
+          <label>Limit <select name="limit"><option value="50">50 requests a visit</option><option value="200">200 requests a visit</option><option value="500">500 requests a visit</option><option value="0">No limit</option></select></label>
+          <label>Price <span class="price">$<input name="pin" type="number" min="0" step="any" inputmode="decimal" aria-label="Dollars per million tokens sent"> sent $<input name="pout" type="number" min="0" step="any" inputmode="decimal" aria-label="Dollars per million tokens answered"> answered</span></label>
+          <p class="fine">Per million tokens of this model, from your service's price list. Enter 0 if it is free.</p>
+        </details>
+        <span><button>Connect</button><button type="button" id="aioff">Forget my key</button></span><p id="aistate" role="status"></p><p id="aiused"></p>
+        <p class="fine">Works with any OpenAI-style service. Your key goes only to that address and is forgotten when you close this tab.</p>
+      </form>
+    </section>
+  </div>
+  <div id="loading"><div id="load" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div><div><span id="loadwhat">Getting the campus map…</span><b id="loadpart">0%</b></div></div>
+  <p id="lasttime" hidden></p>
+  <span id="begin"><button id="again" hidden>Continue</button><button id="go" disabled hidden>Start walking</button></span>
+  <small><span class="mouse">Click the scene to look with the mouse, Esc to pause.</span><span class="thumb">Left stick walks, push further to run. Right stick or a drag looks around. Or tap where you want to go.</span><br><b id="version"></b> <a style="color:inherit;font-weight:700" href="https://github.com/NISH1001/uah-explore" target="_blank" rel="noopener">Code on GitHub</a>. Unofficial. Map © OpenStreetMap contributors (ODbL). Terrain and aerial imagery: USGS, USDA NAIP.</small>
+</div>
+</body>
+</html>
