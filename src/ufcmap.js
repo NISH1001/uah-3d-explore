@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { letgo } from './letgo.js';
 import * as standing from './standing.js';
 import { FIT_ROOMS } from './fitroute.js';
 import { Terrain } from './terrain.js';
@@ -70,7 +71,7 @@ function pictures(world, o, p, dots) {
 // Adds the two grounds to the one there is. `touch`: phones get smaller pictures.
 export function joinUfc(terrain, world, o, touch) {
   const parts = o.parts.map((p, i) => {
-    const dots = touch ? [2048, 1024][i] : [3072, 2048][i], [land, air] = pictures(world, o, p, dots), t = new THREE.CanvasTexture(air); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8;
+    const dots = touch ? [2048, 1024][i] : [3072, 2048][i], [land, air] = pictures(world, o, p, dots), t = letgo(new THREE.CanvasTexture(air)); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8;
     const T = new Terrain({ ...world, grid: { x0: p.x0, z0: p.z0, nx: p.nx, nz: p.nz, cell: 2 }, dots, roads: [], parking: [], cleared: [], tarmac: [], islands: [], lawn: [], paved: [], litter: [], look: worn }, levelCtc(p, level(p, decode(p))), t, land); T.air = air; return T;
   }); parts.push(...o.more?.(world, touch) || []);
   // the light runs on over the seams: a corner two grounds share leans the same way in both

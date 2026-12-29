@@ -22,6 +22,7 @@ export class Player {
   setMode(m) {
     if (this.seat && m !== 'walk') return this.seat.stand();      // on the ground: get up first
     if (this.wheel) return;      // in a car: src/drive.js
+    if ((m === 'bike' || m === 'skate') && this.roofed?.()) return this.onRoof?.();      // no riding inside buildings
     if (m === this.mode || (m !== 'walk' && this.sub > .15)) return; const u = Math.min(Math.hypot(this.vel.x, this.vel.z), 6);
     if (this.mode === 'walk') this.heading = this.yaw; if (this.kick) { const k = this.kick; this.kick = null; this.offKick?.(k); } this.bike = m === 'bike'; this.skate = m === 'skate'; this.steer = this.pushT = 0; this.speed = u; this.onMode?.(m);
   }
@@ -63,6 +64,7 @@ export class Player {
     if (this.seat?.fixed) { this.prev.copy(this.cur); return; }      // on a bench: src/company.js moves you
     this.prev.copy(this.cur); if (this.sat) { this.vel.set(0, 0, 0); this.speed = 0; return; } this.cur.y += this.ride || 0; const i = this.input(), v = this.vel, c = this.cur, lake = this.physics.lakeAt(c.x, c.z), sub = this.sub = lake ? Math.max(0, lake.level - c.y) : 0, wet = Math.min(1, sub / 1.25);
     if ((this.bike && sub > .5) || (this.skate && sub > .12)) this.setMode('walk');   // too deep to ride
+    if ((this.bike || this.skate || this.kick) && (this.roofT = (this.roofT || 0) + 1) % 6 === 0 && this.roofed?.()) { this.setMode('walk'); this.onRoof?.(); }      // rode in through a door: get off
     const wheels = this.bike || this.skate, paved = wheels && this.terrain.paved(c.x, c.z);
     if (this.skate) {
       // Hold W: a few strokes, then the speed stays. Let go and it rolls out, S puts a foot down. Grass is slower, not a wall; a slope only pulls a little.
@@ -81,7 +83,7 @@ export class Player {
     } else {
       // set faster than normal: the first two seconds are normal, then it builds up; standing still starts it over
       { const k = this.pace || 1; this.moved = i.f || i.s ? Math.min(5, (this.moved || 0) + h) : Math.max(0, (this.moved || 0) - 5 * h); const q = Math.min(1, Math.max(0, (this.moved - 2) / 2)); this.going = k > 1 ? 1 + (k - 1) * q * q * (3 - 2 * q) : k; }
-      const n = Math.hypot(i.f, i.s) || 1, top = (i.fast ? 6.2 * (this.going || 1) : this.walks) * (this.auto ? 1 : Math.min(1, Math.max(.35, n))) * (1 - .55 * wet), S = Math.sin(this.yaw), C = Math.cos(this.yaw), tx = (-S * i.f + C * i.s) / n * top, tz = (-C * i.f - S * i.s) / n * top;
+      const n = Math.hypot(i.f, i.s) || 1, top = (this.calm ? i.fast ? 2.5 : 1.35 : i.fast ? 6.2 * (this.going || 1) : this.walks) * (this.auto ? 1 : Math.min(1, Math.max(.35, n))) * (1 - .55 * wet), S = Math.sin(this.yaw), C = Math.cos(this.yaw), tx = (-S * i.f + C * i.s) / n * top, tz = (-C * i.f - S * i.s) / n * top;
       const g = 1 - Math.exp(-h * (this.grounded ? (i.f || i.s ? 9 : 13) : sub > .8 ? 4 : 1.6)); v.x += (tx - v.x) * g; v.z += (tz - v.z) * g;
     }
     this.air = this.grounded ? 0 : this.air + h; let jumped = false;
@@ -120,7 +122,7 @@ export class Player {
     this.rig.pose('head', this.lookX * .8 - lean, 0, this.lookY * .72); return [this.lookX * .2, this.lookY * .28];
   }
   animate(dt) {
-    this.body.position.copy(this.pos); this.body.rotation.y = this.heading; this.body.visible = this.third; this.cycle.visible = this.bike; this.board.visible = !!this.skate && !this.kick;
+    this.body.position.copy(this.pos); this.body.rotation.y = this.heading; this.body.visible = this.third && !this.within_; this.cycle.visible = this.bike; this.board.visible = !!this.skate && !this.kick;
     this.lean = (this.lean || 0) + ((this.wantLean || 0) - (this.lean || 0)) * (1 - Math.exp(-8 * dt));
     const fx = -Math.sin(this.heading), fz = -Math.cos(this.heading), T = this.terrain, slope = this.bike || this.skate ? Math.atan2(T.floorAt(this.pos.x + fx * .52, this.pos.z + fz * .52, this.pos.y) - T.floorAt(this.pos.x - fx * .52, this.pos.z - fz * .52, this.pos.y), 1.04) : 0;
     this.tilt = (this.tilt || 0) + (slope - (this.tilt || 0)) * (1 - Math.exp(-10 * dt)); this.body.rotation.order = 'YXZ'; this.body.rotation.x = this.tilt + (this.bumps?.tilt || 0); this.body.rotation.z = this.lean;
@@ -191,29 +193,39 @@ export class Player {
     if (this.car) { if (this.eyeY !== undefined && this.carAt !== undefined) this.eyeY += this.car.ry - this.carAt; this.carAt = this.car.ry; } else this.carAt = undefined;      // an elevator takes the eyes along at once; only the knees give
     this.eyeY = this.eyeY === undefined || Math.abs(this.eyeY - eye.y) > 3 ? eye.y : this.eyeY + (eye.y - this.eyeY) * (1 - Math.exp(-12 * dt)); eye.y = this.eyeY + (this.weight?.x || 0) + (this.bumps?.jolt > .02 ? this.bumps.jolt * .035 * Math.sin(performance.now() * .05) : 0);
     this.roll = (this.roll || 0) + ((this.bike ? this.lean || 0 : 0) * .35 - (this.roll || 0)) * (1 - Math.exp(-6 * dt));
-    const fov = (this.fov || 62) + (this.indoors?.room(eye.x, eye.z, eye.y) && eye.y < 16.4 ? 0 : Math.min(12, Math.abs(this.speed) * 1.25));      // the rush of speed is for outdoors
+    const fov = (this.fov || 62) + (this.calm || this.indoors?.room(eye.x, eye.z, eye.y) && eye.y < 16.4 ? 0 : Math.min(12, Math.abs(this.speed) * 1.25));      // the rush of speed is for outdoors
     if (Math.abs(fov - camera.fov) > .02) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-4 * dt)); camera.updateProjectionMatrix(); }
     camera.rotation.set(this.pitch, this.yaw, this.roll, 'YXZ');
-    const inside = !!this.indoors?.room(eye.x, eye.z, eye.y) && eye.y < 16.4; if ((inside ? .06 : .1) !== camera.near) { camera.near = inside ? .06 : .1; camera.updateProjectionMatrix(); }
+    const inside = !!this.calm || !!this.indoors?.room(eye.x, eye.z, eye.y) && eye.y < 16.4; if ((inside ? .06 : .1) !== camera.near) { camera.near = inside ? .06 : .1; camera.updateProjectionMatrix(); }
     if (this.third) {
       // The camera moves as a ball, not a line, so its edges stay out of the walls.
       const I = this.indoors, back = new THREE.Vector3(0, 0, 1).applyEuler(camera.rotation), aim = new THREE.Vector3(), none = { x: 0, y: 0, z: 0 };
       const reach = (from, dir, far) => { let d = this.physics.roam(from, dir, far, inside ? .17 : .16); if (I) d = Math.min(d, I.boom(from, dir, none, d)); return this.leaves ? this.leaves(from, dir, d) : d; };
       const grow = (want, dt) => { if (this.boom === undefined) this.boom = want; if (want < this.boom) this.boom += (want - this.boom) * (1 - Math.exp(-(inside ? 22 : 12) * dt)); else this.boom += (want - this.boom) * (1 - Math.exp(-(inside ? 3 : 4) * dt)); return this.boom; };
-      if (inside && !this.bike && !this.intro) {
+      // A landing or a porch: a roof close above and a wall close behind. There it stays near too, until there has been room for a while.
+      if (this.calm || inside || this.bike || this.intro || this.skate) this.snug = false; else { const roof = this.physics.roam(eye, aim.set(0, 1, 0), 2.2, .1) < 2.2, back_ = roof ? this.physics.roam(eye, back, 3.6, .16) : 3.6; if (roof && back_ < 2.2) { this.snug = true; this.open_ = 0; } else if (this.snug && (this.open_ += roof ? dt * .4 : dt) > .8) this.snug = false; }
+      const tight = this.calm || this.snug;
+      if (tight) {
+        // Small rooms: it stays over your shoulder at one height and only slides nearer and back. With no room at all behind you, you look through your own eyes for that moment.
+        const ball = (from, dir, far) => Math.min(this.physics.roam(from, dir, far, .11), I ? I.boom(from, dir, none, far) : far), side = new THREE.Vector3(1, 0, 0).applyEuler(camera.rotation), from = eye.clone(); from.y += Math.min(.1, ball(eye, aim.set(0, 1, 0), .1));
+        const s = ball(from, side, .26); this.shoulder = Math.min(s, (this.shoulder ?? s) + (s - (this.shoulder ?? s)) * (1 - Math.exp(-4 * dt))); from.addScaledVector(side, this.shoulder);
+        const r = ball(from, back, 1.45); let want = r; for (const a of [-.35, -.17, .17, .35]) want = Math.min(want, Math.max(r * .55, ball(from, aim.copy(back).applyAxisAngle(camera.up, a), 1.45)));
+        this.boom ??= want; this.boom = Math.min(r, this.boom + (want - this.boom) * (1 - Math.exp(-(want < this.boom ? 9 : 2.2) * dt))); this.roomy = this.boom > .7 ? (this.roomy || 0) + dt : 0; this.within_ = this.within_ ? this.roomy < .5 : this.boom < .36;
+        this.sunk = (this.sunk ?? 0) + ((this.within_ ? 1 : 0) - (this.sunk ?? 0)) * (1 - Math.exp(-6 * dt)); eye.lerp(from.addScaledVector(back, this.boom), 1 - this.sunk); this.far = 1.8; this.lift = this.back_ = undefined; this.over = (this.over || 0) * Math.exp(-8 * dt);
+      } else if (inside && !this.bike && !this.intro) {
         // Indoors it follows straight behind you. With a wall close behind, it climbs over your head and looks down past it instead of backing into it, so you never drop out of the picture.
         this.far = 1.8 + ((this.far ?? 1.8) - 1.8) * Math.exp(-2.6 * dt); const far = this.far; let safe = reach(eye, back, far), want = safe; for (const [a, share] of [[-.14, .75], [.14, .75], [-.32, .4], [.32, .4]]) { aim.copy(back).applyAxisAngle(camera.up, a); want = Math.min(want, safe + (Math.min(safe, reach(eye, aim, far)) - safe) * share); }
         const b = grow(want, dt), k = Math.max(0, Math.min(1, (1.55 - b) / 1.05)), up = .1 + .66 * k * k * (3 - 2 * k), rise = reach(eye, aim.set(0, 1, 0), up); this.lift = Math.min(rise, (this.lift ?? rise) + (rise - (this.lift ?? rise)) * (1 - Math.exp(-14 * dt)));
         const from = eye.clone(); from.y += this.lift; const w = .3 * (1 - k), side = aim.set(1, 0, 0).applyEuler(camera.rotation), s = w > .02 ? reach(from, side, w) : 0; this.shoulder = Math.min(s, (this.shoulder ?? s) + (s - (this.shoulder ?? s)) * (1 - Math.exp(-6 * dt))); from.addScaledVector(side, this.shoulder);
-        const head = eye.y - .06; const r = reach(from, back, b); this.back_ = Math.min(b, r < (this.back_ ?? r) ? this.back_ + (r - this.back_) * (1 - Math.exp(-22 * dt)) : r); eye.copy(from).addScaledVector(back, this.back_);      // a corner that suddenly gets in the way moves it in over a tenth of a second, not in one frame
+        const head = eye.y - .06; const r = reach(from, back, b); this.back_ = this.calm ? Math.min(b, r) : Math.min(b, r < (this.back_ ?? r) ? this.back_ + (r - this.back_) * (1 - Math.exp(-22 * dt)) : r); eye.copy(from).addScaledVector(back, this.back_);      // a corner that suddenly gets in the way moves it in over a tenth of a second, not in one frame
         const down = Math.atan2(eye.y - head, Math.max(.05, Math.hypot(eye.x - this.pos.x, eye.z - this.pos.z))), tilt = Math.max(0, Math.min(1.05, down - .28) + this.pitch); this.over = (this.over || 0) + (tilt - (this.over || 0)) * (1 - Math.exp(-12 * dt));
       } else {
         this.far = this.bike || this.intro ? 1.8 : this.boom ?? 3.6; this.over = (this.over || 0) * Math.exp(-8 * dt); this.lift = this.back_ = undefined; const side = new THREE.Vector3(this.intro ? -1.15 : .35, .15, 0).applyEuler(camera.rotation), w = side.length(), s = reach(eye, aim.copy(side).normalize(), w) / w; this.shoulder = undefined; const from = eye.clone().addScaledVector(side, s), safe = reach(from, back, this.bike ? 5 : 3.6); eye.copy(from).addScaledVector(back, Math.min(grow(safe, dt), safe));
       }
       camera.rotation.x = this.pitch - this.over;
       eye.y = Math.max(eye.y, inside ? -99 : this.terrain.heightAt(eye.x, eye.z) + .3, ...this.lakes.map(l => eye.x > l.x0 && eye.x < l.x0 + l.w && eye.z > l.z0 && eye.z < l.z0 + l.d ? l.level + .25 : -99));
-      this.close = false;
-    } else this.close = false;
+      this.close = false; if (!tight) this.within_ = false;
+    } else this.close = this.within_ = false;
     camera.position.copy(eye);
   }
 }

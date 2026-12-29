@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { fade, leaves } from './cards.js';
 
 export const trunkRadius = h => .06 + h * .016;
 
@@ -51,7 +52,7 @@ vec3 ip=instanceMatrix[3].xyz;transformed.x+=.018*position.y*sin(uTime*1.3+ip.x*
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*.07;');
   };
   const bark = new THREE.MeshStandardMaterial({ color: 0x4a3b2e, roughness: 1 });
-  return { leaf, bark };
+  return { leaf: fade(leaf), bark };
 }
 
 const made = new Map(), once = (k, f) => made.get(k) || made.set(k, f()).get(k);      // the same shape again: one copy for every wood
@@ -72,9 +73,7 @@ export function buildTrees(trees, terrain, uniforms, lite, { V = 4, first = 0, c
       const tr = trunkRadius(h); o.position.y = y - .2; o.scale.set(tr, h * .6, tr); o.updateMatrix(); T.setMatrixAt(i, o.matrix);
       o.position.y = y; o.scale.set(r * .62, h, r * .62); o.scale.y = h * .55; o.position.y = y + h * .1; o.updateMatrix(); M.setMatrixAt(i, o.matrix);
     });
-    // Cards are in random order, so shadows and reflections can use a thinner subset.
-    const all = L.geometry.index.count, thin = f => L.geometry.setDrawRange(0, Math.floor(all * f / 6) * 6);
-    L.onBeforeShadow = () => thin(.5); L.onBeforeRender = (r, s, cam) => thin(cam.userData.mirror ? .4 : 1);
+    if (cards > 700) leaves(L); else { const all = L.geometry.index.count, thin = f => L.geometry.setDrawRange(0, Math.floor(all * f / 6) * 6); L.onBeforeShadow = () => thin(.5); L.onBeforeRender = (r, s, cam) => thin(cam.userData.mirror ? .4 : 1); }
     for (const m of bare ? [L, T] : [L, T, M]) { m.castShadow = m.receiveShadow = true; group.add(m); }
   });
   return group;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { areas } from './cells.js';
+import { Herd, STEPS, light, look, pick } from './herd.js';
 
 // Fewer, bigger pieces: everything in a fixed group that shares a look is drawn in one go. Run it after the colliders are made.
 export function bake(root, skip = []) {
@@ -13,28 +13,18 @@ export function bake(root, skip = []) {
   walk(root); for (const l of sets.values()) { if (l.length < 2) continue; const g = mergeGeometries(l.map(e => e.g)); if (!g) continue; const a = l[0].o, m = new THREE.Mesh(g, a.material); m.castShadow = a.castShadow; m.receiveShadow = a.receiveShadow; m.renderOrder = a.renderOrder; l.forEach(e => e.o.removeFromParent()); root.add(m); }
 }
 
-// A light copy of a model for the distance: points closer together than `s` metres become one.
-export function coarse(g, s) {
-  const P = g.attributes.position, N = g.attributes.normal, C = g.attributes.color, ix = g.index, n = ix ? ix.count : P.count, ids = new Map(), sum = [], of = new Int32Array(P.count).fill(-1);
-  const at = i => { if (of[i] >= 0) return of[i]; const k = `${Math.round(P.getX(i) / s)},${Math.round(P.getY(i) / s)},${Math.round(P.getZ(i) / s)},${Math.round(N.getX(i))},${Math.round(N.getY(i))},${Math.round(N.getZ(i))}`; let v = ids.get(k); if (v === undefined) { ids.set(k, v = sum.length); sum.push([0, 0, 0, 0, 0, 0, 0, C?.getX(i) ?? 0, C?.getY(i) ?? 0, C?.getZ(i) ?? 0]); } const q = sum[v]; q[0]++; q[1] += P.getX(i); q[2] += P.getY(i); q[3] += P.getZ(i); q[4] += N.getX(i); q[5] += N.getY(i); q[6] += N.getZ(i); return of[i] = v; };
-  const key = i => `${Math.round(P.getX(i) / s)},${Math.round(P.getY(i) / s)},${Math.round(P.getZ(i) / s)}`, out = [], seen = new Set(); for (let i = 0; i < n; i += 3) { const [a, b, c] = [0, 1, 2].map(j => ix ? ix.getX(i + j) : i + j), A = key(a), B = key(b), D = key(c); if (A === B || B === D || A === D) continue; const f = [at(a), at(b), at(c)], t = [...f].sort((x, y) => x - y).join(); if (seen.has(t)) continue; seen.add(t); out.push(...f); }
-  const cell = new Map(); sum.forEach(q => { const k = [1, 2, 3].map(j => Math.round(q[j] / q[0] / s)).join(); if (!cell.has(k)) cell.set(k, [0, 0, 0, 0]); const c = cell.get(k); c[0] += q[0]; for (let j = 1; j < 4; j++) c[j] += q[j]; q.c = c; });   // both sides of an edge move together, so no cracks open up
-  const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(sum.flatMap(q => [q.c[1] / q.c[0], q.c[2] / q.c[0], q.c[3] / q.c[0]]), 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(sum.flatMap(q => { const L = Math.hypot(q[4], q[5], q[6]) || 1; return [q[4] / L, q[5] / L, q[6] / L]; }), 3)); if (C) G.setAttribute('color', new THREE.Float32BufferAttribute(sum.flatMap(q => q.slice(7)), 3)); G.setIndex(out); return G;
-}
-
-// Parked cars: full detail beside you, the light copy further off. `range` drops the ones beyond it (phones).
+// Parked cars: full detail beside you, lighter ones further off (herd.js). `range` drops the ones beyond it.
 export class Parked {
-  constructor(fleets, scene, close, range = 1e9) {
-    this.close = close; this.range = range; this.rows = []; const low = new Map(), light = (g, s) => { if (!low.has(g)) low.set(g, coarse(g, s)); return low.get(g); };
-    for (const f of fleets) { const all = new THREE.Sphere(), box = new THREE.Box3(); f.cars.forEach(c => box.expandByPoint(new THREE.Vector3(c.x, 0, c.z))); box.getBoundingSphere(all); all.radius += 12;
-      for (const [list, s] of [...Object.values(f.sets).map(l => [l, .13]), [f.wheels, .1]]) for (const m of list) {
-        const g = light(m.geometry, s), mat = m.instanceMatrix.array.slice(), col = m.instanceColor?.array.slice(), n = m.count, at = Array.from({ length: n }, (_, i) => [mat[i * 16 + 12], mat[i * 16 + 14]]), parts = areas(at, range < 100 ? n : Math.ceil(40000 / (g.index.count / 3))), part = new Uint16Array(n); parts.forEach((ids, k) => { for (const i of ids) part[i] = k; });      // far cars in groups by place, so that those out of sight cost nothing
-        const L = parts.map(ids => { const q = new THREE.InstancedMesh(g, m.material, ids.length); if (col) q.setColorAt(0, new THREE.Color()); q.castShadow = m.castShadow; q.receiveShadow = m.receiveShadow; q.whole = { s: all }; scene.add(q); if (parts.length < 2) q.boundingSphere = all; else { box.makeEmpty(); for (const i of ids) box.expandByPoint(new THREE.Vector3(at[i][0], mat[i * 16 + 13], at[i][1])); q.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); q.boundingSphere.radius += 4; } return q; });
-        m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), close + 8); m.frustumCulled = true; this.rows.push({ m, L, part, k: L.map(() => 0), mat, col, n }); } }
+  constructor(fleets, scene, range = 1e9) {
+    this.range = range; this.rows = []; this.kinds = []; const paint = look([.5, .25]), inv = new THREE.Matrix4(), at = new THREE.Matrix4();
+    for (const f of fleets) { const row = (m, r) => { const q = { m, mat: m.instanceMatrix.array.slice(), col: m.instanceColor?.array.slice(), n: m.count }; pick(m, q.mat, q.col, r, r > 1 ? .8 : 0); m.all = q.mat; this.rows.push(q); return q; }, W = f.wheels.map(m => row(m, .5)), dark = f.wheels[0].castShadow || Object.values(f.sets).flat().some(m => m.castShadow); for (const m of f.wheels) m.castShadow = false;
+      for (const k in f.sets) { const cars = f.cars.filter(c => c.kind === k), R = f.sets[k].map(m => row(m, 3.4)), P = R.find(q => q.col), c = cars[0]; inv.fromArray(R[0].mat, c.i * 16).invert(); for (const { m } of R) m.castShadow = false;
+        const shapes = light(f, k, [0, 1, 2, 3].map(j => at.fromArray(W[0].mat, (c.n * 4 + j) * 16).premultiply(inv).clone())); this.kinds.push({ f, cars, R, W, D: new Float64Array(cars.length), herd: new Herd(scene, shapes, paint, R[0].mat, P.col, cars.length, dark) }); } }
   }
   update(p) {
-    if (this.x !== undefined && Math.hypot(p.x - this.x, p.z - this.z) < 3) return; this.x = p.x; this.z = p.z;
-    for (const { m, L, part, k: K, mat, col, n } of this.rows) { let a = 0; K.fill(0); for (let i = 0; i < n; i++) { const o = i * 16, d = Math.hypot(mat[o + 12] - p.x, mat[o + 14] - p.z); if (d > this.range) continue; const near = d < this.close, t = near ? m : L[part[i]], k = near ? a++ : K[part[i]]++; t.instanceMatrix.array.set(mat.subarray(o, o + 16), k * 16); if (col) t.instanceColor.array.set(col.subarray(i * 3, i * 3 + 3), k * 3); }
-      m.boundingSphere.center.set(p.x, 0, p.z); const show = (t, k) => { t.count = k; t.visible = k > 0; if (k) { t.instanceMatrix.needsUpdate = true; if (col) t.instanceColor.needsUpdate = true; } }; show(m, a); L.forEach((t, i) => show(t, K[i])); }
+    if (this.x !== undefined && Math.hypot(p.x - this.x, p.z - this.z) < 2) return; const moved = this.x === undefined; this.x = p.x; this.z = p.z; const wheels = new Map();
+    for (const { f, cars, R, W, D, herd } of this.kinds) { const mat = R[0].mat, near = []; if (!wheels.has(f)) wheels.set(f, [W, []]); for (let i = 0; i < D.length; i++) { const d = D[i] = Math.hypot(mat[i * 16 + 12] - p.x, mat[i * 16 + 14] - p.z); if (d < STEPS[0]) { near.push(i); const n = cars[i].n * 4; wheels.get(f)[1].push(n, n + 1, n + 2, n + 3); } }
+      herd.sort(D, this.range, moved); for (const { m } of R) { m.list = near; m.fresh ||= moved; m.visible = near.length > 0; m.boundingSphere.center.set(p.x, 0, p.z); } }
+    for (const [W, L] of wheels.values()) for (const { m } of W) { m.list = L; m.fresh ||= moved; m.visible = L.length > 0; m.boundingSphere.center.set(p.x, 0, p.z); }
   }
 }

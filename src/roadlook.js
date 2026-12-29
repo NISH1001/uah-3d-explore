@@ -2,6 +2,7 @@
 // All of it is drawn here, nothing comes from a picture.
 import { bump } from './bumps.js';
 import * as THREE from 'three';
+import { letgo, small, later } from './letgo.js';
 import noise from './noise.glsl.js';
 
 const rng = s => () => (s = s * 16807 % 2147483647) / 2147483647;
@@ -39,7 +40,7 @@ export function wearOf({ x0, z0, w, d }, lanes, px, seed = 5) {
   const side = (l, o) => l.map((p, i) => { const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - (b[1] - a[1]) / L * o, p[1] + (b[0] - a[0]) / L * o]; }), draw = (l, w, s) => { q.strokeStyle = s; q.lineWidth = w; q.beginPath(); l.forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo'](x, z)); q.stroke(); };
   for (const l of lanes) { for (const o of [-.85, .85]) { draw(side(l, o), .95, '#96969655'); draw(side(l, o), .5, '#a0a0a055'); } draw(l, .9, '#5a5a5a40'); draw(l, .45, '#40404048'); if (r() < .75) draw(side(l, 1.82), .22, '#2c2c2c80');
     for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L; for (let s = r() * 40; s < L; s += 14 + r() * 60) { const x = a[0] + ux * s, z = a[1] + uz * s, k = r(); q.save(); q.transform(ux, uz, -uz, ux, x, z); if (k < .22) { q.fillStyle = r() < .6 ? '#34343499' : '#9a9a9a88'; q.fillRect(0, -1.75, 2 + r() * 9, 1.4 + r() * 2.1); } else if (k < .8) { q.strokeStyle = '#2a2a2a90'; q.lineWidth = .16; q.beginPath(); q.moveTo(0, -1.9); for (let v = -1.4; v < 2; v += .5) q.lineTo((r() - .5) * .5, v); q.stroke(); } q.restore(); } } }
-  const t = new THREE.CanvasTexture(c); t.flipY = false; t.anisotropy = 8; return t;
+  const t = small(letgo(new THREE.CanvasTexture(c)), 'R8'); t.flipY = false; t.anisotropy = 8; return t;
 }
 
 // Paint that has been driven on for years: thinner in places, with flecks of asphalt showing, and dirt on it. Colour comes with the corners.
@@ -98,7 +99,7 @@ export function guardrail(K, A, l, floor, { post, every = 1.9, plate = true } = 
 }
 // A street sign drawn in plain lettering: `rows` of text, or a function that paints it.
 export function board(w, h, bg, draw, px = 200) {
-  const c = document.createElement('canvas'); c.width = Math.round(w * px); c.height = Math.round(h * px); const q = c.getContext('2d'); q.scale(px, px); const r = Math.min(w, h) * .07; q.fillStyle = bg; q.beginPath(); q.roundRect(0, 0, w, h, r); q.fill(); q.textAlign = 'center'; q.textBaseline = 'middle'; draw?.(q, w, h, (s, x, y, size, color = '#f3f4f0', wide = 9) => { q.fillStyle = color; q.font = `600 ${size}px "Arial Narrow", Arial, sans-serif`; q.fillText(s, x, y, wide); }); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  const t = later(Math.round(w * px), Math.round(h * px), q => { q.scale(px, px); const r = Math.min(w, h) * .07; q.fillStyle = bg; q.beginPath(); q.roundRect(0, 0, w, h, r); q.fill(); q.textAlign = 'center'; q.textBaseline = 'middle'; draw?.(q, w, h, (s, x, y, size, color = '#f3f4f0', wide = 9) => { q.fillStyle = color; q.font = `600 ${size}px "Arial Narrow", Arial, sans-serif`; q.fillText(s, x, y, wide); }); }); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 // Nothing in such a group ever moves: after the first few frames its thousands of places need not be worked out again each time, which costs a millisecond or two even when it is hidden.
 export function still(g) { let n = 0; const go = g.updateMatrixWorld; g.updateMatrixWorld = function (force) { if (n < 4 || force) { n++; go.call(this, force); } }; return g; }

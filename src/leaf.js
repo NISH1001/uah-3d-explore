@@ -1,0 +1,12 @@
+// The rule for every door leaf in the game: it is solid whether shut, open or swinging. Whoever it swings into is eased out of its way; with no room to go, you are let through rather than pinned.
+// l: { x, z, y } the hinge at the floor, { u, v } the way the leaf points, w its width, col its collider. It keeps `on`, `was` and `side` for itself.
+const off = (l, q, side) => {
+  const x = q.x - l.x, z = q.z - l.z, k = Math.max(0, Math.min(l.w, x * l.u + z * l.v)); let X = x - l.u * k, Z = z - l.v * k; const r = Math.hypot(X, Z), s = Math.sign(-X * l.v + Z * l.u) || 1, w = side || s;
+  if (r < .02 || s !== w) { X = -l.v * w; Z = l.u * w; } else { X /= r; Z /= r; } return { r: s === w ? r : -r, X, Z, s };
+};
+const near = (l, q) => Math.hypot(q.x - l.x, q.z - l.z) < 2.6 && Math.abs(q.y - l.y) < 1.6;
+// You: P are your feet, physics moves them with all walls in mind.
+export function aside(l, P, physics, dt, near_ = .32) {
+  let on = true; if (near(l, P)) { let o = off(l, P); if (o.r < near_) { if (l.on !== false) l.side = l.was || o.s; o = off(l, P, l.side); physics.move(P, { x: o.X * Math.min(near_ + .02 - o.r, 2.6 * dt), y: 0, z: o.Z * Math.min(near_ + .02 - o.r, 2.6 * dt) }, true); on = off(l, P, l.side).r > near_; } else l.was = o.s; }
+  if (on !== (l.on ?? true)) { l.on = on; l.col.setEnabled(on); }
+}

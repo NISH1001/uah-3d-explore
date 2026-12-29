@@ -25,7 +25,7 @@ export class Tickets {
   }
   // How high the car is there, seen from above: to its right, and back from its middle.
   top(c, x, z) {
-    const S = Math.sin(c.h), C = Math.cos(c.h), X = c.x + x * C + z * S, Z = c.z - x * S + z * C, y = c.y ?? this.traffic.pose(c.x, c.z, c.h, c.kind).y, R = new THREE.Raycaster(new THREE.Vector3(X, y + 3, Z), new THREE.Vector3(0, -1, 0), 0, 2.9), M = this.traffic.lots.filter(l => l.cars.includes(c)).flatMap(l => Object.values(l.sets).flat()); for (const m of M) m.computeBoundingSphere();
+    const S = Math.sin(c.h), C = Math.cos(c.h), X = c.x + x * C + z * S, Z = c.z - x * S + z * C, y = c.y ?? this.traffic.pose(c.x, c.z, c.h, c.kind).y, R = new THREE.Raycaster(new THREE.Vector3(X, y + 3, Z), new THREE.Vector3(0, -1, 0), 0, 2.9), M = this.traffic.lots.filter(l => l.cars.includes(c)).flatMap(l => l.sets[c.kind]).map(m => { const o = new THREE.Mesh(m.geometry, m.material); o.matrixWorld.fromArray(m.all, c.i * 16); return o; });
     return R.intersectObjects(M, false)[0]?.point.y ?? y + 1.1;
   }
   name(c) { const o = this.rides.owners.find(o => o.c === c); return o ? `${o.p.name}’s car` : 'your car'; }

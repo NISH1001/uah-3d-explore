@@ -1,6 +1,7 @@
 // The drives in front of the parking garage, as the 2024 lidar shows them: in from John Wright Drive by the north one, south along the garage, out by the south one.
 // Its bright paint shows the stop lines and three long bays beside the street trees; the kerbs show the waves in the edge of the patterned walk.
 // From the user: 20 minutes in those bays, "Enter" over the way in, "Exit" and "Do not enter" at the way out. Guessed: arrows, looks and exact places of the signs.
+import { later } from './letgo.js';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Kit } from './outer.js';
@@ -19,7 +20,7 @@ export function newFront(world) {
 }
 
 // A board with words on it.
-const board = (w, h, bg, draw) => { const c = document.createElement('canvas'); c.width = Math.round(256 * Math.sqrt(w / h)); c.height = Math.round(256 / Math.sqrt(w / h)); const q = c.getContext('2d'); q.fillStyle = bg; q.fillRect(0, 0, c.width, c.height); q.textAlign = 'center'; q.textBaseline = 'middle'; draw(q, c.width, c.height); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { w, h, m: new THREE.MeshStandardMaterial({ map: t, roughness: .5, alphaTest: .5, name: 'nocollide' }) }; };
+const board = (w, h, bg, draw) => { const t = later(Math.round(256 * Math.sqrt(w / h)), Math.round(256 / Math.sqrt(w / h)), (q, W, H) => { q.fillStyle = bg; q.fillRect(0, 0, W, H); q.textAlign = 'center'; q.textBaseline = 'middle'; draw(q, W, H); }); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { w, h, m: new THREE.MeshStandardMaterial({ map: t, roughness: .5, alphaTest: .5, name: 'nocollide' }) }; };
 const words = (s, bg, w, h) => board(w, h, bg, (q, W, H) => { q.strokeStyle = q.fillStyle = '#fff'; q.lineWidth = H * .04; q.strokeRect(H * .07, H * .07, W - H * .14, H * .86); q.font = `700 ${H * .62}px Arial, sans-serif`; q.fillText(s, W / 2, H * .54, W * .88); });
 
 export function buildFront(terrain, physics) {

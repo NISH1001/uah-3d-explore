@@ -1,8 +1,9 @@
+import { letgo, later } from './letgo.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 
 // ---- backup generator yard east of the NSSTC back entrance (outline from the aerial photo, equipment typical of a diesel standby set)
-const canvasTex = (w, h, draw, repeat) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+const canvasTex = (w, h, draw, repeat) => { const t = later(w, h, draw); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
 function warning(head, color, lines, ink = '#fff') {
   return canvasTex(512, 384, (q, w, h) => { q.fillStyle = '#f6f5f0'; q.fillRect(0, 0, w, h); q.fillStyle = color; q.fillRect(14, 14, w - 28, 104); q.fillStyle = ink; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = '900 78px Arial'; q.fillText(head, w / 2, 70); q.fillStyle = '#111'; lines.forEach((l, i) => { let f = 50; do q.font = `800 ${f--}px Arial`; while (q.measureText(l).width > w - 50); q.fillText(l, w / 2, 118 + (h - 130) * (i + .5) / lines.length); }); q.strokeStyle = '#111'; q.lineWidth = 6; q.strokeRect(6, 6, w - 12, h - 12); });
 }
@@ -56,7 +57,7 @@ export function buildRailing(terrain, RAIL) {
 }
 
 // ---- the crosswalk over Knowledge Drive between the two sign walls: orange-brown brick pavers from kerb to kerb, through the gap in the median (place and colour from the aerial photo)
-export const BRICKS = { x: 28.6, half: 1.45, z0: -84.6, z1: -59.6 };
+export const BRICKS = { x: 28.85, half: 1.65, z0: -84.6, z1: -59.6 };
 function brickWalk(terrain) {
   const { x, half, z0, z1 } = BRICKS, tones = ['#a5583a', '#b4663f', '#9a4f35', '#ad6a49', '#bb7049'], map = canvasTex(512, 512, (q, w, h) => { q.fillStyle = '#7d6a58'; q.fillRect(0, 0, w, h); const n = 8, u = w / n; for (let r = 0; r < n * 2; r++) for (let c = -1; c < n / 2; c++) { q.fillStyle = tones[(r * 7 + ((c + n / 2) % (n / 2)) * 3 + (r * c) % 5 + 10) % 5]; q.fillRect((c + (r % 2) / 2) * u * 2 + 2, r * u / 2 + 1.5, u * 2 - 4, u / 2 - 3); } }, true);
   const n = Math.round((z1 - z0) / .5), p = [], uv = [], ix = []; for (let i = 0; i <= n; i++) for (let k = 0; k < 4; k++) { const a = x - half + k * half * 2 / 3, b = z0 + (z1 - z0) * i / n; p.push(a, terrain.heightAt(a, b) + .024, b); uv.push(a / .9, b / .9); if (i && k) { const o = i * 4 + k; ix.push(o - 5, o - 1, o, o - 5, o, o - 4); } }

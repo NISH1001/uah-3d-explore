@@ -2,6 +2,7 @@
 // the strip of ground east of there with its lot and field; and grown trees, pines where the winter scan shows crowns that stay green.
 import { EAST_KERBS } from './acu.js';
 import * as THREE from 'three';
+import { letgo } from './letgo.js';
 import { Terrain } from './terrain.js';
 import { Kit, looks, within } from './outer.js';
 import { addTurnLane } from './turnlanes.js';
@@ -69,7 +70,8 @@ export async function openCampusRoads(world, o) {
   // the side street of Sparkman Drive has yellow lines in the middle, not white ones
   world.lines = world.lines.filter(l => !(l[4] === .08 && l[0] > 2 && l[0] < 80 && l[1] > 340 && l[1] < 370 && l[2] < 80 && l[3] > 340)); world.lines = world.lines.filter(l => !(l[4] === .12 && l[0] > -71 && l[0] < 80 && l[1] > 344 && l[1] < 375 && !(l[0] < -45 && l[1] > 360 && l[1] < 364 && l[3] < 364))); for (const l of world.lines) if (l[4] === .1 && l[0] === 3 && l[1] === 363) l[4] = .065; techWest(world); pondRoad(world, LOTS_LINE);
   // trees: none in the wider street; the rest near these roads are grown ones
-  world.trees = world.trees.filter(([x, z]) => !(x > 90 && x < 640 && z > -62 && z < 430) || !SHAPES.some(s => within(s, x, z) || within(s, x + 1, z) || within(s, x - 1, z) || within(s, x, z + 1) || within(s, x, z - 1)));
+  const boxes = SHAPES.map(s => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const p of s) { a = Math.min(a, p[0]); b = Math.min(b, p[1]); c = Math.max(c, p[0]); d = Math.max(d, p[1]); } return [a - 1.01, b - 1.01, c + 1.01, d + 1.01]; });
+  world.trees = world.trees.filter(([x, z]) => !(x > 90 && x < 640 && z > -62 && z < 430) || !SHAPES.some((s, i) => x > boxes[i][0] && x < boxes[i][2] && z > boxes[i][1] && z < boxes[i][3] && (within(s, x, z) || within(s, x + 1, z) || within(s, x - 1, z) || within(s, x, z + 1) || within(s, x, z - 1))));
   const pine = new Set(); for (let i = 0; i < GREEN.length; i += 2) pine.add(GREEN[i] * 4096 + GREEN[i + 1]); o.leafy = []; o.firs = []; for (const t of world.trees) { const [x, z, h, R] = t; if (t.pine || t.own || t.east || isOld(t) || x < -85 || x > 640 || z < -60 || z > 604 || x < -40 && z < 60) continue; t.own = true; (pine.has(Math.floor(x) * 4096 + Math.floor(z)) ? o.firs : o.leafy).push([x, z, h, Math.max(1, Math.min(R || h * .35, h * .48))]); }
   world.trees = world.trees.filter(([x, z]) => !EAST.some(t => Math.hypot(t[0] - x, t[1] - z) < 3)); o.east = EAST.map(([x, z, h, R, p]) => Object.assign([x, z, h, R], { own: true, p })); world.trees.push(...o.east); return o;
 }
@@ -79,7 +81,7 @@ export function joinCampusRoads(terrain, world, o, touch) {
   const p = o.part, W = (p.nx - 1) * p.cell, D = (p.nz - 1) * p.cell, w = touch ? 512 : 1024, [land, q] = canvas(w, w * 2), shape = l => { q.beginPath(); l.forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo'](x, z)); q.closePath(); q.fill(); }; q.fillStyle = '#000'; q.fillRect(0, 0, w, w * 2); q.save(); q.scale(w / W, w * 2 / D); q.translate(-p.x0, -p.z0); q.lineCap = q.lineJoin = 'round';
   for (const [x, z, , R] of o.east) { const g = q.createRadialGradient(x, z, 0, x, z, R * 1.1); g.addColorStop(0, '#0000ffaa'); g.addColorStop(.6, '#0000ff90'); g.addColorStop(1, '#0000ff00'); q.fillStyle = g; q.fillRect(x - R * 1.2, z - R * 1.2, R * 2.4, R * 2.4); } q.strokeStyle = '#0f0'; q.lineWidth = 1.9; for (const l of PATHS) { q.beginPath(); l.forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo'](x, z)); q.stroke(); }
   q.fillStyle = '#f00'; shape(LOT); q.fillStyle = '#000'; ISLANDS.forEach(shape); q.fillStyle = '#f00'; SHAPES.forEach(shape); q.restore();
-  const [air, a] = canvas(256, 512); a.fillStyle = '#5d6b45'; a.fillRect(0, 0, 256, 512); { const [ink, k] = canvas(256, 512); k.drawImage(land, 0, 0, 256, 512); const im = k.getImageData(0, 0, 256, 512), d = im.data; for (let i = 0; i < d.length; i += 4) { const m = Math.max(d[i], d[i + 1]), g = d[i + 1] > d[i]; d[i] = g ? 201 : 112; d[i + 1] = g ? 194 : 114; d[i + 2] = g ? 178 : 116; d[i + 3] = m; } k.putImageData(im, 0, 0); a.drawImage(ink, 0, 0); } const t = new THREE.CanvasTexture(air); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false;
+  const [air, a] = canvas(256, 512); a.fillStyle = '#5d6b45'; a.fillRect(0, 0, 256, 512); { const [ink, k] = canvas(256, 512); k.drawImage(land, 0, 0, 256, 512); const im = k.getImageData(0, 0, 256, 512), d = im.data; for (let i = 0; i < d.length; i += 4) { const m = Math.max(d[i], d[i + 1]), g = d[i + 1] > d[i]; d[i] = g ? 201 : 112; d[i + 1] = g ? 194 : 114; d[i + 2] = g ? 178 : 116; d[i + 3] = m; } k.putImageData(im, 0, 0); a.drawImage(ink, 0, 0); } const t = letgo(new THREE.CanvasTexture(air)); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false;
   const T = new Terrain({ ...world, grid: { x0: p.x0, z0: p.z0, nx: p.nx, nz: p.nz, cell: p.cell }, dots: w, roads: [], parking: [], cleared: [], tarmac: [], islands: [], lawn: [], paved: [], litter: [] }, p.H, t, land); T.air = air; T.west = true; p.H = null; const rows = [620, 639, 662].map(x => [[x, -10], [x - 3, 92]]); dress(T, wearOf({ x0: p.x0, z0: p.z0, w: W, d: D }, [ROAD.mid.filter(q => q[0] > 583 && q[1] < 240).map((_, i, l) => [l[i][0] + 4.4, l[i][1]]), ...rows], 2.5, 31), { edge: .2 }); terrain.join([...(terrain.more || []), T]); return T;
 }
 

@@ -33,6 +33,8 @@ export class Physics {
   }
   lakeAt(x, z) { return this.lakes.find(l => l.depthAt(x, z) > 0); }
   // Move the walker's feet; returns the distance really covered after sliding along walls.
+  // Between furniture one turns sideways: a narrower body of the same height, for small rooms, that steps over what lies about below the knee.
+  slim(on) { const r = on ? .17 : .3; this.capsule.setRadius(r); this.capsule.setHalfHeight(FEET - r); this.ctl.enableAutostep(on ? .5 : .32, on ? .08 : .2, false); }
   move(feet, d, snap) {
     this.body.setTranslation({ x: feet.x, y: feet.y + FEET, z: feet.z }, true); this.world.propagateModifiedBodyPositionsToColliders();
     if (snap) this.ctl.enableSnapToGround(.35); else this.ctl.disableSnapToGround();

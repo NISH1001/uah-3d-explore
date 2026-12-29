@@ -1,4 +1,4 @@
-// Things people keep on their balconies at the apartments. Which balcony has what is private: it lives in porches.local.json, which stays on this computer. Without it the balconies are empty.
+// Things people keep on their balconies at the apartments, made up by chance for every one of them. What really stands on a balcony is private: it lives in porches.local.json, which stays on this computer and takes the place of the made-up things there.
 // { "<id of the apartment>": [{ kind, s, o, y, turn, size, color }] }: `s` metres to the right of the middle of the door as seen from in front, `o` out from the wall, `turn` in radians, 0 faces out. With `back` it stands on the balcony behind the house, `s` from its middle.
 import * as THREE from 'three';
 const LIST = import.meta.env?.DEV ? Object.values(import.meta.glob('../porches.local.json', { eager: true, import: 'default' }))[0] || {} : {};
@@ -28,12 +28,19 @@ const make = {
   // tinsel wound along a railing, `size` its length
   tinsel(t, add) { const L = t.size || 2, M = ['#cfd6d2', '#b9a77c', '#6fa58f', '#e8e6de'].map(c => mat(c, { roughness: .3, metalness: .5 })); for (let i = 0, n = Math.round(L * 60); i < n; i++) { const r = k => { const v = Math.sin(i * 91.7 + k * 37.3) * 43758.5; return v - Math.floor(v); }, g = new THREE.PlaneGeometry(.05, .016); g.rotateX(r(1) * 6); g.rotateY(r(2) * 6); g.translate((i / n - .5) * L, (r(3) - .5) * .08 - .018 * Math.sin(i / n * L * 5), (r(4) - .5) * .07); add(M[i % 4], g); } }
 };
+// A mix of its own for every home, the same at every visit. The outer side of the front door and the inner part of the balcony behind the house are free to stand on.
+const PAINT = ['#e9e9e4', '#7fa3cf', '#5d7a5a', '#b5533c', '#3f4a55', '#d8b04a', '#8a6a4a'], CUSHION = ['#a08a70', '#6f86a6', '#a65a4a', '#6d7f6a'];
+function chance(flat) {
+  let h = 2166136261; for (const c of flat.id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); const r = () => { h = Math.imul(h ^ h >>> 15, h | 1); h ^= h + Math.imul(h ^ h >>> 7, h | 61); return ((h ^ h >>> 14) >>> 0) / 4294967296; }, any = L => L[Math.floor(r() * L.length)], g = flat.side === 'left' ? -1 : 1, out = [], wob = k => (r() - .5) * k;
+  const chair = (s, o, turn, back) => ({ kind: 'chair', s, o, turn: turn + wob(.6), color: any(PAINT), back }), pot = (s, o, back) => ({ kind: 'pot', s, o, back }), box = (s, o, back) => ({ kind: 'carton', s, o, size: [.4 + r() * .2, .28 + r() * .2, .3 + r() * .12], turn: wob(1), shut: r() < .7, back }), bench = (s, o) => ({ kind: 'bench', s, o, color: any(CUSHION), back: true });
+  const k = r(); if (k < .5) out.push(chair(g * .93, .45, -g * 1.4)); else if (k < .68) out.push(box(g * .95, .5)); if (r() < .5) out.push(r() < .7 ? pot(g * 1.05, 1.25) : box(g * .95, 1.18)); if (r() < .3) out.push({ kind: 'wreath', s: 0, o: .1, y: 1.5 });
+  const b = r(); if (b < .4) out.push(chair(g * .45, .6, 0, true), ...(r() < .6 ? [chair(-g * .4, .6, 0, true)] : [])); else if (b < .75) out.push(bench(g * .2, .32)); if (r() < .6) out.push(pot(g * 1.4, .3, true)); if (r() < .45) out.push(box(g * 1.35, .95, true)); return out;
+}
 const FIRM = { chair: [.7, .85, .75], carton: 0, bench: [1, .45, .4] };
 
 export function dressPorches({ S, K, M, flats }) {
-  for (const [id, things] of Object.entries(LIST)) {
-    const flat = flats.find(f => f.id === id); if (!flat) continue;
-    for (const t of things) {
+  for (const flat of flats) {
+    for (const t of LIST[flat.id] || chance(flat)) {
       if (!make[t.kind]) continue; const f = t.back ? flat.balcony : flat.front, [nx, nz] = f.out, rx = nz, rz = -nx, turn = Math.atan2(nx, nz), x = f.at[0] + rx * t.s + nx * t.o, z = f.at[1] + rz * t.s + nz * t.o, y = f.y + (t.y || 0), a = turn + (t.turn || 0);
       make[t.kind](t, (m, g) => { if (t.tilt) g.rotateZ(t.tilt); g.rotateY(a); g.translate(x, y, z); K.put(m, g); });
       if (t.kind in FIRM) { const [w, h, d] = FIRM[t.kind] || t.size || [.5, .4, .4]; S.box(M.wall, x, y, z, w, t.lie ? d : h, t.lie ? h : d, a); }

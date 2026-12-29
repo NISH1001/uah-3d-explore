@@ -38,9 +38,9 @@ export class Town {
   cell(x, z) { const k = `${Math.floor(x / this.size)},${Math.floor(z / this.size)}`; let c = this.cells.get(k); if (!c) this.cells.set(k, c = { pos: [], nor: [], uv: [], tone: [], dim: [], ix: [] }); return c; }
   // A flat patch, corners in order. uv: metres on it, or 0..1 with the size in `dim` (windows, doors). `at`: which square it belongs to.
   face(kind, hex, P, uv, dim = [0, 0, 0, 0], solid = false) {
-    const [a, b, c] = P, n = P.length, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], N = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...N) || 1, C = this.at ? this.cell(...this.at) : this.cell(a[0], a[2]), k = C.pos.length / 3, t = [hex >> 16 & 255, hex >> 8 & 255, hex & 255];
-    for (let i = 0; i < n; i++) { C.pos.push(...P[i]); C.nor.push(N[0] / l, N[1] / l, N[2] / l); C.uv.push(...uv[i]); C.tone.push(...t, kind); C.dim.push(...dim); if (i > 1) C.ix.push(k, k + i - 1, k + i); }
-    if (solid) for (let i = 2; i < n; i++) this.hard.push(...P[0], ...P[i - 1], ...P[i]);
+    const [a, b, c] = P, n = P.length, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], N = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(N[0], N[1], N[2]) || 1, C = this.at ? this.cell(...this.at) : this.cell(a[0], a[2]), k = C.pos.length / 3, R = hex >> 16 & 255, G = hex >> 8 & 255, B = hex & 255, H = this.hard;
+    for (let i = 0; i < n; i++) { const p = P[i], q = uv[i]; C.pos.push(p[0], p[1], p[2]); C.nor.push(N[0] / l, N[1] / l, N[2] / l); C.uv.push(q[0], q[1]); C.tone.push(R, G, B, kind); C.dim.push(dim[0], dim[1], dim[2], dim[3]); if (i > 1) C.ix.push(k, k + i - 1, k + i); }
+    if (solid) for (let i = 2; i < n; i++) { const p = P[i - 1], q = P[i]; H.push(a[0], a[1], a[2], p[0], p[1], p[2], q[0], q[1], q[2]); }
   }
   // an upright wall from a to b (left to right seen from outside), its top at y1 or sloping to y2
   wall(kind, hex, a, b, y0, y1, o = {}) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), y2 = o.y2 ?? y1; this.face(kind, hex, [[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y2, b[1]], [a[0], y1, a[1]]], kind === RAIL ? [[0, 0], [L, 0], [L, 1], [0, 1]] : o.low ? [[0, 0], [L, 0], [L, y2 - y0], [0, y1 - y0]] : [[0, y0], [L, y0], [L, y2], [0, y1]], [o.dx || 0, Math.min(255, (y1 - y0) * 10), o.dz || 0, 0].map(Math.round), o.solid !== false); }
@@ -73,7 +73,8 @@ export class Town {
   // meshes to look at, one for each square, and the plain shape of all that is solid
   build(touch) {
     const g = new THREE.Group(); this.meshes = []; for (const [, c] of this.cells) { const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(c.pos, 3)); o.setAttribute('normal', new THREE.Int8BufferAttribute(c.nor.map(v => Math.round(v * 127)), 3, true)); o.setAttribute('uv', new THREE.Float32BufferAttribute(c.uv, 2)); o.setAttribute('tone', new THREE.Uint8BufferAttribute(c.tone, 4, true)); o.setAttribute('dim', new THREE.Uint8BufferAttribute(c.dim, 4, true)); o.setIndex(c.ix); o.computeBoundingSphere(); const m = new THREE.Mesh(o, mat); m.castShadow = true; m.receiveShadow = true; g.add(m); this.meshes.push(m); }
-    const s = new THREE.BufferGeometry(); s.setAttribute('position', new THREE.Float32BufferAttribute(this.hard, 3)); this.solid = new THREE.Mesh(s, new THREE.MeshBasicMaterial({ visible: false })); this.solid.name = 'town'; return g;
+    const s = new THREE.BufferGeometry(); s.setAttribute('position', new THREE.Float32BufferAttribute(this.hard, 3)); this.solid = new THREE.Mesh(s, new THREE.MeshBasicMaterial({ visible: false })); this.solid.name = 'town'; this.cells.clear(); this.hard = [];      // these lists are long, and the shapes have it all now
+    return g;
   }
 }
 export const lots = n => () => (n = n * 16807 % 2147483647) / 2147483647;

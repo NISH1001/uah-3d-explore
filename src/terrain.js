@@ -1,25 +1,28 @@
 import * as THREE from 'three';
+import { letgo, small } from './letgo.js';
 import { ROWS, BAY, ISLANDS, LOT, WALK, STAIR_WALK, BANK, MUD } from './traffic.js';
 import { Deck, Q, T } from './bridge.js';
 import noise from './noise.glsl.js';
 import { garage } from './garage.js';
 
+// Of a picture that only says what lies where, just the red and the green are read: half the memory.
+export function redGreen(d) { const o = new Uint8Array(d.length / 2); for (let i = 0, k = 0; i < d.length; i += 4) { o[k++] = d[i]; o[k++] = d[i + 1]; } return o; }
 export class Terrain {
   constructor(world, heights, aerial, surface) {
     this.g = world.grid; this.h = heights; this.deck = new Deck(world.bridge);
     const { nx, nz, cell, x0, z0 } = this.g;
     this.w = (nx - 1) * cell; this.d = (nz - 1) * cell;
-    const pos = new Float32Array(nx * nz * 3), idx = [];
+    const pos = new Float32Array(nx * nz * 3), idx = new (nx * nz > 65535 ? Uint32Array : Uint16Array)((nx - 1) * (nz - 1) * 6); let n = 0;
     for (let j = 0, k = 0; j < nz; j++) for (let i = 0; i < nx; i++, k++) {
       pos[k * 3] = x0 + i * cell; pos[k * 3 + 1] = heights[k]; pos[k * 3 + 2] = z0 + j * cell;
-      if (i < nx - 1 && j < nz - 1) idx.push(k, k + nx, k + 1, k + 1, k + nx, k + nx + 1);
+      if (i < nx - 1 && j < nz - 1) { idx[n++] = k; idx[n++] = k + nx; idx[n++] = k + 1; idx[n++] = k + 1; idx[n++] = k + nx; idx[n++] = k + nx + 1; }
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setIndex(idx); geo.computeVertexNormals();
+    geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeVertexNormals();
     const mask = paintMask(world, this, surface);
-    this.mask = mask.image;
-    const sc = document.createElement('canvas'); sc.width = sc.height = 1024; const sq = sc.getContext('2d', { willReadFrequently: true }); sq.drawImage(mask.image, 0, 0, 1024, 1024); this.surf = sq.getImageData(0, 0, 1024, 1024).data;
+    this.mask = mask.image; this.drawn = mask;
+    const sc = document.createElement('canvas'); sc.width = sc.height = 1024; const sq = sc.getContext('2d', { willReadFrequently: true }); sq.drawImage(mask.image, 0, 0, 1024, 1024); this.surf = redGreen(sq.getImageData(0, 0, 1024, 1024).data);
     const mat = new THREE.MeshStandardMaterial({ roughness: 1 });
     mat.onBeforeCompile = s => {
       s.uniforms.uMask = { value: mask }; s.uniforms.uAerial = { value: aerial };
@@ -56,8 +59,8 @@ c=mix(c,vec3(.72),smoothstep(.4,.6,m.b)*smoothstep(.3,.6,max(m.r,m.g))*(.75+.25*
   // The part a spot is on.
   part(x, z) { return this.more && !this.on(x, z) && this.more.find(p => p.on(x, z)) || this; }
   // Black top, not a footpath and not grass.
-  tar(x, z) { const p = this.part(x, z), i = Math.floor((x - p.g.x0) / p.w * 1024), j = Math.floor((z - p.g.z0) / p.d * 1024); return i >= 0 && j >= 0 && i < 1024 && j < 1024 && p.surf[(j * 1024 + i) * 4] > 120; }
-  paved(x, z) { const q = this.part(x, z); if (q !== this) return q.paved(x, z); const i = Math.floor((x - this.g.x0) / this.w * 1024), j = Math.floor((z - this.g.z0) / this.d * 1024), k = (j * 1024 + i) * 4; return i >= 0 && j >= 0 && i < 1024 && j < 1024 && Math.max(this.surf[k], this.surf[k + 1]) > 120; }
+  tar(x, z) { const p = this.part(x, z), i = Math.floor((x - p.g.x0) / p.w * 1024), j = Math.floor((z - p.g.z0) / p.d * 1024); return i >= 0 && j >= 0 && i < 1024 && j < 1024 && p.surf[(j * 1024 + i) * 2] > 120; }
+  paved(x, z) { const q = this.part(x, z); if (q !== this) return q.paved(x, z); const i = Math.floor((x - this.g.x0) / this.w * 1024), j = Math.floor((z - this.g.z0) / this.d * 1024), k = (j * 1024 + i) * 2; return i >= 0 && j >= 0 && i < 1024 && j < 1024 && Math.max(this.surf[k], this.surf[k + 1]) > 120; }
   // the ground, or the pad or bank that lies on it
   landAt(x, z) { return this.padAt?.(x, z) ?? this.heightAt(x, z); }
   // the bridge deck when standing on it (or arriving from above), otherwise the ground
@@ -85,7 +88,7 @@ function paintMask(world, t, surface) {
   fills(world.cleared || [], '#000'); fills(world.parking, '#f00'); fills([LOT], '#f00'); fills(ISLANDS, '#000');
   const strokes = (list, col, w) => { q.strokeStyle = col; for (const r of list) { q.lineWidth = w(r); path(r.pts); q.stroke(); } };
   // the pale edge of a street, but not in the middle of wider black top, where it would look like a painted line
-  { const M = 2048, k = document.createElement('canvas'); k.width = k.height = M; const s = k.getContext('2d', { willReadFrequently: true }); if (surface) s.drawImage(surface, 0, 0, M, M); s.scale(M / t.w, M / t.d); s.translate(-t.g.x0, -t.g.z0); s.fillStyle = '#f00'; for (const p of [...world.parking, ...world.tarmac || []]) { s.beginPath(); p.pts.forEach(([x, z], i) => i ? s.lineTo(x, z) : s.moveTo(x, z)); s.fill(); }
+  if (cars.some(r => r.kind !== 'service')) { const M = 2048, k = document.createElement('canvas'); k.width = k.height = M; const s = k.getContext('2d', { willReadFrequently: true }); if (surface) s.drawImage(surface, 0, 0, M, M); s.scale(M / t.w, M / t.d); s.translate(-t.g.x0, -t.g.z0); s.fillStyle = '#f00'; for (const p of [...world.parking, ...world.tarmac || []]) { s.beginPath(); p.pts.forEach(([x, z], i) => i ? s.lineTo(x, z) : s.moveTo(x, z)); s.fill(); }
     const D = s.getImageData(0, 0, M, M).data, black = (x, z) => { const i = Math.floor((x - t.g.x0) / t.w * M), j = Math.floor((z - t.g.z0) / t.d * M); if (i < 0 || j < 0 || i >= M || j >= M) return false; const o = (j * M + i) * 4; return D[o] > 128 && D[o + 1] < 100; };
     q.strokeStyle = '#0f0'; q.lineWidth = .5; q.beginPath(); for (const r of cars) if (r.kind !== 'service') for (let i = 1; i < r.pts.length; i++) { const [a, b] = [r.pts[i - 1], r.pts[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = (b[0] - a[0]) / l, v = (b[1] - a[1]) / l, n = Math.max(1, Math.round(l / 1.5)); if (l < .01) continue; for (const e of [-1, 1]) for (let c = 0; c < n; c++) { const m = (c + .5) / n * l, w = r.w / 2, f = w + 1; if (black(a[0] + u * m - v * e * f, a[1] + v * m + u * e * f)) continue; const g = d => [a[0] + u * d - v * e * w, a[1] + v * d + u * e * w]; q.moveTo(...g(c / n * l)); q.lineTo(...g((c + 1) / n * l)); } } q.stroke(); }
   strokes(world.roads.filter(r => isPath(r) && !r.bare), '#0f0', r => r.w);
@@ -99,5 +102,5 @@ function paintMask(world, t, surface) {
   fills([world.buildings.find(b => b.id === 87457193), { pts: [[-85, -187.7], [-82.3, -187.7], [-82.3, -184.6], [-85, -184.6]] }], '#0f0');   // no grass under the rooms you can walk into
   strokes([{ pts: [...WALK.slice(0, 3), [-64.6, -256.8]] }], '#0f0', () => 1.35); strokes([{ pts: STAIR_WALK }], '#0f0', () => 2.3);
   fills(world.lawn || [], '#000'); fills(world.paved || [], '#0f0'); fills(world.litter || [], '#00f');      // bare, brown ground
-  const tex = new THREE.CanvasTexture(c); tex.flipY = false; tex.anisotropy = 8; return tex;
+  const tex = small(letgo(new THREE.CanvasTexture(c))); tex.flipY = false; tex.anisotropy = 8; return tex;
 }

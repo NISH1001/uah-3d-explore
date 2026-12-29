@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import noise from './noise.glsl.js';
 import { touch } from './lite.js';
+import { part, through } from './sight.js';
 
 const VS = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
 
@@ -9,7 +10,7 @@ const SWIM = touch ? 5 : 12;      // so many swimmers at once have a wake: the o
 // One lake = a wave-equation ripple field, a planar mirror, and absorption from the real bed depth.
 export class Lake {
   constructor(def, terrain, uniforms, mirror = 1024) {
-    this.level = def.level; this.uniforms = uniforms; this.drops = []; this.acc = 0;
+    this.level = def.level; this.pts = def.pts; this.uniforms = uniforms; this.drops = []; this.acc = 0;
     const xs = def.pts.map(p => p[0]), zs = def.pts.map(p => p[1]), pad = 2;
     this.x0 = Math.min(...xs) - pad; this.z0 = Math.min(...zs) - pad;
     this.w = Math.max(...xs) + pad - this.x0; this.d = Math.max(...zs) + pad - this.z0;
@@ -111,6 +112,7 @@ gl_FragColor=vec4(col/max(a,.05),a);
     c.up.set(e[4], -e[5], e[6]);
     c.lookAt(e[12] - e[8], 2 * y - (e[13] - e[9]), e[14] - e[10]); c.updateMatrixWorld();
     this.texM.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
+    const o = part(this.pts, y, c); if (!o) return;      // the part of the mirror that the water shows
     // Oblique near plane, so nothing below the surface leaks into the mirror.
     const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(y - .03)).applyMatrix4(c.matrixWorldInverse);
     const cp = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), pe = c.projectionMatrix.elements;
@@ -120,7 +122,7 @@ gl_FragColor=vec4(col/max(a,.05),a);
     const vis = hide.map(o => o.visible); hide.forEach(o => o.visible = false);
     const old = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate, tm = renderer.toneMapping;
     renderer.shadowMap.autoUpdate = false; renderer.toneMapping = THREE.NoToneMapping;
-    renderer.setRenderTarget(this.mirror); renderer.clear(); renderer.render(scene, c);
+    const rt = this.mirror, s = rt.width; rt.scissorTest = true; rt.scissor.set(Math.floor(o[0] * s), Math.floor(o[1] * s), Math.ceil((o[2] - o[0]) * s), Math.ceil((o[3] - o[1]) * s)); renderer.setRenderTarget(rt); renderer.clear(); through(o, c, () => renderer.render(scene, c));
     renderer.setRenderTarget(old); renderer.shadowMap.autoUpdate = sh; renderer.toneMapping = tm; hide.forEach((o, i) => o.visible = vis[i]);
   }
 }

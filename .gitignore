@@ -9,3 +9,5 @@ data/reflectance.npy
 *.blend
 *.blend1
 *.local.*
+public/data/locked.bin
+public/data/locked.new

@@ -1,4 +1,6 @@
 import { Readable } from 'node:stream';
+import { readdirSync, rmSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { linuxNet } from './linux-net.js';      // the internet for the Linux machine on the desk
 
 // Some chat services refuse requests that come straight from a web page. While you run the game on your own computer, it can hand such a request to this
@@ -14,4 +16,6 @@ const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/, relay = (req, res) => {
     try { const r = await fetch(to, { method: req.method, headers, body: req.method === 'POST' ? Buffer.concat(parts) : undefined, signal: stop.signal, redirect: 'error' }); res.writeHead(r.status, { 'Content-Type': r.headers.get('content-type') || 'application/json', 'Cache-Control': 'no-store', 'X-Relay': '1' }); if (r.body) Readable.fromWeb(r.body).on('error', () => res.end()).pipe(res); else res.end(); } catch { if (!res.headersSent) no(502, 'Could not reach that address'); else res.end(); }
   });
 };
-export default { plugins: [{ name: 'chat-relay', apply: 'serve', configureServer(s) { s.middlewares.use('/chat-relay', relay); } }, linuxNet] };
+// What is private to this computer (*.local.*) never goes into a public build, also not from the public folder.
+let out; const dropLocal = { name: 'drop-local', apply: (c, { command, mode }) => command === 'build' && mode === 'production', configResolved(c) { out = resolve(c.root, c.build.outDir); }, closeBundle() { for (const f of readdirSync(out, { recursive: true })) if (/\.local\./.test(f)) rmSync(resolve(out, f)); } };
+export default { plugins: [dropLocal, { name: 'chat-relay', apply: 'serve', configureServer(s) { s.middlewares.use('/chat-relay', relay); } }, linuxNet] };

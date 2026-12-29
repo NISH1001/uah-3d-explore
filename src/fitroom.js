@@ -1,4 +1,6 @@
 // Keeps the inside of the University Fitness Center alive: which parts are drawn, plain machines further off and full ones close by, doors that open for whoever comes, light and mirrors.
+import RAPIER from '@dimforge/rapier3d-compat';
+import { aside } from './leaf.js';
 import * as THREE from 'three';
 import { Kit } from './outer.js';
 import { paint, COLORS as P, bake } from './fitgear.js';
@@ -39,6 +41,11 @@ export class FitRoom {
     const S = renderer.shadowMap, sh = S.autoUpdate, nd = S.needsUpdate; S.autoUpdate = false; S.needsUpdate = false; cls.aim(best, camera); best.mesh.visible = false; renderer.setRenderTarget(best.rt); renderer.clear(); renderer.render(scene, best.cam); renderer.setRenderTarget(null); best.mesh.visible = true; this.glass.forEach((m, i) => { m.u.uReal.value = real[i]; }); best.u.uReal.value = 1; S.autoUpdate = sh; S.needsUpdate = nd; [G.gym.visible, G.desk.visible, G.back.visible] = was; if (on) body.visible = false; for (const o of hid) o.visible = true;
   }
   after() { this.cls.after(); }
+  here(e) { return off(BOX.all, e) < .1; }      // is somebody at this place in the building?
   // Doors swing open for whoever stands close to them.
-  open(dt) { const who = [this.player.pos, ...(this.life?.on || []).filter(p => !p.hidden).map(p => p.pos)]; for (const l of this.leaves) { const to = who.some(p => Math.abs(p.y - l.y) < 1.5 && Math.hypot(p.x - l.x, p.z - l.z) < 1.55) ? 1 : 0; if (l.k !== to) { l.k = THREE.MathUtils.clamp(l.k + Math.sign(to - l.k) * dt * 2.2, 0, 1); l.g.rotation.y = l.a + l.turn * l.k * l.k * (3 - 2 * l.k); } } }
+  open(dt) { const who = [this.player.pos, ...(this.life?.on || []).filter(p => !p.hidden).map(p => p.pos)]; for (const l of this.leaves) { const to = who.some(p => Math.abs(p.y - l.y) < 1.5 && Math.hypot(p.x - l.x, p.z - l.z) < 1.55) ? 1 : 0; if (l.k !== to) { l.k = THREE.MathUtils.clamp(l.k + Math.sign(to - l.k) * dt * 2.2, 0, 1); l.g.rotation.y = l.a + l.turn * l.k * l.k * (3 - 2 * l.k); }
+      // They swing by themselves, some of them towards you: solid once they stand still.
+      const a = l.g.rotation.y, W = this.physics.world, H = l.g.position, L = l.leaf ||= { x: H.x, y: l.y, z: H.z, w: .89, col: W.createCollider(RAPIER.ColliderDesc.cuboid(.44, 1.05, .025)) }; L.u = Math.cos(a); L.v = -Math.sin(a);
+      if (L.at !== a) { L.at = a; L.col.setTranslation({ x: L.x + L.u * .45, y: L.y + 1.07, z: L.z + L.v * .45 }); L.col.setRotation({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) }); }
+      if (l.k === to) aside(L, this.player.pos, this.physics, dt); else if (L.on !== false) { L.on = false; L.was = 0; L.col.setEnabled(false); } } }
 }

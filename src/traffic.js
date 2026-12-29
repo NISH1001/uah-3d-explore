@@ -13,6 +13,7 @@ import { CROSSING, CROSSING2 } from './wright.js';
 import { TRACK_CROSS } from './campusroads.js';
 import { LIGHTS } from './sparkmanway.js';
 import { mast } from './mastarm.js';
+import { Herd, STEPS, early, light, look } from './herd.js';
 
 // ---- vehicles, modelled in tools/build_cars.py; nose at -z
 let SPEC, GEO; export const specOf = kind => SPEC[kind];
@@ -23,7 +24,7 @@ export async function loadCars() {
   const [spec, scene] = await Promise.all([fetch('models/cars.json').then(r => r.json()), loadModel('cars')]); SPEC = spec; GEO = {};
   scene.updateMatrixWorld(true); const bins = {}; scene.traverse(o => { if (!o.isMesh) return; const i = o.name.lastIndexOf('_'), k = o.name.slice(0, i), m = o.name.slice(i + 1); if (!spec[k]) return; const g = o.geometry.clone().applyMatrix4(o.matrixWorld); for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal') g.deleteAttribute(n);
     const part = m in REST ? 'Rest' : m; if (part === 'Rest') { const c = new THREE.Color(REST[m]), a = new Float32Array(g.attributes.position.count * 3); for (let j = 0; j < a.length; j += 3) c.toArray(a, j); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); } ((bins[k] ??= {})[part] ??= []).push(g); });
-  for (const k in bins) { GEO[k] = {}; for (const p in bins[k]) GEO[k][p] = mergeGeometries(bins[k][p]); }
+  for (const k in bins) { GEO[k] = {}; for (const p in bins[k]) GEO[k][p] = mergeGeometries(bins[k][p]); early(k, Object.values(GEO[k])); } { const w = wheelGeo(); early('wheel', [w.tyre, w.hub, w.spokes]); }
 }
 function wheelGeo() {
   const t = new THREE.TorusGeometry(.83, .19, 10, 30); t.scale(1, 1, 1.75); t.rotateY(Math.PI / 2); const hub = new THREE.CylinderGeometry(.68, .68, .5, 24); hub.rotateZ(Math.PI / 2);
@@ -32,19 +33,26 @@ function wheelGeo() {
 
 export class Fleet {
   constructor(scene, cars, matte) {
-    this.cars = cars; const S = (c, r, m = 0, e = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...e }); this.head = S(0xfff6e0, .15, .1, { emissive: 0xfff0d0, emissiveIntensity: .5 }); this.tail = S(0x7a0a0a, .25, 0, { emissive: 0xff1a10, emissiveIntensity: .25 }); this.beacon = { Red: S(0x5a0808, .3, 0, { emissive: 0xff1810 }), Blue: S(0x08165a, .3, 0, { emissive: 0x1840ff }), Amber: S(0x6a3a05, .3, 0, { emissive: 0xff9a10 }) };
+    this.cars = cars; this.scene = scene; const S = (c, r, m = 0, e = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...e }); this.head = S(0xfff6e0, .15, .1, { emissive: 0xfff0d0, emissiveIntensity: .5 }); this.tail = S(0x7a0a0a, .25, 0, { emissive: 0xff1a10, emissiveIntensity: .25 }); this.beacon = { Red: S(0x5a0808, .3, 0, { emissive: 0xff1810 }), Blue: S(0x08165a, .3, 0, { emissive: 0x1840ff }), Amber: S(0x6a3a05, .3, 0, { emissive: 0xff9a10 }) };
     const M = { Paint: matte ? S(0xffffff, .78, .1) : new THREE.MeshPhysicalMaterial({ roughness: .4, metalness: .3, clearcoat: 1, clearcoatRoughness: .05 }), Glass: S(0x0b0f13, .04, .5), Rest: S(0xffffff, .55, .25, { vertexColors: true }), Head: this.head, Tail: this.tail, ...this.beacon }; this.sets = {}; this.glass = M.Glass; const c = new THREE.Color();
     for (const k of Object.keys(SPEC)) { const list = cars.filter(o => o.kind === k); if (!list.length) continue; list.forEach((o, i) => o.i = i);
       this.sets[k] = Object.entries(GEO[k]).map(([n, geo]) => { const m = new THREE.InstancedMesh(geo, M[n], list.length); if (n === 'Paint') list.forEach((o, i) => m.setColorAt(i, c.set(o.color))); m.castShadow = ['Paint', 'Glass', 'Rest'].includes(n); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m; }); }
     const w = wheelGeo(); this.wheels = [[w.tyre, S(0x141414, .95)], [w.hub, S(0x17181a, .7, .3)], [w.spokes, S(0xa9adb2, .3, .8)]].map(([g, mt]) => { const m = new THREE.InstancedMesh(g, mt, cars.length * 4); m.castShadow = true; m.frustumCulled = false; scene.add(m); return m; }); cars.forEach((o, i) => o.n = i);
     this.c = new THREE.Color(); this.o = new THREE.Object3D(); this.o.rotation.order = 'YXZ'; this.q = new THREE.Object3D(); this.o.add(this.q);
   }
+  stand(c, x, y, z, heading, pitch, roll = 0) { const o = this.o; o.position.set(x, y, z); o.rotation.set(pitch, heading, roll); o.updateMatrix(); return o.matrix; }
   place(c, x, y, z, heading, pitch, spin = 0, roll = 0) {
-    const { o, q } = this, { wb, W, r, wx } = SPEC[c.kind]; o.position.set(x, y, z); o.rotation.set(pitch, heading, roll); o.updateMatrix(); for (const m of this.sets[c.kind]) m.setMatrixAt(c.i, o.matrix);
+    const { o, q } = this, { wb, W, r, wx } = SPEC[c.kind]; this.stand(c, x, y, z, heading, pitch, roll); for (const m of this.sets[c.kind]) m.setMatrixAt(c.i, o.matrix);
     let k = c.n * 4; for (const sx of [-1, 1]) for (const sz of [-1, 1]) { q.position.set(sx * (W / 2 - .15), r, sz * wb / 2 - wx); q.rotation.x = -spin / r; q.scale.set(.34, r, r); q.updateMatrix(); q.matrixWorld.multiplyMatrices(o.matrix, q.matrix); for (const m of this.wheels) m.setMatrixAt(k, q.matrixWorld); k++; }
   }
   // Only the cars of this list are drawn: they get the first places in each set, with their colours. For a fleet whose cars are all placed anew every time.
   only(list) { const at = {}; let n = 0; for (const c of list) { const i = at[c.kind] = (at[c.kind] ?? -1) + 1, S = this.sets[c.kind]; c.n = n++; if (this.has?.[c.kind]?.[i] !== c) { ((this.has ||= {})[c.kind] ||= [])[i] = c; for (const m of S) if (m.instanceColor) { m.setColorAt(i, this.c.set(c.color)); m.instanceColor.needsUpdate = true; } } c.i = i; } for (const k in this.sets) for (const m of this.sets[k]) m.count = (at[k] ?? -1) + 1; for (const m of this.wheels) m.count = n * 4; }
+  // The lighter copies for further off (herd.js), and the shadows of all.
+  herds() {
+    const m = this.paint = look([.5, .25]), one = new THREE.Matrix4(), inv = new THREE.Matrix4(); this.herd = {}; for (const w of this.wheels) w.castShadow = false;
+    for (const k in this.sets) { const L = this.cars.filter(c => c.kind === k), c = L[0], n = L.length, col = new Float32Array(n * 3); L.forEach((o, i) => { o.j = i; this.c.set(o.color).toArray(col, i * 3); }); for (const q of this.sets[k]) q.castShadow = false; this.place(c, 0, 0, 0, 0, 0); inv.copy(this.o.matrix).invert();
+      const at = [0, 1, 2, 3].map(j => { this.wheels[0].getMatrixAt(c.n * 4 + j, one); return one.clone().premultiply(inv); }), mat = new Float32Array(n * 16); this.herd[k] = { mat, D: new Float64Array(n), h: new Herd(this.scene, light(this, k, at), m, mat, col, n) }; }
+  }
   flush() { for (const l of Object.values(this.sets)) for (const m of l) m.instanceMatrix.needsUpdate = true; for (const m of this.wheels) m.instanceMatrix.needsUpdate = true; }
 }
 
@@ -105,9 +113,11 @@ export class Traffic {
     const ring = []; ROUND.forEach((a, i) => { const b = ROUND[(i + 1) % ROUND.length], n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1])); for (let k = 0; k < n; k++) ring.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); });
     const n = ring.length, soft = ring.map((_, i) => { let x = 0, z = 0; for (let k = -5; k <= 5; k++) { const p = ring[(i + k + n) % n]; x += p[0]; z += p[1]; } return [x / 11, z / 11]; }), track = soft.map((p, i) => { const a = soft[(i + n - 1) % n], b = soft[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0] - (b[1] - a[1]) / L, p[1] + (b[0] - a[0]) / L]; });
     this.loop = { ring: true, pts: track, len: n, cars: [['parking', 0, 5.2], ['police', n * .55, 6.5]].map(([k, s, v0]) => ({ ...make(k), s, p: s, v: 0, v0, spin: 0, wait: 0, next: s + 25, on: false, duty: k === 'police' ? 40 : 0 })) }; for (const c of this.loop.cars) { c.lane = this.loop; moving.push(c); }
-    const parked = []; for (const r of ROWS) for (let i = 0, B = r.bay || BAY; i < r.n; i++) { const x = r.x + r.dx * B * i, z = r.z + r.dz * B * i; if (r.ev && i >= r.n - r.ev) { if (i === r.n - 2) parked.push({ kind: r === EV2 ? 'modely' : 'model3', color: r === EV2 ? 0xeeeeec : 0x3b4350, owner: r === EV2 ? undefined : 'Volt', x, z, h: r.h + Math.PI }); continue; } if (i === r.mine) { parked.push({ kind: 'accord07', color: 0x43474b, x, z, h: r.h }); continue; } if (r.keep?.includes(i) || (r.h === 0 && i < 1) || Math.random() > (r.some ?? .68) || world.trees.some(t => Math.abs(t[0] - x) < 2.6 && Math.hypot(t[0] - x, t[1] - z) < 2.6)) continue; const what = make(); if (r.slant && r.worn && ['f150', 'sierra'].includes(what.kind)) Object.assign(what, make('rav4')); parked.push({ ...what, far: r.far, x: x + (r.dz ? (Math.random() - .5) * .3 : 0), z: z + (r.dx ? (Math.random() - .5) * .3 : 0), h: r.h + (Math.random() - .5) * .03 }); }
+    const woods = new Map(), wood = (x, z) => `${Math.floor(x / 3)},${Math.floor(z / 3)}`; for (const t of world.trees) { const k = wood(t[0], t[1]); woods.has(k) ? woods.get(k).push(t) : woods.set(k, [t]); }      // trees by squares of 3 m
+    const under = (x, z) => { for (let i = -3; i <= 3; i += 3) for (let j = -3; j <= 3; j += 3) for (const t of woods.get(wood(x + i, z + j)) || []) if (Math.abs(t[0] - x) < 2.6 && Math.hypot(t[0] - x, t[1] - z) < 2.6) return true; return false; };
+    const parked = []; for (const r of ROWS) for (let i = 0, B = r.bay || BAY; i < r.n; i++) { const x = r.x + r.dx * B * i, z = r.z + r.dz * B * i; if (r.ev && i >= r.n - r.ev) { if (i === r.n - 2) parked.push({ kind: r === EV2 ? 'modely' : 'model3', color: r === EV2 ? 0xeeeeec : 0x3b4350, owner: r === EV2 ? undefined : 'Volt', x, z, h: r.h + Math.PI }); continue; } if (i === r.mine) { parked.push({ kind: 'accord07', color: 0x43474b, x, z, h: r.h }); continue; } if (r.keep?.includes(i) || (r.h === 0 && i < 1) || Math.random() > (r.some ?? .68) || under(x, z)) continue; const what = make(); if (r.slant && r.worn && ['f150', 'sierra'].includes(what.kind)) Object.assign(what, make('rav4')); parked.push({ ...what, far: r.far, x: x + (r.dz ? (Math.random() - .5) * .3 : 0), z: z + (r.dx ? (Math.random() - .5) * .3 : 0), h: r.h + (Math.random() - .5) * .03 }); }
     parked.push(...garageCars(make, perLane < 10), ...roadside(make));
-    this.moving = moving; this.fleet = new Fleet(scene, moving); for (const c of parked) { const o = SPEC[c.kind].L / 2 - 2.48; if (o > 0) { c.x += Math.sin(c.h) * o; c.z += Math.cos(c.h) * o; } }   // long trucks stick out behind, not over the walkway
+    this.moving = moving; this.fleet = new Fleet(scene, moving); this.fleet.herds(); for (const c of parked) { const o = SPEC[c.kind].L / 2 - 2.48; if (o > 0) { c.x += Math.sin(c.h) * o; c.z += Math.cos(c.h) * o; } }   // long trucks stick out behind, not over the walkway
     this.parked = parked; this.lots = [c => !c.far && c.x > 0, c => !c.far && c.x < -105, c => !c.far && c.x >= -105 && c.x <= 0, c => c.far && c.z > 300 && c.x < -245 && c.x >= -410, c => c.x < -1290, c => c.far && c.x < -950 && c.x >= -1290, c => c.far && c.x < -410 && c.x >= -950, c => c.far && c.z > 300 && c.x >= -245 && c.x < 0, c => c.far && c.x > 0 && c.x < 300, c => c.far && c.x >= 300 && c.z < 300 && c.y === undefined, c => c.y > 11, c => c.y <= 11, c => c.far && c.x >= 300 && c.z > 300, c => c.far && c.x < 0 && c.z < 300].map(f => parked.filter(f)).filter(a => a.length).map(a => Object.assign(new Fleet(scene, a), { far: a[0].far }));   // one group per area, so lots out of view are not drawn
     const W = physics.world, R = RAPIER, q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), box = k => R.ColliderDesc.cuboid(SPEC[k].W / 2, .6, SPEC[k].L / 2);
     for (const lot of this.lots) for (const c of lot.cars) { const f = c.y === undefined ? this.pose(c.x, c.z, c.h, c.kind) : { y: c.y, pitch: c.pitch, roll: c.roll }; lot.place(c, c.x, f.y, c.z, c.h, f.pitch, 0, f.roll); q.setFromEuler(e.set(f.pitch, c.h, c.y === undefined ? 0 : f.roll)); c.col = W.createCollider(box(c.kind).setTranslation(c.x, f.y + .85, c.z).setRotation(q)); } for (const lot of this.lots) { lot.flush(); garageFleet(lot); for (const m of [...Object.values(lot.sets).flat(), ...lot.wheels]) { m.computeBoundingSphere(); m.frustumCulled = true; } }
@@ -170,12 +180,15 @@ export class Traffic {
   render(alpha, dusk) {
     this.time = dusk; const T = this.clock, B = this.fleet.beacon, on = this.moving.some(c => c.siren), fl = (a, b) => (T * a % 1) < b; B.Red.emissiveIntensity = on ? (fl(2.2, .5) ? 9 : .1) : .15; B.Blue.emissiveIntensity = on ? (fl(2.2, .5) ? .1 : 11) : .15; B.Amber.emissiveIntensity = fl(1.3, .45) ? 6 : .2;
     const seen = this.seen = [], E = this.eye; for (const c of this.moving) { if (c.on === false) continue; c.g = this.spot(c, c.p + (c.s - c.p) * alpha); if (!E || Math.hypot(c.g.x - E.x, c.g.z - E.z) < 700) seen.push(c); }
-    this.fleet.head.emissiveIntensity = [.5, 3, 7][dusk]; this.fleet.tail.emissiveIntensity = [.25, 1.2, 2.5][dusk]; { const w = this.tech.ped; this.sign.color.setScalar((w.walk || w.left) && T * 1.2 % 1 < .6 ? 1 : .07); } for (const s of this.lamps) { const L = s.at[s.way]; for (const k in s.m) s.m[k].emissiveIntensity = k === L ? { red: 2.6, yellow: 2, green: 1.2 }[k] : .03; }
+    this.fleet.head.emissiveIntensity = [.5, 3, 7][dusk]; this.fleet.tail.emissiveIntensity = [.25, 1.2, 2.5][dusk]; this.fleet.paint.userData.lamps.value.set([.5, 3, 7][dusk], [.25, 1.2, 2.5][dusk]); { const w = this.tech.ped; this.sign.color.setScalar((w.walk || w.left) && T * 1.2 % 1 < .6 ? 1 : .07); } for (const s of this.lamps) { const L = s.at[s.way]; for (const k in s.m) s.m[k].emissiveIntensity = k === L ? { red: 2.6, yellow: 2, green: 1.2 }[k] : .03; }
   }
   // Just before the picture is drawn, when it is known where the eye looks: puts the cars that `sees` lets through in their places, all of them without it.
   show(sees) {
-    const seen = []; for (const c of this.seen) { const g = c.g; c.f = this.pose(g.x, g.z, g.h, c.kind, c.lane?.high); if (!sees || sees(g.x, c.f.y + 1, g.z, 6)) seen.push(c); } this.fleet.only(seen);
-    for (const c of seen) { const { g, f } = c; this.fleet.place(c, g.x, f.y, g.z, g.h, f.pitch + Math.max(-.02, Math.min(.02, (c.a || 0) * .004)), c.spin, f.roll); } this.fleet.flush();
+    const seen = [], H = this.fleet.herd, E = this.eye || this.seen[0]?.g; for (const k in H) H[k].D.fill(1e9);
+    for (const c of this.seen) { const g = c.g; c.f = this.pose(g.x, g.z, g.h, c.kind, c.lane?.high); if (sees && !sees(g.x, c.f.y + 1, g.z, 6)) continue; c.tip = c.f.pitch + Math.max(-.02, Math.min(.02, (c.a || 0) * .004)); const h = H[c.kind], d = Math.hypot(g.x - E.x, g.z - E.z), blue = c.kind === 'police' || c.kind === 'parking'; h.D[c.j] = d;
+      if (d < STEPS[0] || blue && d < 250) { if (d >= STEPS[0]) h.D[c.j] = 1e9; seen.push(c); } else this.fleet.stand(c, g.x, c.f.y, g.z, g.h, c.tip, c.f.roll).toArray(h.mat, c.j * 16); }      // those with a lamp bar in full, for its flashing
+    this.fleet.only(seen); for (const c of seen) { const { g, f } = c, h = H[c.kind]; this.fleet.place(c, g.x, f.y, g.z, g.h, c.tip, c.spin, f.roll); this.fleet.o.matrix.toArray(h.mat, c.j * 16); } this.fleet.flush();
+    for (const k in H) H[k].h.sort(H[k].D, 1e8, true);
   }
   signals(scene) {
     { const c = document.createElement('canvas'), q = c.getContext('2d'); c.width = 176; c.height = 216; q.fillStyle = '#050505'; q.fillRect(0, 0, 176, 216); q.lineCap = 'butt'; q.lineJoin = 'miter'; q.strokeStyle = q.fillStyle = '#fff'; q.lineWidth = 17; q.beginPath(); q.moveTo(70, 122); q.lineTo(70, 76); q.lineTo(100, 76); q.stroke(); q.beginPath(); q.moveTo(98, 52); q.lineTo(130, 76); q.lineTo(98, 100); q.fill();

@@ -1,10 +1,11 @@
 // The kitchen on the third floor: the long counter with the coffee machine and the grinder, cabinets up to the ceiling, a snack machine and a refrigerator. The one on the first floor has the same two machines side by side. Modelled by eye; the notes are written anew.
+import { letgo, later } from './letgo.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { UP3 } from './floor3.js';
 const PI = Math.PI, IMPACT = 'Impact, "Arial Narrow Bold", sans-serif', HAND = '"Bradley Hand", "Segoe Print", "Comic Sans MS", cursive';
 export const KITCHEN = { wall: 304.1, mid: 823.85, long: 3.42, vend: [253.5, .95], fridge: [262.7, .76], north: 804.45, first: { vend: [248.9, .95], fridge: [258.1, .76], north: 804, F: 2.47 } };
-const paint = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+const paint = (w, h, f) => { const t = later(w, h, f); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 const lines = (q, s, x, y, step) => s.split('\n').forEach((l, i, a) => q.fillText(l, x, y + (i - (a.length - 1) / 2) * step));
 
 function etiquette(q, w, h) {

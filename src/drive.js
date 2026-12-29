@@ -95,7 +95,7 @@ export class Drive {
   rows(c) { const lot = this.traffic.lots.find(f => f.cars.includes(c)), out = []; lot.sets[c.kind].forEach((m, i) => out.push([m, c.i, 'sets', i])); lot.wheels.forEach((m, i) => { for (let k = 0; k < 4; k++) out.push([m, c.n * 4 + k, 'wheels', i, k]); }); return out.map(r => [this.parked.rows.find(q => q.m === r[0]), ...r.slice(1)]); }
   vanish(c) { c.x0 ??= c.x; c.z0 ??= c.z; const none = new Float32Array(16); none[12] = 1e6; for (const [r, i] of this.rows(c)) r.mat.set(none, i * 16); this.parked.x = undefined; }
   settle(c) {
-    for (const [r, i, part, j, k = 0] of this.rows(c)) { const m = part === 'sets' ? this.rig.sets[c.kind][j] : this.rig.wheels[j]; r.mat.set(m.instanceMatrix.array.subarray(k * 16, k * 16 + 16), i * 16); const L = r.L[r.part[i]], at = new THREE.Vector3(c.x, c.y, c.z); if (!L.own) { L.own = true; L.boundingSphere = L.boundingSphere.clone(); L.whole = { s: L.whole.s.clone() }; } for (const b of [L.boundingSphere, L.whole.s]) { b.expandByPoint(at); b.radius += 3; } }
+    for (const [r, i, part, j, k = 0] of this.rows(c)) { const m = part === 'sets' ? this.rig.sets[c.kind][j] : this.rig.wheels[j]; r.mat.set(m.instanceMatrix.array.subarray(k * 16, k * 16 + 16), i * 16); }
     this.parked.x = undefined; c.moved = true; this.M.position.set(c.x, c.y, c.z); this.M.rotation.set(c.pitch, c.h, c.roll); c.col.setTranslation(new THREE.Vector3(0, .85, 0).applyEuler(this.M.rotation).add(this.M.position)); c.col.setRotation(new THREE.Quaternion().setFromEuler(this.M.rotation)); c.col.setEnabled(true);
   }
   // One full model for each kind of car, kept for the next time.

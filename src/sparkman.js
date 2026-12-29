@@ -1,7 +1,8 @@
 // Sparkman Drive south of Technology Drive, down to Interstate 565 and the ramps on both sides of it: ground, black top, paint, bridges, rails, signs, lamps, woods.
 // Everything that can be read off the 2024 lidar lies where it is; how signs, rails and kerbs look comes from pictures of the place. Data: tools/build_sparkman.py.
 import * as THREE from 'three';
-import { Terrain } from './terrain.js';
+import { letgo } from './letgo.js';
+import { Terrain, redGreen } from './terrain.js';
 import { ROUTES, Fleet } from './traffic.js';
 import { buildGrass } from './nature.js';
 import { Kit, looks, within, drape, draped, sheet } from './outer.js';
@@ -61,12 +62,12 @@ let spans = []; const deckAt = (x, z) => { if (x < -26 || x > 67 || z < 756 || z
 const lanesOf = o => { const out = []; for (const s of [-1.8, 1.8]) out.push(beside(way.SOUTHBOUND, s), beside(way.NORTHBOUND, s)); out.push(xy(way.EXIT), xy(way.RIGHT), xy(way.WESTBOUND), xy(way.EASTBOUND), beside(way.EASTBOUND, 3.9), beside(way.EASTBOUND, -3.9), xy(way.FREE), beside(way.WESTBOUND, -3.9)); for (let i = 0; i < 4; i++) for (const s of [-1, 1]) out.push(beside(MOTORWAY, s * (4.2 + LANE * (i + .5)))); return out; };
 
 export function joinSparkman(terrain, world, o, touch) {
-  const p = o.part, dots = touch ? 1536 : 2560, [land, air] = pictures(world, o, dots), t = new THREE.CanvasTexture(air); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4;
+  const p = o.part, dots = touch ? 1536 : 2560, [land, air] = pictures(world, o, dots), t = letgo(new THREE.CanvasTexture(air)); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4;
   const T = new Terrain({ ...world, grid: { x0: p.x0, z0: p.z0, nx: p.nx, nz: p.nz, cell: p.cell }, dots, roads: [], parking: [], cleared: [], tarmac: [], islands: [], lawn: [], paved: [], litter: [] }, p.H, t, land); T.air = air; T.west = true; p.H = null; o.T = T;
   dress(T, wearOf({ x0: p.x0, z0: p.z0, w: T.w, d: T.d }, lanesOf(o), touch ? 2 : 3.4), { edge: .3 });
   dress(terrain, null, { mix_: 'max(smoothstep(-40.,330.,vW.z),smoothstep(470.,540.,vW.x)*smoothstep(-75.,-45.,vW.z))' });
   // the ground east of Old Madison Pike: its two mouths as wide as they are
-  const W = (terrain.more || []).find(q => q.on(-300, 950)); if (W) { const c = W.mask, q = c.getContext('2d', { willReadFrequently: true }); q.save(); q.setTransform(c.width / W.w, 0, 0, c.height / W.d, 0, 0); q.translate(-W.g.x0, -W.g.z0); q.fillStyle = '#f00'; for (const l of way.MOUTHS) { q.beginPath(); l.forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo'](x, z)); q.fill(); } q.restore(); const s = document.createElement('canvas'); s.width = s.height = 1024; const k = s.getContext('2d', { willReadFrequently: true }); k.drawImage(c, 0, 0, 1024, 1024); W.surf = k.getImageData(0, 0, 1024, 1024).data; dress(W, wearOf({ x0: W.g.x0, z0: W.g.z0, w: W.w, d: W.d }, [xy(way.RIGHT), xy(way.WESTBOUND), beside(way.WESTBOUND, 3.8), beside(way.EASTBOUND, 0)], 1.5, 9), { edge: .3 }); }
+  const W = (terrain.more || []).find(q => q.on(-300, 950)); if (W) { const c = W.mask, q = c.getContext('2d', { willReadFrequently: true }); q.save(); q.setTransform(c.width / W.w, 0, 0, c.height / W.d, 0, 0); q.translate(-W.g.x0, -W.g.z0); q.fillStyle = '#f00'; for (const l of way.MOUTHS) { q.beginPath(); l.forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo'](x, z)); q.fill(); } q.restore(); const s = document.createElement('canvas'); s.width = s.height = 1024; const k = s.getContext('2d', { willReadFrequently: true }); k.drawImage(c, 0, 0, 1024, 1024); W.surf = redGreen(k.getImageData(0, 0, 1024, 1024).data); dress(W, wearOf({ x0: W.g.x0, z0: W.g.z0, w: W.w, d: W.d }, [xy(way.RIGHT), xy(way.WESTBOUND), beside(way.WESTBOUND, 3.8), beside(way.EASTBOUND, 0)], 1.5, 9), { edge: .3 }); }
   // one normal where grounds meet, so that no line shows in the light
   const known = new Map(), each = (G, f) => { const { nx, nz, x0, z0, cell } = G.g; for (let i = 0; i < nx; i++) for (const j of [0, nz - 1]) f(j * nx + i, x0 + i * cell, z0 + j * cell); for (let j = 1; j < nz - 1; j++) for (const i of [0, nx - 1]) f(j * nx + i, x0 + i * cell, z0 + j * cell); };
   for (const G of [terrain, ...(terrain.more || []), T]) { const n = G.mesh.geometry.attributes.normal; each(G, (k, x, z) => { const key = x * 4096 + z, v = known.get(key); if (v) n.setXYZ(k, ...v); else known.set(key, [n.getX(k), n.getY(k), n.getZ(k)]); }); }

@@ -10,7 +10,7 @@ const NORTH = [[283.5, -14], [268, -27]], SOUTH = [[227.2, 50], [231.5, 78.5], [
 const OUT = [...NORTH, ...BEND, ...SOUTH.slice(1), [251, 38], [251, 33], [253, 28.5]];
 const LOW = [[234.5, 77], [252.8, 77], [252.8, 96.5], [237.5, 97.5]];
 const PATHS = [[[193, -40], [212, -33.5], [240, -30], [258, -36], [272, -39.5], [283, -44]], [[187, -24], [204, -12], [210, 8], [212, 33], [214, 70], [222, 108]], [[178, 33], [195, 33], [212, 33], [221.6, 33]], [[283, -44], [289, -22], [262, 24], [258.5, 60], [258.5, 104], [264, 147]], [[289, -22], [317, -7]], [[262, 24], [313, 10]], [[-160.02, -176.45], [-204.08, -173.1]]];   // the last one crosses the lot west of NSSTC, between the two footpaths
-const within = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [ax, az] = p[j], [bx, bz] = p[i]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c; } return c; };
+const within = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[j], b = p[i], ax = a[0], az = a[1], bx = b[0], bz = b[1]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c; } return c; };
 
 // The map data is older than the building: swap the buildings, and clear the car park, road and trees that made way for it.
 export function newCampus(world) {

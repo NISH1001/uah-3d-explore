@@ -1,6 +1,7 @@
 // Many copies of one thing in a single draw call are drawn all of them, even those behind your back and those too far away to throw a shadow here. Cut into parts by
 // place, each part is left out when it is out of sight. What is seen stays the same.
 import * as THREE from 'three';
+import { pass } from './herd.js';
 
 // Splits a list of places ([x, z] each) into neighbourhoods of at most `most`; returns lists of numbers.
 export function areas(at, most, ids = at.map((_, i) => i)) {
@@ -29,8 +30,8 @@ export function cells(tris, ...groups) {
 // The same for one large mesh, such as the ground: cut into squares that share its points. `size`: metres along a side.
 export function tiles(size, ...meshes) {
   for (const o of meshes) {
-    const g = o.geometry, ix = g.index?.array, P = g.attributes.position; if (!ix || ix.length < 180000 || g.groups.length || Array.isArray(o.material) || o.material.transparent) continue; const sets = new Map();
-    for (let i = 0; i < ix.length; i += 3) { const k = Math.floor(P.getX(ix[i]) / size) * 4096 + Math.floor(P.getZ(ix[i]) / size); let l = sets.get(k); if (!l) sets.set(k, l = []); l.push(ix[i], ix[i + 1], ix[i + 2]); }
+    const g = o.geometry, ix = g.index?.array, P = g.attributes.position; if (!ix || ix.length < 180000 || g.groups.length || Array.isArray(o.material) || o.material.transparent) continue; const sets = new Map(), flat = P.isInterleavedBufferAttribute || P.normalized || P.itemSize !== 3 ? null : P.array;
+    for (let i = 0; i < ix.length; i += 3) { const v = ix[i] * 3, k = Math.floor((flat ? flat[v] : P.getX(ix[i])) / size) * 4096 + Math.floor((flat ? flat[v + 2] : P.getZ(ix[i])) / size); let l = sets.get(k); if (!l) sets.set(k, l = []); l.push(ix[i], ix[i + 1], ix[i + 2]); }
     let first = true; for (const l of sets.values()) {
       const t = new THREE.BufferGeometry(), box = new THREE.Box3(), v = new THREE.Vector3(); for (const k in g.attributes) t.setAttribute(k, g.attributes[k]); t.setIndex(new THREE.BufferAttribute(ix.constructor.from(l), 1)); for (const i of l) box.expandByPoint(v.fromBufferAttribute(P, i)); t.boundingBox = box; t.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
       if (first) { o.geometry = t; first = false; continue; } const m = new THREE.Mesh(t, o.material); m.name = o.name; m.castShadow = o.castShadow; m.receiveShadow = o.receiveShadow; m.renderOrder = o.renderOrder; m.onBeforeRender = o.onBeforeRender; m.cell = true; o.add(m);
@@ -40,20 +41,18 @@ export function tiles(size, ...meshes) {
 }
 
 // The other way round for woods far away: each block of trees has a light copy for the distance, a draw call or two for a few hundred triangles. All blocks that are
-// far off at the moment go together here, by shape, and are drawn at once.
+// far off and in the picture go together here, by shape, and are drawn at once. The lake has a set of its own, so that the two do not take turns filling one.
 export class FarWoods {
   constructor(scene) {
     this.sets = new Map(); this.lods = []; const w = new THREE.Matrix4(), s = new THREE.Vector3(); scene.updateMatrixWorld();
-    scene.traverse(L => { if (!L.isLOD || L.levels.length < 2) return; const { object: G, distance } = L.levels.at(-1), l = G.children; if (!l.length || !l.every(m => m.isInstancedMesh && !m.castShadow && !m.material.transparent && !m.children.length)) return;
-      const vis = []; for (let o = L; o && o !== scene; o = o.parent) vis.push(o); const q = { L, at: s.setFromMatrixPosition(L.matrixWorld).clone(), distance, vis, on: false }; L.updateMatrixWorld(true); this.lods.push(q);
+    scene.traverse(L => { if (!L.isLOD || L.levels.length < 2) return; const n = L.levels.findLastIndex(e => e.object.children.length); if (n < 1) return; const { object: G, distance } = L.levels[n], l = G.children; if (!l.every(m => m.isInstancedMesh && !m.castShadow && !m.material.transparent && !m.children.length)) return;
+      const vis = []; for (let o = L; o && o !== scene; o = o.parent) vis.push(o); const q = { at: s.setFromMatrixPosition(L.matrixWorld).clone(), distance, out: L.levels[n + 1]?.distance ?? Infinity, vis, on: false }; L.updateMatrixWorld(true); this.lods.push(q);
       for (const m of [...l]) { m.updateWorldMatrix(true, false); const k = m.geometry.uuid + m.material.uuid + m.receiveShadow; let S = this.sets.get(k); if (!S) this.sets.set(k, S = { of: m, list: [], n: 0 }); const M = new Float32Array(m.count * 16); for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, w); w.premultiply(m.matrixWorld).toArray(M, i * 16); } m.computeBoundingSphere(); const b = m.boundingSphere.clone().applyMatrix4(m.matrixWorld); S.list.push({ q, on: false, b, M, C: m.instanceColor?.array.slice(0, m.count * 3), n: m.count }); S.n += m.count; m.removeFromParent(); m.dispose(); } });
-    for (const S of this.sets.values()) { const m = S.mesh = new THREE.InstancedMesh(S.of.geometry, S.of.material, S.n); if (S.of.instanceColor) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(S.n * 3), 3); m.receiveShadow = S.of.receiveShadow; m.onBeforeRender = S.of.onBeforeRender; m.name = S.of.name; m.count = 0; m.visible = false; m.frustumCulled = false; m.cell = true; scene.add(m); }
+    for (const S of this.sets.values()) { S.meshes = [false, true].map(mirror => { const m = new THREE.InstancedMesh(S.of.geometry, S.of.material, S.n); if (S.of.instanceColor) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(S.n * 3), 3); m.receiveShadow = S.of.receiveShadow; m.onBeforeRender = S.of.onBeforeRender; m.name = S.of.name; m.count = 0; m.visible = false; m.cell = true; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1); m.has = [];
+      m.intersectsFrustum = F => { if (mirror !== pass.mirror) return false; let k = 0, j = 0, any = m.fresh; const H = m.has; for (const e of S.list) if (e.on && F.intersectsSphere(e.b)) { if (any || H[j] !== e) { any = true; H[j] = e; m.instanceMatrix.array.set(e.M, k * 16); if (e.C) m.instanceColor.array.set(e.C, k * 3); } j++; k += e.n; } if (any) { m.fresh = false; for (const [a, s] of [[m.instanceMatrix, 16], [m.instanceColor, 3]]) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, k * s); a.needsUpdate = true; } } m.count = k; return k > 0; }; scene.add(m); return m; }); }
   }
   update(eye) {
-    for (const q of this.lods) q.on = q.at.distanceTo(eye) >= q.distance && q.vis.every(o => o.visible);
-    for (const { mesh: m, list } of this.sets.values()) {
-      let any = false; for (const e of list) { const on = e.q.on && e.b.center.distanceTo(eye) - e.b.radius < (e.on ? 1250 : 1190); if (on !== e.on) { e.on = on; any = true; } } if (!any) continue;      // beyond that nothing of this size is drawn (afar.js)
-      let k = 0; for (const { on, M, C, n } of list) if (on) { m.instanceMatrix.array.set(M, k * 16); if (C) m.instanceColor.array.set(C, k * 3); k += n; } m.count = k; m.visible = k > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
-    }
+    for (const q of this.lods) { const d = q.at.distanceTo(eye); q.on = d >= q.distance && d < q.out && q.vis.every(o => o.visible); }
+    for (const { meshes, list } of this.sets.values()) { let any = false; for (const e of list) { e.on = e.q.on && e.b.center.distanceTo(eye) - e.b.radius < (e.on ? 1250 : 1190); any ||= e.on; } for (const m of meshes) m.visible = any; }      // beyond that nothing of this size is drawn (afar.js)
   }
 }

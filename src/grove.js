@@ -1,5 +1,6 @@
 // The pine grove on the east bank of the Duck Pond: tall loblolly pines, bare below and airy above, on a carpet of their own red-brown needles.
 import * as THREE from 'three';
+import { fade, leaves } from './cards.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import noise from './noise.glsl.js';
 import { trunkRadius } from './trees.js';
@@ -79,7 +80,7 @@ export const pineTall = H;
 export function needleMat(U, fine) {
   const leaf = new THREE.MeshStandardMaterial({ map: spray(fine), alphaTest: .33, side: THREE.DoubleSide, roughness: 1, envMapIntensity: .32 }); leaf.onBeforeCompile = s => { s.uniforms.uTime = U.uTime;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 ip=instanceMatrix[3].xyz;transformed.x+=.0045*position.y*sin(uTime*1.1+ip.x*.3+position.z*.6);transformed.z+=.0035*position.y*sin(uTime*1.4+ip.z*.3+position.x*.7);');
-    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;').replace('#include <lights_physical_fragment>', DULL).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*.06;'); }; return leaf;
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;').replace('#include <lights_physical_fragment>', DULL).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*.06;'); }; return fade(leaf);
 }
 export const leafOf = U => needleMat(U);      // for the pines along the roads (roadwoods.js)
 export function buildGrove(world, terrain, U, grass) {
@@ -87,7 +88,7 @@ export function buildGrove(world, terrain, U, grass) {
   const leaf = needleMat(U);
   const kinds = touch ? [0, 8.5] : [0, 9.5, 0, 6.8], sets = kinds.map(() => []); list.forEach((t, i) => sets[i % kinds.length].push(t));
   sets.forEach((set, k) => { const T = pine(k * 131 + 17, kinds[k]), W = new THREE.InstancedMesh(T.wood, bark, set.length), L = new THREE.InstancedMesh(needles(T), leaf, set.length); set.forEach(([x, z, h], i) => { const q = Math.abs(Math.sin(x * 12.9 + z * 78.2)); o.position.set(x, terrain.heightAt(x, z), z); o.rotation.set(0, q * 6.283, 0); o.scale.setScalar(h / H); o.updateMatrix(); W.setMatrixAt(i, o.matrix); L.setMatrixAt(i, o.matrix); const v = .85 + q * .3; W.setColorAt(i, c.setRGB(v, v, v)); L.setColorAt(i, c.setRGB(v, v, v * .95)); });
-    const all = L.geometry.index.count, thin = f => L.geometry.setDrawRange(0, Math.floor(all * f / 6) * 6); L.onBeforeShadow = () => thin(.6); L.onBeforeRender = (r, s, cam) => thin(cam.userData.mirror ? .4 : 1); for (const m of [W, L]) { m.castShadow = m.receiveShadow = true; group.add(m); } });
+    leaves(L, .6); for (const m of [W, L]) { m.castShadow = m.receiveShadow = true; group.add(m); } });
   // How thick the needles lie, as a small picture: for the carpet, and to keep the blades of grass out of it.
   const [x0, z0, x1, z1] = BOX, NX = (x1 - x0) / 1, NZ = (z1 - z0) / 1, px = new Uint8Array(NX * NZ); for (const t of list) for (let j = Math.max(0, Math.floor(t[1] - z0) - 11); j < Math.min(NZ, t[1] - z0 + 11); j++) for (let i = Math.max(0, Math.floor(t[0] - x0) - 11); i < Math.min(NX, t[0] - x0 + 11); i++) { const x = x0 + i + .5, z = z0 + j + .5; px[j * NX + i] = Math.max(px[j * NX + i], terrain.paved(x, z) ? 0 : 255 * Math.max(0, Math.min(1, 1.15 - Math.hypot(t[0] - x, t[1] - z) / 9))); } const lie = new THREE.DataTexture(px, NX, NZ, THREE.RedFormat); lie.minFilter = lie.magFilter = THREE.LinearFilter; lie.needsUpdate = true;
   const rect = new THREE.Vector4(x0, z0, x1 - x0, z1 - z0), lay = `uniform sampler2D tBed;uniform vec4 uBed;float litter(vec2 p){vec2 q=(p-uBed.xy)/uBed.zw;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return 0.;return smoothstep(.42,.6,texture2D(tBed,q).r+(vn(p*.55)-.5)*.3+(vn(p*2.7)-.5)*.13);}`, give = s => Object.assign(s.uniforms, { tBed: { value: lie }, uBed: { value: rect } });

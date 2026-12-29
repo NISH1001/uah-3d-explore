@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { letgo } from './letgo.js';
 import { Kit } from './outer.js';
 import { paint, COLORS, bake, Gear } from './fitgear.js';
 import { kinds, surfaces } from './fitlight.js';
@@ -292,7 +293,7 @@ const mirrors = [], LID = new THREE.MeshBasicMaterial();      // a prism needs a
 
 function lettering(words, Z, group) {
   const S = 2048, c = document.createElement('canvas'); c.width = c.height = S; const q = c.getContext('2d'); let x = 2, y = 2, row = 0; const cell = []; for (const w of [...words].sort((a, b) => b.h - a.h)) { const k = Math.min(300, 760 / w.w), W = Math.ceil(w.w * k), H = Math.ceil(w.h * k); if (x + W + 4 > S) { x = 2; y += row + 4; row = 0; } if (y + H > S) { console.warn('no room for lettering', w.t); break; } row = Math.max(row, H); cell.push([w, x, y, W, H]); if (w.bg) { q.fillStyle = w.bg; q.fillRect(x, y, W, H); } q.fillStyle = w.c; q.textAlign = 'center'; q.textBaseline = 'middle'; const L = w.t.split('\n'), h = H * (w.bg ? .86 : .98) / L.length; L.forEach((t, i) => { q.font = `700 ${h * .84}px Arial`; q.fillText(t, x + W / 2, y + H / 2 + (i - (L.length - 1) / 2) * h + h * .04, W * .94); }); x += W + 4; }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .6, name: 'nocollide', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), glow = new THREE.MeshBasicMaterial({ map: t, transparent: true, name: 'nocollide' });
+  const t = letgo(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .6, name: 'nocollide', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), glow = new THREE.MeshBasicMaterial({ map: t, transparent: true, name: 'nocollide' });
   const sets = new Map(); for (const [w, a, b, W, H] of cell) { const g = new THREE.PlaneGeometry(w.w, w.h), u = g.attributes.uv; for (let i = 0; i < 4; i++) u.setXY(i, (a + u.getX(i) * W) / S, 1 - (b + (1 - u.getY(i)) * H) / S); if (w.f === 'u') g.rotateX(-PI / 2); else g.rotateY({ s: 0, n: PI, e: PI / 2, w: -PI / 2 }[w.f]); const o = w.off ?? .012, d = { s: [0, 1], n: [0, -1], e: [1, 0], w: [-1, 0], u: [0, 0] }[w.f]; g.translate(w.x + d[0] * o, w.y, w.zz + d[1] * o); const n = Object.keys(Z).find(n => Z[n] === w.z), key = n + (w.glow ? '+' : ''); if (!sets.has(key)) sets.set(key, []); sets.get(key).push(g); }
   for (const [k, l] of sets) { const kit = new Kit({}); for (const g of l) kit.put(k.endsWith('+') ? glow : m, g); const o = kit.build().children[0]; o.castShadow = false; o.renderOrder = 5; group[k.replace('+', '')].add(o); }
 }

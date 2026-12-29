@@ -11,6 +11,7 @@ export class LastVisit {
     $('lasttime').textContent = [`Last time, ${ago(Date.now() - (L.at || Date.now()))}: ${L.you.name || 'on campus'}.`, n ? `${n === 1 ? 'One person remembers' : `${n} people remember`} talking with you.` : '', ...P].filter(Boolean).join(' '); $('lasttime').hidden = false; $('again').focus({ preventScroll: true });
   }
   keep() {
+    if (this.quiet?.()) return;      // while a private room is open, nothing is noted
     const P = this.player, q = P.pos, s = this.busy(); if (s !== 'lift' && !P.swim) { const y = Math.abs(q.y - this.terrain.floorAt(q.x, q.z)) > .25; if (!s || !this.at) this.at = { x: +q.x.toFixed(2), z: +q.z.toFixed(2), ...!s && y ? { y: +q.y.toFixed(2) } : {}, h: +P.yaw.toFixed(3), name: this.where() }; else this.at = { x: +q.x.toFixed(2), z: +q.z.toFixed(2), h: +P.yaw.toFixed(3), name: this.where(), beside: true }; }
     if (this.at) store.set('you', this.at); store.set('clock', this.clock.get());
   }

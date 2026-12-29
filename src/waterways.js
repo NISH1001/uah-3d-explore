@@ -19,7 +19,7 @@ const NORTH = [[35.1, -84.9], [46, -85.7], [55, -86.5], [61.8, -87.95], [70.4, -
 const beside = (l, d) => l.map((p, i) => { const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0] - (b[1] - a[1]) / L * d, p[1] + (b[0] - a[0]) / L * d]; });
 function sidewalks(world) {
   const { pts } = world.roads.find(r => r.id === 1494748876), n = pts.findIndex(p => p[0] > 50), m = pts.findIndex(p => p[0] > 74); pts.splice(n, m - n, ...NORTH.slice(1, -1));
-  for (const r of world.roads) if ([1494744724, 1494744727, 1494744728].includes(r.id)) for (const p of r.pts) if (p[1] > -84 && p[1] < -60) p[0] = 28.6;      // over the bricks (BRICKS in site.js)
+  for (const r of world.roads) if ([1494744724, 1494744727, 1494744728].includes(r.id)) for (const p of r.pts) if (p[1] > -84 && p[1] < -60) p[0] = 28.85;      // over the bricks (BRICKS in site.js)
   world.paved = [...(world.paved || []), ...[[NORTH, .95], [SOUTH, 1.05]].map(([l, w]) => ({ pts: [...beside(l, -w), ...beside(l, w).reverse()] }))]; world.tarmac = [...(world.tarmac || []), { pts: [...beside(NORTH, .8).slice(2, 5), ...beside(NORTH, 3).slice(2, 5).reverse()] }];
 }
 

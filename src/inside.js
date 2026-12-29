@@ -1,4 +1,5 @@
 // The inside of NSSTC: first-floor hallways, a few open rooms, and the doors. Laid out by tools/build_interior.py.
+import { letgo, later, small } from './letgo.js';
 import * as SUNK from './sunken.js';
 import { look, inHall, hallMats, hallDoor, dressHall } from './hall.js';
 import { dressDesk, EYES, LIFT } from './dotdesk.js';
@@ -14,9 +15,10 @@ import { F4, N4, load4, at4, draw4, rooms4, hang4, finish4, doors4 } from './flo
 import { myDesk } from './mydesk.js';
 import { UNIT } from './mythings.js';
 import { bake } from './lean.js';
+import { aside } from './leaf.js';
 import { CAVE, setCave, mood, furnishCave, cavePieces, booth } from './cave.js';
 
-const tex = (w, h, draw, repeat) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / repeat, 1 / repeat); } return t; };
+const tex = (w, h, draw, repeat) => { const t = later(w, h, draw); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / repeat, 1 / repeat); } return t; };
 const speck = (q, w, h, n, a) => { for (let i = 0; i < n; i++) { q.fillStyle = Math.random() < .5 ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`; q.fillRect(Math.random() * w, Math.random() * h, 2, 2); } };
 // Tinted glass: nearly black from outside, and easy to see out through from inside.
 export const TINT = new THREE.MeshStandardMaterial({ color: 0x0c1319, roughness: .05, metalness: .55, transparent: true, opacity: .9 });
@@ -168,7 +170,7 @@ export class Inside {
     for (let j = Math.max(0, Math.floor((Z0 - z0) / cell) - 2); j < Math.min(nz - 1, (Z1 - z0) / cell + 2); j++) for (let i = Math.max(0, Math.floor((X0 - x0) / cell) - 2); i < Math.min(nx - 1, (X1 - x0) / cell + 2); i++) { const k = j * nx + i; near.push([k, k + nx, k + 1], [k + 1, k + nx, k + nx + 1]); }
     for (const t of near) { let parts = [t.map(V)], hit = false; for (const o of outline) { if (t.every(k => pos.getX(k) < o.x0) || t.every(k => pos.getX(k) > o.x1) || t.every(k => pos.getZ(k) < o.z0) || t.every(k => pos.getZ(k) > o.z1)) continue; parts = parts.flatMap(p => { const r = outside(p, o); if (!r.rest) return [p]; hit = true; return r.out; }); } if (hit) { cut.set(t.join(), parts); for (const k of t) low.add(k); } }
     // the picture: drop the cut triangles and draw what is left of them
-    const P = [], N = [], idx = geo.index.array, keep = []; for (let i = 0; i < idx.length; i += 3) if (!cut.has(`${idx[i]},${idx[i + 1]},${idx[i + 2]}`)) keep.push(idx[i], idx[i + 1], idx[i + 2]); geo.setIndex(keep);
+    const P = [], N = [], idx = geo.index.array, keep = []; for (let i = 0; i < idx.length; i += 3) if (!low.has(idx[i]) || !cut.has(`${idx[i]},${idx[i + 1]},${idx[i + 2]}`)) keep.push(idx[i], idx[i + 1], idx[i + 2]); geo.setIndex(keep);
     const fan = (poly, to, n) => { for (let i = 1; i < poly.length - 1; i++) for (const v of [poly[0], poly[i], poly[i + 1]]) { to.push(v[0], v[1], v[2]); n?.push(v[3], v[4], v[5]); } };
     for (const parts of cut.values()) for (const p of parts) fan(p, P, N);
     const rim = new THREE.BufferGeometry(); rim.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); rim.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); const m = new THREE.Mesh(rim, T.mesh.material); m.receiveShadow = true; scene.add(m);
@@ -266,9 +268,11 @@ export class Inside {
     for (const { r, f } of D.ways) { const s = D.signs[`${+((r[0] + r[2]) / 2).toFixed(2)},${+((r[1] + r[3]) / 2).toFixed(2)}`]; if (!s) continue; const [a, b] = s[1], cx = (r[0] + r[2]) / 2, cy = (r[1] + r[3]) / 2, wide = a ? r[3] - r[1] : r[2] - r[0], thick = (a ? r[2] - r[0] : r[3] - r[1]) / 2; const n = list.length; D.signs[`${+(cx + a * thick).toFixed(2)},${+(cy + b * thick).toFixed(2)}`] ||= s; const k = `${+cx.toFixed(2)},${+cy.toFixed(2)}`; put(cx + a * thick, cy + b * thick, wide / 2, f, s[1]); if (list[n]) { list[n].key = k; if (named(k)) list[n].text = named(k); } }
     for (const [x, y, wd, f, nx, ny] of D.sdoors || []) { const key = `${x},${y}`, s = D.signs[key], o = wd / 2 + 2.4; if (s) list.push({ key, x: X(x - ny * o) + nx * .016, z: Z(y + nx * o) + ny * .016, y: f + 1.5, n: [nx, ny], text: named(key) || ['', s[0]] }); }
     const cells = [...new Map(list.map(l => [l.text.join('|'), l])).values()], cell = new Map(cells.map((l, i) => [l.text.join('|'), i])), C = 8, R = Math.ceil(cells.length / C), cw = 256, ch = 176, p = [], n = [], u = [], ix = [];
-    const t = tex(C * cw, R * ch, (q, w, h) => { q.textAlign = 'center'; q.textBaseline = 'middle'; cells.forEach(({ text: [num, name] }, i) => { const x = i % C * cw, y = Math.floor(i / C) * ch, m = x + cw / 2; q.fillStyle = '#25486e'; q.fillRect(x, y, cw, ch); q.fillStyle = '#fff'; const words = name.split(' '), lines = ['']; q.font = `${num ? '500 27' : '700 38'}px Arial`; for (const v of words) { const e = lines.length - 1, l = lines[e] ? lines[e] + ' ' + v : v; if (q.measureText(l).width > cw - 24 && lines[e]) lines.push(v); else lines[e] = l; } if (num) { q.font = '700 82px Arial'; q.fillText(num, m, y + (lines[0] ? 62 : ch / 2), cw - 24); q.font = '500 27px Arial'; } lines.forEach((l, k) => q.fillText(l, m, num ? y + 122 + k * 30 : y + ch / 2 + (k - (lines.length - 1) / 2) * 44, cw - 16)); }); });
+    const t = small(tex(C * cw, R * ch, (q, w, h) => { q.textAlign = 'center'; q.textBaseline = 'middle'; cells.forEach(({ text: [num, name] }, i) => { const x = i % C * cw, y = Math.floor(i / C) * ch, m = x + cw / 2; q.fillStyle = '#25486e'; q.fillRect(x, y, cw, ch); q.fillStyle = '#fff'; const words = name.split(' '), lines = ['']; q.font = `${num ? '500 27' : '700 38'}px Arial`; for (const v of words) { const e = lines.length - 1, l = lines[e] ? lines[e] + ' ' + v : v; if (q.measureText(l).width > cw - 24 && lines[e]) lines.push(v); else lines[e] = l; } if (num) { q.font = '700 82px Arial'; q.fillText(num, m, y + (lines[0] ? 62 : ch / 2), cw - 24); q.font = '500 27px Arial'; } lines.forEach((l, k) => q.fillText(l, m, num ? y + 122 + k * 30 : y + ch / 2 + (k - (lines.length - 1) / 2) * 44, cw - 16)); }); }), 'R8'); t.colorSpace = THREE.NoColorSpace;
     list.forEach(({ x, y, z, n: [a, b], text }) => { const i = cell.get(text.join('|')), H = S * ch / cw, o = p.length / 3, r = [b * S / 2, -a * S / 2]; for (const [e, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { p.push(x + r[0] * e, y + v * H, z + r[1] * e); n.push(a, 0, b); u.push((i % C + (e + 1) / 2) / C, 1 - (Math.floor(i / C) + 1 - v) / R); } ix.push(o, o + 1, o + 2, o, o + 2, o + 3); });
-    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); G.setIndex(ix); const m = new THREE.Mesh(G, new THREE.MeshStandardMaterial({ map: t, roughness: .5, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .25, side: THREE.DoubleSide })); m.name = 'plaques'; g.add(m); return list;
+    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); G.setIndex(ix); const m = new THREE.Mesh(G, new THREE.MeshStandardMaterial({ map: t, roughness: .5, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .25, side: THREE.DoubleSide })); m.name = 'plaques';
+    // white letters on one blue: a single channel says how white, the two colors are known here
+    const both = k => `pow(mix(vec3(.1451,.2824,.4314),vec3(1.),clamp((texture2D(${k}).r-.1451)/.8549,0.,1.)),vec3(2.2))`; m.material.customProgramCacheKey = () => 'plaques'; m.material.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `diffuseColor.rgb*=${both('map,vMapUv')};`).replace('#include <emissivemap_fragment>', `totalEmissiveRadiance*=${both('emissiveMap,vEmissiveMapUv')};`); }; g.add(m); return list;
   }
   // A small map of where the rooms are, so that the grass knows to stay out.
   rooms() {
@@ -338,6 +342,13 @@ export class Inside {
     if (!this.group.visible || P.frozen || P.wheel) return; const i = P.input(), h = P.mode === 'walk' ? P.yaw : P.heading, S = Math.sin(h), C = Math.cos(h), s = P.mode === 'walk' ? i.s : 0, f = P.mode === 'walk' ? i.f : Math.abs(P.speed) > .2 ? Math.sign(P.speed) : i.f, x = -S * f + C * s, z = -C * f - S * s, r = Math.hypot(x, z); if (r < .2) return; const p = P.cur, ux = x / r, uz = z / r, far = 1.5 + Math.abs(P.speed) * .3;
     for (const d of this.doors) { if (d.want || Math.abs(p.y - d.y) > 1.5) continue; const dx = d.x - p.x, dz = d.z - p.z, on = dx * ux + dz * uz; if (on < -.1 || on > far + (d.wide || 0) || Math.abs(ux * Math.sin(d.yaw) + uz * Math.cos(d.yaw)) < .6) continue; const n = [Math.sin(d.yaw), Math.cos(d.yaw)], k = (dx * n[0] + dz * n[1]) / (ux * n[0] + uz * n[1]), off = Math.hypot(dx - ux * k, dz - uz * k); if (off > (d.wide || 0) + .75 || this.locked(d, p)) continue; d.want = d.hold ?? this.side(d, p); d.auto = true; d.left = SOON; }
   }
+  // How far a door opens: flat against the wall beside it when there is floor to swing over, so that nobody coming round the corner walks into it; otherwise square to the wall.
+  wide(d, way) {
+    return (d.far_ ||= {})[way] ??= !d.hold && d.style !== 'glass' && !d.name && d.leaves.every(l => { const a = d.yaw + l.s * way * 1.5, c = Math.cos(d.yaw) * l.s, s = -Math.sin(d.yaw) * l.s, u = Math.cos(a) * l.s, v = -Math.sin(a) * l.s, f = +(d.y - this.D.base > UP - .6) + +(d.y - this.D.base > UP3 - .6) + +(d.y - this.D.base > F4 - .6); return [.15, .5, .9].every(k => [.4, .75].every(o => this.free(...this.toPlan(l.p.position.x - c * l.w * k + u * o, l.p.position.z - s * l.w * k + v * o), f))); }) ? 3 : 1.5;
+  }
+  aside(d, P, h) {
+    for (const l of d.leaves) { const a = l.p.rotation.y; l.x = l.p.position.x; l.z = l.p.position.z; l.y = d.y; l.u = Math.cos(a) * l.s; l.v = -Math.sin(a) * l.s; l.col ||= l.b.collider(0); aside(l, P, this.physics, h); }
+  }
   // The doors that never open: offices, labs and closets. The one right in front of p.
   shutDoor(p) {
     this.fast ||= [...this.D.doors.map(([ax, w, q, , f]) => [...(ax ? this.world(w, q) : this.world(q, w)), f]), ...(this.D.sdoors || []).map(([x, y, , f]) => [...this.world(x, y), f])].map(([x, z, f]) => ({ x, y: this.D.base + f + 1.2, z }));
@@ -360,7 +371,7 @@ export class Inside {
   level(x, y, h) { const c = h !== undefined && this.lifts?.room(x, y, h - this.D.base); if (c) return c; if (h === undefined || h - this.D.base < UP - .6 || WELLS.some(({ r }) => x >= r[0] && x < r[2] && y >= r[1] && y < r[3])) return this.at(x, y); if (h - this.D.base >= F4 - .6) return this.at4(x, y); if (h - this.D.base >= UP3 - .6) return this.at3(x, y); if (x >= 278.5 && x < 285.7 && y >= 83.6 && y < 92.8) return [278.5, 83.6, 285.7, 92.8, UP, UP + 2.17, 'tile']; return this.at2(x, y); }
   plan() {
     const C = this.cell = 3, H = this.nh = 366, K = this.D.k, [px, py] = this.D.px, r = 2.4, map = (i0, W, at, solid) => {
-      const ok = new Uint8Array(W * H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = (i + i0 + .5) * C, y = (j + .5) * C; if ([[-r, -r], [r, -r], [-r, r], [r, r]].every(([a, b]) => at(x + a, y + b))) ok[j * W + i] = 1; }
+      const ok = new Uint8Array(W * H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = (i + i0 + .5) * C, y = (j + .5) * C; if (at.call(this, x - r, y - r) && at.call(this, x + r, y - r) && at.call(this, x - r, y + r) && at.call(this, x + r, y + r)) ok[j * W + i] = 1; }
       for (const [x0, z0, x1, z1] of solid) { const m = 2.2, a = Math.ceil((x0 / K + px - m) / C - .5) - i0, b = Math.floor((x1 / K + px + m) / C - .5) - i0, c = Math.ceil((z0 / K + py - m) / C - .5), d = Math.floor((z1 / K + py + m) / C - .5); for (let j = Math.max(0, c); j <= Math.min(H - 1, d); j++) for (let i = Math.max(0, a); i <= Math.min(W - 1, b); i++) ok[j * W + i] = 0; }
       return { i0, W, ok }; };
     this.maps = [map(0, 200, this.at, this.solid), map(-106, 306, this.at2, this.solid2), map(-106, 306, this.at3, this.solid3), map(-106, 306, (x, y) => D_(this.D.last, x, y), this.solid4)];
@@ -400,8 +411,8 @@ export class Inside {
     for (const d of this.doors) { if (d.mate) { if (d.want && !d.was && !d.mate.want) Object.assign(d.mate, { want: d.want, left: d.left, auto: d.auto }); d.was = d.want; }
       for (const v of this.visitors || []) if (v.inn && !(v.cat && d.name) && Math.hypot(v.pos.x - d.x, v.pos.z - d.z) < 1.9 && Math.abs(v.pos.y - d.y) < 1.2) { if (!d.want) d.want = this.side(d, v.pos); d.left = Math.max(d.left, 1.6); }
       if (d.want) { const q = Math.hypot(P.x - d.x, P.z - d.z) - (d.wide || 0); if (q < 2) d.left = d.auto ? SOON : CLOSE; else if ((d.left -= h) < 0) d.want = 0; }
-      if (Math.abs(d.want - d.open) < 1e-4) continue; const rate = h * (d.roll ? .75 : 1.7); d.open += Math.max(-rate, Math.min(rate, d.want - d.open)); if (d.roll) { const r = d.roll, u = Math.abs(d.open), up = u * u * (3 - 2 * u) * .97; r.p.scale.y = 1 - up; r.map.repeat.y = 1 - up; r.b.setNextKinematicTranslation({ x: d.x, y: d.y + r.h / 2 + r.h * up, z: d.z }); continue; } const k = Math.abs(d.open), e = k * k * (3 - 2 * k) * 1.5 * Math.sign(d.open);
-      const solid = k < .2; if (solid !== (d.solid ?? true)) { d.solid = solid; for (const l of d.leaves) l.b.collider(0).setEnabled(solid); }   // a door standing open never pins anyone
+      if (!d.roll) this.aside(d, P, h);
+      if (Math.abs(d.want - d.open) < 1e-4) continue; const rate = h * (d.roll ? .75 : 1.7); d.open += Math.max(-rate, Math.min(rate, d.want - d.open)); if (d.roll) { const r = d.roll, u = Math.abs(d.open), up = u * u * (3 - 2 * u) * .97; r.p.scale.y = 1 - up; r.map.repeat.y = 1 - up; r.b.setNextKinematicTranslation({ x: d.x, y: d.y + r.h / 2 + r.h * up, z: d.z }); continue; } const k = Math.abs(d.open), e = k * k * (3 - 2 * k) * this.wide(d, Math.sign(d.open)) * Math.sign(d.open);
       for (const l of d.leaves) { const a = d.yaw + l.s * e; l.p.rotation.y = a; l.b.setNextKinematicRotation({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) }); }
     }
   }

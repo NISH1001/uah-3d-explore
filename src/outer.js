@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { letgo, later } from './letgo.js';
 import * as standing from './standing.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import noise from './noise.glsl.js';
@@ -7,7 +8,7 @@ import { skin } from './jones.js';
 
 // The map grows north to z -520 and east to x 590. Points of the first map keep their place and height; data/outer.json adds
 // rows before the first one and columns after the last one (tools/build_outer.py).
-const within = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [ax, az] = p[j], [bx, bz] = p[i]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c; } return c; };
+const within = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[j], b = p[i], ax = a[0], az = a[1], bx = b[0], bz = b[1]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c; } return c; };
 export const OLD = { x: 370, z: -400 };
 
 export function openOuter(world, old, photo, laser, o) {
@@ -108,7 +109,6 @@ export const looks = () => ({
   glass: S(0x2b3133, { roughness: .07, metalness: .55, envMapIntensity: 1.1 }), white: S(0xe9eae7, { roughness: .55 }), grey: S(0xa9aeb2, { roughness: .5, metalness: .3 }), dark: S(0x1b1e22, { roughness: .5 }), roof: S(0xc3c4c0, { roughness: .95 }), stone: S(0xcdc7b9, { roughness: .9 }), soffit: S(0x8d9092), warm: S(0x9b6a49), lamp: S(0xfff2d8, { emissive: 0xfff0d0, emissiveIntensity: 1.2 }) });
 
 export function sign(text, w, h, at, to, color = '#f4f5f5') {
-  const t = document.createElement('canvas'); t.width = 1024; t.height = Math.round(1024 * h / w); const q = t.getContext('2d'); q.fillStyle = color; q.font = `700 ${t.height * .8}px Arial`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(text, 512, t.height * .54, 1010);
-  const map = new THREE.CanvasTexture(t); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, transparent: true, roughness: .5, name: 'nocollide' })); m.position.set(...at); m.lookAt(...to); return m;
+  const map = later(1024, Math.round(1024 * h / w), (q, W, H) => { q.fillStyle = color; q.font = `700 ${H * .8}px Arial`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(text, 512, H * .54, 1010); }); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, transparent: true, roughness: .5, name: 'nocollide' })); m.position.set(...at); m.lookAt(...to); return m;
 }
 export { within };
