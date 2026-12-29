@@ -1,6 +1,7 @@
 // How far along loading is, from what has really arrived and which steps are done. Imported first, so that it sees every file.
-const $ = id => document.getElementById(id), TOTAL = 64.65e6, STAGES = 9, real = window.fetch.bind(window); let got = 0, done = 0, shown = 0, what = 'Getting the campus map', over = false, broke = false;
-const draw = () => { if (over || broke) return; const p = Math.min(99, Math.floor(75 * Math.min(1, got / TOTAL) + 25 * Math.min(1, done / STAGES))); shown = Math.max(shown, p); const e = $('load'); e.style.setProperty('--p', shown / 100); e.setAttribute('aria-valuenow', shown); $('loadwhat').textContent = `${what}…`; $('loadpart').textContent = `${shown}%`; };
+const $ = id => document.getElementById(id), TOTAL = 18e6, WORK = [0, .3, .5, .53, .68, .73, .74, .87, .88, .93],   // how much of the building is behind us when each step begins, timed on a slow processor
+   real = window.fetch.bind(window); let got = 0, done = 0, shown = 0, what = 'Getting the campus map', over = false, broke = false;
+const draw = () => { if (over || broke) return; const p = Math.min(99, Math.floor(35 * Math.min(1, got / TOTAL) + 65 * (WORK[done] ?? 1))); shown = Math.max(shown, p); const e = $('load'); e.style.setProperty('--p', shown / 100); e.setAttribute('aria-valuenow', shown); $('loadwhat').textContent = `${what}…`; $('loadpart').textContent = `${shown}%`; };
 // A file that does not arrive is asked for twice more before the loading gives up.
 const patient = async (u, o) => { for (let i = 0; ; i++) { let r = null, bad = null; try { r = await real(u, o); } catch (e) { bad = e; } if (r && (r.ok || r.status < 500 && ![404, 408, 429].includes(r.status)) || i > 1) { if (bad) throw bad; return r; } await new Promise(k => setTimeout(k, 500 + i * 1200)); } };
 window.fetch = async (u, o) => {

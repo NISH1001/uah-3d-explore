@@ -46,7 +46,9 @@ import { Traffic, loadCars, evBay, evBay2, make as makeCar } from './traffic.js'
 import { Crosswalk } from './crosswalk.js';
 import { GarbageTruck } from './garbage.js';
 import { buildBridge } from './bridge.js';
-import { People, MAX_PEOPLE, card } from './people.js';
+import { People, MAX_PEOPLE, CAST, KINDS, card } from './people.js';
+import { early } from './models.js';
+import { Wide } from './wide.js';
 import { Passers } from './passers.js';
 import { keepClear, ownerTags, treesOffRoads } from './clear.js';
 import { Commuter } from './commute.js';
@@ -180,8 +182,9 @@ function setTime(n) {
 }
 
 const img = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => { bytes(performance.getEntriesByName(i.src)[0]?.decodedBodySize || 0); ok(i); }; i.onerror = no; i.src = src; });
-const [world, hbuf, photo, laser, outer, south, ufc, west, east, spark, streets, park] = await Promise.all([
-  fetch('data/world.json').then(r => r.json()), fetch('data/height.bin').then(r => r.arrayBuffer()), img('data/aerial.jpg'), img('data/surface.png'), fetch('data/outer.json').then(r => r.json()), fetch('data/south.json').then(r => r.json()), fetch('data/ufc.json').then(r => r.json()), fetch('data/west.json').then(r => r.json()), fetch('data/east.json').then(r => r.json()), fetch('data/sparkman.json').then(r => r.json()), fetch('data/wright.json').then(r => r.json()), fetch('data/park.json').then(r => r.json())]);
+const campus = Promise.all([
+  fetch('data/world.json').then(r => r.json()), fetch('data/height.bin').then(r => r.arrayBuffer()), img('data/aerial.jpg'), img('data/surface.png'), fetch('data/outer.json').then(r => r.json()), fetch('data/south.json').then(r => r.json()), fetch('data/ufc.json').then(r => r.json()), fetch('data/west.json').then(r => r.json()), fetch('data/east.json').then(r => r.json()), fetch('data/sparkman.json').then(r => r.json()), fetch('data/wright.json').then(r => r.json()), fetch('data/park.json').then(r => r.json())]); early(['nsstc', 'cars', 'figure', 'skulls', ...[...CAST, ...KINDS].map(n => 'people/' + n), 'nessa']);
+const [world, hbuf, photo, laser, outer, south, ufc, west, east, spark, streets, park] = await campus;
 const [ground, aerialImg, surface] = openSouth(world, openOuter(world, new Float32Array(hbuf), photo, laser, outer), south); await openUfc(world, ufc); await openEast(world, ufc, east); newCtc(world, ufc); newOptics(world); newAcu(world); newTrack(world, ground); newLot(world, ground); newSSB(world); newPlaza(world); newNorth(world); treesOffRoads(world); treePath(world);
 newCampus(world); newPicnic(world); newBacklot(world, ground); newFrontwalk(world); newTurtlebank(world, ground); newPondedge(world, ground); newRoundabout(world); newWestwalk(world); newLanes(world); newTurnLanes(world); newWright(world); newFront(world); newHawk(world, ground); newJunction(world); newHolmes(world); newSwirll(world); clearPaths(world); newLibraryWalk(world); await openWest(world, west); await openSparkman(world, spark, west); await openCampusRoads(world, streets); await openPark(world, park); const aerial = new THREE.Texture(aerialImg); aerial.colorSpace = THREE.SRGBColorSpace; aerial.flipY = false; aerial.anisotropy = 8; aerial.needsUpdate = true;
 const terrain = new Terrain(world, ground, aerial, surface); joinUfc(terrain, world, ufc, touch); joinWest(terrain, world, west, touch); joinCampusRoads(terrain, world, streets, touch); joinPark(terrain, world, park, touch); joinSparkman(terrain, world, spark, touch); scene.add(terrain.mesh);
@@ -215,7 +218,8 @@ const boxes = new WeakMap(), inside = (p, x, z) => { let k = boxes.get(p), c = f
 const by = (o, x, z) => { const b = o.bounds ||= [0, 1].flatMap(k => [Math.min(...o.pts.map(p => p[k])), Math.max(...o.pts.map(p => p[k]))]); return x >= b[0] && x <= b[1] && z >= b[2] && z <= b[3]; };      // asked for every step of every path: first the box round a building, then its outline
 const open = (x, z, path) => { if (!terrain.inside(x, z, 10)) return false;
   if (x > -130 && x < -121 && z > -137 && z < -116.5) return false;   // stairs and retaining walls
-  for (const [a, b] of [[0, 0], [2.2, 0], [-2.2, 0], [0, 2.2], [0, -2.2]]) if (world.buildings.some(o => by(o, x + a, z + b) && inside(o.pts, x + a, z + b)) || inHouse(x + a, z + b) || physics.lakeAt(x + a, z + b)) return false; if (picnic.hit(x, z)) return false; if (path) return true; if (x > -67.5 && x < -59 && z > -188.2 && z < -176.6) return false; return !traffic.parked.some(c => Math.hypot(c.x - x, c.z - z) < 3) && !world.trees.some(t => Math.hypot(t[0] - x, t[1] - z) < 1.1); };
+  const close = world.buildings.filter(o => { by(o, x, z); const b = o.bounds; return x > b[0] - 2.3 && x < b[1] + 2.3 && z > b[2] - 2.3 && z < b[3] + 2.3; });
+  for (const [a, b] of [[0, 0], [2.2, 0], [-2.2, 0], [0, 2.2], [0, -2.2]]) if (close.some(o => by(o, x + a, z + b) && inside(o.pts, x + a, z + b)) || inHouse(x + a, z + b) || physics.lakeAt(x + a, z + b)) return false; if (picnic.hit(x, z)) return false; if (path) return true; if (x > -67.5 && x < -59 && z > -188.2 && z < -176.6) return false; return !traffic.parked.some(c => Math.hypot(c.x - x, c.z - z) < 3) && !world.trees.some(t => Math.hypot(t[0] - x, t[1] - z) < 1.1); };
 // Land on the nearest open, dry spot to the one asked for.
 const landing = (x, z) => {
   if (roomY(x, z) !== undefined || cafeSpot(x, z)) return [x, z];      // a room of the fitness center or a spot in the café, which have floors of their own
@@ -296,14 +300,14 @@ function pause(on) {
   if (on) { pausedAt = performance.now(); document.exitPointerLock?.(); $('resume').focus(); } else canvas.focus();
 }
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !mapOpen()) { if (!typing() && performance.now() - Math.max(mind.at, keys.on ? 1e12 : keys.at, spoken.at, phone.at, carlock.on ? 1e12 : carlock.at, desk.at, desk.pond.at, company.at, board.at, acts.on || fsd.open ? 1e12 : acts.at, fsd.at) > 700) pause(true); } else if (document.pointerLockElement && (paused || mapOpen() || desk.on)) document.exitPointerLock(); });
-$('resume').onclick = () => { pause(false); lock(); };
+$('resume').onclick = () => { wide.enter(); pause(false); lock(); };
 $('pausemap').onclick = () => { showMap(true); pause(false); };
 const birds = new Birds({ sun: U.sun, scene, terrain, lakes: lakes.filter(l => l !== pool), trees: world.trees, open, roof: (x, z) => world.buildings.some(o => inside(o.pts, x, z)), people: () => people.cast, touch, haunts: [[92, 26], [52.5, -57], [33, 64], [45, -190]], groves: [[-98, -160, 85], [100, 28, 42], [-125, -284, 30]] });
 new Passers({ people, scene, terrain, physics, traffic, picnic, hall, touch, cars: () => allCars(), guide: () => guide });
 const ufclife = new UfcLife({ people, scene, physics, traffic, touch, all: () => allCars() }), garagecars = ufclife.cars = new GarageCars({ scene, physics, traffic, touch, camera, drive, life: ufclife, others: () => allCars(), tickets: () => tickets });
 crowd(saved === null ? touch ? 8 : 24 : Math.min(MAX_PEOPLE, Math.max(0, +saved || 0)));
 ready();
-const begin = () => { store.begin(); playing = true; player.intro = false; player.heading = player.yaw; $('start').hidden = true; $('hud').hidden = false; canvas.focus(); lock(); };
+const wide = new Wide(touch, $('sideways')), begin = () => { wide.enter(); store.begin(); playing = true; player.intro = false; player.heading = player.yaw; $('start').hidden = true; $('hud').hidden = false; canvas.focus(); lock(); };
 canvas.onclick = () => { if (!playing || touch) return; if (document.pointerLockElement) crosswalk.push(player.pos); else lock(); };
 let drag = false; canvas.onpointerdown = () => drag = !touch; addEventListener('pointerup', () => drag = false);
 addEventListener('pointermove', e => { if (playing && (document.pointerLockElement || drag)) { player.yaw -= e.movementX * .0024; player.pitch = Math.min(1.2, Math.max(-1.2, player.pitch - e.movementY * .0022)); } });
@@ -330,7 +334,7 @@ if (touch) {
     if (!player.grounded || nessa.driven || player.frozen || player.mode !== 'walk' || people.talk) return; const b = !acts.on && acts.best; if (b && !b.self) { const v = new THREE.Vector3(b.at.x, b.at.y, b.at.z).project(camera); if (v.z < 1 && Math.hypot((v.x + 1) / 2 * innerWidth - x, (1 - v.y) / 2 * innerHeight - y) < 64) return interact(); }      // a tap on whoever or whatever the button is for
     const p = hitGround(x, y, camera, physics, RAPIER); if (!p || physics.lakeAt(p.x, p.z)) return; const gym = inFit(p); if (player.seat) return player.seat.stand(); if (guide.walk({ name: 'that spot', x: p.x, z: p.z, f: errands.floor(p), indoor: indoors.within(p.x, p.z, p.y + .2), y: gym ? p.y : undefined, landing: (x, z) => gym || inCafe(p) || open(x, z, true) ? [x, z] : landing(x, z) })) { goal.at(p); } };
   thumbs = new Touch(canvas, player, () => playing && !paused && !mapOpen(), { driving: () => drive.on, tap: spot, busy: () => !!people.talk || !!guide.to }); thumbs.goal = goal;
-  const tap = (id, f) => $(id).onclick = f, names = () => { $('ptime').textContent = `Time: ${TIMES[time].name}`; $('pview').textContent = `View: ${player.third ? 'behind' : 'own eyes'}`; $('pstick').textContent = `Look stick: ${thumbs.sticks ? 'on' : 'off, drag to look'}`; }; names(); tap('pstick', () => { thumbs.both(!thumbs.sticks, true); names(); });
+  const tap = (id, f) => $(id).onclick = f, names = () => { $('ptime').textContent = `Time: ${TIMES[time].name}`; $('pview').textContent = `View: ${player.third ? 'behind' : 'own eyes'}`; $('pstick').textContent = `Look stick: ${thumbs.sticks ? 'on' : 'off, drag to look'}`; $('pwide').hidden = !wide.can; $('pwide').textContent = `Full screen: ${wide.on ? 'on' : 'off'}`; }; names(); tap('pwide', () => { wide.set(!wide.on); names(); }); tap('pstick', () => { thumbs.both(!thumbs.sticks, true); names(); });
   tap('menu', () => pause(true)); tap('closemap', () => showMap(false)); tap('act', () => { if ($('act').textContent === 'More') myself(true); else interact(); if (acts.on) thumbs.reset(); }); tap('be', () => nessa.be(player)); tap('type', () => spoken.open()); tap('horn', () => drive.honk());
   tap('ptime', () => { setTime(time + 1); names(); tick(0); }); tap('pview', () => { player.third = !player.third; names(); tick(0); });
   document.addEventListener('visibilitychange', () => document.hidden && pause(true));

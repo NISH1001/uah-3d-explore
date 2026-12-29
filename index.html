@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>UAH Explore</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="data:,"><link rel="manifest" href="/app.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="UAH Explore"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
@@ -45,6 +45,7 @@
   <button id="ptime"></button>
   <button id="pview"></button>
   <button id="pstick"></button>
+  <button id="pwide" hidden></button>
   <label class="people">People around campus <input type="range" min="0" step="4"><output></output></label>
   <label class="people pace">Walking speed <input type="range" min="0.6" max="2" step="0.1"><output></output></label>
   <button id="paiset">NPC Agent Mode</button>
@@ -78,7 +79,7 @@
   <div id="loading"><div id="load" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div><div><span id="loadwhat">Getting the campus map…</span><b id="loadpart">0%</b></div></div>
   <p id="lasttime" hidden></p>
   <span id="begin"><button id="again" hidden>Continue</button><button id="go" disabled hidden>Start walking</button></span>
-  <small><span class="mouse">Click the scene to look with the mouse, Esc to pause.</span><span class="thumb">Left stick walks, push further to run. Right stick or a drag looks around. Or tap where you want to go.</span><br><b id="version"></b> <a style="color:inherit;font-weight:700" href="https://github.com/NISH1001/uah-explore" target="_blank" rel="noopener">Code on GitHub</a>. Unofficial. Map © OpenStreetMap contributors (ODbL). Terrain and aerial imagery: USGS, USDA NAIP.</small>
+  <small><span id="sideways" hidden>Best with the phone sideways. For full screen on an iPhone: Share, then Add to Home Screen, and open it from there.<br></span><span class="mouse">Click the scene to look with the mouse, Esc to pause.</span><span class="thumb">Left stick walks, push further to run. Right stick or a drag looks around. Or tap where you want to go.</span><br><b id="version"></b> <a style="color:inherit;font-weight:700" href="https://github.com/NISH1001/uah-explore" target="_blank" rel="noopener">Code on GitHub</a>. Unofficial. Map © OpenStreetMap contributors (ODbL). Terrain and aerial imagery: USGS, USDA NAIP.</small>
 </div>
 <script type="module" src="/src/main.js"></script>
 </body>
