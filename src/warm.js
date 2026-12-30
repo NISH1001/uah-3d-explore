@@ -1,6 +1,7 @@
 // The first time a material comes into sight, the graphics chip has to be given its program, and everything stands still until it has it: turning round for the first time
 // could stop the picture for most of a second. So this gets them ready beforehand, a few in each frame: first the programs (those made for the lakes' mirror images are
 // different ones), then, once the chip says that they are there, each thing is drawn once into a single dot, which readies the rest: its shape, its pictures and its shadow.
+// Only for browsers that make programs beside the picture: in others (Firefox) each one stops the picture, so there they are made when they are needed.
 // All of this happens with only those few things in the scene, whether or not they are hidden just now.
 import * as THREE from 'three';
 
