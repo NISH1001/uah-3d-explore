@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Kit } from '../outer.js';
 import { pierced } from './davidson.js';
 import { nameNet } from './rocketentry.js';
-import { inRooms, roomY, FLOORS, HIGH, STEPS, SOUTH, RAISE, PIT, NOOK, PORCH, park, parkBack, porchY } from './museumrooms.js';
+import { inRooms, roomY, FLOORS, HIGH, STEPS, RAISE, PIT, NOOK, PORCH, park, parkBack, porchY } from './museumrooms.js';
 import { parkFront, parkRoof } from './parkfront.js';
 
 // The main building of the Rocket Center from outside, hollow where one can walk: the glass wing with the front entrance, the ticket hall, the long low room behind it, and the rooms of src/rocket-center/museumrooms.js.
@@ -21,15 +21,17 @@ const JOIN = [[TO_HALL.a - TO_HALL.w / 2, TO_HALL.a + TO_HALL.w / 2, 23.3, 24.8]
 // the front doors stand back under the roof: two pairs of them, a field of glass between
 export const REC = { a: 24.3, b0: 8.2, b1: 17.4 }, EAST = { b: 14.6, w: 1.9, h: 2.15 }, EAST2 = { b: 11, w: 1.9, h: 2.15 }, NORTH = { a: 13, w: 5, h: 2.7 };
 export const RAMP_E = { a: 32, y: 8.83 };
-// steps under the canopy, and a little slope before the other two doors: from, to, height there
-const STAIR = { a: 13, w: 6.4, b: -4, y: 7.85 }, APRON = { b: 82.8, y: 9.26 };
+// steps under the canopy: from, to, height there
+const STAIR = { a: 13, w: 6.4, b: -4, y: 7.85 };
 const on = ([a0, a1, b0, b1], a, b, e = 0) => a > a0 - e && a < a1 + e && b > b0 - e && b < b1 + e, porch = (a, b, to = 27) => a > REC.a && a < to && b > REC.b0 && b < REC.b1;
 export const inMuseum = (x, z) => { const [a, b] = back(x, z); return a > -54 && a < 90 && b > 0 && b < 116 && !porch(a, b) && (ROOMS.some(r => on(r, a, b)) || Math.abs(a - NORTH.a) < NORTH.w / 2 && b < .6 || inRooms(a, b)); };
 export function museumY(x, z) {
   const [a, b] = back(x, z); if (a < -54 || a > 90 || b < -5 || b > 116) return undefined; if (inMuseum(x, z)) return inRooms(a, b) && b > 23.6 ? FLOOR + roomY(a, b) : a < UP.a0 || b > 24.4 ? FLOOR : FLOOR - RISE * Math.min(1, (a - UP.a0) / (UP.a1 - UP.a0)); const mix = (y, f, to = SHOP) => y + (to - y) * Math.min(1, Math.max(0, f));
-  if (Math.abs(a - STAIR.a) < STAIR.w / 2 && b > STAIR.b && b <= 0) return mix(STAIR.y, (b - STAIR.b) / (-.7 - STAIR.b)); if (porch(a, b, RAMP_E.a)) return mix(RAMP_E.y, (RAMP_E.a - a) / (RAMP_E.a - 26.9)); if (Math.abs(a - SOUTH.a) < SOUTH.w / 2 + .3 && b >= 79.3 && b < APRON.b) return mix(APRON.y, (APRON.b - b) / 3.3, FLOOR); const p = porchY(a, b); return p === undefined ? undefined : FLOOR + p;
+  if (Math.abs(a - STAIR.a) < STAIR.w / 2 && b > STAIR.b && b <= 0) return mix(STAIR.y, (b - STAIR.b) / (-.7 - STAIR.b)); if (porch(a, b, RAMP_E.a)) return mix(RAMP_E.y, (RAMP_E.a - a) / (RAMP_E.a - 26.9)); const p = porchY(a, b); return p === undefined ? undefined : FLOOR + p;
 }
-export const inside = p => inMuseum(p.x, p.z) && (p.y === undefined || p.y > FLOOR - 1.5 && p.y < 20.6);
+// the stair from the walkway down to the restrooms (src/rocket-center/restrooms.js)
+export const DOWN = [-9, -.6, 73, 76.4], onStair = (a, b) => on(DOWN, a, b);
+export const inside = p => inMuseum(p.x, p.z) && (p.y === undefined || p.y > (onStair(...back(p.x, p.z)) ? 6 : FLOOR - 1.5) && p.y < 20.6);
 export function museumGround(P) { for (let j = 0, i = 0; j < P.nz; j++) for (let k = 0; k < P.nx; k++, i++) { const x = P.x0 + k * P.cell, z = P.z0 + j * P.cell; if (x < -1030 || x > -845 || z < 1235 || z > 1376) continue; const [a, b] = back(x, z); if (ROOMS.some(r => on(r, a, b, P.cell)) || inRooms(a, b) || [[3, 0], [-3, 0], [0, 3], [0, -3], [2.2, 2.2], [-2.2, 2.2], [2.2, -2.2], [-2.2, -2.2]].some(([u, v]) => inRooms(a + u, b + v))) P.H[i] = Math.min(P.H[i], FLOOR - .12); if (on(WING, a, b, P.cell) || on([UP.a0, 1, LINK[2], LINK[3]], a, b, P.cell)) P.H[i] = Math.min(P.H[i], SHOP - .12); { const h = porchY(a, b, P.cell); if (h !== undefined) P.H[i] = Math.min(P.H[i], FLOOR + h - .06); } if (Math.abs(a - STAIR.a) < STAIR.w / 2 + P.cell && b > STAIR.b - .2 && b < 1) P.H[i] = Math.min(P.H[i], 7.8); } }
 
 export function buildMuseum(K, T, X, L, pts, y, say, extra) {
@@ -49,7 +51,7 @@ export function buildMuseum(K, T, X, L, pts, y, say, extra) {
   }
   // the outline up to the lowest roof; glass in the north-east
   const glass = new Set([126, 127, 128, 129, 130, 131, 132, 133, 134]), sill = 10.15, head = 15.05;
-  P.forEach((p, i) => { if (i === 126 || i === 127 || i > 2 && i < 8) return; const F = W(i), H = X.side(P[i], P[(i + 1) % P.length]); if (!glass.has(i)) { if (i === 161) { const s = SOUTH.a + 14.4, d = [s - SOUTH.w / 2, s + SOUTH.w / 2, FLOOR - .3, FLOOR + SOUTH.h]; pierced(F, L.fluted, 0, F.L, 6, base, [d]); for (const e of [d[0], d[1], s]) F.box(L.steel, e, FLOOR, -.1, .1, e === s ? .02 : SOUTH.h, .14); F.box(L.steel, s, FLOOR + SOUTH.h - .06, -.06, SOUTH.w, .1, .2); F.box(L.panel, s, FLOOR + SOUTH.h + .5, .9, SOUTH.w + 1.2, .16, 1.8); } else F.face(L.fluted, 0, F.L, 6, base); return; }
+  P.forEach((p, i) => { if (i === 126 || i === 127 || i > 2 && i < 8) return; const F = W(i), H = X.side(P[i], P[(i + 1) % P.length]); if (!glass.has(i)) { if (i === 160) pierced(F, L.fluted, 0, F.L, 6, base, [[2.55, 4.25, 6, 8.6]]); else F.face(L.fluted, 0, F.L, 6, base); return; }
     const G = pane.side(P[i], P[(i + 1) % P.length]), F2 = T.side(P[i], P[(i + 1) % P.length]), door = i === 129 ? [18.1 - NORTH.a, NORTH] : null, d = door && [door[0] - door[1].w / 2, door[0] + door[1].w / 2, SHOP - .3, SHOP + door[1].h];
     pierced(F, L.beton, 0, F.L, 6, sill, d ? [[d[0], d[1], d[2], sill]] : []); for (const [u, v] of d ? [[0, d[0]], [d[1], F.L]] : [[0, F.L]]) F.box(L.stone, (u + v) / 2, sill - .06, .02, v - u, .1, .2); if (d) for (const e of [d[0], d[1]]) F.box(L.stone, e, SHOP, 0, .16, sill - SHOP, .24); pierced(G, L.green, 0, F.L, sill, head, d ? [[d[0], d[1], sill, d[3]]] : [], -.05); pierced(H, no, 0, F.L, 6, head, d ? [d] : []);
     const n = Math.max(1, Math.round(F.L / 1.75)); for (let k = 0; k <= n; k++) { const s = F.L * k / n; F2.box(L.steel, s, d && s > d[0] && s < d[1] ? d[3] : sill, .02, .07, head - (d && s > d[0] && s < d[1] ? d[3] : sill), .12); } for (let k = 1; k < 5; k++) { const v = sill + (head - sill) * k / 5; if (d && v < d[3]) { F2.box(L.steel, d[0] / 2, v, .02, d[0], .06, .1); F2.box(L.steel, (d[1] + F.L) / 2, v, .02, F.L - d[1], .06, .1); } else F2.box(L.steel, F.L / 2, v, .02, F.L, .06, .1); }
@@ -69,8 +71,8 @@ export function buildMuseum(K, T, X, L, pts, y, say, extra) {
     for (const [a0, b0, a1, b1] of [[9, -8.8, 16.8, -8.8], [9, -.6, 9, -8.8], [16.8, -.6, 16.8, -8.8], [9, -5, 16.8, -5]]) { T.bar(L.dark, q(a0, b0, 12.55), q(a1, b1, 12.55), .1); for (let i = 0; i < 6; i++) { const f = i / 6, g = (i + 1) / 6, m = k => [a0 + (a1 - a0) * k, b0 + (b1 - b0) * k]; T.bar(L.dark, q(...m(f), 12.55), q(...m((f + g) / 2), 13.5), .08); T.bar(L.dark, q(...m((f + g) / 2), 13.5), q(...m(g), 12.55), .08); } }
     const n = 9, d = (-.7 - STAIR.b) / n; for (let i = 0; i < n; i++) { const [x, z] = at(STAIR.a, STAIR.b + i * d + (-STAIR.b - i * d) / 2); K.box(L.nostep, x, 7, z, STAIR.w, STAIR.y - 7 + (SHOP - STAIR.y) * (i + 1) / n - .012, -STAIR.b - i * d, TURN); } for (const e of [-1, -.34, .34, 1]) { const a = STAIR.a + e * (STAIR.w / 2 - .06); for (const v of [.95, .5]) { T.bar(L.steel, q(a, STAIR.b, STAIR.y + v), q(a, -.8, SHOP + v), .045); } for (const f of [0, .5, 1]) T.bar(L.steel, q(a, STAIR.b + f * 3.2, STAIR.y + f * (SHOP - STAIR.y)), q(a, STAIR.b + f * 3.2, STAIR.y + f * (SHOP - STAIR.y) + .95), .045); }
     for (const [b0, b1] of [[STAIR.b - .1, -.7], [-.7, .3]]) X.slab(no, rect([STAIR.a - STAIR.w / 2, STAIR.a + STAIR.w / 2, b0, b1]), (x, z) => STAIR.y + (SHOP - STAIR.y) * Math.min(1, Math.max(0, (back(x, z)[1] - STAIR.b) / 3.3))); for (const e of [-1, 1]) X.side(...(l => e < 0 ? l : l.reverse())([at(STAIR.a + e * STAIR.w / 2, STAIR.b), at(STAIR.a + e * STAIR.w / 2, 0)])).face(no, 0, 4, 7, 10.4); }
-  // before the other two doors
-  for (const [r, f, m = L.nostep] of [[[REC.a, 26.9, REC.b0, REC.b1], () => SHOP, L.conc], [[26.9, RAMP_E.a, REC.b0 - .4, REC.b1 + .4], a => SHOP + (RAMP_E.y - SHOP) * Math.max(0, a - 26.9) / (RAMP_E.a - 26.9), L.conc], [[SOUTH.a - SOUTH.w / 2 - .8, SOUTH.a + SOUTH.w / 2 + .8, 79.3, APRON.b], (a, b) => FLOOR + (APRON.y - FLOOR) * Math.max(0, b - 79.7) / 3.1]]) { K.slab(m, rect(r), (x, z) => f(...back(x, z)) - .015); X.slab(no, rect(r), (x, z) => f(...back(x, z))); }
+  // before the doors in the east
+  for (const [r, f, m = L.nostep] of [[[REC.a, 26.9, REC.b0, REC.b1], () => SHOP, L.conc], [[26.9, RAMP_E.a, REC.b0 - .4, REC.b1 + .4], a => SHOP + (RAMP_E.y - SHOP) * Math.max(0, a - 26.9) / (RAMP_E.a - 26.9), L.conc]]) { K.slab(m, rect(r), (x, z) => f(...back(x, z)) - .015); X.slab(no, rect(r), (x, z) => f(...back(x, z))); }
   for (const r of ROOMS) if (r !== LINK) X.slab(no, rect(r), r === WING ? SHOP : FLOOR); X.slab(no, rect([LINK[0], UP.a0, LINK[2], LINK[3]]), FLOOR); X.slab(no, rect([UP.a0, UP.a1, LINK[2], LINK[3]]), (x, z) => FLOOR - RISE * Math.min(1, Math.max(0, (back(x, z)[0] - UP.a0) / (UP.a1 - UP.a0))));
   X.slab(no, rect([NORTH.a - 2.5, NORTH.a + 2.5, -.4, .6]), SHOP); for (const [l, h] of FLOORS) X.slab(no, l.map(q => at(...q)), (x, z) => FLOOR + h(...back(x, z))); for (const { r, down, south } of STEPS) X.slab(no, rect(r), (x, z) => { const q = back(x, z), f = south ? (q[1] - r[2]) / (r[3] - r[2]) : (q[0] - r[0]) / (r[1] - r[0]); return FLOOR + RAISE * Math.min(1, Math.max(0, down > 0 ? 1 - f : f)); });
   // the sides of the sunken floor, where there are no steps

@@ -5,16 +5,17 @@ const box = (a0, a1, b0, b1) => [[a0, b0], [a1, b0], [a1, b1], [a0, b1]];
 export const T0 = [15.2, 89.1], E1 = [.865, -.502], E2 = [.502, .865], askew = (p, q) => [T0[0] + E1[0] * p + E2[0] * q, T0[1] + E1[1] * p + E2[1] * q], along = (a, b) => { const x = a - T0[0], y = b - T0[1]; return [x * E1[0] + y * E1[1], x * E2[0] + y * E2[1]]; };
 const slant = (p0, p1, q0, q1) => [askew(p0, q0), askew(p1, q0), askew(p1, q1), askew(p0, q1)];
 export const DOME = { a: 48.9, b: 46.6, r: 12.2 };
-// Everything beyond the tunnel lies a little higher than the tickets, for the tunnel climbs gently; three steps lead down again to the floor in the middle of the great hall, and from the walkway beside it to the south door.
+// Everything beyond the tunnel lies a little higher than the tickets, for the tunnel climbs gently; three steps lead down again to the floor in the middle of the great hall.
 // By how much is a guess: as many steps as there are, 15 cm each.
 export const RAISE = .45, LOW = ['west', 'out', 'lobby', 'dome', 'planets'];
-// that lower floor (it runs on to the south wall in the west), and its steps: [a0, a1, b0, b1], going down towards larger or smaller a. On the east they lie before the openings to the walkway; the third ones lead from the walkway along the hall's south wall to the door to the park, the last up from the long room
-export const PIT = [-33, -1.1, 38.7, 72], NOOK = [-33, -14.4, 72, 75.9], STEPS = [{ r: [-33, -31.5, 43.6, 60], down: 1 }, { r: [-2.4, -1.1, 39.4, 50], down: -1 }, { r: [-2.4, -1.1, 53.4, 62], down: -1 }, { r: [-2.5, -.9, 73, 76.1], down: -1 }, { r: [-14.3, -12.4, 33.3, 34.6], down: -1, south: 1 }];
+// that lower floor (it runs on to the south wall in the west), and its steps: [a0, a1, b0, b1], going down towards larger or smaller a. On the east they lie before the openings to the walkway; the last lead up from the long room
+export const PIT = [-33, -1.1, 38.7, 72], NOOK = [-33, -14.4, 72, 75.9], STEPS = [{ r: [-33, -31.5, 43.6, 60], down: 1 }, { r: [-2.4, -1.1, 39.4, 50], down: -1 }, { r: [-2.4, -1.1, 53.4, 62], down: -1 }, { r: [-14.3, -12.4, 33.3, 34.6], down: -1, south: 1 }];
 // from the long room up to the great hall, as the museum's map has it: three steps beside the theatre, and next to them a ramp along the wall with a landing at its head
 export const RAMP = { a0: -10.4, a1: -1.8, b0: 32.9, b1: 34.6, top: -12.4 };
 const rampY = (a, b) => a < RAMP.top ? RAISE * Math.min(1, Math.max(0, (b - 33.3) / 1.3)) : RAISE * Math.min(1, Math.max(0, (RAMP.a1 - a) / (RAMP.a1 - RAMP.a0)));
-// the door to the park
-export const SOUTH = { a: -11.2, b: 79.5, w: 3, h: 2.5 };
+// the stair down to the restrooms, from the walkway west along the hall's south wall (the museum's map of 2024 has it there): a from its head to its landing, from there to its foot; heights over the floor of the tickets
+export const WELL = { a: -.9, b0: 73, b1: 76.4, rest: [-4.2, -5.6], foot: -8.9, end: -9, low: -3, n: 11 };
+export const wellY = a => { const m = (RAISE + WELL.low) / 2, f = (p, q, y0, y1) => y0 + (y1 - y0) * Math.min(1, Math.max(0, (a - p) / (q - p))); return a > WELL.rest[0] ? f(WELL.a, WELL.rest[0], RAISE, m) : f(WELL.rest[1], WELL.foot, m, WELL.low); };
 // the front to the Rocket Park: s along it from the corner of the glass wing, t outwards; the recess with its two pairs of doors, the corners of the wings beside it
 const F0 = [10, 95.9], FE = [.4997, .8662]; export const park = (s, t) => [F0[0] + FE[0] * s - FE[1] * t, F0[1] + FE[1] * s + FE[0] * t], parkBack = (a, b) => { const x = a - F0[0], y = b - F0[1]; return [x * FE[0] + y * FE[1], y * FE[0] - x * FE[1]]; };
 export const GATES = [[7.5, 9.3], [11.8, 13.6]], PORCH = { s: 21, t: -3.2, out: 2.6, wing: [[-1.1, 86.6], [5.7, 98.3], [10, 95.9]], right: [[20.5, 114.1], [16.3, 116.4], [23.9, 129.6]] };
@@ -28,13 +29,13 @@ export const ROOMS = [
   { id: 'planets', name: '', poly: box(-26.8, -22.2, 23.9, 28.1), h: 3.8, wall: 0x121319, floor: 0x8a7f6c },
   { id: 'bend', name: '', poly: box(-37.1, -28.9, 34.9, 38.1), h: 3.5, wall: 0x2c6f9c, floor: 0x8f8d88 },
   { id: 'great', name: 'Dare to Explore: Frontiers of Space', poly: [[-28.5, 34.9], [-.8, 34.9], [-.8, 72.4], [-14.4, 72.4], [-14.4, 75.9], [-33, 75.9], [-33, 65.6], [-37.1, 65.6], [-37.1, 38.5], [-28.5, 38.5]], h: 11.2, wall: 0xa9a499, floor: 0x8b877e },
-  { id: 'out', name: '', poly: box(-14.1, -.9, 73, 79.2), h: 4.2, wall: 0x4a525c, floor: 0x77736b },
+  { id: 'out', name: '', poly: box(-9, -.9, 73, 76.4), h: 3.65, wall: 0x9a948a, floor: 0x77736b },
   { id: 'craze', name: 'Space Craze', poly: box(-51.3, -37.5, 34.9, 47.8), h: 5.6, wall: 0x0c0e14, floor: 0x7a664a },
   { id: 'mars', name: 'Discovering Mars', poly: box(-53, -37.5, 48.3, 65.4), h: 4.12, wall: 0x2b2826, floor: 0x43463e },
-  { id: 'walk', name: '', poly: box(-.4, 3.5, 34.9, 76.9), h: 3.9, wall: 0x9a948a, floor: 0x84786a },      // the walkway beside the hall; east of its first ten metres lies a room that is shut
-  { id: 'spark', name: 'Kids’ play area', poly: [[3.9, 45.2], [8.2, 45.2], [8.2, 47.7], [10.6, 47.7], [10.6, 55], [3.9, 55]], h: 3.9, wall: 0xdedbd2, floor: 0x8c8a84 },
+  { id: 'walk', name: '', poly: box(-.4, 3.5, 34.9, 76.9), h: 3.9, wall: 0x9a948a, floor: 0x84786a },      // the walkway beside the hall
+  { id: 'spark', name: 'Kids’ play area', poly: box(3.9, 8.2, 35.3, 45.5), h: 3.9, wall: 0xdedbd2, floor: 0x8c8a84 },
   { id: 'weather', name: 'How We Know the Weather', poly: [[-50.9, 66], [-33.3, 66], [-33.3, 71.8], [-37.5, 71.8], [-37.5, 76.8], [-50.9, 76.8]], h: 5.6, wall: 0x6d6a72, floor: 0x5a5850 },
-  { id: 'lab', name: 'Spark!Lab', poly: box(3.9, 10.6, 55.4, 65), h: 3.9, wall: 0xdedbd2, floor: 0x5c5b5a },
+  { id: 'lab', name: 'Spark!Lab', poly: [[3.9, 45.9], [8.2, 45.9], [8.2, 47.7], [10.6, 47.7], [10.6, 65], [3.9, 65]], h: 3.9, wall: 0xdedbd2, floor: 0x5c5b5a },
   { id: 'hyper', name: 'HyperShip', poly: box(3.9, 8.2, 67.5, 76.6), h: 3.9, wall: 0x59637a, floor: 0x6c6e75 },
   { id: 'sims', name: 'Simulators', poly: [[-.4, 77.3], [11.8, 77.3], [13.1, 79.6], [18.4, 76.6], [20, 79.4], [25.2, 76.4], [26.8, 79.1], [32, 76.1], [32.8, 77.8], [14.4, 88.7], [27.6, 111.6], park(21.2, -3.24), park(-.25, -3.24), park(-.25, -.25), [5.55, 97.8], [-.9, 86.3], [-5.1, 86.2], [-7.4, 83.6], [-7.4, 79.8], [-.4, 79.8]], h: 3.9, wall: 0x54708f, floor: 0x74767c },
   { id: 'orbit', name: 'ISS: Science on Orbit', poly: slant(.4, 30, .4, 14.6), h: 6, wall: 0x2b2f39, floor: 0x5c626d },
@@ -50,23 +51,23 @@ export const GAPS = [
   { p: [-37.3, 42.8], q: [-37.3, 46.2], h: 2.8 }, { p: [-37.3, 56], q: [-37.3, 58.8], h: 2.9 }, { p: [-36.6, 65.8], q: [-33.6, 65.8], h: 2.9 },      // out of it to the raised way along the great hall; Mars has this one door; the way ends at the weather
   { p: [-24.2, 34.7], q: [-21.8, 34.7], h: 2.4 }, { p: [-26.4, 23.75], q: [-22.6, 23.75], h: 2.9 }, { p: [-14.2, 34.7], q: [-10.5, 34.7], h: 2.8 },      // the theatre; the little room with the planets, open to the tickets; steps and ramp up from the long room
   { p: [-.6, 35.2], q: [-.6, 38.2], h: 3.2 }, { p: [-.6, 39.4], q: [-.6, 50], h: 3.2 }, { p: [-.6, 53.4], q: [-.6, 62], h: 3.2 },      // from the hall to the walkway beside it: at the head of the ramp, and over two wide flights of steps
-  { p: [3.7, 45.6], q: [3.7, 54.6], h: 3 }, { p: [3.7, 55.7], q: [3.7, 64.7], h: 3 }, { p: [3.7, 67.9], q: [3.7, 76.2], h: 3.2 },      // the open fronts of the play area, Spark!Lab and HyperShip
-  { p: [-.1, 77.1], q: [3.2, 77.1], h: 3.4 }, { p: [-.6, 73], q: [-.6, 76.1], h: 3.2 },      // the walkway ends in the hall of the simulators; before that the steps to the south door on the right
+  { p: [3.7, 35.7], q: [3.7, 45.2], h: 3 }, { p: [3.7, 46.2], q: [3.7, 64.7], h: 3 }, { p: [3.7, 67.9], q: [3.7, 76.2], h: 3.2 },      // the open fronts of the play area, Spark!Lab and HyperShip
+  { p: [-.1, 77.1], q: [3.2, 77.1], h: 3.4 }, { p: [-.6, 73], q: [-.6, 76.1], h: 3.2 },      // the walkway ends in the hall of the simulators; before that the stair to the restrooms on the right
   { p: askew(.1, 4), q: askew(.1, 8), h: 3 }, { p: askew(.1, 17), q: askew(.1, 21), h: 3 }, { p: askew(16, 14.8), q: askew(21, 14.8), h: 3 }, { p: askew(30.2, 18), q: askew(30.2, 24), h: 4 }, { p: askew(44, 14.8), q: askew(52, 14.8), h: 3.4 },
   { p: park(4, -3.12), q: park(16.4, -3.12), h: 3.7 },      // the glass front to the Rocket Park, with its two pairs of doors
   { p: [22.15, 30.4], q: [22.15, 34.2], h: 2.9 }, { p: [36.6, 44.8], q: [36.6, 48.4], h: 2.7 },
 ];
 // the parts of the floor: [corners, height at (a, b)]
-export const FLOORS = [...ROOMS.filter(r => r.id !== 'great' && r.id !== 'out').map(r => [r.poly, roomY]), [box(-14.1, -2.5, 73, 79.2), roomY], [box(-2.5, -.9, 76.1, 79.2), roomY], [box(RAMP.top, RAMP.a0, RAMP.b0, RAMP.b1), roomY], [box(RAMP.a0, RAMP.a1, RAMP.b0, RAMP.b1), roomY], ...[box(-37.1, PIT[0], 38.5, 65.6), box(-28.5, -.8, 34.9, PIT[2]), box(PIT[1], -.8, PIT[2], 72.4), box(NOOK[1], PIT[1], PIT[3], 72.4)].map(l => [l, () => RAISE]), ...[PIT, NOOK].map(r => [box(...r), () => 0]), ...GAPS.map(({ p, q }) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), x = (q[1] - p[1]) / L * .5, y = (p[0] - q[0]) / L * .5; return [[[p[0] - x, p[1] - y], [q[0] - x, q[1] - y], [q[0] + x, q[1] + y], [p[0] + x, p[1] + y]], roomY]; })];
+export const FLOORS = [...ROOMS.filter(r => r.id !== 'great' && r.id !== 'out').map(r => [r.poly, roomY]), [box(-1, -.1, 73, 76.1), () => RAISE], ...[[WELL.rest[0], WELL.a], [WELL.rest[1], WELL.rest[0]], [WELL.foot, WELL.rest[1]], [WELL.end, WELL.foot]].map(([p, q]) => [box(p, q, WELL.b0, WELL.b1), wellY]), [box(RAMP.top, RAMP.a0, RAMP.b0, RAMP.b1), roomY], [box(RAMP.a0, RAMP.a1, RAMP.b0, RAMP.b1), roomY], ...[box(-37.1, PIT[0], 38.5, 65.6), box(-28.5, -.8, 34.9, PIT[2]), box(PIT[1], -.8, PIT[2], 72.4), box(NOOK[1], PIT[1], PIT[3], 72.4)].map(l => [l, () => RAISE]), ...[PIT, NOOK].map(r => [box(...r), () => 0]), ...GAPS.map(({ p, q }) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), x = (q[1] - p[1]) / L * .5, y = (p[0] - q[0]) / L * .5; return [[[p[0] - x, p[1] - y], [q[0] - x, q[1] - y], [q[0] + x, q[1] + y], [p[0] + x, p[1] + y]], roomY]; })];
 // where a room is higher than the low roof, that roof has a hole
 export const HIGH = [[[-37, 38.6], [-.9, 38.6], [-.9, 72.3], [-14.5, 72.3], [-14.5, 75.8], [-32.9, 75.8], [-32.9, 65.5], [-37, 65.5]], box(-51.2, -37.6, 35, 47.7), box(-52.9, -37.6, 48.4, 65.3), [[-50.8, 66.1], [-33.4, 66.1], [-33.4, 71.7], [-37.6, 71.7], [-37.6, 76.7], [-50.8, 76.7]], slant(.5, 66.6, .5, 27.4), Array.from({ length: 28 }, (_, i) => [DOME.a + Math.cos(i / 28 * 2 * Math.PI) * 11.3, DOME.b + Math.sin(i / 28 * 2 * Math.PI) * 11.3]), [[.4, .4], [26.5, .4], [26.5, 7.9], [24, 7.9], [24, 17.7], [26.5, 17.7], [26.5, 24.1], [.4, 24.1]]];
 const within = (l, a, b) => { let c = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) { const [x, y] = l[i], [u, v] = l[j]; if (y > b !== v > b && a < (u - x) * (b - y) / (v - y) + x) c = !c; } return c; };
 const across = ({ p, q }, a, b, e = .55) => { const x = q[0] - p[0], y = q[1] - p[1], L = Math.hypot(x, y), s = ((a - p[0]) * x + (b - p[1]) * y) / L, t = ((a - p[0]) * y - (b - p[1]) * x) / L; return s > 0 && s < L && Math.abs(t) < e; }, on = ([a0, a1, b0, b1], a, b) => a > a0 && a < a1 && b > b0 && b < b1;
 export const roomAt = (a, b) => ROOMS.find(r => within(r.poly, a, b));
-export const inRooms = (a, b) => a > -54 && a < 90 && b > 23.4 && b < 116 && (!!roomAt(a, b) || a > -14.4 && a < RAMP.a1 && b > RAMP.b0 && b < 34.9 || GAPS.some(g => across(g, a, b)) || Math.abs(a - SOUTH.a) < SOUTH.w / 2 && b > 79 && b < 79.9);
+export const inRooms = (a, b) => a > -54 && a < 90 && b > 23.4 && b < 116 && (!!roomAt(a, b) || a > -14.4 && a < RAMP.a1 && b > RAMP.b0 && b < 34.9 || GAPS.some(g => across(g, a, b)));
 // height of the floor over that of the ticket room
 export function roomY(a, b) {
   if (b < 23.9 && a > -27) return 0;
-  if (a > -14.4 && a < RAMP.a1 && b > RAMP.b0 && b < 34.95) return rampY(a, b); if (a > 11.5 && b < 60 || b < 23.6 || b < 34.8 && a > -14.7 || b < 28.2 && a > -27 && a < -22) return 0; if (a < -28.7 && b < 34.8) return RAISE * Math.min(1, (b - 23.6) / 11.1); if (a > -14.4 && a < -.85 && b > 72.7 && (b < 79.3 || a < -8)) { const r = STEPS[3].r; return b < r[3] + .01 && a > r[0] ? RAISE * Math.min(1, (a - r[0]) / (r[1] - r[0])) : 0; }
+  if (a > -14.4 && a < RAMP.a1 && b > RAMP.b0 && b < 34.95) return rampY(a, b); if (a > 11.5 && b < 60 || b < 23.6 || b < 34.8 && a > -14.7 || b < 28.2 && a > -27 && a < -22) return 0; if (a < -28.7 && b < 34.8) return RAISE * Math.min(1, (b - 23.6) / 11.1); if (a > -14.4 && a < -.85 && b > 72.7 && b < 76.7) return a < WELL.end - .1 ? 0 : wellY(a);
   for (const { r, down, south } of STEPS) if (on(r, a, b)) { const f = south ? (b - r[2]) / (r[3] - r[2]) : (a - r[0]) / (r[1] - r[0]); return RAISE * (down > 0 ? 1 - f : f); } return on(PIT, a, b) || on(NOOK, a, b) ? 0 : RAISE;
 }
