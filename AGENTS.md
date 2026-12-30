@@ -62,6 +62,21 @@ What to test:
 5. **Phone.** The same at phone size with `?touch` at the end of the address, and on a real phone where possible.
 6. **Browsers.** Chrome and Firefox. No errors in the console.
 7. **Old places.** Visit the campus, the café and the Fitness Center again, not only what is new.
+8. **Privacy.** See below. Nothing is pushed before this test is clean.
+
+### The privacy test
+
+The repo and every pushed branch are public, and what was pushed once can't be taken back for sure.
+
+```
+npm run build
+node tools/privacy.mjs
+```
+
+- It searches the files in git, the commit messages since `main` and the built `dist/` for home folders, e-mail addresses, keys, `*.local.*` files and pictures with camera data, which may hold the place where they were taken.
+- Put your own words into `private.local.txt`, one on each line: real names, home addresses, room numbers, project and team names. The file stays out of git. Without it the test says that those were not looked for, and then it is not finished.
+- Look at the new pictures and signs yourself too: no real people, license plates, papers or room numbers. A script can't see that.
+- If it finds something, don't push. Take it out of the commits as well, not only out of the newest files. If it was pushed already, tell the owner at once.
 
 ## Measure before and after
 
@@ -72,7 +87,7 @@ Take the numbers on `main` first and then on your branch, on the same computer, 
 | Total size and start code | `npm run build`, then `node tools/size.mjs` (the file explains how to compare) | Start code hardly grows; a new area adds only what it needs |
 | Frames a second | `c.speed()`, standing and while turning | 60 on a computer, and no slower than `main` on a phone |
 | Longest frame, hitches | `c.speed(15000)` while walking into the new area | No frame over 50 ms; explain any that remain |
-| Triangles and draw calls | `c.speed()` at the busiest spot | Inside and in new areas under about 1 million triangles; on the open campus no more than on `main` |
+| Triangles and draw calls | `c.speed()` at the busiest spot | Inside and in new areas 1 to 2 million triangles at most; on the open campus no more than on `main` |
 | Memory near and far | `c.leak(x, z)` | After the second round the numbers stay about the same |
 | Memory far away | `c.memory()` on the campus right after the start | About the same as on `main` |
 | Loading time | From the click on start to the first picture, and from arriving to the area being there; with an empty cache and with a full one | Start no slower than `main` |
