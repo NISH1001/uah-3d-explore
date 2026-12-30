@@ -6,10 +6,12 @@ import { O, U, FLOOR } from './museum.js';
 // every other corner has one dot on a second one, and what shines sees a small picture of the whole room. The pictures lie in public/data: <room>_light, _dots, _probe, and where something is printed _picture, with _picture_small for phones.
 export const WIDTH = 1024, ROW = 512, TOP = 8, SHINE = 16;      // of the sheets; the brightest light they hold
 const DENSE = { 11: 44, 12: 24, 10: 26, 20: 26 };      // dots to a metre on some kinds of surface, 13 on others
+// What is as wide as its lettering must not have a place on the sheet, because the baker has no letters to measure: give it INK or BOARD.
+export const INK = [3, 60, 0, 1], BOARD = [0, 130, 0, 1];
 // where the light of each corner lies: [u, v] on the sheet, or -1 for those with a dot of their own. The baker and the game both ask here, so both agree.
 export function places(s) {
   const L = new Float32Array(s.n * 2).fill(-1), l = [], P = s.P, d = (a, b) => Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]);
-  for (let t = 0; t + 5 < s.I.length; t += 3) { const i = s.I[t]; if (s.I[t + 1] !== i + 2 || s.I[t + 2] !== i + 1 || s.I[t + 3] !== i || s.I[t + 4] !== i + 3 || s.I[t + 5] !== i + 2) continue; const k = s.K[i * 4], w = Math.max(d(i, i + 1), d(i + 3, i + 2)), h = Math.max(d(i, i + 3), d(i + 1, i + 2)), m = DENSE[k] || 13; if (k === 6 || k === 15 || w * h < .3 || Math.min(w, h) < .14) continue; l.push([i, Math.min(1000, Math.max(5, Math.ceil(w * m))), Math.min(1000, Math.max(5, Math.ceil(h * m)))]); t += 3; }
+  for (let t = 0; t + 5 < s.I.length; t += 3) { const i = s.I[t]; if (s.I[t + 1] !== i + 2 || s.I[t + 2] !== i + 1 || s.I[t + 3] !== i || s.I[t + 4] !== i + 3 || s.I[t + 5] !== i + 2) continue; const k = s.K[i * 4], w = Math.max(d(i, i + 1), d(i + 3, i + 2)), h = Math.max(d(i, i + 3), d(i + 1, i + 2)), m = DENSE[k] || 13; if (k === 6 || k === 15 || (k === 0 || k === 3) && s.K[i * 4 + 3] === 1 || w * h < .3 || Math.min(w, h) < .14) continue; l.push([i, Math.min(1000, Math.max(5, Math.ceil(w * m))), Math.min(1000, Math.max(5, Math.ceil(h * m)))]); t += 3; }
   l.sort((a, b) => b[2] - a[2] || b[1] - a[1] || a[0] - b[0]); let x = 0, y = 0, row = 0; for (const r of l) { if (x + r[1] + 4 > WIDTH) { x = 0; y += row; row = 0; } r.push(x + 2, y + 2); x += r[1] + 4; row = Math.max(row, r[2] + 4); }
   const H = Math.ceil((y + row) / 4) * 4 || 4; for (const [i, w, h, X, Y] of l) [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([u, v], j) => { L[(i + j) * 2] = (X + .5 + u * (w - 1)) / WIDTH; L[(i + j) * 2 + 1] = (Y + .5 + v * (h - 1)) / H; }); return { L, H, charts: l };
 }
@@ -28,6 +30,11 @@ vec3 seen(vec3 o,vec3 d,float lod){vec3 k=1./(abs(d)+1e-4)*sign(d+1e-6),m=max((u
 void main(){
   int kind=int(vK.x+.5);float gloss=vK.y/255.,metal=kind==6?0.:vK.z/255.,px=length(fwidth(vP));vec3 P=vP,I=normalize(P-eye),n=normalize(vN),gn=normalize(cross(dFdx(vP),dFdy(vP)));if(dot(gn,I)>0.)gn=-gn;if(dot(n,gn)<0.)n=-n;vec3 col=pow(vC,vec3(2.2)),c;
   if(kind==15){vec4 t=texture2D(uSheet,vU);c=pow(mix(vC,t.rgb/max(t.a,.01),t.a),vec3(2.2))*1.1;}
+  else if(kind==21)c=mix(col,pow(texture2D(uPic,vU).rgb,vec3(2.2)),uOn)*vK.y/100.;
+  else if(kind==22){      // small discs on hooks, each a little turned: they throw back the coloured lamps
+    vec2 g=vec2(P.x,P.y)/.058;g.x+=.5*mod(floor(g.y),2.);vec2 id=floor(g),r=vec2(h1(id),h1(id+17.))-.5;float k=clamp(1.5-px*22.,0.,1.),m=smoothstep(.5,.5-min(.4,px*20.+.04),length(fract(g)-.5));vec3 t=normalize(vec3(r*.62,-1.)),R=reflect(I,t);vec3 s=vec3(0.);
+    float x=(P.x-uMin.x)/(uMax.x-uMin.x);vec3 hue=mix(mix(vec3(.12,.8,.34),vec3(.55,.6,.62),smoothstep(.0,.16,abs(x-.34)-.06)),vec3(.2,.42,1.),smoothstep(.55,.72,x));float a=h1(id+41.);hue=mix(hue,vec3(1.,.55,.8),step(.93,a));
+    float q=max(0.,dot(R,normalize(vec3(uMid.x,4.6,uMid.z+1.5)-P)));s=hue*(pow(q,26.)*2.2+pow(q,5.)*.16)+vec3(.035,.04,.045);c=mix(hue*.10+.02,s*m,k)*mix(.25,1.,uOn);}
   else if(kind==6)c=col*vK.z/60.;
   else{
     vec3 L=vL.x>.9999?vB:texture2D(uLit,vL).rgb;if(vL.x<=.9999)L=L*L*${f(TOP)};L=mix(vec3(.3,.26,.21),L,uOn);
@@ -36,7 +43,10 @@ void main(){
     else if(kind==10){      // looped threads in small waves; by patches of a few centimetres some of them pale, so that dashes stand in rows
       vec2 q=P.zx,c=floor(q/vec2(.052,.047));float r=h1(c),r2=h1(c+31.),y=q.y/.0118+.32*sin(q.x*120.8+c.y*2.4),l=abs(fract(y)-.5)*2.,k=clamp(1.5-px*95.,0.,1.),k2=clamp(1.5-px*17.,0.,1.),par=step(.5,mix(mod(c.x+c.y,2.),r,.6)),on=par*smoothstep(.02,.14,fract(q.x/.052))*smoothstep(.98,.84,fract(q.x/.052));col*=mix(1.,.72+.56*(1.-l)+(.75*on*(1.-smoothstep(.25,.7,l))-.16),k)*mix(1.,.95+.10*par*(.6+.8*r2),k2*(1.-.5*k))*(.92+.16*vn(P.xz*.8));col*=mix(vec3(1.),vec3(1.07,1.,.9),on*k2);}
     else if(kind==20){      // short pile, thread by thread of slightly different colour
-      float k=clamp(1.5-px*150.,0.,1.),k2=clamp(1.5-px*40.,0.,1.);col*=mix(1.,.62+.76*vn(P.xz*230.),k)*mix(1.,.74+.52*vn(P.xz*74.+9.),k2)*(.84+.32*fb(P.xz*2.1));col*=mix(vec3(1.),vec3(1.12,1.,.86),.7*(vn(P.xz*130.+5.)-.5)*k2);}
+      float k=clamp(1.5-px*150.,0.,1.),k2=clamp(1.5-px*40.,0.,1.);col*=mix(1.,.62+.76*vn(P.xz*230.),k)*mix(1.,.74+.52*vn(P.xz*74.+9.),k2)*(.84+.32*fb(P.xz*2.1));col*=mix(vec3(1.),vec3(1.12,1.,.86),.7*(vn(P.xz*130.+5.)-.5)*k2);
+      if(vK.w>.5){vec2 t=floor(P.xz/vec2(.5,1.)+vec2(0.,.5*mod(floor(P.x/.5),2.)));vec2 q=mod(t.x+t.y,2.)<1.?P.xz:P.zx;col*=(.86+.26*h1(t))*(1.-.3*smoothstep(.6,.78,vn(q*vec2(1.7,46.)+t*3.))*clamp(1.4-px*30.,0.,1.));}}
+    else if(kind==23){      // birch: long pale grain, a little cloud
+      vec2 q=abs(gn.y)>.6?P.xz:vec2(P.x+P.z,P.y);float k=clamp(1.4-px*60.,0.,1.);col*=(.88+.2*fb(q*vec2(1.3,5.)))*mix(1.,.9+.2*vn(q*vec2(5.,150.)+3.*vn(q*2.)),k);}
     else if(kind==11){vec2 q=vec2((P.z-${f(SOIL[0])}+P.y-.45)/${f(SOIL[1])},(P.x+${f(-SOIL[2])}+P.y-.45)/${f(SOIL[3])});col=pow(texture2D(uPic,vec2(q.x,mix(uWall,1.,.002+.996*(1.-abs(fract(q.y*.5)*2.-1.))))).rgb,vec3(2.2));}
     else if(kind==12)col=pow(texture2D(uPic,vec2(vU.x,vU.y*(uWall-.002))).rgb,vec3(2.2));
     else if(kind==13){      // poured between boards: their edges, pores, weather
@@ -54,7 +64,7 @@ export class LitRoom {
   // box: the room from corner to corner [a, height, b], mid: from where its round picture was taken; bright: how bright its lamps look; picture: which part of the picture's height is the wall's
   constructor(shape, sheet, eye, { name, box, mid, bright = 1, wall = 1, picture = false }, touch) {
     const s = shape, { L } = places(s), g = new THREE.BufferGeometry(), A = (n, a, k, norm) => g.setAttribute(n, new THREE.BufferAttribute(a, k, norm)); Object.assign(this, { name, box, picture, touch, dots: s.n }); g.setIndex(new THREE.BufferAttribute(s.n > 65535 ? new Uint32Array(s.I) : new Uint16Array(s.I), 1));
-    A('position', new Float32Array(s.P), 3); A('side', new Int8Array(s.N), 4, true); A('tint', new Uint8Array(s.C), 4, true); A('make', new Uint8Array(s.K), 4); A('spot', new Uint16Array(s.U), 2, true); A('lit', Uint16Array.from(L, v => v < 0 ? 65535 : Math.min(65000, Math.round(v * 65535))), 2, true); g.computeBoundingSphere(); g.computeBoundingBox();
+    A('position', new Float32Array(s.P), 3); A('side', new Int8Array(s.N), 4, true); A('tint', new Uint8Array(s.C), 4, true); A('make', new Uint8Array(s.K), 4); A('spot', new Uint16Array(s.U), 2, true); A('lit', Uint16Array.from(L, v => v < 0 ? 65535 : Math.min(65440, Math.round(v * 65535))), 2, true); g.computeBoundingSphere(); g.computeBoundingBox();
     const V = l => new THREE.Vector3(...l), u = this.u = { uFrom: { value: new THREE.Vector3(O[0], FLOOR, O[1]) }, uAlong: { value: new THREE.Vector2(...U) }, uLamp: { value: new THREE.Color() }, eye: { value: eye }, uMin: { value: V(box[0]) }, uMax: { value: V(box[1]) }, uMid: { value: V(mid) }, uOn: { value: 0 }, uWall: { value: wall }, uSheet: { value: sheet }, uLit: { value: dot() }, uDots: { value: dot() }, uProbe: { value: dot() }, uPic: { value: dot() } };
     this.bright = bright; this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, vertexShader: vert, fragmentShader: frag, side: THREE.DoubleSide, name: 'nocollide' })); this.mesh.name = 'museum ' + name;
   }
