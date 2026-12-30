@@ -5,7 +5,7 @@ import { O, U, FLOOR } from './museum.js';
 // Rooms of the museum whose light was worked out once in Blender (tools/bake_room.mjs). A room is a Shape as everywhere; what is flat and large has a place on a picture of the light,
 // every other corner has one dot on a second one, and what shines sees a small picture of the whole room. The pictures lie in public/data: <room>_light, _dots, _probe, and where something is printed _picture, with _picture_small for phones.
 export const WIDTH = 1024, ROW = 512, TOP = 8, SHINE = 16;      // of the sheets; the brightest light they hold
-const DENSE = { 11: 44, 12: 24, 10: 26 };      // dots to a metre on some kinds of surface, 13 on others
+const DENSE = { 11: 44, 12: 24, 10: 26, 20: 26 };      // dots to a metre on some kinds of surface, 13 on others
 // where the light of each corner lies: [u, v] on the sheet, or -1 for those with a dot of their own. The baker and the game both ask here, so both agree.
 export function places(s) {
   const L = new Float32Array(s.n * 2).fill(-1), l = [], P = s.P, d = (a, b) => Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]);
@@ -35,6 +35,8 @@ void main(){
     else if(kind==2){float x=vU.x*vK.w*4.,w=fwidth(x),k=clamp(1.4-w*2.5,0.,1.),a=x*6.2832;col*=1.+k*.3*cos(a);}
     else if(kind==10){      // looped threads in small waves; by patches of a few centimetres some of them pale, so that dashes stand in rows
       vec2 q=P.zx,c=floor(q/vec2(.052,.047));float r=h1(c),r2=h1(c+31.),y=q.y/.0118+.32*sin(q.x*120.8+c.y*2.4),l=abs(fract(y)-.5)*2.,k=clamp(1.5-px*95.,0.,1.),k2=clamp(1.5-px*17.,0.,1.),par=step(.5,mix(mod(c.x+c.y,2.),r,.6)),on=par*smoothstep(.02,.14,fract(q.x/.052))*smoothstep(.98,.84,fract(q.x/.052));col*=mix(1.,.72+.56*(1.-l)+(.75*on*(1.-smoothstep(.25,.7,l))-.16),k)*mix(1.,.95+.10*par*(.6+.8*r2),k2*(1.-.5*k))*(.92+.16*vn(P.xz*.8));col*=mix(vec3(1.),vec3(1.07,1.,.9),on*k2);}
+    else if(kind==20){      // short pile, thread by thread of slightly different colour
+      float k=clamp(1.5-px*150.,0.,1.),k2=clamp(1.5-px*40.,0.,1.);col*=mix(1.,.62+.76*vn(P.xz*230.),k)*mix(1.,.74+.52*vn(P.xz*74.+9.),k2)*(.84+.32*fb(P.xz*2.1));col*=mix(vec3(1.),vec3(1.12,1.,.86),.7*(vn(P.xz*130.+5.)-.5)*k2);}
     else if(kind==11){vec2 q=vec2((P.z-${f(SOIL[0])}+P.y-.45)/${f(SOIL[1])},(P.x+${f(-SOIL[2])}+P.y-.45)/${f(SOIL[3])});col=pow(texture2D(uPic,vec2(q.x,mix(uWall,1.,.002+.996*(1.-abs(fract(q.y*.5)*2.-1.))))).rgb,vec3(2.2));}
     else if(kind==12)col=pow(texture2D(uPic,vec2(vU.x,vU.y*(uWall-.002))).rgb,vec3(2.2));
     else if(kind==13){      // poured between boards: their edges, pores, weather
@@ -42,7 +44,7 @@ void main(){
     else if(kind==4){vec3 q=vec3(vn(P.xy*31.+P.z*17.),vn(P.yz*29.+P.x*13.),vn(P.zx*33.+P.y*19.))-.5;n=normalize(n+q*.9);col*=.8+.5*vn(P.xy*23.+P.z*31.);}
     else col*=.95+.1*fb(P.xz*2.3+P.y*3.1)-.05*metal*vn(P.xy*21.+P.z*13.);
     float cs=max(0.,-dot(n,I)),F=pow(1.-cs,5.),rough=1.-gloss;vec3 f0=mix(vec3(.04),min(col*1.25+.04,vec3(1.)),metal),G=f0+(1.-f0)*F*gloss*gloss;vec3 E=seen(P,reflect(I,n),1.+rough*4.6)*uOn;E*=min(1.,.25+1.6*dot(L,vec3(.33)));
-    c=col*L*(1.-metal*.75)+E*G*(kind==10||kind==11?.25:1.);}
+    c=col*L*(1.-metal*.75)+E*G*(kind==10||kind==20?.1:kind==11?.25:1.);}
   gl_FragColor=vec4(c*uLamp,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
