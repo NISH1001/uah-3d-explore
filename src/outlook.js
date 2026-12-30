@@ -72,7 +72,8 @@ export class Outlook {
     view.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); open.length = 0; for (const h of I.holes) if (plain.call(view, h.s)) open.push(h);
     if (H) { this.list = open.slice(); const seen = this.asked.sift(this.list, e); open.length = 0; open.push(...seen); shut = !open.length; } for (const h of open) aim(h, e);
     if (shut) { if (!(this.age++ % 240)) { this.loose = []; this.scene.traverse(o => { if (o.isInstancedMesh && !o.frustumCulled && !o.indoor_) this.loose.push([o, 0]); }); } for (const q of this.loose) { q[1] = q[0].layers.mask; q[0].layers.mask = 0; } }      // things without a place of their own, such as the traffic
-    shade = this.sun.shadow.getFrustum(); if (!H) { this.peek = I; return; } on = H; if (!H.dark) return;
+    shade = this.sun.shadow.getFrustum(); if (!H) { this.peek = I; return; } on = H; if (!H.dark) { if (shut) { if (this.n++ % 6) S.needsUpdate = false; } else if (this.blind) S.needsUpdate = true; this.blind = shut; return; }      // with no opening in sight the sun reaches nothing you see: its shadows are only kept roughly up to date
+    
     const some = open.length > 0; if (touch) { if (!some) S.needsUpdate = false; else if (!this.was) S.needsUpdate = true; } else { S.autoUpdate = false; S.needsUpdate = some && (!this.was || this.n++ % 2 === 0); } this.was = some;
   }
   after() { this.peek = null; if (!on) return; if (shut) for (const [o, m] of this.loose) o.layers.mask = m; const wait = this.list; const { dark } = on; on = null; shut = false; this.asked.after(wait, this.camera, e); if (dark && !this.touch) this.renderer.shadowMap.autoUpdate = true; }

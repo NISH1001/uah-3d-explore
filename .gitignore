@@ -11,3 +11,5 @@ data/reflectance.npy
 *.local.*
 public/data/locked.bin
 public/data/locked.new
+tmp/
+temp/
