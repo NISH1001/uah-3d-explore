@@ -29,7 +29,7 @@ export const ROOMS = [
   { id: 'bend', name: '', poly: box(-37.1, -28.9, 34.9, 38.1), h: 3.5, wall: 0x2c6f9c, floor: 0x8f8d88 },
   { id: 'great', name: 'Dare to Explore: Frontiers of Space', poly: [[-28.5, 34.9], [-.8, 34.9], [-.8, 72.4], [-14.4, 72.4], [-14.4, 75.9], [-33, 75.9], [-33, 65.6], [-37.1, 65.6], [-37.1, 38.5], [-28.5, 38.5]], h: 11.2, wall: 0xa9a499, floor: 0x8b877e },
   { id: 'out', name: '', poly: box(-14.1, -.9, 73, 79.2), h: 4.2, wall: 0x4a525c, floor: 0x77736b },
-  { id: 'craze', name: 'Space Craze', poly: box(-51.3, -37.5, 34.9, 47.8), h: 5.6, wall: 0x0c0e14, floor: 0x70604f },
+  { id: 'craze', name: 'Space Craze', poly: box(-51.3, -37.5, 34.9, 47.8), h: 5.6, wall: 0x0c0e14, floor: 0x7a664a },
   { id: 'mars', name: 'Discovering Mars', poly: box(-53, -37.5, 48.3, 65.4), h: 4.12, wall: 0x2b2826, floor: 0x43463e },
   { id: 'spark', name: 'Kids’ play area', poly: box(-.4, 8.2, 34.9, 47), h: 3.9, wall: 0xd9b24a, floor: 0x8c8a84 },
   { id: 'weather', name: 'How We Know the Weather', poly: [[-50.9, 66], [-33.3, 66], [-33.3, 71.8], [-37.5, 71.8], [-37.5, 76.8], [-50.9, 76.8]], h: 5.6, wall: 0x6d6a72, floor: 0x5a5850 },
