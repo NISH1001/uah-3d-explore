@@ -21,10 +21,11 @@ export class Afar {
   // Part of a large set, and as good as gone in the haze.
   lost(o) { const s = o.boundingSphere; return c.copy(s.center).applyMatrix4(o.matrixWorld).distanceTo(this.at) - s.radius > (o.layers.mask ? 1400 : 1360); }
   // Sets whose pieces move about have no ball that holds them all, so they were drawn wherever one stood. One set a frame: how far off is its nearest piece?
+  // An empty set costs nothing and stays awake: its first piece may turn up right beside you (a car, drawn in full from 14 m on), long before the next look at it.
   roam(p) {
     if (!this.age || !this.free) { this.free = []; this.scene.traverse(o => { if (o.isInstancedMesh && !o.frustumCulled && !o.indoor_ && o.geometry.attributes.position) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); this.free.push(o); } }); }
     const jump = p.distanceTo(this.at) > 40; for (let k = jump ? this.free.length : 1; k--;) {
-      const o = this.free[this.j = ((this.j || 0) + 1) % (this.free.length || 1)]; if (!o) return; const M = o.instanceMatrix.array, r = o.geometry.boundingSphere.radius, off = this.gone.has(o); let near = !(r < 40);
+      const o = this.free[this.j = ((this.j || 0) + 1) % (this.free.length || 1)]; if (!o) return; const M = o.instanceMatrix.array, r = o.geometry.boundingSphere.radius, off = this.gone.has(o); let near = !(r < 40) || !o.count;
       for (let i = 0; i < o.count && !near; i++) { c.set(M[i * 16 + 12], M[i * 16 + 13], M[i * 16 + 14]).applyMatrix4(o.matrixWorld); near = c.distanceTo(p) - r * 2 < (off ? 1200 : 1250); }
       if (near === !off) continue; if (near) { o.layers.mask = this.gone.get(o); this.gone.delete(o); } else if (o.layers.mask) { this.gone.set(o, o.layers.mask); o.layers.mask = 0; }
     }
