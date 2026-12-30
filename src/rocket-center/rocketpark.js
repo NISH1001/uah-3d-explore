@@ -8,13 +8,13 @@ import { standingRockets, STAYS } from './parkrockets.js';
 
 // The Rocket Park as rebuilt in 2024: five rockets of the Redstone family on a platform of sand-coloured concrete with pale and grey bows, the Saturn I on its eight arms, the engine
 // section of the SLS core stage mock-up on its edge, a small amphitheatre and a long wall of names. Places from the 2024 lidar and a 2026 aerial picture, checked by the lines of sight
-// in five pictures; paint, stands and rails from photographs of 2024 and 2025.
+// in five pictures (the Army Redstone is not in the lidar yet: its place is its stand in the aerial, set right by what the lidar says of the others); paint, stands and rails from photographs of 2024 and 2025.
 const D90 = Math.PI / 2, TOP = 7.44;
 // aerial picture: dots at 8.18 to the metre, corner at -1005, 1365
 const at = ([a, b]) => [-1005 + a / 8.18, 1365 + b / 8.18], px = l => l.map(at);
 // a line through the points without corners, one point about every `d` metres
 const bow = (l, d = 1, closed = false) => { const c = new THREE.CatmullRomCurve3(l.map(([x, z]) => new THREE.Vector3(x, 0, z)), closed, 'centripetal'), n = Math.max(2, Math.round(c.getLength() / d)), p = c.getSpacedPoints(n).map(v => [v.x, v.z]); if (closed) p.pop(); return p; };
-export const PARK = [['Mercury-Redstone', -957.5, 1403.6], ['Juno II', -936.1, 1407.6], ['Jupiter-C', -950, 1419.5], ['Jupiter', -932, 1430.5], ['U.S. Army Redstone', -946.4, 1438], ['Saturn I', -951, 1378], ['SLS core stage section', -932.9, 1461.2]];
+export const PARK = [['Mercury-Redstone', -957.5, 1403.6], ['Juno II', -936.1, 1407.6], ['Jupiter-C', -950, 1419.5], ['Jupiter', -932, 1430.5], ['U.S. Army Redstone', -947.9, 1439.7], ['Saturn I', -951.7, 1378.7], ['SLS core stage section', -932.9, 1461.2]];
 export const FLAT = bow(px([[380, 236], [418, 208], [470, 202], [500, 212], [490, 240], [518, 288], [562, 306], [592, 342], [576, 400], [556, 432], [590, 474], [624, 498], [628, 540], [604, 580], [586, 640], [610, 682], [654, 730], [672, 790], [650, 842], [590, 862], [530, 842], [492, 792], [458, 746], [410, 728], [352, 734], [300, 762], [262, 792], [180, 816], [112, 812], [72, 776], [44, 742], [0, 730], [0, 612], [36, 648], [82, 690], [150, 692], [250, 690], [340, 688], [440, 706], [492, 712], [514, 688], [498, 654], [452, 636], [424, 604], [426, 562], [392, 530], [364, 528], [345, 491], [337, 447], [345, 412], [362, 380], [372, 330], [356, 290]]), 1.6, true);
 // low walls of smooth concrete round the beds
 const WALLS = [[[0, 612], [36, 648], [82, 690], [145, 692]], [[236, 684], [250, 693], [340, 688], [440, 706], [492, 712], [514, 688], [498, 654], [452, 636], [424, 604], [426, 562], [392, 530]], [[590, 474], [556, 432], [576, 400], [592, 342], [562, 306], [518, 288]], [[586, 640], [610, 682], [654, 730], [672, 790], [650, 842], [590, 862], [530, 842], [504, 814]], [[380, 236], [356, 290], [372, 330], [362, 380]], [[60, 350], [130, 345], [200, 320], [260, 270], [310, 215], [350, 210], [380, 236]]];
@@ -81,9 +81,9 @@ export function* buildPark(K, T, X, L0, y, list, say, pads, touch) {
   put('Mercury-Redstone', .89); put('Jupiter-C', .89); put('U.S. Army Redstone', .89); put('Jupiter', 1.335); put('Juno II', 1.335);
   // the Mercury stands so close to the wall that nobody fits between: two rails shut the pocket
   for (const [a, b] of [[[-961.2, 1401.3], [-959.05, 1402.2]], [[-959.8, 1407.2], [-958.4, 1405.55]]]) { const n = Math.hypot(b[0] - a[0], b[1] - a[1]), p = (f, v) => [a[0] + (b[0] - a[0]) * f, G + v, a[1] + (b[1] - a[1]) * f]; for (const f of [0, .5, 1]) T.bar(L.whiterail, p(f, 0), p(f, 1.1), .055); for (const v of [.4, .75, 1.1]) T.bar(L.whiterail, p(0, v), p(1, v), .05); X.box(L.no, (a[0] + b[0]) / 2, G - .2, (a[1] + b[1]) / 2, n + .3, 2.6, .12, -Math.atan2(b[1] - a[1], b[0] - a[0])); }
-  // Saturn I: its arms stop you, and its engines whoever jumps under them; the stays run from the top of the first stage
-  { const [, x, z] = PARK.find(p => p[0] === 'Saturn I'), g = y(x, z); for (let i = 0; i < 8; i++) { const a = -.05 + i * Math.PI / 4, r = i % 2 ? 7.6 : 8.9; X.box(L.no, x + Math.cos(a) * (r + 3.4) / 2, g - .2, z + Math.sin(a) * (r + 3.4) / 2, r - 2.6, 3.2, 1.05, -a); } X.tube(L.no, x, g + 2.5, z, 3, 3.2, 3, 16);
-    for (const [u, w] of STAYS) { const d = Math.hypot(u - x, w - z), g1 = y(u, w); T.bar(L.dark, [x + (u - x) / d * 3.2, g + 28.65, z + (w - z) / d * 3.2], [u, g1 + .1, w], .035); K.box(L.kerb, u, g1 - .3, w, .6, .55, .6); } }
+  // Saturn I: its arms stop you, and so do its engines, whose bells hang a metre over the ground; the stays run from the top of the first stage
+  { const [, x, z] = PARK.find(p => p[0] === 'Saturn I'), g = y(x, z); for (let i = 0; i < 8; i++) { const a = -.05 + i * Math.PI / 4, r = 7.9; X.box(L.no, x + Math.cos(a) * (r + 3.4) / 2, g - .2, z + Math.sin(a) * (r + 3.4) / 2, r - 2.6, 3.2, 1.05, -a); } X.tube(L.no, x, g - .3, z, 3.2, 3.2, 3.8, 16);
+    for (const [u, w] of STAYS) { const d = Math.hypot(u - x, w - z), g1 = y(u, w); T.bar(L.dark, [x + (u - x) / d * 3.2, g + 25.55, z + (w - z) / d * 3.2], [u, g1 + .1, w], .035); K.box(L.kerb, u, g1 - .3, w, .6, .55, .6); } }
 
   // ---- the SLS section: a ring 8.4 m across on its edge, bells made of hoops looking north-west
   { const [, x, z] = PARK.at(-1); K.tube(L.kerb, x, G - .4, z, 5.6, 5.6, .85, 48); solid(x, z, 5.55, 2.7);
