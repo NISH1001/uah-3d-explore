@@ -4,6 +4,7 @@ import { Scooter } from './scoot.js';
 import { RACK } from './okt.js';
 import * as THREE from 'three';
 import { turnOf } from './unseen.js';
+import { drain } from './ways.js';
 import { loadModel } from './models.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import RAPIER from '@dimforge/rapier3d-compat';
@@ -323,15 +324,17 @@ export class People {
   // The nearer end of the closest path. (The closest corner alone could belong to a path across the road.)
   near(x, z) { let b = null, d = 1e9; for (const { a, b: c } of this.edges) { if (a.cross === c) continue; const ux = c.x - a.x, uz = c.z - a.z, t = Math.min(1, Math.max(0, ((x - a.x) * ux + (z - a.z) * uz) / (ux * ux + uz * uz || 1))), e = Math.hypot(a.x + ux * t - x, a.z + uz * t - z); if (e < d) { d = e; b = t < .5 ? a : c; } } return b; }
   // Where to step onto the paths from here: the closest point that can be reached without crossing a road, pond or wall.
-  join(x, z) {
+  join(x, z) { return drain(this.join_(x, z)); }
+  *join_(x, z) {      // in pieces, for src/ways.js; the same with the way below
     const at = []; for (const { a, b: c } of this.edges) { if (a.cross === c) continue; const ux = c.x - a.x, uz = c.z - a.z, t = Math.min(1, Math.max(0, ((x - a.x) * ux + (z - a.z) * uz) / (ux * ux + uz * uz || 1))), px = a.x + ux * t, pz = a.z + uz * t; at.push({ n: t < .5 ? a : c, x: px, z: pz, d: Math.hypot(px - x, pz - z) }); }
-    at.sort((p, q) => p.d - q.d); for (let i = 0; i < Math.min(160, at.length) && at[i].d > .8; i += 2) if (this.safe({ x, z }, at[i])) return at[i]; return at[0];
+    yield; at.sort((p, q) => p.d - q.d); for (let i = 0; i < Math.min(160, at.length) && at[i].d > .8; i += 2) { yield; if (yield* this.safe_({ x, z }, at[i])) return at[i]; } return at[0];
   }
   get doorways() { return [...DOORS, { name: 'west', x: GATE.in[0][0], z: GATE.in[0][1], via: VIA }]; }
   // Shortest walk between two path corners, or a wander of a few hundred metres when there is no goal.
-  way(a, b) {
-    const D = new Map([[a, 0]]), from = new Map(), open = [a], done = new Set(); let far = null; const limit = rnd(90, 260);
-    while (open.length) { let k = 0; for (let i = 1; i < open.length; i++) if (D.get(open[i]) < D.get(open[k])) k = i; const n = open.splice(k, 1)[0]; if (done.has(n)) continue; done.add(n); if (n === b) break; if (!b && D.get(n) > limit) { far = n; break; } far = n; for (const m of n.to) { const e = D.get(n) + Math.hypot(m.x - n.x, m.z - n.z) * (m.cross === n ? 1.6 : 1); if (e < (D.get(m) ?? 1e9)) { D.set(m, e); from.set(m, n); open.push(m); } } }
+  way(a, b) { return drain(this.way_(a, b)); }
+  *way_(a, b) {
+    const D = new Map([[a, 0]]), from = new Map(), open = [a], done = new Set(); let far = null; const limit = rnd(90, 260); let t = 0;
+    while (open.length) { if (!(++t % 60)) yield; let k = 0; for (let i = 1; i < open.length; i++) if (D.get(open[i]) < D.get(open[k])) k = i; const n = open.splice(k, 1)[0]; if (done.has(n)) continue; done.add(n); if (n === b) break; if (!b && D.get(n) > limit) { far = n; break; } far = n; for (const m of n.to) { const e = D.get(n) + Math.hypot(m.x - n.x, m.z - n.z) * (m.cross === n ? 1.6 : 1); if (e < (D.get(m) ?? 1e9)) { D.set(m, e); from.set(m, n); open.push(m); } } }
     const out = []; let n = b && done.has(b) ? b : far; while (n) { out.unshift({ x: n.x, z: n.z, path: true, cross: from.get(n)?.cross === n && n.sig }); n = from.get(n); } return out;
   }
   spot() { let e; do { const r = Math.random() * this.sum; e = this.edges.find(x => x.w >= r); } while (e.a.cross === e.b); return { a: e.a, b: e.b, s: Math.random() * e.L }; }
@@ -395,7 +398,8 @@ export class People {
     }
   }
   // can you walk straight from a to b without stepping into a road, a pond or a wall?
-  safe(a, b) { if (overWall(a, b)) return false; const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z)); for (let i = 0; i <= n; i++) { const p = { x: a.x + (b.x - a.x) * i / (n || 1), z: a.z + (b.z - a.z) * i / (n || 1) }; if (this.busy(p) || this.physics.lakeAt(p.x, p.z) || !this.open(p.x, p.z, true)) return false; } return true; }
+  safe(a, b) { return drain(this.safe_(a, b)); }
+  *safe_(a, b) { if (overWall(a, b)) return false; const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z)); for (let i = 0; i <= n; i++) { if (i % 30 === 29) yield; const p = { x: a.x + (b.x - a.x) * i / (n || 1), z: a.z + (b.z - a.z) * i / (n || 1) }; if (this.busy(p) || this.physics.lakeAt(p.x, p.z) || !this.open(p.x, p.z, true)) return false; } return true; }
   busy(p) { return this.traffic.lanes.some(l => Math.abs(l.pts[0][0] - p.x) < 45 && l.pts.some((q, i) => i % 6 === 0 && Math.hypot(q[0] - p.x, q[1] - p.z) < 6)) || (p.x > -174 && p.x < -50 && this.traffic.loop.pts.some((q, i) => i % 4 === 0 && Math.hypot(q[0] - p.x, q[1] - p.z) < 3)); }
   // Atlas's display: a cloth-covered table with a riser, white casts and a few small shiny ones.
   table() {
