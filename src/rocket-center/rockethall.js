@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { hole } from '../outlook.js';
 import * as F from './museum.js';
 import { RAISE, SOUTH, GATES, PORCH, park, askew } from './museumrooms.js';
-import { inLower, onTerrace, YARDDOOR, EAST_, DOWN, SUIT, stairY } from './lobbyplan.js';
+import { inLower, inUpper, onTerrace, YARDDOOR, EAST_, DOWN, SUIT, stairY, WIN, EASTDOOR, C, RD, WA, WB, P0, P1, LOW, arc } from './lobbyplan.js';
 import { SuitPhoto } from './suitphoto.js';
 import { TimeDoors } from './timedoors.js';
 import { lead, inFence, COURT, PUBLIC } from './centerways.js';
@@ -67,15 +67,25 @@ export function hallPlan(guide, P, b) {
 }
 
 // For src/outlook.js: the openings of the hall. Its two western windows are behind black curtains; from inside, the campus is drawn only where one of these shows it.
-export function hallHouse(room) {
+function hallHouse(room) {
   const V = (s, h, t) => { const [x, z] = at(s, t); return new THREE.Vector3(x, FLOOR + h, z); }, n = (a, b, y0, y1) => hole([V(a - .2, y0, T0), V(b + .2, y0, T0), V(b + .2, y1, T0), V(a - .2, y1, T0)]), e = (a, b, y0, y1) => hole([V(LEN, y0, a - .2), V(LEN, y0, b + .2), V(LEN, y1, b + .2), V(LEN, y1, a - .2)]);
   return { holes: [...BAYS.slice(2).map(([a, b]) => n(a, b, 2.7, 15.4)), n(NORTH.s - NORTH.w / 2, NORTH.s + NORTH.w / 2, -.2, NORTH.h + .2), e(7.3, 25.1, -.2, 15.4), e(PASS.t - PASS.w / 2, PASS.t + PASS.w / 2, -.2, PASS.h + .2)], own: [],
     inside: p => { if (room.state !== 2 || !room.hall.all.visible || p.y < FLOOR || p.y > FLOOR + 18.5) return false; const [s, t] = back(p.x, p.z); return s > .6 && s < LEN - .6 && t > T0 + .8 && t < T1 - .8; },
     home: s => { const [x, z] = back(s.center.x, s.center.z), a = Math.max(-1 - x, 0, x - LEN - 1), b = Math.max(T0 - 1 - z, 0, z - T1 - 1), c = Math.max(FLOOR - 1 - s.center.y, 0, s.center.y - FLOOR - 21); return a * a + b * b + c * c <= s.radius * s.radius; } };
 }
 
+// The lobby on its two floors: the panes and doors of the lower one, the round glass above, the glass to the terrace, the skylight, and the way into the hall. Through that way one sees the hall, and through the hall's own openings what lies behind it; the same the other way round.
+export function centerHouses(room, front) {
+  const hall = hallHouse(room), V = ([x, z], y) => new THREE.Vector3(x, y, z), q = (a, b, y0, y1, w = .2) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = (b[0] - a[0]) / l * w, v = (b[1] - a[1]) / l * w, p = [a[0] - u, a[1] - v], r = [b[0] + u, b[1] + v]; return hole([V(p, y0), V(r, y0), V(r, y1), V(p, y1)]); }, row = (l, y0, y1) => l.slice(1).map((b, i) => q(l[i], b, y0, y1));
+  const way = q(at(LEN, PASS.t - PASS.w / 2), at(LEN, PASS.t + PASS.w / 2), FLOOR - .2, FLOOR + PASS.h + .2), sky = hole([[-3.4, -3.4], [3.4, -3.4], [3.4, 3.4], [-3.4, 3.4]].map(([x, z]) => new THREE.Vector3(C[0] + x, 14.3, C[1] + z))), near = [[0, 0], [.12, 0], [-.12, 0], [0, .12], [0, -.12]];
+  const lobby = { own: [], holes: [...row(WIN, LOW - .2, 7.9), q(EASTDOOR.a, EASTDOOR.b, LOW - .2, 8), ...row(arc(WA, WB, RD, 16), FLOOR - .1, 13.9), q(P0, P1, FLOOR - .2, 13.6), sky, way],
+    inside: p => room.state === 2 && room.hall.all.visible && near.every(([x, z]) => inLower(p.x + x, p.z + z, p.y) || inUpper(p.x + x, p.z + z, p.y)),
+    home: s => { const { x, y, z } = s.center, a = Math.max(-1137 - x, 0, x + 1081), b = Math.max(1356 - z, 0, z - 1404), c = Math.max(4 - y, 0, y - 18); return a * a + b * b + c * c <= s.radius * s.radius; } }, out = hall.holes.at(-1);
+  out.next = lobby; out.same = way; way.next = hall; way.same = out; return [hall, lobby, frontHouse(front)];
+}
+
 // and the front of the main building: all the glass of the wing, and the three doors
-export function frontHouse(room) {
+function frontHouse(room) {
   const V = (a, h, b) => { const [x, z] = F.at(a, b); return new THREE.Vector3(x, F.FLOOR + h, z); }, q = (a0, b0, a1, b1, h0, h1) => hole([V(a0, h0, b0), V(a1, h0, b1), V(a1, h1, b1), V(a0, h1, b0)]), { NORTH: n } = F;
   return { own: [], holes: [q(-.2, 0, 13.4, 0, .7, 5.9), q(13.4, 0, 27.1, 0, .7, 5.9), q(26.9, -.2, 26.9, 8.2, .5, 5.9), q(26.9, 17.4, 26.9, 25.6, .5, 5.9), q(24.3, 8.2, 26.9, 8.2, -.7, 4.8), q(24.3, 17.4, 26.9, 17.4, -.7, 4.8), q(24.3, 8.2, 24.3, 17.4, -.7, 4.8), q(0, -.2, 0, 6.9, .7, 5.9), q(n.a - n.w / 2 - .2, 0, n.a + n.w / 2 + .2, 0, -.7, n.h), q(SOUTH.a - SOUTH.w / 2 - .2, SOUTH.b, SOUTH.a + SOUTH.w / 2 + .2, SOUTH.b, -.2, SOUTH.h + .1), q(...park(3.8, PORCH.t), ...park(16.6, PORCH.t), .2, 4.4)],
     inside: p => { if (room.state !== 2 || !room.hall.all.visible || p.y < F.FLOOR - .7 || p.y > F.FLOOR + 11) return false; const [a, b] = F.back(p.x, p.z); return F.inMuseum(p.x, p.z) && a < (b < 25 ? 26 : 90) && b > .9 && b < 78.6 + (a > -9 ? 40 : 0) && (b > 24 || p.y < F.FLOOR + 4.4); },

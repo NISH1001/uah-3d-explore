@@ -155,7 +155,7 @@ import { newHolmes } from './holmes.js';
 import { FitRoom } from './fitroom.js';
 import { inFit, roomY } from './fitroute.js';
 import { newCtc, back } from './ctc.js';
-import { RocketHall, hallHouse, frontHouse, hallSpot, centerY, inCenter } from './rocket-center/rockethall.js';
+import { RocketHall, centerHouses, hallSpot, centerY, inCenter } from './rocket-center/rockethall.js';
 import { CafeRoom, CAFE_PLACES, cafeY, cafeSpot, inCafe } from './cafe.js';
 import { Outlook, nsstcHouse, gymHouse } from './outlook.js';
 import { Canteen } from './canteen.js';
@@ -408,7 +408,7 @@ function tick(dt) {
   if (!(drawn % 60)) plainPeople(scene); fit.before(dt, time); cafe.before(dt, time); rocketHall.before(dt, time); mirrors.before(camera, drive, hide); if (!shut) { afar.update(camera.position); warm?.before(playing ? 3 : 14, fresh); } outlook.before(); if (!shut && warm?.wiped) S.needsUpdate = true; shadows(sun, camera, U.sun.value, mirrors.seen || fit.here(camera.position)); scene.only_ = shut ? 1 << 5 : 0;      /* in the locked room only what is in it */ hidden.before(!unlock.inside && !(unlock.home?.way?.k > 0)); unlock.render(renderer, scene, camera); hidden.after(); shadowed(); outlook.after(); fit.after(); screens.film(canvas, dt); if (playing && frame++ % 6 === 0) drawMap();
 }
 const taking = new Alternate(), warm = touch || !renderer.extensions.has('KHR_parallel_shader_compile') ? null : new Warm({ renderer, scene, camera, mirror: duck, hide });
-const fit = new FitRoom({ inner: fitInside, shell: fitShell, scene, renderer, camera, player, people, acts, hemi, sun, sky, physics, touch, life: ufclife }), cafe = new CafeRoom({ ...around.userData.cafe, scene, renderer, camera, player, people, touch }), rocketHall = new RocketHall({ pane: buildRocketCenter.pane, front: buildRocketCenter.front, scene, renderer, camera, player, physics, touch, acts, guide }), outlook = new Outlook({ renderer, scene, own: [cafe.inner.all, fitInside.all], camera, sun, touch, houses: [nsstcHouse(indoors), gymHouse(fitShell), hallHouse(rocketHall), frontHouse(rocketHall.rooms[1])], inside: e => inCafe(e) && back(e.x, e.z)[1] > 190 });
+const fit = new FitRoom({ inner: fitInside, shell: fitShell, scene, renderer, camera, player, people, acts, hemi, sun, sky, physics, touch, life: ufclife }), cafe = new CafeRoom({ ...around.userData.cafe, scene, renderer, camera, player, people, touch }), rocketHall = new RocketHall({ pane: buildRocketCenter.pane, front: buildRocketCenter.front, scene, renderer, camera, player, physics, touch, acts, guide }), outlook = new Outlook({ renderer, scene, own: [cafe.inner.all, fitInside.all], camera, sun, touch, houses: [nsstcHouse(indoors), gymHouse(fitShell), ...centerHouses(rocketHall, rocketHall.rooms[1])], inside: e => inCafe(e) && back(e.x, e.z)[1] > 190 });
 const unseen = new Unseen({ camera, lakes, sun: U.sun.value, all: () => [people.all, office.list] });
 const hidden = new Hidden({ renderer, scene, camera, not: lakes.map(l => l.mesh) });
 const unlock = new Unlock({ doors: LANDING_DOORS, light: { dir: U.sun.value, sun, hemi }, nessa, scene, physics, terrain, grass, player, acts, fade: f => drive.fade(f), say: (s, n = 4) => drive.say(s, n), free: freeMouse, back: relock }); { const space = aware.space.bind(aware); aware.space = P => unlock.inside && P === player.pos ? { id: 'out ', in: false, up: 0, name: 'on campus' } : space(P); }      // nobody is told about the room: not the people here, not a chat service
