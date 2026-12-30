@@ -105,8 +105,9 @@ class Inside {
       w.updateSceneQueries?.(); this.guide.cells = null; hall.all.visible = false; hall.all.still_ = true; hall.all.traverse(o => { o.indoor_ = true; }); this.scene.add(hall.all); this.hide?.push(hall.all); this.state = 2;
     } catch (e) { console.warn('The hall did not load', e); this.state = 0; this.wait = 20; }
   }
+  due(e) { return this.gap(e) < this.reach[this.touch ? 1 : 0][0] && e.y <= 60 && !(this.wait > 0); }
   before(dt, time) {
-    const e = this.camera.position, d = this.gap(e), high = e.y > 60, [get, see] = this.touch ? this.reach[1] : this.reach[0]; if (this.wait > 0) this.wait -= dt; if (!this.state && d < get && !high && !(this.wait > 0)) this.fetch(); if (this.state < 2) return;
+    const e = this.camera.position, d = this.gap(e), high = e.y > 60, [, see] = this.touch ? this.reach[1] : this.reach[0]; if (this.wait > 0) this.wait -= dt; if (!this.state && !this.later && this.due(e)) this.fetch(); if (this.state < 2) return;
     const { all, glare } = this.hall, on = !high && !(this.zones && !this.fed) && d < (all.visible ? 1.06 : 1) * see, inside = on && this.inside(e); if (all.visible !== on) { all.visible = on; for (const m of this.pane.mesh) m.material = this.glass[on ? 1 : 0]; } if (!on) return;
     for (const m of this.pane.mesh) m.visible = !inside; if (glare) glare.visible = inside; { const [s, t] = this.back(e.x, e.z); this.hall.eye.set(s, e.y - this.floor, t); } hour(time, this.renderer.toneMappingExposure); this.hall.step?.(this.renderer);
   }
@@ -141,6 +142,7 @@ export class RocketHall {
   get state() { return this.rooms[0].state; } get hall() { return this.rooms[0].hall; }
   before(dt, time) { if (this.warm) { this.prepare(); this.feed(); } this.doors.step(dt); this.photo.before();
     this.greet(dt);
+    { const e = this.camera.position, [a, b] = this.rooms; a.later = b.state === 1 || !b.state && b.gap(e) < a.gap(e) && b.due(e); b.later = a.state === 1 || !a.state && a.gap(e) <= b.gap(e) && a.due(e); }      // one hall is built at a time, the nearer first
     for (const r of this.rooms) r.before(dt, time); const h = this.rooms[0].hall; if (h?.all.visible && this.sun) { const v = h.sun.copy(this.sun.position).sub(this.sun.target.position).normalize(), x = v.x, z = v.z; v.set(x * U[0] + z * U[1], v.y, x * N[0] + z * N[1]); h.sunC.copy(this.sun.color).multiplyScalar(this.sun.intensity * .32 / this.renderer.toneMappingExposure); } }
   // Whom the guide has led to a stop is turned towards what stands there, until they look round or take a step by themselves: only then does its plaque offer itself.
   greet(dt) {

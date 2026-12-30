@@ -1,6 +1,7 @@
 // The first time a material comes into sight, the graphics chip has to be given its program, and everything stands still until it has it: turning round for the first time
 // could stop the picture for most of a second. So this gets them ready beforehand, a few in each frame: first the programs (those made for the lakes' mirror images are
 // different ones), then, once the chip says that they are there, each thing is drawn once into a single dot, which readies the rest: its shape, its pictures and its shadow.
+// Its pictures go one in a frame, and so do new programs: a large picture takes up to 40 ms, the first use of a program up to 30.
 // Some browsers (Firefox) don't say when a program is there, and asking stops the picture until it is, 10 to 20 ms for each. There, and on phones, which have no room for pictures and shapes
 // nobody has seen yet, only the programs are made (`light`): one or two in a frame, and nobody asks for one before some frames have passed.
 // All of this happens with only those few things in the scene, whether or not they are hidden just now.
@@ -9,7 +10,7 @@ import * as THREE from 'three';
 const none = [];
 export class Warm {
   constructor({ renderer, scene, camera, mirror, hide, light = false }) {
-    Object.assign(this, { renderer, scene, camera, mirror, hide, todo: [], ready: [], n: 0, seen: new Set(), some: 4, wiped: false, light, last: light ? 2000 : 60, at: new THREE.Vector3(1e9) });
+    Object.assign(this, { renderer, scene, camera, mirror, hide, todo: [], ready: [], n: 0, seen: new Set(), some: 4, wiped: false, used: new WeakSet(), light, last: light ? 2000 : 60, at: new THREE.Vector3(1e9) });
     this.dot = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 2 });      // like the lakes' mirrors
   }
   scan() {
@@ -34,6 +35,12 @@ export class Warm {
     for (let i = 0; i < most && ready.length && this.n - ready[0].n > 12; i++) { if (!ready[0].p.isReady()) break; const q = ready.shift().p; if (q.program) q.getUniforms(); }      // first, so that the question does not wait behind new ones
     let k = all.length; const end = k + most; while (todo.length && all.length < end && performance.now() < t0 + ms) { const e = todo.pop(); this.alone([e.o], e.mirror, q => R.compile(scene, q)); for (; k < all.length; k++) ready.push({ p: all[k], n: this.n }); }
   }
+  // Hands over what `e` still needs and has not got: its pictures and its program. False: one of them took long, so the rest waits for another frame. Asked once for each thing, not again.
+  given(e) {
+    const { renderer: R, used } = this, t0 = performance.now(), long = () => performance.now() - t0 > 4; if (!e.wants) { e.wants = []; for (const t of [...Object.values(e.m), ...Object.values(R.properties.get(e.m).uniforms || {}).map(u => u?.value)]) if (t?.isTexture && !t.isRenderTargetTexture && !t.isVideoTexture && !e.wants.includes(t)) e.wants.push(t); }
+    while (e.wants.length) { const t = e.wants.pop(); if (used.has(t) || !t.version || !t.image || t.image.complete === false) continue; used.add(t); if (R.properties.get(t).__version === t.version) continue; R.initTexture(t); if (long()) return false; }
+    if (e.program && !used.has(e.program)) { used.add(e.program); if (e.program.program) e.program.getUniforms(); if (long()) return false; } return e.ok = true;
+  }
   // `ms`: how much time there is in this frame; `shade`: the shadows are drawn anew in this frame anyway. Call it just before the picture is drawn.
   // `wiped`: the shadows have to be drawn anew now, since those few things were drawn in their place.
   before(ms, shade) {
@@ -41,7 +48,7 @@ export class Warm {
     const { renderer: R, scene } = this, t0 = performance.now(), lamps = this.lamps = []; scene.traverseVisible(o => { if (o.isLight) lamps.push(o); }); if (this.light) return ms > 5 || this.n % 2 ? this.programs(ms, ms > 5 ? 3 : 1) : undefined;
     while (this.todo.length && performance.now() < t0 + ms) { const e = this.todo.pop(), o = e.o; this.alone([o], e.mirror, c => R.compile(scene, c)); e.program = R.properties.get(e.m).currentProgram; if (!Object.hasOwn(o, 'onAfterRender') && o.layers.mask) this.ready.push(e); }
     // Those for the picture itself take turns with those for the mirrors.
-    const go = [], left = []; for (const e of this.ready) (go.length < this.some && !!e.mirror === !shade && !go.some(q => q.o === e.o) && (!e.program || e.program.isReady()) ? go : left).push(e);
+    let full = false; const go = [], left = []; for (const e of this.ready) (go.length < this.some && !!e.mirror === !shade && !full && !go.some(q => q.o === e.o) && (!e.program || e.program.isReady()) && (e.ok || (this.given(e) ? performance.now() < t0 + ms || !(full = true) : !(full = true))) ? go : left).push(e);
     if (!go.length) return; this.ready = left; const t = performance.now(), cut = R.getScissorTest(), box = R.getScissor(new THREE.Vector4());
     if (shade) { R.setScissor(0, 0, 1, 1); R.setScissorTest(true); }
     this.alone(go.map(e => e.o), !shade, c => { if (shade && go.some(e => e.o.castShadow)) this.wiped = R.shadowMap.needsUpdate = true; R.render(scene, c); });

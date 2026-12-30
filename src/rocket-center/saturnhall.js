@@ -16,7 +16,7 @@ const sides = (m, lobby) => {
   for (const q of [g, h]) { q.boundingBox = new THREE.Box3(); const v = new THREE.Vector3(); for (const i of q.index.array) q.boundingBox.expandByPoint(v.fromBufferAttribute(P, i)); q.boundingSphere = q.boundingBox.getBoundingSphere(new THREE.Sphere()); } o.geometry = h; o.material = lobby; return [m, o];
 };
 export async function build(rest, touch) {
-  const model = await fetchTail();
+  const model = await fetchTail(touch);
   const S = new Sheet(touch ? 1024 : 2048, 1.5), solid = [], parts = [], block = (w, h, d, x, y, z, turn = 0) => solid.push({ w, h, d, x, y, z, turn }), add = (name, f) => { const M = new Shape(); f(M); parts.push([name, M]); };
   const T = (t, h, c, f, w) => S.text(t, h, c, f, w), put = (M, slot, x, y, z, h, fx, fz, col, k) => M.board(x, y, z, h * slot.ratio, h, fx, fz, slot, col, k);
   // a picture for a panel: a coloured ground, a heading, grey lines for the small print, and a plain drawing
@@ -102,6 +102,6 @@ export async function build(rest, touch) {
   lobbyRooms({ add, T, put, S, solid, block, touch }); await rest();
   // the glare of the day in the windows, seen from inside
   const veil = new Shape(), v = (a, b, c, d) => veil.quad(a, b, c, d, 0xffffff, VEIL), z = TN - .2; for (const [a, b] of BAYS.slice(2)) v([b, 15.1, z], [a, 15.1, z], [a, 2.9, z], [b, 2.9, z]); { const x = LEN - .1, p = PORTAL, a = p.t - p.w / 2, b = p.t + p.w / 2; v([x, 15.1, 7.3], [x, 15.1, a], [x, 0, a], [x, 0, 7.3]); v([x, 15.1, a], [x, 15.1, b], [x, p.h, b], [x, p.h, a]); v([x, 15.1, b], [x, 15.1, 23.4], [x, 0, 23.4], [x, 0, b]); v([x, 15.1, 23.4], [x, 15.1, 25.1], [x, PASS.h, 25.1], [x, PASS.h, 23.4]); }
-  const M = materials(S.texture()), all = new THREE.Group(); let dots = 0; for (const [name, s] of parts) { dots += s.n; for (const m of name === 'floor' ? [s.mesh(M.of('floor'))] : sides(s.mesh(M.of('hall')), M.of('lobby'))) { m.name = 'hall ' + name; all.add(m); } s.P = s.N = s.C = s.K = s.U = s.I = null; await rest(); } const glass = panes.mesh(M.of('glass')), glare = veil.mesh(M.of('glass')); if (model) { M.uniforms.uNear.value = model[1]; M.uniforms.uTail.value = 1; all.add(await saturnTail(model[0], M.of('rocket'), touch, rest)); } glass.renderOrder = 4; glare.renderOrder = 3; all.add(glass, glare);
+  const M = materials(S.texture()), all = new THREE.Group(); let dots = 0; for (const [name, s] of parts) { dots += s.n; for (const m of name === 'floor' ? [s.mesh(M.of('floor'))] : sides(s.mesh(M.of('hall')), M.of('lobby'))) { m.name = 'hall ' + name; all.add(m); } s.P = s.N = s.C = s.K = s.U = s.I = null; await rest(); } const glass = panes.mesh(M.of('glass')), glare = veil.mesh(M.of('glass')); if (model) { M.uniforms.uNear.value = model[1]; M.uniforms.uTail.value = 1; all.add(await saturnTail(model, M.of('rocket'), touch, rest)); } glass.renderOrder = 4; glare.renderOrder = 3; all.add(glass, glare);
   return { all, glare, solid, eye: M.eye, sun: M.sun, sunC: M.sunC, dots };
 }
