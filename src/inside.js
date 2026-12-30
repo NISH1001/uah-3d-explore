@@ -126,7 +126,7 @@ export class Inside {
     }
     { const L = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 7, 6), mats.leaf, this.plants.length * 16), o = new THREE.Object3D(); mats.leaf.emissive.copy(mats.leaf.color); this.glow.push(mats.leaf); this.plants.forEach(([x, y, z], n) => { for (let i = 0; i < 16; i++) { const a = i * 2.4 + n, t = .25 + (i % 4) * .2; o.position.set(x + Math.cos(a) * t * .26, y + .16 + (i / 16) * .62, z + Math.sin(a) * t * .26); o.rotation.set(Math.sin(a) * t, -a, -Math.cos(a) * .2 - t * .9); o.scale.set(.055, .27, .02); o.updateMatrix(); L.setMatrixAt(n * 16 + i, o.matrix); } }); L.computeBoundingSphere(); g.add(L); }
     g.updateMatrixWorld(true); const v = new THREE.Vector3(), V = new Float32Array(M.sv.length); for (let i = 0; i < M.sv.length; i += 3) v.fromArray(M.sv, i).applyMatrix4(g.matrixWorld).toArray(V, i);
-    physics.world.createCollider(RAPIER.ColliderDesc.trimesh(V, new Uint32Array(M.si)).setFriction(.8));
+    physics.world.createCollider(RAPIER.ColliderDesc.trimesh(V, new Uint32Array(M.si)).setFriction(.8)); M.b = {}; M.sv = []; M.si = [];      // long lists, and the shapes have it all now
     this.lifts = new Lifts(this, mats, physics, THREE, RAPIER, Mesher);
     // doors that open. yaw 0: the doorway runs along x
     this.doorMats = mats; this.doorScene = scene; const add = (x, z, yaw, y, W, h, style, more = {}) => this.addDoor(x, z, yaw, y + D.base, W, h, style, mats, scene, more);

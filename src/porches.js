@@ -54,6 +54,8 @@ export function* dressPorches({ K, flats }) {
   }
 }
 const firm = (world, R, L) => L.map(b => world.createCollider(R.ColliderDesc.cuboid(b.w / 2, b.h / 2, b.d / 2).setTranslation(b.x, b.y + b.h / 2, b.z).setRotation({ x: 0, y: Math.sin(b.a / 2), z: 0, w: Math.cos(b.a / 2) }).setFriction(.8)));
+// What a balcony of a home is part of: swapPorch() below takes pieces out of these by their number, so they have to stay as they were made.
+export const porchParts = () => new Set([...HOMES.values()].flatMap(H => H.parts.map(p => p[0])));
 export function firmPorches(world, R) { for (const H of HOMES.values()) H.cols = firm(world, R, H.firm); }
 // While a home is open, other things (`list`, from the locked room) stand on its balcony instead of the made-up ones. Gives back what undoes it.
 export function swapPorch(id, list, scene, world, R) {

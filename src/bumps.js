@@ -1,13 +1,14 @@
 // Every kerb there is, as something to step up on, roll over or run into. The ground itself is a smooth surface with a point every two metres; the kerbs are drawn on it, and tell this file where they stand.
-const CELL = 4, cells = new Map(), key = (i, j) => i * 65536 + j;
+// They are some ten thousands, so their numbers lie in one long list, seven for each: x, z, which way it runs (u, v), length, half its width, height.
+const CELL = 4, cells = new Map(), key = (i, j) => i * 65536 + j; let K = new Float64Array(7 * 4096), end = 0;
 export function bump(a, b, off, half, h) {      // from a to b, its top `off` to the side of that line and `half` to each side wide, h high
-  const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .02) return; const u = (b[0] - a[0]) / l, v = (b[1] - a[1]) / l, s = { x: a[0] - v * off, z: a[1] + u * off, u, v, l, half, h };
-  const X = [s.x, s.x + u * l], Z = [s.z, s.z + v * l]; for (let i = Math.floor((Math.min(...X) - .6) / CELL); i <= (Math.max(...X) + .6) / CELL; i++) for (let j = Math.floor((Math.min(...Z) - .6) / CELL); j <= (Math.max(...Z) + .6) / CELL; j++) { const k = key(i, j); if (cells.has(k)) cells.get(k).push(s); else cells.set(k, [s]); }
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .02) return; const u = (b[0] - a[0]) / l, v = (b[1] - a[1]) / l, x = a[0] - v * off, z = a[1] + u * off, s = end; if (end + 7 > K.length) { const n = new Float64Array(K.length * 2); n.set(K); K = n; } K[s] = x; K[s + 1] = z; K[s + 2] = u; K[s + 3] = v; K[s + 4] = l; K[s + 5] = half; K[s + 6] = h; end += 7;
+  const X = [x, x + u * l], Z = [z, z + v * l]; for (let i = Math.floor((Math.min(...X) - .6) / CELL); i <= (Math.max(...X) + .6) / CELL; i++) for (let j = Math.floor((Math.min(...Z) - .6) / CELL); j <= (Math.max(...Z) + .6) / CELL; j++) { const k = key(i, j); if (cells.has(k)) cells.get(k).push(s); else cells.set(k, [s]); }
 }
 // How high something stands there; `soft`: over how many metres it rises, for a foot or a wheel that meets the edge.
 export function bumpAt(x, z, soft = .1) {
   const L = cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL))); let out = 0; if (!L) return 0;
-  for (const s of L) { const dx = x - s.x, dz = z - s.z, t = dx * s.u + dz * s.v, e = t < 0 ? -t : t > s.l ? t - s.l : 0; if (e > soft) continue; const d = Math.hypot(Math.max(0, Math.abs(dz * s.u - dx * s.v) - s.half), e); if (d < soft) { const k = 1 - d / soft; out = Math.max(out, s.h * k * (2 - k)); } } return out;
+  for (const s of L) { const dx = x - K[s], dz = z - K[s + 1], u = K[s + 2], v = K[s + 3], l = K[s + 4], t = dx * u + dz * v, e = t < 0 ? -t : t > l ? t - l : 0; if (e > soft) continue; const d = Math.hypot(Math.max(0, Math.abs(dz * u - dx * v) - K[s + 5]), e); if (d < soft) { const k = 1 - d / soft; out = Math.max(out, K[s + 6] * k * (2 - k)); } } return out;
 }
 
 // How high the middle of a wheel is lifted there: a round tyre meets the edge before its middle does. `s`, `c`: which way it rolls; `r`: its radius.

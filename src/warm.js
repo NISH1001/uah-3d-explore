@@ -18,8 +18,8 @@ export class Warm {
   get busy() { return this.gate.busy; }
   scan() {
     const p = this.camera.position, v = new THREE.Vector3(), key = (o, m) => [m.uuid, o.isInstancedMesh, !!o.instanceColor, o.isSkinnedMesh, o.receiveShadow, o.castShadow, ...Object.keys(o.geometry.attributes)].join();
-    const add = (o, no) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && [o.material].flat().every(m => m?.isMaterial)) for (const m of [o.material].flat()) { const k = key(o, m); if (this.seen.has(k)) continue; this.seen.add(k); const d = v.setFromMatrixPosition(o.matrixWorld).distanceTo(p) - (o.isInstancedMesh ? 0 : o.geometry.boundingSphere?.radius || 0); this.todo.push({ o, m, d }); if (!no) this.todo.push({ o, m, d: d + this.last, mirror: true }); } for (const c of o.children) add(c, no || this.hide.includes(c)); };
-    add(this.scene, false); this.todo.sort((a, b) => b.d - a.d);      // the nearest last, which is taken first
+    const add = (o, no) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && [o.material].flat().every(m => m?.isMaterial)) for (const m of [o.material].flat()) { const k = key(o, m); if (this.seen.has(k)) continue; this.seen.add(k); const d = v.setFromMatrixPosition(o.matrixWorld).distanceTo(p) - (o.isInstancedMesh ? 0 : o.geometry.boundingSphere?.radius || 0); this.todo.push({ o, m, d }); if (!no) this.todo.push({ o, m, d: d + 400, mirror: true }); } for (const c of o.children) add(c, no || this.hide.includes(c)); };
+    add(this.scene, false); if (this.n) this.todo.sort((a, b) => b.d - a.d); else this.todo.sort((a, b) => !!b.mirror - !!a.mirror || b.d - a.d);      // the nearest last, which is taken first
   }
   // What is taken away for good is not to be kept alive here.
   forget(group) { const G = new Set(); group.traverse(o => G.add(o)); this.todo = this.todo.filter(e => !G.has(e.o)); this.ready = this.ready.filter(e => !e.o || !G.has(e.o)); }
@@ -33,36 +33,24 @@ export class Warm {
       R.setRenderTarget(old[0]); [, S.autoUpdate, S.needsUpdate, scene.matrixWorldAutoUpdate] = old;
     }
   }
-  // Whoever goes somewhere else gets what stands there first.
-  nearest() {
-    const v = new THREE.Vector3(), p = v.setFromMatrixPosition(this.camera.matrixWorld).clone(); if (p.distanceTo(this.at) <= 100) return;
-    this.at.copy(p); for (const e of this.todo) e.d = v.setFromMatrixPosition(e.o.matrixWorld).distanceTo(p) - (e.o.isInstancedMesh ? 0 : e.o.geometry.boundingSphere?.radius || 0) + (e.mirror ? this.last : 0); this.todo.sort((a, b) => b.d - a.d);
+  // Orders programs, a handful in one go, until the time is up.
+  ask(end) {
+    const { renderer: R, scene, todo } = this; while (todo.length && performance.now() < end) {
+      const L = [todo.pop()], has = new Set([L[0].m]), on = new Set([L[0].o]); while (todo.length && L.length < 12) { const e = todo.at(-1); if (!!e.mirror !== !!L[0].mirror || has.has(e.m) || on.has(e.o)) break; has.add(e.m); on.add(e.o); L.push(todo.pop()); }
+      this.alone(L.map(e => e.o), L[0].mirror, c => R.compile(scene, c)); for (const e of L) { e.program = R.properties.get(e.m).currentProgram; if (!Object.hasOwn(e.o, 'onAfterRender') && e.o.layers.mask) this.ready.push(e); }
+    }
   }
-  // The light way.
-  programs(ms, most) {
-    if (this.gate.single) most = 1; const { renderer: R, scene, todo, ready } = this, all = R.info.programs, t0 = performance.now(), d = t0 - this.then; this.then = t0; if (d > 90 && this.n - this.asked < 5) this.rest = t0 + d * 5; if (t0 < this.rest) return; this.nearest();
-    for (let i = 0; i < most && ready.length && (ready[0].p.program || ready.shift()) && ready.length && this.n - ready[0].n > 12; i++) { if (!ready[0].p.isReady()) break; const q = ready.shift().p; if (q.program) q.getUniforms(); }      // first, so that the question does not wait behind new ones
-    let k = all.length; const end = k + most; if (this.gate.busy && this.n % 4) return; while (todo.length && all.length < end && this.gate.fly.size < (this.gate.slow ? this.gate.room : 3) && this.gate.last >= this.gate.then && performance.now() < t0 + ms) { const e = todo.pop(); this.alone([e.o], e.mirror, q => R.compile(scene, q)); for (; k < all.length; k++) { ready.push({ p: all[k], n: this.n }); this.asked = this.n; } }
-  }
-  // Hands over what `e` still needs and has not got: its pictures and its program. False: one of them took long, so the rest waits for another frame. Asked once for each thing, not again.
-  given(e) {
-    const { renderer: R, used } = this, t0 = performance.now(), long = () => performance.now() - t0 > 4; if (!e.wants) { e.wants = []; for (const t of [...Object.values(e.m), ...Object.values(R.properties.get(e.m).uniforms || {}).map(u => u?.value)]) if (t?.isTexture && !t.isRenderTargetTexture && !t.isVideoTexture && !e.wants.includes(t)) e.wants.push(t); }
-    while (e.wants.length) { const t = e.wants.pop(); if (used.has(t) || !t.version || !t.image || t.image.complete === false) continue; used.add(t); if (R.properties.get(t).__version === t.version) continue; R.initTexture(t); if (long()) return false; }
-    if (e.program && !used.has(e.program)) { used.add(e.program); if (e.program.program) e.program.getUniforms(); if (long()) return false; } return e.ok = true;
-  }
-  // Is its program there, and is there room in this frame for its first use?
-  may(e, shade) { const p = e.program, k = e.mirror ? 2 : 1, G = this.gate; if (!p) return true; if (!(p.done ||= p.isReady())) return false; if (p.there & k) return true; if (G.left <= 0) return false; G.left--; p.there |= k; return true; }
+  // Before the first picture, while the page waits for the chip anyway: orders them all, so that they are there when one starts to walk. True when that is done.
+  order(ms) { if (this.n === 0) { this.scene.updateMatrixWorld(); this.scan(); this.n = 1; } const lamps = this.lamps = []; this.scene.traverseVisible(o => { if (o.isLight) lamps.push(o); }); this.ask(performance.now() + ms); return !this.todo.length; }
   // `ms`: how much time there is in this frame; `shade`: the shadows are drawn anew in this frame anyway. Call it just before the picture is drawn.
   // `wiped`: the shadows have to be drawn anew now, since those few things were drawn in their place.
   before(ms, shade) {
-    this.wiped = false; if (this.n === 0 || this.n === 1500) this.scan(); this.n++; if (performance.now() < this.hold) return;      // somebody needs the chip for himself (rockethall.js)
-    if (!this.todo.length && !this.ready.length) return;
-    const { renderer: R, scene } = this, t0 = performance.now(), lamps = this.lamps = []; scene.traverseVisible(o => { if (o.isLight) lamps.push(o); }); if (this.first === undefined && this.gate.on && (this.first = this.gate.slow && !this.light)) { this.todo.push(...this.ready); this.ready = []; }
-    if (this.light || this.first) { if (ms > 5 || this.n % 2) this.programs(ms, ms > 5 ? 3 : 1); if (this.first && !this.todo.length && !this.ready.length) { this.first = false; this.seen.clear(); this.scan(); } return; }
-    if (this.gate.busy && this.n % 4) return;      // what is in the picture and not there yet goes first
-    this.nearest(); while (this.todo.length && this.gate.fly.size < (this.gate.slow ? this.gate.room : 2) && performance.now() < t0 + ms) { const e = this.todo.pop(), o = e.o; this.alone([o], e.mirror, c => R.compile(scene, c)); e.program = R.properties.get(e.m).currentProgram; if (!Object.hasOwn(o, 'onAfterRender') && o.layers.mask) this.ready.push(e); }
+    this.wiped = false; if (this.n === 0 || this.n === 1500) this.scan(); this.n++; if (!this.todo.length && !this.ready.length) return;
+    const { renderer: R, scene } = this, t0 = performance.now(), lamps = this.lamps = []; scene.traverseVisible(o => { if (o.isLight) lamps.push(o); });
+    this.ask(t0 + ms);
     // Those for the picture itself take turns with those for the mirrors.
-    let full = false; const go = [], left = []; for (const e of this.ready) (go.length < this.some && !!e.mirror === !shade && !full && !go.some(q => q.o === e.o) && this.may(e, shade) && (e.ok || (this.given(e) ? performance.now() < t0 + ms || !(full = true) : !(full = true))) ? go : left).push(e);
+    // Every question whether a program is there makes the page wait for the chip a little, so only a few are asked for. What is hidden by now, being small and far away (afar.js), is forgotten.
+    const go = [], left = [], not = new Set(), there = p => { if (!p) return true; if (not.has(p) || not.size > 5) return false; const y = p.isReady(); if (!y) not.add(p); return y; }; for (const e of this.ready) if (e.o.layers.mask) (go.length < this.some && !!e.mirror === !shade && !go.some(q => q.o === e.o) && there(e.program) ? go : left).push(e);
     if (!go.length) return; this.ready = left; const t = performance.now(), cut = R.getScissorTest(), box = R.getScissor(new THREE.Vector4());
     if (shade) { R.setScissor(0, 0, 1, 1); R.setScissorTest(true); }
     this.alone(go.map(e => e.o), !shade, c => { if (shade && go.some(e => e.o.castShadow)) this.wiped = R.shadowMap.needsUpdate = true; R.render(scene, c); });

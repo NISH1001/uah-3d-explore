@@ -1,57 +1,52 @@
-// What stands wholly behind something else is not drawn. After the solid things of a picture are there, the graphics chip is asked for the box round each piece whether any dot of it
-// would show. Only a piece it has said "nothing" about twice is left out; it is asked about again every other frame, and drawn from the moment one dot of its box shows.
-// The answers come a frame or two late, so each box has some room round it: the more, the faster you move and the further away it is. What has just come into the direction you look,
-// and everything after a jump to another place, is drawn at once. Only your own picture is concerned: shadows, lakes and mirrors draw what they need by themselves.
+// Whole blocks of the town lie behind hills, trees and houses: from MidCity the campus, two kilometres off, cost more draws than the street in front, and hardly a dot of it was to be seen.
+// So the world is put into boxes, and after each picture the graphics chip is asked for some of them whether any dot of the box gets past what was just drawn. What is in a box that does not is
+// left out of the next pictures, but still throws its shadow and shows in mirrors. Only boxes well over a hundred metres away, and only things that stand still; whatever moved is always drawn.
 import * as THREE from 'three';
+import { pass } from './herd.js';
+import { isLake, isShade } from './sight.js';
 
-const at = new WeakMap(), S = new THREE.Sphere(), v = new THREE.Vector3(), B = new THREE.Box3(), ASK = 0x8d6a;      // ANY_SAMPLES_PASSED_CONSERVATIVE
-const F = new THREE.Frustum(), P4 = new THREE.Matrix4(), T = new THREE.Quaternion();
-const NONE = THREE.Object3D.prototype;      // what has a call of its own before or after it is drawn is always drawn; the squares of ground and roads only carry a copy of the empty one (cells.js)
-let me = null;
-const test = THREE.Frustum.prototype.intersectsObject; THREE.Frustum.prototype.intersectsObject = function (o) { return test.call(this, o) && (!me || me.shows(o)); };
-
+const FAR = 120, CELL = 45, box = new THREE.Box3(), frustum = new THREE.Frustum(), pm = new THREE.Matrix4();
+const within = b => { for (let i = 0; i < 4; i++) { const { normal: q, constant: c } = frustum.planes[i]; if (q.x * (q.x > 0 ? b.min.x : b.max.x) + q.y * (q.y > 0 ? b.min.y : b.max.y) + q.z * (q.z > 0 ? b.min.z : b.max.z) + c < 0) return false; } return true; };      // the four sides of the picture
 export class Hidden {
-  constructor({ renderer, scene, camera, not = [] }) {
-    Object.assign(this, { renderer, scene, camera, gl: renderer.getContext(), n: 0, list: [], wait: [], spare: [], eye: new THREE.Vector3(1e9), way: new THREE.Quaternion(), spin: 0, pace: 0, gone: 0, off: false }); this.not = new Set(not);
-    // Its first draw, of nothing, leaves the program and the shape of a box ready on the chip; then each question is one number block and one draw. It comes after all solid things and before all glass.
-    const m = this.mark = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, colorWrite: false, side: THREE.DoubleSide, uniforms: { box: { value: new THREE.Matrix4().makeScale(0, 0, 0) } }, vertexShader: 'uniform mat4 box;void main(){gl_Position=projectionMatrix*viewMatrix*box*vec4(position,1.);}', fragmentShader: 'void main(){gl_FragColor=vec4(1.);}' }));
-    m.name = 'hidden'; m.frustumCulled = false; m.renderOrder = -1e6; m.visible = false; m.onAfterRender = (r, s, c) => { if (this.armed && c === camera && !r.getRenderTarget()) { this.armed = false; this.ask(); } }; scene.add(m); this.box = new Float32Array(16); this.box[15] = 1;
-    const cast = renderer.shadowMap.render; renderer.shadowMap.render = function () { me = null; return cast.apply(this, arguments); };      // by then the list for the picture is made
+  constructor(renderer, camera, woods, ...roots) {
+    Object.assign(this, { renderer, camera, blocks: [], n: 0, asked: 0, off: false, live: false, queue: [] }); const cells = new Map();
+    for (const r of roots) { r.updateMatrixWorld(true); r.traverse(o => this.take(o, cells)); } for (const S of woods?.sets.values() || []) for (const e of S.list) e.block = this.join(cells, e.b.getBoundingBox(box));
+    this.blocks = [...cells.values()].filter(b => b.n > 0);
+    for (const b of this.blocks) b.box.expandByScalar(2);      // leaves in the wind, and the chip's depths are only good to a metre or two out there
+    const g = new THREE.BoxGeometry(1, 1, 1).translate(.5, .5, .5); g.deleteAttribute('normal'); g.deleteAttribute('uv');
+    // One draw as far as three.js knows; the boxes themselves are drawn by hand right after it, with the same program and shape.
+    const m = this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, colorWrite: false, side: THREE.DoubleSide, vertexShader: 'uniform vec3 low, size; void main() { gl_Position = projectionMatrix * viewMatrix * vec4(low + position * size, 1.); }', fragmentShader: 'void main() { gl_FragColor = vec4(0.); }' }));
+    m.renderOrder = 1e6; m.cell = true;      // `cell`: not one of the small things that afar.js takes away
+    m.frustumCulled = true; m.raycast = () => {}; m.intersectsFrustum = F => this.live && !isShade(F) && !isLake() && !pass.mirror && this.queue.length > 0; m.onAfterRender = (R, s, c) => { if (c === camera && !R.getRenderTarget()) this.ask(); };
   }
-  // Is this one drawn? Asked by the renderer for each piece in the direction one looks.
-  shows(o) {
-    let q = at.get(o); if (q === undefined) at.set(o, q = this.fit(o)); if (q === null) return true;
-    if (q.f !== this.n - 1) { q.out = false; q.no = 0; q.turn++; } q.f = this.n; this.list.push(q); if (q.out) this.gone++; return !q.out;
+  take(o, cells) {
+    const g = o.geometry; if (!o.isMesh || o.isSkinnedMesh || o.isBatchedMesh || !o.frustumCulled || o.has || !g?.attributes.position || g.type === 'InstancedBufferGeometry' || o.isInstancedMesh && !o.count) return;
+    if (o.isInstancedMesh) { if (!o.boundingBox) o.computeBoundingBox(); box.copy(o.boundingBox); } else { if (!g.boundingBox) g.computeBoundingBox(); box.copy(g.boundingBox); } box.applyMatrix4(o.matrixWorld); const w = Math.max(box.max.x - box.min.x, box.max.z - box.min.z); if (!(w < 1300)) return;      // the sky, and what goes all over town
+    const b = this.join(cells, box), E = o.matrixWorld.elements, was = [...E.slice(12, 15)], v = o.instanceMatrix?.version, test = o.intersectsFrustum, me = this;
+    o.intersectsFrustum = function (F) { if (!b.on && me.live && !isShade(F) && !isLake() && !pass.mirror && E[12] === was[0] && E[13] === was[1] && E[14] === was[2] && this.instanceMatrix?.version === v) return false; return test.call(this, F); };
   }
-  fit(o) { const m = o.material; return !o.isMesh || this.not.has(o) || o === this.mark || Array.isArray(m) || !m.depthTest || !o.isSkinnedMesh && (o.onBeforeRender !== NONE.onBeforeRender || o.onAfterRender !== NONE.onAfterRender) ? null : { o, g: o.geometry, f: -9, out: false, no: 0, turn: 0, i: this.i = (this.i || 0) + 1, w: null, v: o.instanceMatrix?.version }; }
-  // The box round it, in the world: worked out anew only when it has moved.
-  place(q) {
-    const { o } = q, e = o.matrixWorld.elements; let w = q.w; if (w && !o.isSkinnedMesh && !q.moves) { let i = 0; while (i < 16 && w[i] === e[i]) i++; if (i === 16) return w; } if (!w) w = q.w = new Float64Array(22); w.set(e);
-    if (o.isInstancedMesh && o.instanceMatrix.version !== q.v) q.moves = true;      // the pieces of this set move: their ball is kept up to date by whoever moves them
-    if (o.isSkinnedMesh || q.moves) { const s = o.boundingSphere || o.geometry.boundingSphere; if (!s) return null; S.copy(s).applyMatrix4(o.matrixWorld); v.copy(S.center); w.set([v.x, v.y, v.z, S.radius, S.radius, S.radius], 16); return w; }
-    const T = o.isInstancedMesh ? o : q.g; if (!T.boundingBox) T.computeBoundingBox(); B.copy(T.boundingBox).applyMatrix4(o.matrixWorld); w.set([(B.min.x + B.max.x) / 2, (B.min.y + B.max.y) / 2, (B.min.z + B.max.z) / 2, (B.max.x - B.min.x) / 2, (B.max.y - B.min.y) / 2, (B.max.z - B.min.z) / 2], 16); return w;
+  // The block that a box belongs to: with its neighbours, or alone if it is large.
+  join(cells, box) {
+    const w = Math.max(box.max.x - box.min.x, box.max.z - box.min.z);
+    const x = (box.min.x + box.max.x) / 2, z = (box.min.z + box.max.z) / 2, k = w > CELL ? 'alone ' + cells.size : Math.floor(x / CELL) + ' ' + Math.floor(z / CELL); let b = cells.get(k); if (!b) cells.set(k, b = { box: new THREE.Box3(), n: 0, on: true, here: false, no: 0, next: 0, busy: false, q: null, far: false }); b.box.union(box); b.n++; return b;
   }
-  // Just before the picture is drawn. on: false where other rules hold (the locked room).
+  // Just before the picture. `on`: it is an ordinary picture from the camera, out of doors.
   before(on) {
-    const { gl, wait } = this, e = v.setFromMatrixPosition(this.camera.matrixWorld), far = e.distanceTo(this.eye); this.eye.copy(e); T.setFromRotationMatrix(this.camera.matrixWorld); this.spin = Math.max(this.spin * .8, T.angleTo(this.way)); this.way.copy(T); this.n++; this.list.length = 0; this.gone = 0; me = null; if (this.off) { this.mark.visible = this.armed = false; return; } const go = this.mark.visible = this.armed = on;
-    // Some browsers (Firefox) stand still for every single answer. Where that costs more than it saves, it stops for good.
-    const t0 = performance.now(); let k = 0, late = false; for (const a of wait) { if (late ||= performance.now() - t0 > 4) { wait[k++] = a; continue; } const { q } = a, old = this.n - a.n > 40; if (!old && !gl.getQueryParameter(a.k, gl.QUERY_RESULT_AVAILABLE)) { wait[k++] = a; continue; } const seen = old || gl.getQueryParameter(a.k, gl.QUERY_RESULT); if (old) gl.deleteQuery(a.k); else this.spare.push(a.k); q.busy = false; if (q.turn !== a.turn) continue; if (seen) { q.out = false; q.no = 0; } else if (++q.no > 1) q.out = true; } wait.length = k;
-    if ((this.cost = (this.cost || 0) * .9 + (performance.now() - t0) * .1) > 1.5) { this.off = true; for (const a of wait) gl.deleteQuery(a.k); for (const c of this.spare) gl.deleteQuery(c); wait.length = this.spare.length = 0; this.mark.visible = this.armed = false; return; }
-    // the boxes of everything there is, a millisecond's worth at a time, so that they are there before one travels
-    if (go && !this.known) { this.known = []; this.scene.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && !o.geometry.boundingBox) this.known.push(o.geometry); }); } if (go && this.known.length) { const t1 = performance.now() + 1; while (this.known.length && performance.now() < t1) { const g = this.known.pop(); if (!g.boundingBox && g.attributes.position?.array?.length) g.computeBoundingBox(); } }
-    if (!go) return; this.pace = Math.max(this.pace * .9, Math.min(far, 3)); if (far > 3) { this.n++; this.pace = 0; } me = this;      // after a jump nothing counts as just seen, so all is drawn
-  }
-  after() { me = null; this.mark.visible = this.armed = false; }
-  ask() {
-    const { gl, renderer: r, mark, box: M, n, eye: E, camera: E_ } = this, pr = r.properties.get(mark.material).currentProgram?.program; if (!pr) return; if (this.pr !== pr) { this.pr = pr; this.u = gl.getUniformLocation(pr, 'box'); }
-    const edge = this.spin > .008 ? F.setFromProjectionMatrix(P4.multiplyMatrices(E_.projectionMatrix, E_.matrixWorldInverse)).planes : null; const k = Math.min(.12, this.pace * .7), type = mark.geometry.index.array.BYTES_PER_ELEMENT === 4 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
-    const stop = performance.now() + 3; let spent = false;      // new boxes a few at a time: after a jump there are hundreds, and until its turn a piece is simply drawn
-    for (const q of this.list) {
-      if (q.busy || (q.out ? (n + q.i) & 1 : !q.no && (n + q.i) % 12)) continue; if (!q.w && !(q.o.isInstancedMesh ? q.o : q.g).boundingBox && (spent ||= performance.now() > stop)) continue; const w = this.place(q); if (!w) continue; const x = w[16] - E.x, y = w[17] - E.y, z = w[18] - E.z, m = .25 + Math.hypot(x, y, z) * k, X = w[19] + m, Y = w[20] + .1 + m * .25, Z = w[21] + m;
-      if (Math.abs(x) < X + .4 && Math.abs(y) < Y + .4 && Math.abs(z) < Z + .4) { q.out = false; q.no = 0; continue; }      // you stand in it
-      // While you turn, the chip knows nothing about the part of it that is still beside the picture: that part counts as seen.
-      if (edge) { let i = 0; for (; i < 4; i++) { const N = edge[i].normal; if (N.x * w[16] + N.y * w[17] + N.z * w[18] + edge[i].constant < Math.abs(N.x) * w[19] + Math.abs(N.y) * w[20] + Math.abs(N.z) * w[21]) break; } if (i < 4) { q.out = false; q.no = 0; continue; } }
-      M[0] = X; M[5] = Y; M[10] = Z; M[12] = w[16]; M[13] = w[17]; M[14] = w[18]; gl.uniformMatrix4fv(this.u, false, M); const c = this.spare.pop() || gl.createQuery(); gl.beginQuery(ASK, c); gl.drawElements(gl.TRIANGLES, 36, type, 0); gl.endQuery(ASK); q.busy = true; this.wait.push({ q, k: c, n, turn: q.turn });
+    this.live = on; const { camera, blocks, renderer } = this, gl = renderer.getContext(), n = ++this.n; this.queue.length = 0; if (!on) { for (const b of blocks) { b.on = true; b.here = false; } return; }
+    camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const p = pass.at ||= new THREE.Vector3(); p.setFromMatrixPosition(camera.matrixWorld); const look = camera.getWorldDirection(this.look ||= new THREE.Vector3()), leap = this.at && this.at.distanceTo(p) > 25; (this.at ||= new THREE.Vector3()).copy(p);
+    for (const b of blocks) {
+      if (b.busy && gl.getQueryParameter(b.q, gl.QUERY_RESULT_AVAILABLE)) { b.busy = false; if (gl.getQueryParameter(b.q, gl.QUERY_RESULT)) { b.on = true; b.no = 0; b.next = n + 24 + n % 7; } else if (b.part && b.look.dot(this.look) < .999998) { b.no = 0; b.next = n; } else if (++b.no > 1) { b.on = false; b.next = n + 2 + Math.min(14, b.d / 150 | 0); } else b.next = n; }
+      // What hides a thing depends on where one stands, not on where one looks: an answer holds while one stays there. But it is only an answer for the whole box if all of it was in the picture.
+      const near = (b.d = b.box.distanceToPoint(p)) <= FAR; if (near || leap) { b.on = true; b.no = 0; b.next = n; if (near) { b.here = false; continue; } }
+      b.here = frustum.intersectsBox(b.box); const all = b.here && within(b.box); if ((!all || b.part) && !b.on && (b.eye.distanceToSquared(p) > 2 || b.part && b.look.dot(look) < .999998)) { b.on = true; b.no = 0; b.next = n; } if (!b.here) continue;      // one that reaches over the edge: its answer is good until one turns
+      if (!all && b.on && b.no && b.look.dot(look) < .999998) b.no = 0; b.whole = all;
+      if (!b.busy && b.next <= n) this.queue.push(b);
     }
+    if (this.queue.length > 96) { this.queue.sort((a, b) => a.next - b.next || a.d - b.d); this.queue.length = 96; }
+  }
+  ask() {
+    const { renderer: R, mesh } = this, gl = R.getContext(), P = R.properties.get(mesh.material).currentProgram.program, at = this.where?.P === P ? this.where : this.where = { P, low: gl.getUniformLocation(P, 'low'), size: gl.getUniformLocation(P, 'size') };
+    for (const b of this.queue) { const { min: a, max: c } = b.box; b.q ||= gl.createQuery(); gl.uniform3f(at.low, a.x, a.y, a.z); gl.uniform3f(at.size, c.x - a.x, c.y - a.y, c.z - a.z); gl.beginQuery(gl.ANY_SAMPLES_PASSED, b.q); gl.drawElements(gl.TRIANGLES, 36, gl.UNSIGNED_SHORT, 0); gl.endQuery(gl.ANY_SAMPLES_PASSED); b.busy = true; (b.eye ||= new THREE.Vector3()).copy(this.at); (b.look ||= new THREE.Vector3()).copy(this.look); b.part = !b.whole; }
+    this.asked = this.queue.length; this.queue.length = 0;
   }
 }
