@@ -50,7 +50,7 @@ export function buildRocketCenter(terrain, o, touch) {
   const X = new Kit({}), pane = buildDavidson(K, T, X, L, y, say);
   // ---- the museum: src/museum.js, and the round theatre beside it
   let front = null; { const r = o.buildings.find(b => b.id === 477340414); if (r) front = buildMuseum(K, T, X, L, r.pts, y, say, extra);
-    const cx = -905.6, cz = 1284, g = y(cx, cz); K.tube(L.beton, cx, g - 1, cz, 9.6, 9.6, 15, 32); K.tube(L.old, cx, g + 14, cz, 9.6, 9.6, .3, 32); const c = new THREE.CylinderGeometry(9.7, 13, 3.4, 36, 1, true); c.translate(cx, g + 9.5, cz); K.put(L.metal, c); K.tube(L.beton, cx, g - 1, cz, 11.6, 11.6, 9, 32); }
+    const cx = -905.6, cz = 1284, g = y(cx, cz); K.tube(L.beton, cx, 17.7, cz, 9.6, 9.6, g + 14 - 17.7, 32); K.tube(L.old, cx, g + 14, cz, 9.6, 9.6, .3, 32); const c = new THREE.CylinderGeometry(9.7, 13, 3.4, 36, 1, true); c.translate(cx, g + 9.5, cz); K.put(L.metal, c); const w = new THREE.CylinderGeometry(11.6, 11.6, 4.3, 32, 1, true); w.translate(cx, 15.7, cz); K.put(L.beton, w); }
   // ---- the rocket park: the Redstone family upright, Saturn I, the moon crater, rides, lying rockets, the sails and the round tent
   { const list = [], put = (g, x, z, h = 0) => { g.translate(x, y(x, z) + h, z); list.push(g); };
     const marks = []; buildPark(K, T, L, y, list, marks, pads); extra.push(...marks);

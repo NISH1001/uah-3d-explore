@@ -3,6 +3,7 @@ import { hour } from './fitlight.js';
 import * as THREE from 'three';
 import { hole } from './outlook.js';
 import * as F from './museum.js';
+import { SOUTH, askew } from './museumrooms.js';
 import { at, back, davidsonY, inDavidson, inHall, inLobby, BAYS, NORTH, PASS, FLOOR, LEN, TURN, T0, T1 } from './davidson.js';
 
 // The tour of the Rocket Center: stops with a short plaque each, and the insides of the Davidson Center and of the front of the main building, which src/saturnhall.js and src/museumhall.js bring when one comes near.
@@ -10,12 +11,20 @@ import { at, back, davidsonY, inDavidson, inHall, inLobby, BAYS, NORTH, PASS, FL
 const H = (name, s, t, ls, lt, y, text) => ({ name, p: at(s, t), to: at(ls, lt), y, text }), O = (name, x, z, tx, tz, y, text) => ({ name, p: [x, z], to: [tx, tz], y, text });
 const E = (name, a, b, la, lb, y, text) => ({ name, p: F.at(a, b), to: F.at(la, lb), y, text });
 export const STOPS = [
-  E('Main entrance', 21.8, 14.6, 6, 14.6, 11, ['The museum opened here in 1970. Tickets are to the right at the far side of the shop, the gallery about Mars to the left.', 'The tour goes on through the gallery, out at the west side and over to the Saturn V.']),
-  E('InSight', 14.6, 28.3, 14.4, 32.2, 10.4, ['A lander, not a rover: it stood still and listened. It set down in November 2018 and lowered the white dome to the ground, an instrument that felt more than 1,300 marsquakes.', 'Dust on its round solar wings ended the mission in December 2022. The machines in this gallery are full-size models.']),
-  E('Ingenuity', 12, 28.3, 11.9, 33.5, 11.4, ['On 19 April 2021 this small helicopter made the first powered flight on another planet. It weighed 4 pounds; its rotors are 4 feet across, for the air there is only about one hundredth as dense as ours.', 'Five flights were planned. It made 72, the last in January 2024.']),
-  E('Curiosity', 9.4, 28.3, 9.7, 32.3, 10.6, ['As big as a small car, about 2,000 pounds. It landed in Gale crater in August 2012, let down on cables from a hovering rocket stage.', 'The drum at the back makes electricity from the heat of plutonium, so it needs no sun. It found that a lake there once had what simple life needs.']),
-  E('Spirit and Opportunity', 6, 28.3, 5.9, 31.7, 10.4, ['Twins that landed on opposite sides of Mars in January 2004, each meant to last 90 days.', 'Spirit worked until 2010. Opportunity went on until 2018 and drove more than 28 miles, farther than anything on wheels away from Earth.']),
-  E('Sojourner', 2.8, 28.3, 2.6, 31.7, 10.4, ['The first wheels on Mars. It rolled down from the Pathfinder lander in July 1997 and weighed 23 pounds.', 'Meant to work for a week, it worked for almost twelve, and never went far from its lander.']),
+  E('Main entrance', 21.8, 14.6, 6, 14.6, 11, ['The museum opened here in 1970. Walk through the shop and up the wide steps to the tickets. The way on is at the left of the counter: through a tunnel to Space Craze, then Mars, the weather and the large hall in the middle.', 'From there the tour leaves by the south door for the Saturn V.']),
+  E('Space Craze', -41.4, 45, -46, 42.6, 10.4, ['Long before anyone flew there, space was in toys, books, comics and films. This room shows how people played with the idea at home.']),
+  E('InSight', -46.85, 62.6, -50.75, 62.4, 10.4, ['A lander, not a rover: it stood still and listened. It set down in November 2018 and lowered the white dome to the ground, an instrument that felt more than 1,300 marsquakes.', 'Dust on its round solar wings ended the mission in December 2022. The machines in this gallery are full-size models.']),
+  E('Ingenuity', -46.85, 60.0, -52.05, 59.9, 11.4, ['On 19 April 2021 this small helicopter made the first powered flight on another planet. It weighed 4 pounds; its rotors are 4 feet across, for the air there is only about one hundredth as dense as ours.', 'Five flights were planned. It made 72, the last in January 2024.']),
+  E('Curiosity', -46.85, 57.4, -50.85, 57.7, 10.6, ['As big as a small car, about 2,000 pounds. It landed in Gale crater in August 2012, let down on cables from a hovering rocket stage.', 'The drum at the back makes electricity from the heat of plutonium, so it needs no sun. It found that a lake there once had what simple life needs.']),
+  E('Spirit and Opportunity', -46.85, 54.0, -50.25, 53.9, 10.4, ['Twins that landed on opposite sides of Mars in January 2004, each meant to last 90 days.', 'Spirit worked until 2010. Opportunity went on until 2018 and drove more than 28 miles, farther than anything on wheels away from Earth.']),
+  E('Sojourner', -46.85, 50.8, -50.25, 50.6, 10.4, ['The first wheels on Mars. It rolled down from the Pathfinder lander in July 1997 and weighed 23 pounds.', 'Meant to work for a week, it worked for almost twelve, and never went far from its lander.']),
+  E('How We Know the Weather', -41.6, 70.4, -44.4, 72.4, 10.8, ['A radar sends out short pulses and listens for what rain, hail and snow throw back. From the change in tone it also reads how fast the drops move, and so sees a storm begin to turn.']),
+  E('Dare to Explore, the middle hall', -21.3, 53.2, -21.3, 49.3, 10, ['The large hall in the middle shows what flies now and what comes next. The tall orange and white model is the Space Launch System at one tenth of its size: the real one stands 322 feet high.', 'The other rooms open all round. The steps lead up to them.']),
+  E('Cupola', -25.6, 43.9, -28.7, 42.5, 9.8, ['The bay window of the International Space Station: six windows round a seventh, almost 32 inches across. A shuttle crew brought the real one up in February 2010.', 'From there the crew watches the Earth and guides the robot arm.']),
+  E('Able and Baker', -26.4, 72.8, -27, 74.7, 10.4, ['On 28 May 1959 a Jupiter missile carried two monkeys, Able and Baker, some 300 miles up, and both came back alive. The missile was developed here in Huntsville.', 'Miss Baker later lived at this museum until 1984. Her grave is by the main entrance.']),
+  E('Science on Orbit', ...askew(18.6, 11.8), ...askew(15, 2), 10.6, ['Modelled on the control room at the Marshall Space Flight Center, a few miles from here. Since 2001 its teams have worked day and night with the crews on the science aboard the space station.']),
+  E('Underwater Astronaut Trainer', ...askew(19, 19.4), ...askew(12, 22.2), 10.6, ['A tank 24 feet deep. A diver who neither sinks nor rises feels almost weightless, which is how astronauts practise their work outside.']),
+  E('Space station modules', ...askew(42, 19.4), ...askew(46, 24.6), 10.6, ['Mock-ups in full size. Zarya was the first piece of the station, launched in November 1998.', 'Kibo is the laboratory of Japan, the largest of the station’s single modules. It came up in 2008 and 2009.']),
   O('Saturn V, standing', -1072, 1330, -1091, 1342, 7, ['A full-size model, 363 feet tall, put up in 1999. It can be seen from far across the city.', 'The real one, never flown, lies in the hall next to it.']),
   H('Under the F-1 engines', 142.6, 17.6, 132, 15.7, 11.2, ['Five F-1 engines lifted the Moon rocket. Each is almost 19 feet long and pushed with about 1.5 million pounds.', 'Together they burned some 13 tons of kerosene and liquid oxygen a second, for about two and a half minutes. No single-chamber liquid engine that flew has been stronger.']),
   H('First stage, S-IC', 116.4, 8, 116.4, 15.7, 10.4, ['138 feet long and 33 feet across. The front tank held liquid oxygen, the rear one kerosene.', 'This rocket is SA-500D. It never flew: in 1966 and 1967 it was shaken in a test stand here in Huntsville to learn how a Saturn V would bend and swing in flight. It is a National Historic Landmark.']),
@@ -33,7 +42,7 @@ export const STOPS = [
   O('Shuttle Pathfinder', -836, 1398, -808, 1378, 9, ['Pathfinder was built in 1977 of steel and wood, as heavy and as large as an orbiter, to practise lifting and moving one.', 'It rests on a tank and two boosters. The whole stack was restored by 2024.']),
 ];
 export const HALL_PLACES = STOPS.map(s => [`Rocket Center tour: ${s.name}`, ...s.p, ...s.to]);
-export const PLACES_IN = [['Rocket Center tickets', ...F.at(-19, 13), ...F.at(-19, 7)], ['Rocket Center shop', ...F.at(12.4, 14.6), ...F.at(12.4, 8)]];
+export const PLACES_IN = [['Rocket Center tickets', ...F.at(-24, 10.6), ...F.at(-30, 10.6)], ['Rocket Center shop', ...F.at(12.4, 14.6), ...F.at(12.4, 8)], ...[['Mars gallery', -45.4, 57, -50, 57], ['middle hall, Dare to Explore', -3, 50.8, -20, 52], ['Space Craze', -40, 45, -47, 42], ['Spacesuits', -38.8, 59, -42, 59], ['Spark!Lab', .8, 40.6, 5, 40.6], ['weather exhibit', -39.4, 70, -44, 72.4], ['HyperShip', 1.4, 55, 6, 57], ['simulators', 8, 80, 4, 83], ['Planetarium lobby', 26.4, 44, 34, 46], ['Planetarium dome', 38.2, 46.6, 49, 46.6], ['Discovery Theater', -22, 33.6, -22, 25], ['south door to the park', -11.2, 76, -11.2, 84]].map(([n, a, b, c, d]) => [`Rocket Center ${n}`, ...F.at(a, b), ...F.at(c, d)])];
 HALL_PLACES.push(...PLACES_IN);
 export const centerY = (x, z) => davidsonY(x, z) ?? F.museumY(x, z), inCenter = p => inDavidson(p) || F.inside(p);
 export const hallSpot = (x, z) => HALL_PLACES.some(p => p[1] === x && p[2] === z) && (inHall(x, z) || inLobby(x, z) || F.inMuseum(x, z));
@@ -41,7 +50,7 @@ export const hallSpot = (x, z) => HALL_PLACES.some(p => p[1] === x && p[2] === z
 // The ways in and out for whoever is led there, a pair of points for each: just inside and just outside. The hall has its glass doors in the north and the red ones in the east;
 // the main building the front door, the one under the canopy, and one in the west. Undefined if neither end is in one of the two.
 const HOUSES = [{ has: (x, z) => inHall(x, z) || inLobby(x, z), in: inDavidson, gates: [[at(82.1, 4), at(82.1, -1.2)], [at(LEN - 2, 12.6), at(LEN + 4, 12.6)]] },
-  { has: F.inMuseum, in: F.inside, gates: [[F.at(23, F.EAST.b), F.at(31.6, F.EAST.b)], [F.at(F.NORTH.a - .9, 1.8), F.at(F.NORTH.a - .9, -5.6)], [F.at(-49.6, F.WEST.b), F.at(-56.4, F.WEST.b)]] }];
+  { has: F.inMuseum, in: F.inside, gates: [[F.at(23, F.EAST.b), F.at(31.6, F.EAST.b)], [F.at(F.NORTH.a - .9, 1.8), F.at(F.NORTH.a - .9, -5.6)], [F.at(SOUTH.a, 77.4), F.at(SOUTH.a, 84)]] }];
 export function hallPlan(guide, P, b) {
   const ia = HOUSES.findIndex(h => h.in(P)), ib = HOUSES.findIndex(h => h.has(...b)); if (ia < 0 && ib < 0) return undefined; const p = ([x, z]) => ({ x, z, tight: true }), B = p(b); if (ia === ib) return guide.round(P, B, 30000);
   const from = [P.x, P.z], d = (q, r) => Math.hypot(q[0] - r[0], q[1] - r[1]), out = ia < 0 ? [null] : HOUSES[ia].gates, into = ib < 0 ? [null] : HOUSES[ib].gates, ways = out.flatMap(o => into.map(i => ({ o, i, L: (o ? d(from, o[0]) : 0) + d(o ? o[1] : from, i ? i[1] : b) + (i ? d(i[0], b) : 0) }))).sort((u, v) => u.L - v.L);
@@ -58,10 +67,10 @@ export function hallHouse(room) {
 
 // and the front of the main building: all the glass of the wing, and the three doors
 export function frontHouse(room) {
-  const V = (a, h, b) => { const [x, z] = F.at(a, b); return new THREE.Vector3(x, F.FLOOR + h, z); }, q = (a0, b0, a1, b1, h0, h1) => hole([V(a0, h0, b0), V(a1, h0, b1), V(a1, h1, b1), V(a0, h1, b0)]), { NORTH: n, WEST: w } = F;
-  return { own: [], holes: [q(-.2, 0, 13.4, 0, .7, 5.9), q(13.4, 0, 27.1, 0, .7, 5.9), q(26.9, -.2, 26.9, 8.2, .5, 5.9), q(26.9, 17.4, 26.9, 25.6, .5, 5.9), q(24.3, 8.2, 26.9, 8.2, -.2, 4.8), q(24.3, 17.4, 26.9, 17.4, -.2, 4.8), q(24.3, 8.2, 24.3, 17.4, -.2, 4.8), q(0, -.2, 0, 6.9, .7, 5.9), q(n.a - n.w / 2 - .2, 0, n.a + n.w / 2 + .2, 0, -.2, n.h), q(-51.7, w.b - w.w / 2 - .2, -51.7, w.b + w.w / 2 + .2, -.2, w.h + .1)],
-    inside: p => { if (room.state !== 2 || !room.hall.all.visible || p.y < F.FLOOR || p.y > F.FLOOR + 4.4) return false; const [a, b] = F.back(p.x, p.z); return F.inMuseum(p.x, p.z) && a > -51 && a < 26 && b > .9; },
-    home: s => { const [a, b] = F.back(s.center.x, s.center.z), i = Math.max(-52.6 - a, 0, a - 27.6), j = Math.max(-1 - b, 0, b - 39.5), k = Math.max(F.FLOOR - 1 - s.center.y, 0, s.center.y - F.FLOOR - 6); return i * i + j * j + k * k <= s.radius * s.radius; } };
+  const V = (a, h, b) => { const [x, z] = F.at(a, b); return new THREE.Vector3(x, F.FLOOR + h, z); }, q = (a0, b0, a1, b1, h0, h1) => hole([V(a0, h0, b0), V(a1, h0, b1), V(a1, h1, b1), V(a0, h1, b0)]), { NORTH: n } = F;
+  return { own: [], holes: [q(-.2, 0, 13.4, 0, .7, 5.9), q(13.4, 0, 27.1, 0, .7, 5.9), q(26.9, -.2, 26.9, 8.2, .5, 5.9), q(26.9, 17.4, 26.9, 25.6, .5, 5.9), q(24.3, 8.2, 26.9, 8.2, -.7, 4.8), q(24.3, 17.4, 26.9, 17.4, -.7, 4.8), q(24.3, 8.2, 24.3, 17.4, -.7, 4.8), q(0, -.2, 0, 6.9, .7, 5.9), q(n.a - n.w / 2 - .2, 0, n.a + n.w / 2 + .2, 0, -.7, n.h), q(SOUTH.a - SOUTH.w / 2 - .2, SOUTH.b, SOUTH.a + SOUTH.w / 2 + .2, SOUTH.b, -.2, SOUTH.h + .1)],
+    inside: p => { if (room.state !== 2 || !room.hall.all.visible || p.y < F.FLOOR - .7 || p.y > F.FLOOR + 11) return false; const [a, b] = F.back(p.x, p.z); return F.inMuseum(p.x, p.z) && a < (b < 25 ? 26 : 90) && b > .9 && b < 78.6 + (a > -9 ? 40 : 0) && (b > 24 || p.y < F.FLOOR + 4.4); },
+    home: s => { const [a, b] = F.back(s.center.x, s.center.z), i = Math.max(-54.6 - a, 0, a - 90), j = Math.max(-1 - b, 0, b - 116), k = Math.max(F.FLOOR - 2 - s.center.y, 0, s.center.y - F.FLOOR - 13); return i * i + j * j + k * k <= s.radius * s.radius; } };
 }
 
 const line = t => { const e = document.createElement('p'); e.textContent = t; return e; };
@@ -71,7 +80,8 @@ class Inside {
   async fetch() {
     this.state = 1; try {
       const { build } = await this.load(), rest = () => new Promise(r => { const c = new MessageChannel(); requestAnimationFrame(() => { c.port1.onmessage = r; c.port2.postMessage(0); }); }); const hall = this.hall = await build(rest, this.touch);
-      const R = RAPIER, w = this.physics.world, half = this.turn / 2, q = a => ({ x: 0, y: Math.sin(half + a / 2), z: 0, w: Math.cos(half + a / 2) }); for (const b of hall.solid) { const [x, z] = this.at(b.x, b.z), y = this.floor + (b.y || 0) + b.h / 2; w.createCollider((b.r ? R.ColliderDesc.cylinder(b.h / 2, b.r) : R.ColliderDesc.cuboid(b.w / 2, b.h / 2, b.d / 2).setRotation(q(b.turn))).setTranslation(x, y, z).setFriction(.8)); }
+      const R = RAPIER, w = this.physics.world, half = this.turn / 2, q = a => ({ x: 0, y: Math.sin(half + a / 2), z: 0, w: Math.cos(half + a / 2) }); for (const b of hall.solid) { const top = (b.y || 0) + b.h; if (top > .3 && top < .62) b.h += .62 - top;      // a bench: high enough for the way-finding, which feels at half a metre, to go round it
+        const [x, z] = this.at(b.x, b.z), y = this.floor + (b.y || 0) + b.h / 2; w.createCollider((b.r ? R.ColliderDesc.cylinder(b.h / 2, b.r) : R.ColliderDesc.cuboid(b.w / 2, b.h / 2, b.d / 2).setRotation(q(b.turn))).setTranslation(x, y, z).setFriction(.8)); }
       w.updateSceneQueries?.(); this.guide.cells = null; hall.all.visible = false; hall.all.still_ = true; hall.all.traverse(o => { o.indoor_ = true; }); this.scene.add(hall.all); this.state = 2;
     } catch (e) { console.warn('The hall did not load', e); this.state = 0; this.wait = 20; }
   }
@@ -85,7 +95,7 @@ export class RocketHall {
   constructor(o) {      // scene, renderer, camera, player, physics, pane, front, touch, acts, guide
     Object.assign(this, o); this.rooms = [
       new Inside(o, { load: () => import('./saturnhall.js'), at, back, floor: FLOOR, turn: TURN, inside: inDavidson, clear: .5, reach: [[110, 62], [70, 40]], gap: p => { const [s, t] = back(p.x, p.z); return Math.hypot(Math.max(0, -s, s - LEN - 45), Math.max(0, T0 - t, t - T1)); } }),
-      new Inside({ ...o, pane: o.front }, { load: () => import('./museumhall.js'), at: F.at, back: F.back, floor: F.FLOOR, turn: F.TURN, inside: F.inside, clear: .42, reach: [[80, 42], [55, 30]], gap: p => { const [a, b] = F.back(p.x, p.z); return Math.hypot(Math.max(0, -52 - a, a - 27), Math.max(0, -b, b - 39)); } })];
+      new Inside({ ...o, pane: o.front }, { load: () => import('./museumhall.js'), at: F.at, back: F.back, floor: F.FLOOR, turn: F.TURN, inside: F.inside, clear: .42, reach: [[80, 42], [55, 30]], gap: p => { const [a, b] = F.back(p.x, p.z); return Math.hypot(Math.max(0, -53 - a, a - (b < 30 ? 27 : 84)), Math.max(0, -b, b - 112)); } })];
     this.acts.add(p => this.plaque(p));
   }
   // of the long hall

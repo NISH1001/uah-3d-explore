@@ -89,22 +89,24 @@ vec3 mars(float s,float y,float px){
   for(int k=0;k<4;k++){float w=k==0?.46:k==1?.25:k==2?.13:.07,a=k==0?.0:k==1?.12:k==2?.4:.72,b=k==0?.42:k==1?.72:k==2?1.7:1.9;if(y<a||y>b||y>hill-.12&&y>g)continue;vec2 r=vec2(s,y*1.5)/w+float(k)*17.,o=floor(r),f=r-o-.5;float n=h1(o+3.),R=n>(y>g?.86:.66)?.1+.26*h1(o+31.):0.;f+=.36*(vec2(h1(o+5.),h1(o+8.))-.5);if(R>.0){float d=length(f*vec2(.9,1.15))-R*(.72+.5*vn(r*3.7)),v=px/w+.03;c*=1.-.5*(1.-smoothstep(-.02,.1+v,length((f+vec2(-R*.5,R*.55))*vec2(1.,2.4))-R));c=mix(c,mix(vec3(.10,.05,.036),vec3(.37,.20,.12),clamp(.5+f.y/R*.6-f.x/R*.25,0.,1.))*(.8+.4*vn(r*9.)),1.-smoothstep(-v,v,d));}}
   return c;}
 vec3 inFront(vec3 P,vec3 n,float up){
-  vec3 L;if(P.z>34.72){float r=abs(fract((P.x+49.4)/4.)-.5)*4.;L=uLamp*(.36+.5*(.35+.65*up)*exp(-r*r*.35)+.2*(1.-abs(n.y)));}
-  else if(P.z>24.42&&P.x>-14.6){
+  bool red=P.x<-43.2&&P.z>48.2&&P.z<65.6;if(red){P=vec3(P.z-48.,P.y,-18.55-P.x);n=vec3(n.z,n.y,-n.x);}      // the gallery of Mars, written down in the measure of its picture
+  vec3 L;if(!red&&P.z>24.3){L=uLamp*(.74+.5*max(0.,n.y)+.2*abs(n.x)+.1*n.z);}
+  else if(red){
     // dark, but for the lamps that point at the picture and at what stands before it
     float in_=smoothstep(29.1,30.2,P.z)*smoothstep(-.3,1.2,P.x)*(1.-smoothstep(17.,17.7,P.x)),pool=.72+.28*cos((P.x-.4)*2.55)*smoothstep(1.2,3.,P.y);
     vec3 d=vec3((8.9-P.x)*.18,3.9-P.y,27.4-P.z);float a=max(0.,dot(n,normalize(d))*.8+.2),b=max(0.,dot(n,normalize(vec3(P.x<9.?1.5:-1.5,2.2,-1.2)))),t=P.y<3.3?1.:exp(-(P.y-3.3)*1.6);
     L=uLamp*vec3(1.,.87,.7)*(in_*(1.55*a+.55*b+.22)*pool*t+.17+.1*up);
     L+=uLamp*vec3(1.,.8,.58)*.3*exp(-abs(P.z-28.6)*.7)*(.25+.75*up)*smoothstep(-2.,1.,P.x)*(1.-smoothstep(17.,20.,P.x));
-    L+=uLamp*vec3(1.,.9,.72)*(.75*max(0.,-n.z)*smoothstep(3.05,3.4,P.y)*smoothstep(28.,29.4,P.z)*(.55+.45*cos(P.x*2.99))+.3*exp(-abs(P.y-3.7)*1.2)*max(0.,.6-.5*n.y)*smoothstep(23.,30.,P.z)+.22*exp(-abs(P.x-19.6)*.55-(P.z-24.4)*.45)+.3*exp(-abs(P.x+12.4)*.5-(34.6-P.z)*.5));
+    L+=uLamp*vec3(1.,.9,.72)*(.75*max(0.,-n.z)*smoothstep(3.05,3.4,P.y)*smoothstep(28.,29.4,P.z)*(.55+.45*cos(P.x*2.99))+.3*exp(-abs(P.y-3.7)*1.2)*max(0.,.6-.5*n.y)*smoothstep(23.,30.,P.z)+.22*exp(-abs(P.x-1.9)*.5-(P.z-24.6)*.4));
     float s=length(P.xz-vec2(-.9,29.6));L+=uLamp*.5*step(-1.,P.x)*exp(-s*s*.5)*(1.-smoothstep(2.6,3.2,P.y));}
   else if(P.x>0.&&P.z<24.5){vec3 q=vec3(clamp(mix(P.x,13.4,.35),1.,26.),mix(P.y,3.2,.5),0.),d=q-P;float r=dot(d,d);vec3 l=d/sqrt(r);float w=110./(3.1416*r+110.)*max(0.,dot(n,l)*.7+.3);q=vec3(26.9,mix(P.y,3.2,.5),clamp(mix(P.z,12.,.35),1.,24.));d=q-P;r=dot(d,d);l=d/sqrt(r);w+=100./(3.1416*r+100.)*max(0.,dot(n,l)*.7+.3);L=uDay*(w*1.15+.1)+uLamp*(.34+.3*max(0.,n.y)+.1*abs(n.x));}
   else L=uLamp*(.42+.42*max(0.,n.y)+.12*abs(n.x))+uDay*.12*smoothstep(-12.,0.,P.x);
   if(P.y<3.)L*=.84+.16*smoothstep(0.,1.2,P.y+max(0.,n.y)*2.);return L;}
 vec3 seenFront(vec3 o,vec3 d,float w){
-  if(o.z>24.42&&o.x>-14.6&&o.z<34.72){float t=(34.3-o.z)/max(d.z,1e-3);vec3 q=o+d*t;float v=w*t+.1;return uLamp*(d.z>0.?vec3(.75,.38,.15)*edge(q.x,.4,17.4,v)*edge(q.y,.9,3.05,v)*.8:vec3(.02))+uLamp*.035;}
+  bool red=o.x<-43.2&&o.z>48.2&&o.z<65.6;if(red){o=vec3(o.z-48.,o.y,-18.55-o.x);d=vec3(d.z,d.y,-d.x);}
+  if(red){float t=(34.3-o.z)/max(d.z,1e-3);vec3 q=o+d*t;float v=w*t+.1;return uLamp*(d.z>0.?vec3(.75,.38,.15)*edge(q.x,.4,17.4,v)*edge(q.y,.9,3.05,v)*.8:vec3(.02))+uLamp*.035;}
   if(o.x>0.&&o.z<24.5){vec3 c=uLamp*.1;if(d.z<0.){float t=-o.z/d.z;vec3 q=o+d*t;float v=w*t+.05;c+=uDay*1.5*edge(q.x,0.,26.9,v)*edge(q.y,.85,5.7,v);}if(d.x>0.){float t=(26.9-o.x)/d.x;vec3 q=o+d*t;float v=w*t+.05;c+=uDay*1.4*edge(q.z,0.,25.,v)*edge(q.y,.85,5.7,v);}if(d.y>0.){float t=(4.3-o.y)/d.y;vec2 e=abs(fract((o.xz+d.xz*t-vec2(1.3,1.25))/vec2(3.4,3.5))-.5)*vec2(3.4,3.5);float v=.15+w*t;c+=uLamp*1.6*(1.-smoothstep(.6-v,.6+v,e.x))*(1.-smoothstep(.3-v,.3+v,e.y));}return c;}
-  bool way=o.z>34.7;float t=((way?3.3:4.16)-o.y)/max(d.y,1e-3),v=.12+w*t;vec2 h=o.xz+d.xz*t,e=way?vec2(abs(fract((h.x+49.4)/4.-.5)-.5)*4.,abs(h.y-36.6)):abs(fract((h-vec2(-28.,5.6))/vec2(3.2,3.6))-.5)*vec2(3.2,3.6);return uLamp*(.1+(d.y>0.?(1.-smoothstep(.3-v,.4+v,e.x))*(1.-smoothstep(.3-v,.4+v,e.y))*.9:0.));}
+  bool way=o.z>24.3;float t=((way?4.2:4.16)-o.y)/max(d.y,1e-3),v=.12+w*t;vec2 h=o.xz+d.xz*t,e=way?vec2(abs(fract((h.x+49.4)/4.-.5)-.5)*4.,abs(h.y-36.6)):abs(fract((h-vec2(-28.,5.6))/vec2(3.2,3.6))-.5)*vec2(3.2,3.6);return uLamp*(.1+(d.y>0.?(1.-smoothstep(.3-v,.4+v,e.x))*(1.-smoothstep(.3-v,.4+v,e.y))*.9:0.));}
 void main(){
   int kind=int(vK.x+.5);float gloss=vK.y/255.,metal=kind==6?0.:vK.z/255.,px=length(fwidth(vP));vec3 P=vP,I=normalize(P-eye),n=normalize(vN),gn=normalize(cross(dFdx(vP),dFdy(vP)));if(dot(gn,I)>0.)gn=-gn;if(dot(n,gn)<0.)n=-n;vec3 col=pow(vC,vec3(2.2));float alpha=1.;
   if(kind==15){vec4 t=texture2D(uSheet,vU);gl_FragColor=vec4(pow(mix(vC,t.rgb/max(t.a,.01),t.a),vec3(2.2))*uLamp*1.1,1.);}
