@@ -3,6 +3,7 @@ import { MATT, PAINT, METAL, DULL, RIB, FOIL, GLOW, CARPET, CONCRETE, PANELS, ST
 import { ROOMS, GAPS, FLOORS, PIT, NOOK, STEPS, RAISE, LOW, roomY, DOME, SOUTH, askew, along, roomAt, E1 } from './museumrooms.js';
 import { dare } from './museumdare.js';
 import { craze, CRAZE } from './crazeroom.js';
+import { suits, SUITS } from './suitsroom.js';
 
 // The rooms behind the entrance of the Rocket Center's main building in plain shapes: walls, names over the doors, and the main things that stand there. Corners in src/rocket-center/museumrooms.js.
 // What is open comes from the museum's own list of late 2026. Places within a room are plausible, not measured, except the cupola, the great rocket model and the suits, which its map marks.
@@ -35,18 +36,10 @@ export function spaces({ add, lit, wall, rail, slab, block, solid, put, T, S, to
   });
   // ---- the great hall
   add('dare', M => dare(M, { rail, slab, block, solid, put, T, S, touch, label }), -RAISE);
-  lit(CRAZE, M => craze(M, { shell, T, S, slab, block }), -RAISE);
+  lit(CRAZE, M => craze(M, { shell, T, S, slab, block }), -RAISE); lit(SUITS, M => suits(M, { S, block }), -RAISE);
   // ---- the rooms round it
   add('round', M => {
     // The tunnel that climbs from the tickets and the vault with the portholes are in src/rocket-center/tunnelroom.js.
-    // before the door to Mars: four suits behind glass on a black base, seen from the hall: silver, sand, white with red bands, ochre. Each hangs from a hook, a ring where the helmet would sit, a slanted plate beside it
-    { const X = -36.72, B = .62, K = 0x101114; M.box(.95, B, 6.6, X, 0, 50.9, K, PAINT); M.box(.05, 2.4, 6.6, X - .28, B, 50.9, 0x24282b, MATT); M.box(.95, .3, 6.6, X, 2.75, 50.9, K, PAINT); block(1.1, 3, 6.6, X, 0, 50.9);
-      [[0xb98f3a, 0x5a7a4a], [0xe6e3da, 0xb5322a], [0xbd9a72, 0x5f6f9a], [0xb4b6b4, 0x8f9397]].forEach(([c, d], i) => { const z = 48.5 + i * 1.6, x = X - .05, b = B + .1, k = i === 3 ? DULL : MATT; M.box(.8, .1, 1.15, X, B, z, 0x1b1c1f, PAINT);
-        for (const e of [-1, 1]) { M.lathe([[b + .08, .075], [b + .42, .085, c], [b + .5, .1, i === 1 ? d : c], [b + .85, .125, c], [b + .9, .1, c]], { seg: 12, k, x, z: z + e * .12 }); M.box(.27, .1, .13, x + .06, b, z + e * .13, i === 3 ? 0x8f9397 : c, k); M.tube([x, b + 1.36, z + e * .24], [x + .05, b + 1.06, z + e * .37], .078, c, k, 10); M.tube([x + .05, b + 1.06, z + e * .37], [x + .12, b + .82, z + e * .4], .066, c, k, 10); M.tube([x + .045, b + 1.1, z + e * .355], [x + .055, b + 1.04, z + e * .378], .082, d, MATT, 10); if (i < 2) M.box(.05, .2, .14, x + .1, b + .55, z + e * .12, i ? c : d, MATT); }
-        M.lathe([[b + .8, .2], [b + .95, .21, c], [b + 1.2, .235, c], [b + 1.38, .24, c], [b + 1.46, .15, c]], { seg: 16, k, x, z }); M.lathe([[b + 1.45, .135], [b + 1.5, .14, 0x9da1a3], [b + 1.5, .11, 0x9da1a3], [b + 1.45, .001, 0x2a2c30]], { seg: 18, k: METAL, x, z }); M.pipe([[x, b + 1.46, z], [x, b + 1.66, z], [x - .1, b + 1.72, z], [x - .16, b + 1.6, z]], .012, SILVER, METAL, 6);
-        if (i === 1) for (let j = 0; j < 6; j++) M.at(new THREE.Matrix4().makeRotationZ(-D90).setPosition(x + .21, b + 1.12 + (j / 3 | 0) * .1, z - .1 + j % 3 * .1), () => M.lathe([[0, .028], [.04, .028, j % 2 ? 0x2c4f8a : 0xa8322a], [.04, .001, 0x8f9397]], { seg: 10, k: METAL })); if (!i) M.tube([x + .19, b + 1.18, z - .22], [x + .19, b + 1.18, z + .22], .07, c, MATT, 10); if (i === 3) { M.box(.02, .34, .05, x + .215, b + .92, z, 0xd9d6cd, MATT); }
-        M.box(.04, .75, .04, X + .3, B, z + .8, 0x9da1a3, METAL); M.quad([X + .22, B + .98, z + 1.06], [X + .22, B + .98, z + .54], [X + .4, B + .74, z + .54], [X + .4, B + .74, z + 1.06], 0xdfe0dc, PAINT); M.quad([X + .228, B + .975, z + 1.02], [X + .228, B + .975, z + .58], [X + .405, B + .76, z + .58], [X + .405, B + .76, z + 1.02], 0x2f4a72, PAINT); });
-      for (const z of [47.6, 49.8, 52, 54.2]) M.box(.02, 2.15, .02, X + .47, B, z, 0x8f9397, METAL); M.box(.06, .05, 6.6, X + .47, B, 50.9, 0x3a3c41, METAL); M.box(.3, .03, 6.3, X + .1, 2.72, 50.9, 0xfff2dc, GLOW); for (const z of [48.1, 51.4, 53.2]) M.tube([X + .48, 1.1, z], [X + .48, 1.9, z + .5], .005, 0x9fb0b8, GLOW, 4); }
     // the one door to Mars, framed in rust red
     { const x = -37.02, z = 57.4; for (const e of [-1, 1]) M.box(.24, 3.5, .45, x, 0, z + e * 1.62, 0x8c3a1c, PAINT); M.box(.24, .75, 3.7, x, 2.9, z, 0x8c3a1c, PAINT); put(M, T('DISCOVERING MARS', 90, '#f6ead8'), x + .125, 3.07, z, .36, 1, 0, 0x8c3a1c); }
     // the workshop: tables in colours, shelves
