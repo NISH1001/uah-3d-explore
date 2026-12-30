@@ -4,7 +4,8 @@ import { O, U, N, FLOOR, RISE, UP, WING, LINK, TICKETS, HALL, TO_HALL, NORTH, RE
 import { RAISE, RAMP } from './museumrooms.js';
 import { spaces } from './museumspaces.js';
 import { Tunnel } from './tunnelroom.js';
-import { LitRoom, INK, BOARD } from './litroom.js';
+import { tunnelShape } from './tunnelshape.js';
+import { LitRoom, places, INK, BOARD } from './litroom.js';
 import { mars, MARS } from './marsroom.js';
 
 // Inside the front of the main building: the glass wing with the shop, the ticket hall and the Mars gallery; the rooms behind them are in src/rocket-center/museumspaces.js. Fetched when one comes near.
@@ -100,11 +101,11 @@ export async function build(rest, touch) {
   }); await rest();
 
   // ---- all the rooms behind: src/rocket-center/museumspaces.js
-  spaces({ add, lit, wall, rail, slab, block, solid, put, T, S, touch }); await rest();
+  await spaces({ add, lit, wall, rail, slab, block, solid, put, T, S, touch, rest }); await rest();
 
   const M = materials(S.texture(), [O, U, N, FLOOR], 1), all = new THREE.Group(); let dots = 0; for (const [name, s] of parts) { const m = s.mesh(M.solid); m.name = 'museum ' + name; dots += s.n; all.add(m); s.P = s.N = s.C = s.K = s.U = s.I = null; await rest(); }
-  const tunnel = new Tunnel(touch, M.eye); tunnel.mesh.position.set(O[0], FLOOR, O[1]); tunnel.mesh.rotation.y = Math.atan2(N[0], N[1]); all.add(tunnel.mesh); await rest();
+  const bent = tunnelShape({ low: touch }); await rest(); const tunnel = new Tunnel(touch, M.eye, bent); tunnel.mesh.position.set(O[0], FLOOR, O[1]); tunnel.mesh.rotation.y = Math.atan2(N[0], N[1]); all.add(tunnel.mesh); await rest();
   // rooms with light of their own
-  const lights = []; for (const [about, s] of rooms) { const r = new LitRoom(s, M.solid.uniforms.uSheet.value, M.eye, about, touch); all.add(r.mesh); dots += r.dots; lights.push(r); await rest(); }
+  const lights = []; for (const [about, s] of rooms) { s.spots = places(s); await rest(); const r = new LitRoom(s, M.solid.uniforms.uSheet.value, M.eye, about, touch); s.spots = null; all.add(r.mesh); dots += r.dots; lights.push(r); await rest(); }
   return { all, solid, rooms, eye: M.eye, dots: dots + tunnel.dots, step: r => { for (const l of lights) l.step(M.eye, r); tunnel.step(Math.hypot(Math.max(0, -37 - M.eye.x, M.eye.x + 29), Math.max(0, 23.4 - M.eye.z, M.eye.z - 38)), r); } };
 }
