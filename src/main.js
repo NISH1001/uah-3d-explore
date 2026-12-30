@@ -393,7 +393,8 @@ if (touch) {
 }
 let comboAt = -1e4;
 addEventListener('keydown', e => { if (playing && !paused && !typing() && listen.key_(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true); addEventListener('wheel', e => { if (playing && !paused) listen.wheel(e.deltaY); }, { passive: true });
-addEventListener('keydown', e => { if (waiting && !playing && /^(Key[WASD]|Arrow|Shift)/.test(e.code) && !typing()) soonKeys.add(e.code); if (!playing || e.repeat) return;
+addEventListener('keydown', e => { if (e.repeat && playing && !paused && drive.on && !drive.fading && !e.metaKey && !e.ctrlKey && !typing() && /^(?:Key[WASD]|Arrow\w+|Space)$/.test(e.code)) player.keys.add(e.code);      // still held after the keys were cleared, as by a fade
+  if (!playing || e.repeat) return;
   if (e.code === 'Escape') { if (mapOpen()) showMap(false); else if (!paused) pause(true); else if (performance.now() - pausedAt > 250) pause(false); return; }
   if (paused) return;
   player.keys.add(e.code); if (drive.on && !drive.fading && !e.metaKey && !e.ctrlKey) { const q = !people.talk && (drive.beside() || [...rides.along].sort((a, b) => (a.aboard.back || 0) - (b.aboard.back || 0))[0]); if (e.code === 'KeyO' && people.talk) { e.preventDefault(); return people.next(); } if (q && e.code === 'Enter') { e.preventDefault(); player.keys.clear(); menu.talk(q); spoken.open(); return; } } if (drive.fading || drive.on && drive.key(e)) return; if (e.code === 'KeyC' && nessa.driven && nessa.be(player)) return;
