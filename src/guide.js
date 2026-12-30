@@ -29,7 +29,7 @@ export class Guide {
   get on() { return !!this.to; }
   say(t, s = 3) { this.note = t; this.left = s; }
   jump(t) {
-    this.stop(); const P = this.player; let { x, z } = t; if (!t.indoor) { const b = t.landing(x, z); if (!b) return false; [x, z] = b; }
+    if (this.grounds?.wait(t.x, t.z, () => this.jump(t))) return true; this.stop(); const P = this.player; let { x, z } = t; if (!t.indoor) { const b = t.landing(x, z); if (!b) return false; [x, z] = b; }
     P.place(x, z, Math.atan2(x - t.tx, z - t.tz)); const r = t.indoor && this.I.room(x, z, t.f ? LEVELS[t.f] + this.I.D.base + .5 : undefined); if (r) { P.cur.y = r[4] + this.I.D.base + .05; P.prev.copy(P.cur); P.pos.copy(P.cur); } this.say(t.name); return true;
   }
   walk(t) { this.stop(); this.player.setMode('walk'); this.goal = t; const b = t.indoor ? [t.x, t.z] : t.landing(t.x, t.z); if (b) this.end = b; this.path = b && this.plan(); if (!this.path) { this.goal = null; this.say(`No way to walk to ${t.name} from here`); return false; } this.to = t; this.tries = 0; this.fresh(); return true; }

@@ -21,9 +21,10 @@ import { museumGround } from './rocket-center/museum.js';
 import { parkGround, FLAT as PLATFORM, PARK_BEDS, PARK_ROAD, PARK_WALKS } from './rocket-center/rocketpark.js';
 import { openTile, BLOCKS } from './rocket-center/parkground.js';
 import { SHUTTLE_BEDS, SHUTTLE_WALKS } from './rocket-center/shuttlepark.js';
+import { look } from './rocket-center/detail.js';
 import { ENTRY_WALK, ENTRY_TREES, inEntry } from './rocket-center/rocketentry.js';
 import { realTrees } from './realtrees.js';
-import { buildRocketCenter, ROCKET_PLACES, ROCKET_ROWS } from './rocket-center/rocketcenter.js';
+import { ROCKET_PLACES, ROCKET_ROWS } from './rocket-center/rocketcenter.js';
 
 // The town west and south-west of Technology Hall: Technology Drive, Wynn Drive and Old Madison Pike to Huntsville Landing, Robinhood Lane and the
 // Rocket Center. Grounds of their own beside the old map, as in ufcmap.js: fine where one walks (2 m), coarse elsewhere (4 m). Data: tools/build_west.py.
@@ -158,10 +159,10 @@ function furniture(terrain, world, o) {
 export function buildWest(terrain, world, o, U, touch, grass) {
   const out = new THREE.Group(), solid = new THREE.Group(), things = [], add = (g, x, z, far, wall = true) => { if (!g) return; things.push([g, x, z, far]); (wall ? solid : out).add(g); };
   add(bridges(terrain), -350, 980, 1100); add(exitIslands(terrain, [SOUTH_MEDIAN]), -350, 960, 700); add(bridgeWalks(terrain), -335, 1040, 700); add(paintSouth(terrain), -340, 1100, 900, false); add(furniture(terrain, world, o), -850, 800, 1500); add(paint(terrain, world, o), -850, 800, 1300, false); add(buildLandingRoad(terrain, o), -1396, 940, 420, false);
-  for (const f of [buildLanding, buildTown, buildRocketCenter]) for (const [g, x, z, far, wall] of f(terrain, o, touch, U)) add(g, x, z, far, wall);
+  for (const f of [buildLanding, buildTown]) for (const [g, x, z, far, wall] of f(terrain, o, touch, U)) add(g, x, z, far, wall);
   const mine = o.trees; world.trees.push(...mine); const woods = treeBlocks(mine.filter(t => !inLanding(t) && !inEntry(t)), terrain, U, touch, [150, 150]); for (const l of woods.children) l.addLevel(new THREE.Object3D(), touch ? 420 : 760); out.add(woods, realTrees(mine.filter(inEntry), (x, z) => terrain.heightAt(x, z), U, touch), landingTrees(mine.filter(t => inLanding(t) && !EVERGREENS.some(e => Math.hypot(e[0] - t[0], e[1] - t[1]) < .2)), terrain, U, touch)); add(landingEvergreens(EVERGREENS, terrain, U, touch), -1450, 930, touch ? 260 : 480, false);
   // grass, made when one first comes near
-  const lawns = terrain.more.filter(T => T.west).map(T => ({ T, m: null })), before = grass.userData.update; let tick = 0; const see = v => { for (const [g, x, z, far] of things) g.visible = Math.hypot(v.x - x, v.z - z) < far; };
+  const lawns = terrain.more.filter(T => T.west).map(T => ({ T, m: null })), before = grass.userData.update; let tick = 0; const see = v => { for (const [g, x, z, far] of things) g.visible = Math.hypot(v.x - x, v.z - z) < far; look(v); };
   grass.userData.update = v => { before(v); for (const l of lawns) { const on = l.T.on(v.x, v.z, -18); if (on && !l.m) { l.m = buildGrass(l.T, U, touch ? 26000 : 70000); out.add(l.m); } if (l.m) { l.m.visible = on; if (on) l.m.userData.update(v); } } if (!(tick++ % 12)) see(v); }; see({ x: 0, z: 0 });
-  out.userData.solid = solid; out.add(solid); return out;
+  out.userData.solid = solid; out.add(solid); out.userData.west = o; out.userData.add = (g, x, z, far) => { things.push([g, x, z, far]); out.add(g); }; return out;
 }
