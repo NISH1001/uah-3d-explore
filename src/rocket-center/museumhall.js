@@ -100,7 +100,7 @@ export async function build(rest, touch) {
   }); await rest();
 
   // ---- all the rooms behind: src/rocket-center/museumspaces.js
-  spaces({ add, wall, rail, slab, block, solid, put, T, S, touch }); await rest();
+  spaces({ add, lit, wall, rail, slab, block, solid, put, T, S, touch }); await rest();
 
   const M = materials(S.texture(), [O, U, N, FLOOR], 1), all = new THREE.Group(); let dots = 0; for (const [name, s] of parts) { const m = s.mesh(M.solid); m.name = 'museum ' + name; dots += s.n; all.add(m); s.P = s.N = s.C = s.K = s.U = s.I = null; await rest(); }
   const tunnel = new Tunnel(touch, M.eye); tunnel.mesh.position.set(O[0], FLOOR, O[1]); tunnel.mesh.rotation.y = Math.atan2(N[0], N[1]); all.add(tunnel.mesh); await rest();
