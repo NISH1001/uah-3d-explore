@@ -14,7 +14,7 @@ export function bare(renderer, f) { const e = renderer.toneMappingExposure; rend
 const LATER = { later: true }, LARGE = .8;
 export class Ready {
   constructor(renderer, U) {
-    Object.assign(this, { renderer, U, on: false, n: 0, most: 24, left: 24, last: 0, missing: 0, was: 0, holes: 0, hole: 0, shade: false, where: 0, free: false, small: 0, room: +(/[?&]room=(\d+)/.exec(location.search)?.[1] || 1), slow: false, swift: 0, able: renderer.extensions.has('KHR_parallel_shader_compile'), plains: new WeakMap(), fly: new Set() }); if (!this.able) return;
+    Object.assign(this, { renderer, U, on: false, n: 0, most: 24, left: 24, last: 0, missing: 0, was: 0, shade: false, where: 0, free: false, small: 0, room: +(/[?&]room=(\d+)/.exec(location.search)?.[1] || 1), slow: false, swift: 0, able: renderer.extensions.has('KHR_parallel_shader_compile'), plains: new WeakMap(), fly: new Set() }); if (!this.able) return;
     const me = this, list = renderer.info.programs, draw = renderer.renderBufferDirect;
     list.push = function (p) {
       const get = p.getUniforms; p.there = 0; p.since = performance.now(); let asked = -1; me.fly.add(p);
@@ -29,7 +29,7 @@ export class Ready {
       const t = scene === null ? null : renderer.getRenderTarget(); me.where = scene === null ? 4 : t === null ? 1 : t.isXRRenderTarget ? 2 : 0;
       try { if (me.slow && me.where && me.fly.size >= me.room && !renderer.properties.get(material).programs) throw LATER; me.free = !material.isMeshStandardMaterial && scene !== null; draw(camera, scene, geometry, material, object, group); } catch (e) {
         if (e !== LATER) throw e; if (scene === null) { me.shade = true; return; } me.missing++;
-        const q = me.plain(material, object, geometry); if (q) try { me.free = true; draw(camera, scene, geometry, q, object, group); } catch (e) { if (e !== LATER) throw e; me.holes++; } finally { me.free = false; }
+        const q = me.plain(material, object, geometry); if (q) try { me.free = true; draw(camera, scene, geometry, q, object, group); } catch (e) { if (e !== LATER) throw e; } finally { me.free = false; }
       } finally { me.where = 0; me.free = false; }
     };
   }
@@ -42,7 +42,7 @@ export class Ready {
     const t = performance.now(), d = t - this.last; this.last = t; this.n++; if (d > 30) this.most = Math.max(1, this.most >> 1); else if (d < 19 && this.most < 64 && !(this.n % 4)) this.most++;
     for (const p of this.fly) { if (!p.program) { this.fly.delete(p); continue; } const old = t - p.since; if (p.done ||= p.isReady()) { this.fly.delete(p); if (old < 60) this.swift++; else this.swift = 0; } else if (old > 100 + d) { this.slow = true; this.swift = 0; } } if (this.swift > 12) this.slow = false;      // not known, or known again
     this.left = this.slow ? +!(this.n % 3) : this.most; this.small = this.slow ? 3 : this.most;      // small: the plain and the cheap ones
-    this.was = this.missing; this.missing = 0; this.hole = this.holes; this.holes = 0;      // hole: so many large things were not even drawn plainly in the last picture
+    this.was = this.missing; this.missing = 0;
   }
   // The plain dress of a large thing: its colour or picture in the light of the sun and the sky. `plain_`: the colour for those that have none of their own, such as water.
   plain(m, o, g) {
