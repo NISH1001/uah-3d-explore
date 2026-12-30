@@ -73,10 +73,7 @@ Needs Node.js 20.19 or newer.
 
 The game is a static site: no server code and no database. `npm run build` writes everything to `dist/`, and any static host can serve that folder, including from a subfolder. Opening `dist/index.html` by double-clicking does not work, because browsers block loading models from `file://`; use `npx vite preview` to try the build locally.
 
-**GitHub Pages (how the live site is hosted, free for public repos).** The `gh-pages` branch holds the contents of `dist/`. To update the site, run the build and publish the new `dist/` to that branch:
-
-    npm run build
-    npx gh-pages -d dist --nojekyll
+**GitHub Pages (how the live site is hosted, free for public repos).** The `gh-pages` branch holds the finished site. GitHub Actions keeps it up to date (`.github/workflows/site.yml`): every pull request to `main` is built and checked, and everything that arrives on `main` is built, checked, published and tagged with the version in `package.json`. A change to the game needs a higher version there, or the check stops. The work is done in `tools/site.mjs`; to use it for a copy of your own, change `SITE_URL` in the workflow and give your `gh-pages` branch a locked file of your own (`tools/lock.mjs`, `tools/send-lock.mjs`).
 
 **Cloudflare Pages (free, also works with a private repo).** Create a Pages project, connect the repository, and set the build command to `npm run build` and the output directory to `dist`.
 
