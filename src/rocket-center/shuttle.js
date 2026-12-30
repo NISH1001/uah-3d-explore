@@ -5,7 +5,7 @@ import { curve, make, PAINT, RIBS, FOAM, TILES, CLEAN, ARMY } from './fleetshape
 // The Pathfinder orbiter on its tank and boosters, after free photographs of September 2025 on Wikimedia Commons. x runs back from the tank's tip along its middle, y up, z to the side. `q`: 1 close by, 0 from afar.
 // Each part is a generator that fills a Shape and stops now and then, so that it can be made a few milliseconds at a time.
 // Guessed: what no picture shows, such as the top of the wings and the inside of the bells.
-const { sin, cos, PI, sign, abs, max, min } = Math, TAU = PI * 2, WHITE = 0xebe9e2, BLACK = 0x26272a, GOLD = 0xcf8a1c, INK = 0x121315, RED = 0x6a1f1f, ORANGE = 0xb9551f;
+const { sin, cos, PI, sign, abs, max, min } = Math, TAU = PI * 2, WHITE = 0xebe9e2, BLACK = 0x26272a, GOLD = 0xcc7a1a, INK = 0x121315, RED = 0x6a1f1f, ORANGE = 0xb9551f;
 const W = make(PAINT, .5, .02), K = make(CLEAN, .6, .02), F = make(FOAM, .9, 0), T = make(TILES, .78, .02, .2), IRON = make(PAINT, .55, .25), BELL = make(PAINT, .42, .55), G = make(ARMY, .8, 0), GLASS = make(CLEAN, .07, .6);
 
 // ---- the tank
@@ -18,9 +18,9 @@ export const tank = q => function* (S) {
   const back = []; for (let i = 0; i <= (q ? 14 : 2); i++) back.push(ring(19 + i / (q ? 14 : 2) * 25.2, 4.2)); for (const [x, r] of [[44.8, 4.1], [45.6, 3.7], [46.2, 3.1], [46.7, 2.1], [46.95, 1], [47, .02]]) back.push(ring(x, r)); S.skin(back, { close: true, col: GOLD, make: F });
   S.turned([[-1.1, .015], [-.5, .05, 0x9a8a6a, IRON], [.05, .17, 0x7d6234, IRON], [.3, .34, GOLD, F]], [0, 0, 0], [1, 0, 0], 12); yield;      // the tip
   if (!q) return;      // pipes and cable trays on their feet, along the side towards the orbiter
-  const on = (x, a, o = 0) => { const r = (x < 12.2 ? TANK(x)[0] : x < 19 ? 4.27 : 4.2) + o; return [x, cos(a) * r, sin(a) * r]; }, line = (a, r, x0, x1, o, col = GOLD) => { const l = []; for (let x = x0; x <= x1; x += x < 13 ? 1 : 6) l.push(on(x, a, o)); l.push(on(x1, a, o)); S.rod(l, r, col, F, 10); for (let x = x0 + 1; x < x1; x += 2.05) S.bar(on(x, a, 0), on(x, a, o), .16, 0xb87a18, G, .34); };
+  const on = (x, a, o = 0) => { const r = (x < 12.2 ? TANK(x)[0] : x < 19 ? 4.27 : 4.2) + o; return [x, cos(a) * r, sin(a) * r]; }, line = (a, r, x0, x1, o, col = GOLD) => { const l = []; for (let x = x0; x <= x1; x += x < 13 ? 1 : 6) l.push(on(x, a, o)); l.push(on(x1, a, o)); S.rod(l, r, col, F, 10); for (let x = x0 + 1; x < x1; x += 2.05) S.bar(on(x, a, 0), on(x, a, o), .16, 0xb56a16, G, .34); };
   line(.52, .24, 13, 43.5, .34); yield; line(-.44, .06, 4, 43, .16); line(-.5, .06, 3, 43, .16); line(.7, .05, 13, 43, .12); yield;
-  for (const [x0, x1, a] of [[3.2, 12, .3], [19.2, 43, -.62]]) for (let x = x0; x < x1 - .1; x += 1.5) S.hull([on(x, a - .03), on(x, a + .03), on(x, a + .03, .13), on(x, a - .03, .13)], [on(x + 1.45, a - .03), on(x + 1.45, a + .03), on(x + 1.45, a + .03, .13), on(x + 1.45, a - .03, .13)], 0xbd8119, F);
+  for (const [x0, x1, a] of [[3.2, 12, .3], [19.2, 43, -.62]]) for (let x = x0; x < x1 - .1; x += 1.5) S.hull([on(x, a - .03), on(x, a + .03), on(x, a + .03, .13), on(x, a - .03, .13)], [on(x + 1.45, a - .03), on(x + 1.45, a + .03), on(x + 1.45, a + .03, .13), on(x + 1.45, a - .03, .13)], 0xb87018, F);
   for (const s of [-1, 1]) S.turned([[0, .5], [.2, .42, GOLD, F], [.22, .2, GOLD, F], [.3, 0, GOLD, F]], [15.4, 0, s * 4.2], [15.4, 0, s * 5], 12); yield;      // where the boosters hold on
 };
 
