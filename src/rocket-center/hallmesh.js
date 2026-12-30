@@ -254,7 +254,7 @@ void main(){
 #endif
   vec3 L=vec3(0.),near=vec3(1.);float up=.5+.5*n.y,open_=vT.a;
 #if H5
-  if(K5&&uTail>.5&&P.x>100.){vec2 q=vec2((P.x-100.)/45.,(P.z-2.)/27.4);gBare=smoothstep(0.,.18,q.x);near=mix(vec3(1.),texture2D(uNear,q).rgb,gBare);}
+  if(K5&&uTail>.5&&P.x>90.){vec2 q=vec2((P.x-90.)/55.,(P.z-2.)/27.4);gBare=smoothstep(0.,.08,q.x);near=mix(vec3(1.),texture2D(uNear,q).rgb,gBare);}
 #endif
 #if MUS
   L=inFront(P,n,up);
