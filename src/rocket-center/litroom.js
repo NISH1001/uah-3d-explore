@@ -33,8 +33,8 @@ void main(){
     vec3 L=vL.x>.9999?vB:texture2D(uLit,vL).rgb;if(vL.x<=.9999)L=L*L*${f(TOP)};L=mix(vec3(.3,.26,.21),L,uOn);
     if(kind==3){vec4 t=texture2D(uSheet,vU);col=mix(col,pow(t.rgb/max(t.a,.01),vec3(2.2)),t.a);}
     else if(kind==2){float x=vU.x*vK.w*4.,w=fwidth(x),k=clamp(1.4-w*2.5,0.,1.),a=x*6.2832;col*=1.+k*.3*cos(a);}
-    else if(kind==10){      // woven tiles, laid by turns
-      vec2 g=P.xz/.61,j=floor(g);bool turn_=mod(j.x+j.y,2.)>.5;vec2 q=turn_?P.zx:P.xz,w=q/vec2(.034,.0115);w.x+=.5*mod(floor(w.y),2.);float r=h1(floor(w)),k=clamp(1.5-px*75.,0.,1.),k2=clamp(1.4-px*16.,0.,1.),e=abs(fract(w.y)-.5);col*=mix(1.,(.62+.76*r)*(1.-.35*smoothstep(.3,.5,e)),k)*mix(1.,.86+.28*h1(floor(w*vec2(.25,.2))+7.),k2)*(.93+.14*vn(P.xz*.9))*(turn_?1.04:.97);}
+    else if(kind==10){      // looped threads in small waves; by patches of a few centimetres some of them pale, so that dashes stand in rows
+      vec2 q=P.zx,c=floor(q/vec2(.052,.047));float r=h1(c),r2=h1(c+31.),y=q.y/.0118+.32*sin(q.x*120.8+c.y*2.4),l=abs(fract(y)-.5)*2.,k=clamp(1.5-px*95.,0.,1.),k2=clamp(1.5-px*17.,0.,1.),par=step(.5,mix(mod(c.x+c.y,2.),r,.6)),on=par*smoothstep(.02,.14,fract(q.x/.052))*smoothstep(.98,.84,fract(q.x/.052));col*=mix(1.,.72+.56*(1.-l)+(.75*on*(1.-smoothstep(.25,.7,l))-.16),k)*mix(1.,.95+.10*par*(.6+.8*r2),k2*(1.-.5*k))*(.92+.16*vn(P.xz*.8));col*=mix(vec3(1.),vec3(1.07,1.,.9),on*k2);}
     else if(kind==11){vec2 q=vec2((P.z-${f(SOIL[0])}+P.y-.45)/${f(SOIL[1])},(P.x+${f(-SOIL[2])}+P.y-.45)/${f(SOIL[3])});col=pow(texture2D(uPic,vec2(q.x,mix(uWall,1.,.002+.996*(1.-abs(fract(q.y*.5)*2.-1.))))).rgb,vec3(2.2));}
     else if(kind==12)col=pow(texture2D(uPic,vec2(vU.x,vU.y*(uWall-.002))).rgb,vec3(2.2));
     else if(kind==13){      // poured between boards: their edges, pores, weather
