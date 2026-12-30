@@ -5,6 +5,7 @@ import { buildDavidson, davidsonY } from './davidson.js';
 import { lobbyY } from './lobbyplan.js';
 import { buildMuseum, museumY } from './museum.js';
 import { buildFrontPieces, frontLooks } from './frontpieces.js';
+import { buildHabitat, buildYard } from './habitat.js';
 import { buildEntry, entryLooks } from './rocketentry.js';
 import { buildPark, parkY } from './rocketpark.js';
 import { buildMilitary, GROUND_PLACES } from './militarypark.js';
@@ -58,6 +59,7 @@ export function* buildRocketCenter(terrain, o, touch) {
     const m = new THREE.Mesh(merge(list), paintMat()); m.castShadow = m.receiveShadow = true; near.push(m); }
   yield;
   // ---- the camp's white tents: src/rocket-center/camptent.js
+  yield; L.boardblue = S(0x2b4a93, { roughness: .6 }); buildHabitat(K, T, X, L); buildYard(K, T, X, L, y, say);
   // ---- the walk to the front doors: src/rocket-center/rocketentry.js
   const plants = buildEntry(K, T, X, L, y, extra, touch);
   // lamps over the big lots

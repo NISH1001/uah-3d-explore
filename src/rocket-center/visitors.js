@@ -152,7 +152,7 @@ class Party {
 }
 
 // Only the areas that have been walked through and checked; the ticket side and the park follow
-const OPEN = ['hall'];
+const OPEN = ['hall', 'front', 'park'];
 export class Visitors {
   constructor({ people, scene, physics, player, touch, rocketHall, grounds }) {
     Object.assign(this, { people, scene, physics, player, touch, rocketHall, grounds, terrain: people.terrain, traffic: people.traffic, taken: new Set(), eye: new THREE.Vector3(), dir: new THREE.Vector3(), now: [], on_: [], count: 0, warm: false, made: [], freed: 0, n: 0 });

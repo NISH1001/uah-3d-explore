@@ -20,7 +20,7 @@ const ROCKET = [[0, 4.9], [12.8, 5.03, half], [33, 5.03, WHITE], [40.2, 5.07, ha
 function paint() { const m = paintMat(); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vTall;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTall=step(distance(position.xz,vec2(-1091.,1342.)),8.);'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTall;').replace('#include <fog_fragment>', '#ifdef USE_FOG\ngl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,mix(smoothstep(fogNear,fogFar,vFogDepth),.62*smoothstep(fogNear,2600.,vFogDepth),step(.5,vTall)));\n#endif'); }; m.customProgramCacheKey = () => 'afar'; return m; }
 export function farShape(terrain, o) {
   const G = [], y = (x, z) => terrain.heightAt(x, z), put = (g, x, h, z) => { g.translate(x, h, z); G.push(g); }, walls = (id, top, c, roof) => { const b = o.buildings.find(q => q.id === id); if (!b) return; const P = b.pts, T = []; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [a, d] = [P[j], P[i]]; T.push([a[0], b.base - 1, a[1]], [d[0], b.base - 1, d[1]], [d[0], top, d[1]], [a[0], b.base - 1, a[1]], [d[0], top, d[1]], [a[0], top, a[1]]); } G.push(flatGeo(T, c)); const v = P.map(p => new THREE.Vector2(...p)); G.push(flatGeo(THREE.ShapeUtils.triangulateShape(v, []).flatMap(([a, d, e]) => [[P[a][0], top, P[a][1]], [P[e][0], top, P[e][1]], [P[d][0], top, P[d][1]]]), roof)); };
-  put(lathe(ROCKET, 24), -1091, 11.66, 1342); put(lathe([[0, 3.4], [6.6, 3.4, 0x9a968c]], 8), -1091, 5.1, 1342); walls(304569947, 28, 0xaeb3b8, 0xb9bdc0); walls(477340414, 18, 0xb0a088, 0x8f8a80);
+  put(lathe(ROCKET, 24), -1091, 11.66, 1342); put(lathe([[0, 3.4], [6.6, 3.4, 0x9a968c]], 8), -1091, 5.1, 1342); walls(304569947, 28, 0xaeb3b8, 0xb9bdc0); walls(477340414, 18, 0xb0a088, 0x8f8a80); walls(389380989, 16, 0xe3e5e7, 0xb9b3a0);
   { const g = lathe([[0, .3], [6, 4.2, 0xb5703a], [40, 4.2, 0xb5703a], [47, .3, 0xb5703a]], 12); g.rotateX(Math.PI / 2); put(g, -807, y(-807, 1378) + 14, 1356); G.push(boxGeo(5, 6, 34, -807, y(-807, 1378) + 21, 1379, WHITE), boxGeo(24, .8, 14, -807, y(-807, 1378) + 18.6, 1390, BLACK)); }
   const m = new THREE.Mesh(merge(G), paint()); m.name = 'Rocket Center from afar'; return m;
 }
@@ -33,9 +33,10 @@ export class Grounds {
   get ready() { return this.state === 2; }
   covers(x, z, r = NEAR) { return Math.hypot(x - AT[0], z - AT[1]) < r; }
   // Is this a place that is not there yet? Then `f` is called as soon as it is. Only the last one who asks is remembered.
-  wait(x, z, f) { this.then = null; if (this.state >= 2 || !this.covers(x, z)) return false; this.then = f; this.fast = true; this.say?.('Opening the Rocket Center …'); this.start(); return true; }
+  // `goal`: where they will arrive, so that the rooms there are fetched meanwhile.
+  wait(x, z, f) { this.then = this.goal = null; if (this.state >= 2 || !this.covers(x, z)) return false; this.then = f; this.goal = new THREE.Vector3(x, 0, z); this.fast = true; this.say?.('Opening the Rocket Center …'); this.start(); return true; }
   update(p, h) { if (this.state === 0) { if (this.covers(p.x, p.z)) this.start(); } else if (this.state === 2) for (const q of this.parts) q.step(h.step, h.player, h.driving); }
-  start() { if (this.state === 0) this.done = this.make().catch(e => { console.error('The Rocket Center could not be built', e); this.state = 3; const f = this.then; this.then = null; f?.(); }); return this.done; }
+  start() { if (this.state === 0) this.done = this.make().catch(e => { console.error('The Rocket Center could not be built', e); this.state = 3; const f = this.then; this.then = this.goal = null; f?.(); }); return this.done; }
   async make() {
     this.state = 1; const { terrain, town, physics, touch } = this, W = town.userData, next = () => new Promise(requestAnimationFrame), rest = rests(4), hurry = rests(14), breathe = () => (this.fast ? hurry : rest)();
     const work = buildRocketCenter(terrain, W.west, touch); const T = this.took = [], time = f => { const t = performance.now(), r = f(); T.push(+(performance.now() - t).toFixed(1)); return r; }; let r = time(() => work.next()); while (!r.done) { await next(); r = time(() => work.next()); }
@@ -47,6 +48,6 @@ export class Grounds {
     // Seen one group after the other, so that the chip never gets all their shapes in one picture; the plain ones stand until the last is there.
     for (const e of groups) { W.add(...e); still(e[0]); await next(); }
     this.parts = [new CourtGate(this.scene, physics.world), new ParkRides(this.scene)]; [this.courtGate, this.parkRides] = this.parts; this.far.removeFromParent(); this.far.geometry.dispose(); this.afar.age = 1e9; await next(); this.warm?.scan();
-    this.state = 2; const f = this.then; this.then = null; f?.();
+    this.state = 2; const f = this.then; this.then = this.goal = null; f?.();
   }
 }
