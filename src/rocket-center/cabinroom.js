@@ -11,8 +11,8 @@ const FIRST = [-9.02, -3.3], SMALL = [-2.9, -.3], LAB = [0, 6.2], LAST = [6.5, 7
 const up = (x, y, z) => { const [a, b] = askew(X0 + x, MID + z); return [a, F + y, b]; }, m4 = () => new THREE.Matrix4();
 export const CABIN = { name: 'cabin', near: 16, box: (() => { const c = [[-9.2, -1.5], [7.8, -1.5], [7.8, 1.5], [-9.2, 1.5]].map(([x, z]) => up(x, 0, z)), a = c.map(q => q[0]), b = c.map(q => q[2]); return [[Math.min(...a), F, Math.min(...b)], [Math.max(...a), F + TALL, Math.max(...b)]]; })(), mid: up(2.6, 1.35, 0), bright: 2, wall: 1, air: .05,
   panes: [[up(GLASS[0], 2, W - .01), up(GLASS[1], 2, W - .01), up(GLASS[1], .1, W - .01), up(GLASS[0], .1, W - .01)]],
-  lamps: () => [[up(CUPOLA, 2.2, 0), up(CUPOLA, 3.2, 0), 5, 60, .1, [.6, .85, 1]], [up(.83, 1.95, 1.28), up(.83, .7, 1.25), 26, 70, .1, [.72, .82, 1]], [up(-4.2, 1.7, -1.1), up(-4.2, .6, -1.15), 10, 70, .08, [1, .96, .88]]],
-  glow: [[-7.6, 1], [-5, 1], [-2.4, .45], [-.8, .45], [1.6, 1], [4.6, 1], [7.1, .35]].flatMap(([x, k]) => [{ at: up(x, 1.98, 0), size: [k > .9 ? 1.7 : .5, 1.2], to: up(x, 0, 0), watts: 26 * k, color: [.96, .98, 1] }, { at: up(x, .06, 0), size: [k > .9 ? 1.7 : .5, 1.2], to: up(x, 2, 0), watts: 8 * k, color: [.96, .98, 1] }]) };
+  lamps: () => [[up(CUPOLA, 2.2, 0), up(CUPOLA, 3.2, 0), 5, 60, .1, [.6, .85, 1]], [up(.83, 1.95, 1.28), up(.83, .7, 1.25), 12, 70, .1, [.72, .82, 1]], [up(-4.2, 1.7, -1.1), up(-4.2, .6, -1.15), 5, 70, .08, [1, .96, .88]]],
+  glow: [[-7.6, 1], [-5, 1], [-2.4, .45], [-.8, .45], [1.6, 1], [4.6, 1], [7.1, .35]].flatMap(([x, k]) => [{ at: up(x, 1.98, 0), size: [k > .9 ? 1.7 : .5, 1.2], to: up(x, 0, 0), watts: 12 * k, color: [.96, .98, 1] }, { at: up(x, .06, 0), size: [k > .9 ? 1.7 : .5, 1.2], to: up(x, 2, 0), watts: 4 * k, color: [.96, .98, 1] }]) };
 
 export function cabin(M, { moved, lift, block, T, S }) {
   const quad = (l, col, k = PAINT, s) => M.quad(...l, col, k, s);
