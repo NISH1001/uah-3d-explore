@@ -24,6 +24,9 @@ const ARMS = [[[-1099.6, 1318.8], [-1092.3, 1317.3], [-1085, 1317.2], [-1077.5, 
   [[-1080.8, 1330.8], [-1077.2, 1331.6], [-1073.4, 1335], [-1070.6, 1341.6], [-1069.5, 1347.6], [-1070, 1353], [-1073, 1359], [-1079.2, 1362.7], [-1081.6, 1359.8], [-1077.6, 1355.6], [-1076.2, 1350.4], [-1077, 1346], [-1078.8, 1341.8], [-1080.4, 1336]]];
 const TABLES = [[-1106.1, 1333.5], [-1099.2, 1335.2], [-1100.7, 1346], [-1105.9, 1350.7], [-1094.1, 1352.4], [-1083.5, 1349.5], [-1076.4, 1350.3], [-1076.8, 1332.8], [-1091.5, 1324.6], [-1091.5, 1359.1], [-1088.8, 1331.1]];
 const within = (l, x, z) => { let c = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) { const [a, b] = l[i], [d, e] = l[j]; if (b > z !== e > z && x < (d - a) * (z - b) / (e - b) + a) c = !c; } return c; }, off = (l, x, z) => { let m = 1e9; l.forEach(([a, b], i) => { const [c, d] = l[(i + 1) % l.length], u = c - a, v = d - b, t = Math.min(1, Math.max(0, ((x - a) * u + (z - b) * v) / (u * u + v * v))); m = Math.min(m, Math.hypot(a + u * t - x, b + v * t - z)); }); return m; };
+// the whole fence as one outline, buildings filling the gaps between its pieces: is this place on the paying side? Compared with a flood fill of the map, the same everywhere in the open.
+const CLOSED = [...FRONT, ...[...FENCE[4]].reverse(), ...[...FENCE[3]].reverse(), ...[...FENCE[2]].reverse(), [-1123, 1377], [-1137, 1351]].filter(Array.isArray);
+export const inFence = (x, z) => within(CLOSED, x, z);
 export const inPlaza = (x, z) => x > -1133 && x < -1066 && z > 1314 && z < 1369 && within(PLAZA, x, z);
 function paint(q) { for (const [l, c] of [[[[-1142, 1332.5], [-1121.8, 1320.6], [-1120.3, 1332.9], [-1132, 1339], [-1136, 1338], [-1142, 1341]], '#0f0'], [[[-1121.6, 1321.4], [-1111, 1317.4], [-1100, 1315.2], ...[...WALL].reverse(), [-1117, 1338.8], [-1120.3, 1332.9]], '#00f'], [[[-1132, 1339], [-1120.3, 1332.9], [-1117, 1338.8], [-1128.4, 1345]], '#0f0'], [[[-1139, 1340], [-1136, 1338], [-1132, 1339], [-1128.4, 1345], [-1132, 1351]], '#00f'], [[[-1100, 1310.6], [-1080, 1308], [-1066, 1307.4], [-1064.4, 1311], [-1070, 1317.2], [-1075, 1321.4], [-1084, 1316], [-1100, 1317]], '#0f0'], [PLAZA, '#0f0']]) { q.fillStyle = c; q.beginPath(); l.forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo'](x, z)); q.closePath(); q.fill(); } }
 export const openCourt = (o, heights) => layTile(o, heights, { ...TILE, h: HEIGHTS, paint, shape: (x, z, y, old) => within(PLAZA, x, z) || off(PLAZA, x, z) < .9 ? FLOOR - .06 : z > 1348 || x > -1066 ? old : y });
@@ -68,13 +71,16 @@ export function buildCourt(terrain, L, say) {
 }
 
 // The gate stands open for two minutes out of every eight. A leaf waits as long as anybody is in its way, and it never closes on someone standing in the opening.
-export const ROUND = 480, OPEN = [300, 420];
+export const ROUND = 480, OPEN = [300, 420], clock = { t: 0 };
+// the one answer to "is it open now", for every door that follows this gate
+export const courtOpen = () => clock.t > OPEN[0] && clock.t < OPEN[1];
 export class CourtGate {
-  constructor(scene, world) { this.t = 0; this.open = 0; this.leaves = court.leaves || []; this.mid = [(GATE.a[0] + GATE.b[0]) / 2, (GATE.a[1] + GATE.b[1]) / 2]; for (const l of this.leaves) { scene.add(l.o); const q = l.o.quaternion; l.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(l.h[0], l.base, l.h[1]).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w })); world.createCollider(RAPIER.ColliderDesc.cuboid(l.w / 2 - .02, 1.9, .05).setTranslation(l.s * l.w / 2, 1.3, 0), l.body); } }
+  constructor(scene, world) { this.open = 0; this.leaves = court.leaves || []; this.mid = [(GATE.a[0] + GATE.b[0]) / 2, (GATE.a[1] + GATE.b[1]) / 2]; for (const l of this.leaves) { scene.add(l.o); const q = l.o.quaternion; l.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(l.h[0], l.base, l.h[1]).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w })); world.createCollider(RAPIER.ColliderDesc.cuboid(l.w / 2 - .02, 1.9, .05).setTranslation(l.s * l.w / 2, 1.3, 0), l.body); } }
+  get t() { return clock.t; } set t(v) { clock.t = v; }
   // how near someone at (x, z) is to a leaf turned by `e`
   near(l, e, x, z) { const a = l.turn + l.s * -e, dx = Math.cos(a) * l.s, dz = -Math.sin(a) * l.s, t = Math.min(l.w, Math.max(0, (x - l.h[0]) * dx + (z - l.h[1]) * dz)); return Math.hypot(l.h[0] + dx * t - x, l.h[1] + dz * t - z); }
   step(h, player, driving) {
-    this.t = (this.t + h) % ROUND; const P = player.cur, d = Math.hypot(P.x - this.mid[0], P.z - this.mid[1]), far = d > 160; for (const l of this.leaves) l.o.visible = d < 260; const want = this.t > OPEN[0] && this.t < OPEN[1] ? 1 : 0; if (want === this.open) return;
+    clock.t = (clock.t + h) % ROUND; const P = player.cur, d = Math.hypot(P.x - this.mid[0], P.z - this.mid[1]), far = d > 160; for (const l of this.leaves) l.o.visible = d < 260; const want = courtOpen() ? 1 : 0; if (want === this.open) return;
     const next = far ? want : this.open + Math.max(-h * .28, Math.min(h * .28, want - this.open)), e = v => v * v * (3 - 2 * v) * 1.62, room = driving ? 2.9 : .75; if (!far && (d < room + 1.9 && !want || this.leaves.some(l => this.near(l, e(next), P.x, P.z) < room && this.near(l, e(next), P.x, P.z) < this.near(l, e(this.open), P.x, P.z) + 1e-6))) return;
     this.open = next; for (const l of this.leaves) { const a = l.turn - l.s * e(next); l.o.rotation.y = a; l.o.updateMatrix(); l.o.updateMatrixWorld(true); l.body.setNextKinematicRotation({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) }); }
   }
