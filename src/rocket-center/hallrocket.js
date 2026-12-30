@@ -3,7 +3,7 @@ import { AXIS, MATT, PAINT, METAL, DULL, RIB, PRINT, TUBES } from './hallmesh.js
 
 // The Saturn V in the Davidson Center: the dynamic test vehicle SA-500D, tail to the east, nose to the west, its stages drawn apart. Lengths and diameters as built;
 // where each stage lies along the hall from the museum's own plan, within about two metres.
-const D90 = Math.PI / 2, TAU = Math.PI * 2, W = 0xe9e8e3, B = 0x15161a, ZINC = 0xbdb978, GOLD = 0xe4b75c, STEEL = 0xa9a49c, BLUE = 0x62a9db, RED = '#8e1f22';
+const D90 = Math.PI / 2, TAU = Math.PI * 2, W = 0xe9e8e3, B = 0x15161a, ZINC = 0xbdb978, GOLD = 0xe4b75c, STEEL = 0xa9a49c, BLUE = 0x3a8fcb, RED = '#8e1f22';
 const X = new THREE.Vector3(0, 1, 0), Y = new THREE.Vector3(-1, 0, 0), Z = new THREE.Vector3(0, 0, 1), frame = s => new THREE.Matrix4().makeBasis(X, Y, Z).setPosition(s, ...AXIS), flip = (x, y, z, turn = 0) => new THREE.Matrix4().makeRotationX(Math.PI).setPosition(x, y, z).multiply(new THREE.Matrix4().makeRotationY(turn));
 const dice = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
@@ -33,7 +33,7 @@ export function j2(M, seed = 3) {
 }
 
 export function rocket(M, S) {
-  const usa = S.stack('USA', RED, 110), us = S.stack('UNITED STATES', RED, 64), mark = S.put(70, 70, q => { q.strokeStyle = '#e8e6e0'; q.lineWidth = 4; q.translate(35, 35); q.save(); q.rotate(Math.PI / 4); q.strokeRect(-21, -21, 42, 42); q.restore(); q.fillStyle = '#e8e6e0'; q.font = '700 34px Arial'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('C', 0, 2); }), quart = (a, b, n = 4, o = 0) => f => Math.floor((f + o) * n) % 2 ? a : b, R = 5.03, seg = 72;
+  const usa = S.stack('USA', RED, 110), us = S.stack('UNITED STATES', RED, 64), mark = S.put(70, 70, q => { q.strokeStyle = '#e8e6e0'; q.lineWidth = 4; q.translate(35, 35); q.save(); q.rotate(Math.PI / 4); q.strokeRect(-21, -21, 42, 42); q.restore(); q.fillStyle = '#e8e6e0'; q.font = '700 34px Arial'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('B', 0, 2); }), quart = (a, b, n = 4, o = 0) => f => Math.floor((f + o) * n) % 2 ? a : b, R = 5.03, seg = 72;
   // ---- first stage; y = 0 is the plate the engines sit on
   M.at(frame(132.9), () => {
     M.lathe([[.3, .001], [.3, 4.1, ZINC], [.12, 4.12, 0x74702c], [.12, 4.2, 0x74702c]], { seg, k: MATT }); M.lathe([[-.02, 4.16], [-.02, R, 0xcda65a]], { seg, k: MATT }); M.lathe([[-.02, R], [.5, R, 0xb7b9ba]], { seg, k: METAL });
