@@ -8,9 +8,9 @@ import { LitRoom, places } from './litroom.js';
 // A new one: a file with `export const build = unit(async (K, rest) => { ... })`, a line in museumstate.js that says where it is, one in halls.js; then node tools/museum_solids.mjs.
 // Places are in the building's own measure (src/rocket-center/museum.js). What one bumps into is written down for the whole building in museumsolid.js, because the guide must know every wall before one comes near.
 const TAU = Math.PI * 2, WHITE = 0xe9e8e3, SILVER = 0xc6cacc, BLUE = 0x1d2f49;
-const LEADS = { great: 'Dare to Explore', out: 'To the park and the Saturn V', iss: 'Space Station', orbit: 'Science on Orbit', tank: 'Astronaut Trainer', camp: 'Mission Center', lobby: 'Planetarium', dome: 'Planetarium', weather: 'How We Know the Weather', mars: 'Discovering Mars' };
-const LINED = ['great', 'walk', 'out', 'theater', 'spark', 'lab', 'hyper', 'sims', 'orbit', 'tank', 'iss', 'camp', 'lobby', 'dome'];      // whose doorways are lined in doorways.js
-const NONE = { quad() {} }, OWN = ['great', 'walk', 'out', 'theater', 'spark', 'hyper', 'lobby', 'dome', 'sims', 'orbit', 'tank', 'iss', 'camp', 'west', 'bend', 'mars', 'craze', 'weather', 'lab'];      // walls one bumps into, drawn elsewhere: these rooms have light of their own
+const LEADS = { great: 'Dare to Explore', out: 'To the park and the Saturn V', orbit: 'Science on Orbit', lobby: 'Planetarium', dome: 'Planetarium', weather: 'How We Know the Weather', mars: 'Discovering Mars' };
+const LINED = ['great', 'walk', 'out', 'theater', 'spark', 'lab', 'hyper', 'sims', 'orbit', 'lobby', 'dome'];      // whose doorways are lined in doorways.js
+const NONE = { quad() {} }, OWN = ['great', 'walk', 'out', 'theater', 'spark', 'hyper', 'lobby', 'dome', 'sims', 'orbit', 'west', 'bend', 'mars', 'craze', 'weather', 'lab'];      // walls one bumps into, drawn elsewhere: these rooms have light of their own
 export function kit(touch, [size, tall] = [1024, 1]) {
   const S = new Sheet(touch ? size / 2 : size, tall), solid = [], parts = [], rooms = [], seg = touch ? 14 : 24; S.k = touch ? .5 : 1; const block = (w, h, d, x, y, z, turn = 0) => solid.push({ w, h, d, x, y, z, turn }), T = (...a) => S.text(...a), put = (M, slot, x, y, z, h, fx, fz, col, k) => M.board(x, y, z, h * slot.ratio, h, fx, fz, slot, col, k);
   // draws a part of the unit, its floor lower by `low`; lit: one with light of its own (src/rocket-center/litroom.js)
@@ -53,6 +53,6 @@ export const unit = (make, sheet) => async (rest, touch) => {
   const K = kit(touch, sheet), all = new THREE.Group(), eye = new THREE.Vector3(), steps = [], frees = []; K.eye = eye; K.show = (o, step, free) => { all.add(o); if (step) steps.push(step); if (free) frees.push(free); }; await make(K, rest); await rest();
   const drawn = K.rooms.length || K.parts.some(p => p[1].n), M = drawn ? materials(K.S.texture(), [O, U, N, FLOOR], 1) : null; if (M) { M.uniforms.eye.value = eye; frees.push(() => M.uniforms.uSheet.value.dispose()); } let dots = 0;
   for (const [name, s] of K.parts) if (s.n) { const m = s.mesh(M.solid); m.name = 'museum ' + name; dots += s.n; all.add(m); s.P = s.N = s.C = s.K = s.U = s.I = null; await rest(); }
-  for (const [about, s] of K.rooms) { s.spots = places(s); await rest(); const r = new LitRoom(s, M.uniforms.uSheet.value, eye, about, touch); s.spots = null; dots += r.dots; K.show(r.mesh, R => r.step(R), () => r.free()); await rest(); }
+  for (const [about, s] of K.rooms) { s.spots = places(s); await rest(); const r = new LitRoom(s, M.uniforms.uSheet.value, eye, about, touch); s.spots = null; dots += r.dots; const near = about.near && new THREE.Box3(...about.box.map(q => new THREE.Vector3(...q))); K.show(r.mesh, R => { if (near) r.mesh.visible = near.distanceToPoint(eye) < about.near; r.step(R); }, () => r.free()); await rest(); }
   return { all, solid: [], eye, dots, step: R => { for (const f of steps) f(R); }, free: () => { for (const f of frees) f(); steps.length = 0; }, made: K };
 };
