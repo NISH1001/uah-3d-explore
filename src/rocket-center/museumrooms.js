@@ -8,8 +8,8 @@ export const DOME = { a: 48.9, b: 46.6, r: 12.2 };
 // Everything beyond the tunnel lies a little higher than the tickets, for the tunnel climbs gently; three steps lead down again to the floor in the middle of the great hall.
 // By how much is a guess: as many steps as there are, 15 cm each.
 export const RAISE = .45, LOW = ['west', 'out', 'lobby', 'dome'];
-// that lower floor (it runs on to the south wall in the west), and its steps: [a0, a1, b0, b1], going down towards larger or smaller a
-export const PIT = [-33, -6.6, 38.7, 72], NOOK = [-33, -14.4, 72, 75.9], STEPS = [{ r: [-33, -31.5, 43.6, 60], down: 1 }, { r: [-7.9, -6.6, 40, 49], down: -1 }, { r: [-7.9, -6.6, 53, 62], down: -1 }];
+// that lower floor (it runs on to the south wall in the west), and its steps: [a0, a1, b0, b1], going down towards larger or smaller a; the last ones climb southward, straight to the door to the park
+export const PIT = [-33, -6.6, 38.7, 72], NOOK = [-33, -14.4, 72, 75.9], STEPS = [{ r: [-33, -31.5, 43.6, 60], down: 1 }, { r: [-7.9, -6.6, 40, 49], down: -1 }, { r: [-7.9, -6.6, 53, 62], down: -1 }, { r: [-13.1, -8.9, 70.7, 72], down: -1, south: 1 }];
 // the door to the park
 export const SOUTH = { a: -11.2, b: 79.5, w: 3, h: 2.5 };
 // the front to the Rocket Park: s along it from the corner of the glass wing, t outwards; the recess with its two pairs of doors, the corners of the wings beside it
@@ -59,6 +59,6 @@ export const roomAt = (a, b) => ROOMS.find(r => within(r.poly, a, b));
 export const inRooms = (a, b) => a > -54 && a < 90 && b > 23.4 && b < 116 && (!!roomAt(a, b) || GAPS.some(g => across(g, a, b)) || Math.abs(a - SOUTH.a) < SOUTH.w / 2 && b > 79 && b < 79.9);
 // height of the floor over that of the ticket room
 export function roomY(a, b) {
-  if (a > 11.5 && b < 60 || b < 23.6 || b < 34.8 && a > -14.7) return 0; if (a < -28.7 && b < 34.8) return RAISE * Math.min(1, (b - 23.6) / 11.1); if (a > -14.4 && a < -.85 && b > 72.7) return RAISE * (1 - Math.min(1, Math.max(0, (b - 73.2) / 5.4)));
-  for (const { r, down } of STEPS) if (on(r, a, b)) { const f = (a - r[0]) / (r[1] - r[0]); return RAISE * (down > 0 ? 1 - f : f); } return on(PIT, a, b) || on(NOOK, a, b) ? 0 : RAISE;
+  if (a > 11.5 && b < 60 || b < 23.6 || b < 34.8 && a > -14.7) return 0; if (a < -28.7 && b < 34.8) return RAISE * Math.min(1, (b - 23.6) / 11.1); if (a > -14.4 && a < -.85 && b > 72.7 && (b < 79.3 || a < -8)) return RAISE * (1 - Math.min(1, Math.max(0, (b - 73.2) / 5.4)));
+  for (const { r, down, south } of STEPS) if (on(r, a, b)) { const f = south ? (b - r[2]) / (r[3] - r[2]) : (a - r[0]) / (r[1] - r[0]); return RAISE * (down > 0 ? 1 - f : f); } return on(PIT, a, b) || on(NOOK, a, b) ? 0 : RAISE;
 }
