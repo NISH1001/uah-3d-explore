@@ -24,3 +24,60 @@ Never put real room numbers on the public site or in the public repo. Showing th
 - GitHub sees only what is public, so two things stay on this computer and come before the first push of a branch: the privacy checks and the full game tests, in Chrome and in Firefox.
 - `data/locked.bin` is never in `main`. Each publish keeps the one that is on `gh-pages`. A new one goes out by itself: the owner runs `node tools/lock.mjs again room.local.json` in a Terminal of their own, then `node tools/send-lock.mjs room.local.json`. Never ask for the passphrase.
 - `dev/` on `gh-pages` is a separate test version, and publishing leaves it alone.
+
+## Keeping the game fast
+
+The map keeps growing, and it must still run on a phone. Whatever is added costs nothing until somebody is near it, and nothing again after they have left. Follow these rules for every new building, room or area:
+
+- **Fetch it when somebody comes near.** A new area is a file of its own with its own models, loaded with `import()`. Nothing of it goes into the start of the game. Examples: `src/rocket-center/museumstate.js` (rooms of a building), `src/rocket-center/grounds.js` (an outdoor area).
+- **Let it go again.** Whoever walks away frees it: geometries, pictures and bodies. Leave a gap between the distance where it comes and the one where it goes, or it loads and unloads at the border. Phones get shorter distances.
+- **Draw only what can be seen.** Walls hide a lot, but the graphics chip doesn't know. From inside, the outside is drawn only through windows and doors (`src/outlook.js`), and rooms only when a doorway shows them.
+- **Three steps of detail.** Far away a plain shape, near by the full one, small things only close up. Many alike things (trees, chairs, cars) are one instanced or merged mesh.
+- **Build in small pieces.** Work that takes longer than a few milliseconds is spread over several frames (`rest()` in `museumkit.js`, generators in `guide.js`). No frame may freeze the picture.
+- **Light is worked out beforehand.** Rooms get their light from Blender (`node tools/bake_room.mjs <room>`), not from extra lamps. Only the sun casts moving shadows.
+- **Reuse materials.** Every new kind of material is another shader, and those are built on a first visit. Make them ready before they are seen (`src/firstlook.js`).
+- **Small files.** Models are packed (`npm run models`), pictures are WebP, and phones get smaller ones.
+- **Doors stay shut until the room behind them is there**, so that nobody walks into an empty shell. Whoever is inside can always get out.
+- **Walls are known before they are drawn.** After changing a room of the museum run `node tools/museum_solids.mjs`, or the guide leads people through walls.
+
+## Tests before a pull request
+
+There is no automatic game test, so do these by hand or with a browser script, and write the results in the pull request. Test one thing at a time: one browser, one server. Several at once slow each other down and give wrong numbers.
+
+Start `npm run dev`, open the game and wait until the area has loaded. In the browser's console:
+
+```js
+const c = await import('/tools/check.js')
+await c.all()                    // frames, longest frame, triangles, memory
+await c.walk(x, z, X, Z)         // metres left; under .5 means it got there
+await c.leak(x, z)               // goes there and away four times; memory must not add up
+```
+
+What to test:
+
+1. **Walking.** Every new door, stair and hallway in both directions, also with the bicycle and skateboard where they are allowed. Walk against walls, rails and glass: they must stop you. Look for invisible walls and for places one can fall through.
+2. **The guide.** Ask to be led to each new place from outside, from next door and from far away. Then ask to be led out again.
+3. **Arriving early.** Jump to the place with the map right after the start. Nobody may fall, stand in an empty shell or see a blank picture.
+4. **Looks.** Pictures from several spots, close and far, at all three times of day. Look for flickering surfaces, gaps, floating things and cut-off signs.
+5. **Phone.** The same at phone size with `?touch` at the end of the address, and on a real phone where possible.
+6. **Browsers.** Chrome and Firefox. No errors in the console.
+7. **Old places.** Visit the campus, the café and the Fitness Center again, not only what is new.
+
+## Measure before and after
+
+Take the numbers on `main` first and then on your branch, on the same computer, in the same place and window size. Put both in the pull request.
+
+| What | How | Goal |
+|---|---|---|
+| Total size and start code | `npm run build`, then `node tools/size.mjs` (the file explains how to compare) | Start code hardly grows; a new area adds only what it needs |
+| Frames a second | `c.speed()`, standing and while turning | 60 on a computer, and no slower than `main` on a phone |
+| Longest frame, hitches | `c.speed(15000)` while walking into the new area | No frame over 50 ms; explain any that remain |
+| Triangles and draw calls | `c.speed()` at the busiest spot | Inside and in new areas under about 1 million triangles; on the open campus no more than on `main` |
+| Memory near and far | `c.leak(x, z)` | After the second round the numbers stay about the same |
+| Memory far away | `c.memory()` on the campus right after the start | About the same as on `main` |
+| Loading time | From the click on start to the first picture, and from arriving to the area being there; with an empty cache and with a full one | Start no slower than `main` |
+
+If a number gets clearly worse, fix that first, or say in the pull request why it is worth it.
+
+For reference, v0.13.0 against v0.12.1: 50.1 MB in total (43.5 before), 3.02 MB of start code compressed (2.86 before), 60 frames a second with 0.5 to 0.9 million triangles in the Rocket Center.
+Going to the museum and away four times, Chrome's `heapMB` was 1140, 1167, 1156 and 1176 there, and shaders and textures stayed the same from the second round on. `heapMB` jumps a little between two looks, because the browser cleans up when it likes.
