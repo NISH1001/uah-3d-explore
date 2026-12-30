@@ -39,7 +39,7 @@ export function buildDavidson(K, T, X, L, y, say) {
   { const [a, b] = door, m = (a + b) / 2; for (const s of [a - .45, b + .45]) east.box(red, s, FLOOR - .3, .55, .8, 3.7, 1.4); east.box(red, m, FLOOR + PORTAL.h + .02, .55, b - a + 1.7, .9, 1.4); } pierced(X.side(at(LEN, T1), at(LEN, T0)), no, 0, T1 - T0, 5, 20, [[...door, FLOOR - .2, FLOOR + PORTAL.h], [...pass, FLOOR - .2, FLOOR + PASS.h]], -.2);
   west.face(L.clad, 0, T1 - T0, 6, top); south.face(L.clad, 0, LEN, 6, low); X.side(at(0, T0), at(0, T1)).face(no, 0, T1 - T0, 5, 20); X.side(at(0, T1), at(LEN, T1)).face(no, 0, LEN, 5, 20);
   const c = [[0, T0], [LEN, T0], [LEN, T1], [0, T1]], lid = c.map(([s, t]) => { const [x, z] = at(s, t); return [x, t === T0 ? top : low, z]; }); K.quad(L.ribs, lid, [[0, 0], [LEN, 0], [LEN, 28], [0, 28]]); for (const t of [12.6, 14.8]) K.quad(L.pale, [[2, t], [LEN - 2, t], [LEN - 2, t + .7], [2, t + .7]].map(([s, v]) => { const [x, z] = at(s, v); return [x, top - (v - T0) / 28 * .6 + .05, z]; }));
-  X.quad(no, c.map(([s, t]) => { const [x, z] = at(s, t); return [x, FLOOR, z]; }));
+  X.quad(no, c.map(([s, t]) => { const [x, z] = at(s && LEN + .1, t); return [x, FLOOR, z]; }));      // 10 cm on under the way to the lobby, whose own floor begins just behind the wall
   // names, plain letters
   { const q = north.at(37, 26.75, .16), f = north.at(37, 0, 1), g = north.at(37, 0, 0), d = [f[0] - g[0], f[2] - g[2]]; say('Davidson Center for Space Exploration', 61, 3.3, q, d, '#23303f'); const h = [U[0], U[1]]; say('U.S. Space &', 6.4, 1.2, east.at(21.6, 27.2, .16), h, '#b3242b'); say('Rocket Center', 6.4, 1.2, east.at(21.6, 26, .16), h, '#b3242b'); }
   // the terrace along the front with its rail
