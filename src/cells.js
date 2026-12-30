@@ -28,15 +28,18 @@ export function cells(tris, ...groups) {
 }
 
 // The same for one large mesh, such as the ground: cut into squares that share its points. `size`: metres along a side.
-export function tiles(size, ...meshes) {
+export const tiles = (size, ...meshes) => cut(size, 180000, false, meshes);
+// Lines and lanes painted all over the town in one piece: the same, but of these a square may go when it is far off (afar.js).
+export const strips = (size, ...meshes) => cut(size, 30000, true, meshes);
+function cut(size, least, strip, meshes) {
   for (const o of meshes) {
-    const g = o.geometry, ix = g.index?.array, P = g.attributes.position; if (!ix || ix.length < 180000 || g.groups.length || Array.isArray(o.material) || o.material.transparent) continue; const sets = new Map(), flat = P.isInterleavedBufferAttribute || P.normalized || P.itemSize !== 3 ? null : P.array;
+    const g = o.geometry, ix = g.index?.array, P = g.attributes.position; if (!ix || ix.length < least || g.groups.length || Array.isArray(o.material) || o.material.transparent) continue; const sets = new Map(), flat = P.isInterleavedBufferAttribute || P.normalized || P.itemSize !== 3 ? null : P.array;
     for (let i = 0; i < ix.length; i += 3) { const v = ix[i] * 3, k = Math.floor((flat ? flat[v] : P.getX(ix[i])) / size) * 4096 + Math.floor((flat ? flat[v + 2] : P.getZ(ix[i])) / size); let l = sets.get(k); if (!l) sets.set(k, l = []); l.push(ix[i], ix[i + 1], ix[i + 2]); }
     let first = true; for (const l of sets.values()) {
       const t = new THREE.BufferGeometry(), box = new THREE.Box3(), v = new THREE.Vector3(); for (const k in g.attributes) t.setAttribute(k, g.attributes[k]); t.setIndex(new THREE.BufferAttribute(ix.constructor.from(l), 1)); for (const i of l) box.expandByPoint(v.fromBufferAttribute(P, i)); t.boundingBox = box; t.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
-      if (first) { o.geometry = t; first = false; continue; } const m = new THREE.Mesh(t, o.material); m.name = o.name; m.castShadow = o.castShadow; m.receiveShadow = o.receiveShadow; m.renderOrder = o.renderOrder; m.onBeforeRender = o.onBeforeRender; m.cell = true; o.add(m);
+      if (first) { o.geometry = t; first = false; continue; } const m = new THREE.Mesh(t, o.material); m.name = o.name; m.castShadow = o.castShadow; m.receiveShadow = o.receiveShadow; m.renderOrder = o.renderOrder; m.onBeforeRender = o.onBeforeRender; m.cell = !strip; m.strip = strip; o.add(m);
     }
-    o.cell = true;
+    o.cell = !strip; o.strip = strip;
   }
 }
 
