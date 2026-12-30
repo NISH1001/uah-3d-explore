@@ -1,4 +1,4 @@
-import{t as e}from"./rolldown-runtime-P3Pd_6ND.js";import{Ot as w,ht as oe,it,x as i}from"./davidson-HAnKM-F2.js";import{n as a}from"./letgo-CWHgGaMX.js";import{$i as o,Jt as s,M as c,R as l,Rt as u,Tr as d,W as f,Wa as p,cn as m,dn as h,hr as g,io as _,lt as v,or as y,sr as b,t as x}from"./noise.glsl-DFM7KCVP.js";var S=`
+import{t as e}from"./rolldown-runtime-P3Pd_6ND.js";import{Ot as w,ht as oe,it,x as i}from"./davidson-ChO5uAV2.js";import{n as a}from"./letgo-CWHgGaMX.js";import{$i as o,Jt as s,M as c,R as l,Rt as u,Tr as d,W as f,Wa as p,cn as m,dn as h,hr as g,io as _,lt as v,or as y,sr as b,t as x}from"./noise.glsl-DFM7KCVP.js";var S=`
 float K=floor(vT.w*255.+.5),e=max(length(fwidth(vQ))*.75,1e-4),soft=clamp(1.-e*7.,0.,1.);vec2 p=vQ;vec3 c=vT.rgb*vT.rgb;float ro=.88,me=0.;
 if(K<.5){c*=.93+.12*fbm(p*.6);}
 else if(K<1.5){vec2 q=vec2(p.x/.215+.5*mod(floor(p.y/.075),2.),p.y/.075),f=fract(q);c*=(.82+.42*mix(.45,h21(floor(q)),soft))*(.9+.2*fbm(p*.5));c=mix(c,vec3(.42,.38,.33),max(step(.95,f.x),step(.86,f.y))*soft*.65);}
