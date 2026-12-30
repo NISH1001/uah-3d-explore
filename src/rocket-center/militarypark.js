@@ -3,7 +3,10 @@ import { Kit } from '../outer.js';
 import { merge, paintMat } from './rocketshape.js';
 import { Piece } from './shapes.js';
 import { buildMoon, moonY, CRATER, SMALL, TOWER } from './parkground.js';
-import { chinook, huey } from './helicopters.js';
+import { chinook, huey, heliMarks } from './helicopters.js';
+import { ARMY, make, mesh, pieces, shade, whole } from './fleetshape.js';
+import { detail } from './detail.js';
+import { contact } from './moonrocket.js';
 import { GUARD } from './guard.js';
 import { shut } from './outside.js';
 
@@ -11,6 +14,10 @@ import { shut } from './outside.js';
 // looks as in 2023 and 2025. No insignia, no people. The ground under it is src/rocket-center/parkground.js.
 export const GROUND_PLACES = [['Lunar crater', -1034.6, 1425.6, -1022.3, 1430.2], ['Chinook helicopter', -1027.6, 1456.4, -1021, 1464.6]];
 const { sin, cos, PI } = Math, ring = (c, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [c.x + cos(a) * r, c.z + sin(a) * r]; });
+
+// the post under the smaller helicopter: a plate with bolts, webs, a cradle under the skids' tubes
+const IRON = make(ARMY, .78, .03), post = h => function* (S) { const c = 0x34372f; S.turned([[-.3, .7], [.02, .7, 0x55574f, IRON], [.05, .68, 0x55574f, IRON], [.051, 0, 0x55574f, IRON]], [0, 0, 0], [0, 1, 0], 28); S.turned([[0, .17], [h, .14, c, IRON]], [0, 0, 0], [0, 1, 0], 18); for (let i = 0; i < 8; i++) { const a = i / 8 * 2 * PI; S.turned([[0, .04], [.05, .04, 0x8a8a80, IRON], [.051, 0, 0x8a8a80, IRON]], [cos(a) * .55, .05, sin(a) * .55], [cos(a) * .55, 1, sin(a) * .55], 6); if (i % 2 === 0) S.slab([[cos(a) * .15, .05, sin(a) * .15 - .01], [cos(a) * .52, .05, sin(a) * .52 - .01], [cos(a) * .15, .6, sin(a) * .15 - .01]], [sin(a) * .02, 0, cos(a) * .02 + .001], c, IRON); } S.box(0, h - .1, 0, 1.5, .12, .5, c, IRON, .558); yield; };
+
 
 // the lander on the moon ground, 6.1 m high: orange box below, grey cabin above
 function lander() {
@@ -25,7 +32,7 @@ function lander() {
 }
 function flag() { const F = new Piece(); F.rod(0xc9ccce, [0, 0, 0], [0, 1.75, 0], .02); F.bar(0xc9ccce, [0, 1.74, 0], [0, 1.74, 1.2], .02); for (let i = 0; i < 13; i++) F.box(i % 2 ? 0xe9e7e2 : 0xa3202b, 0, 1.72 - (i + 1) * .055, .6, .012, .055, 1.2); F.box(0x22315f, 0, 1.72 - 7 * .055, .24, .016, .385, .48); return F; }
 
-export function buildMilitary(terrain, L, own) {
+export function buildMilitary(terrain, L, touch) {
   const solid = [], fine = [], X = new Kit(L), T = new Kit(L), y = (x, z) => terrain.heightAt(x, z), put = ([P, F], x, z, h, ...turn) => { solid.push(P.geo(x, h, z, ...turn)); if (F) fine.push(F.geo(x, h, z, ...turn)); };
   // a black rail on posts; one cannot walk through it
   const walls = [], fence = (l, top = 1.4, h = 1.06, w = 2.5) => { const F = new Piece(); for (let i = 1; i < l.length; i++) { const [a, b] = l[i - 1], [c, d] = l[i], n = Math.max(1, Math.round(Math.hypot(c - a, d - b) / w)), p = k => { const x = a + (c - a) * k / n, z = b + (d - b) * k / n; return [x, y(x, z), z]; }; for (let k = 0; k < n; k++) { const A = p(k), B = p(k + 1); F.bar(0x17181a, [A[0], A[1] + h, A[2]], [B[0], B[1] + h, B[2]], .05); F.bar(0x17181a, [A[0], A[1] + h * .5, A[2]], [B[0], B[1] + h * .5, B[2]], .035); F.bar(0x17181a, [A[0], A[1] - .1, A[2]], [A[0], A[1] + h, A[2]], .05); walls.push([A, B, .3, top]); if (k === n - 1) F.bar(0x17181a, [B[0], B[1] - .1, B[2]], [B[0], B[1] + h, B[2]], .05); } } fine.push(F.geo(0, 0, 0)); };
@@ -35,8 +42,13 @@ export function buildMilitary(terrain, L, own) {
   { const P = new Piece(), n = 46; for (let i = 0; i < n; i++) { const a = -2.78 + i / n * 2, r = 25.3 + .25 * sin(i * 7), x = CRATER.x + cos(a) * r, z = CRATER.z + sin(a) * r, k = .62 + .12 * sin(i * 3.7), c = [0x4a4a24, 0x5b4a28, 0x3c4a22][i % 3]; P.turned([[-.2, .4], [.25, k, c], [.7, k * .85, c], [1, k * .4, c], [1.05, 0, c]], [x, y(x, z) + .4, z], [x, y(x, z) + 1.4, z], 8); } fine.push(P.geo(0, 0, 0)); const edge = (r, a0, a1, k) => ring(CRATER, r, a0, a1, k), hedge = [...edge(24, -2.86, -.76, 40), ...edge(26.2, -.76, -2.86, 40)]; hedge.forEach((a, i) => { const b = hedge[(i + 1) % hedge.length], g = Math.min(y(...a), y(...b)) - .5; X.quad(L.no, [[a[0], g, a[1]], [b[0], g, b[1]], [b[0], g + 3, b[1]], [a[0], g + 3, a[1]]]); }); }
   { const x = -1022.3, z = 1430.2; put(lander(), x, z, y(x, z) + .1, .42); const f = flag(); fine.push(f.geo(-1015.6, y(-1015.6, 1427.6), 1427.6, .3)); }
   // ---- the helicopters
-  put(chinook(), -1017, 1465.9, y(-1017, 1465.9) + .02); { const x = -1052.2, z = 1438.1, g = y(x, z); put(huey(), x, z, g + 3.75, .558, -.21); const P = new Piece(); P.rod(0x2f3229, [0, -.2, 0], [0, 2.75, 0], .17, .14, 12); P.rod(0x4a4c46, [0, -.2, 0], [0, .16, 0], .7, .7, 16); solid.push(P.geo(x, g, z)); }
+  const CH = [-1017, y(-1017, 1465.9) + .02, 1465.9], HU = [-1052.2, y(-1052.2, 1438.1) + 3.75, 1438.1, .558, -.21], out = [], heli = new THREE.Group(), text = new THREE.Group(); heli.name = 'helicopters';
+  for (const [o, at, x, z, r , near] of [[chinook(), CH, -1017, 1465.9, 95, 'chinookNear'], [huey(), HU, -1052.2, 1438.1, 85, 'hueyNear']]) {
+    const plain = new THREE.Group(), [a, b] = o.map((q, i) => { const e = new THREE.Mesh(q.geo(...at), paintMat(i ? { name: 'nocollide' } : {})); e.castShadow = e.receiveShadow = true; return e; }); plain.add(a, b); heli.add(plain); out.push([detail(plain, x, z, r, async rest => pieces(new THREE.Group(), rest, at, (await import('./helinear.js'))[near])), x, z, r + 40, false]);
+  }
+  heli.add(mesh(whole([HU[0], y(HU[0], HU[2]), HU[2]], post(2.75)), 'post')); text.add(...heliMarks(HU, touch));
+  out.push([heli, -1034, 1452, 900], [text, -1034, 1452, 130, false], [shade([[-1017, 1465.9, 7.2, 1.9, 0, .5], [-1014, 1467.4, .5, .4, 0, .7], [-1014, 1464.4, .5, .4, 0, .7], [-1021, 1467.5, .5, .4, 0, .7], [-1021, 1464.3, .5, .4, 0, .7], [-1052.2, 1438.1, 1, 1, 0, .6]], y, contact), -1034, 1452, 90, false]);
   const m = (l, o) => { const q = new THREE.Mesh(merge(l), paintMat(o)); q.castShadow = q.receiveShadow = true; return q; }, S = new THREE.Group(), D = new THREE.Group(); S.name = 'military park'; S.add(m(solid), moon, ...T.build().children); for (const q of X.build().children) { q.castShadow = q.receiveShadow = false; S.add(q); } S.add(shut(walls, L.no)); D.add(m(fine, { name: 'nocollide' }));
   { const old = terrain.padAt; terrain.padAt = (x, z) => old?.(x, z) ?? (x > -1038 && x < -1000 && z > 1411 && z < 1454 ? moonY(x, z, y) : undefined); }
-  return [[S, TOWER.x + 30, 1425, 900], [D, TOWER.x + 30, 1432, 190]];
+  return [...out, [S, TOWER.x + 30, 1425, 900], [D, TOWER.x + 30, 1432, 190]];
 }
