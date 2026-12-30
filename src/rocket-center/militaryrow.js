@@ -12,7 +12,7 @@ import { picnic } from './picnic.js';
 
 // What stands and lies along the south and west of the Rocket Park: the Skylab trainer, the Atlas on its trailer, the army's rockets and launchers, and by the picnic tables the turbine rotor and an F-1 engine.
 // Places, lengths and heights from the 2024 lidar and a 2026 aerial picture, looks from pictures of 2025. Plain: no signs of any unit. These are the shapes seen from afar; what one sees from close by is in rownear.js, fetched only when somebody comes near. Guesses: what the pale dome and the low sand-coloured hull are, all undersides.
-const { PI, sin, cos, atan2, hypot, max } = Math, WHITE = 0xe6e5df, BLACK = 0x1c1d1f, OLIVE = 0x4c5639, DARK = 0x363d2b, TAN = 0xc9bd8a, SILVER = 0xb9bec2, YELLOW = 0xd8b53c, STEEL = 0x8b9094, BLUE = 0x2b5fb0, RED = 0xb52a2e, CREAM = 0xd8ca92;
+const { PI, sin, cos, atan2, hypot, max } = Math, WHITE = 0xe6e5df, BLACK = 0x1c1d1f, OLIVE = 0x4c5639, DARK = 0x363d2b, TAN = 0xc9bd8a, SILVER = 0xa8adb0, YELLOW = 0xd8b53c, STEEL = 0x8b9094, BLUE = 0x2f78b8, RED = 0xb52a2e, CREAM = 0xd8ca92;
 export const ROW_PLACES = [['Skylab trainer', -1086, 1461.4, -1086, 1469], ['Atlas rocket', -1044, 1462.4, -1044, 1467.6], ['Rocket Park picnic tables', -1049.6, 1399.4, -1044.5, 1399]];
 
 // fins round a line from a to b: from `s` to `e` along it, reaching `r1` out from `r0`
