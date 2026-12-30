@@ -14,13 +14,15 @@ export const HOLES = [
   [V(1386, 182, F - .5), V(1504, 182, F - .5), V(1504, 182, F + 5), V(1386, 182, F + 5)]].map(hole);
 
 const e = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), M = new THREE.Matrix4(), view = new THREE.Frustum(), open = []; let on = null, shade = null;
+const ahead = h => view.planes.every(p => h.c.some(c => p.distanceToPoint(c) > 0));      // is any of this wall in the direction one looks
 // the building itself, with everything and everybody in it, always counts as seen
 const home = s => { const [x, y] = back(s.center.x, s.center.z), r = s.radius, u = Math.max(1050 - x, 0, x - 1800) * STEP, v = Math.max(120 - y, 0, y - 910) * STEP, w = Math.max(9 - s.center.y, 0, s.center.y - 20); return u * u + v * v + w * w <= r * r; };
 // An opening may lead into another house (`next`): what lies behind that one must be seen through one of its own openings as well.
 const past = (h, s) => { for (const p of h.planes) if (p.x * s.center.x + p.y * s.center.y + p.z * s.center.z + p.w < -s.radius) return false; return true; };
 const through = s => { for (const h of open) if (past(h, s) && (!h.next || h.next.home(s) || h.beyond.some(q => past(q, s)))) return true; return false; };
 // With no opening in sight at all, the campus is left out as a whole: also its long pieces, such as roads, whose ball reaches round the building.
-let shut = false, thing = null; const far = s => shut && !thing?.indoor_ && s.radius > 30 && !(s.radius < 70 && on.home({ center: s.center, radius: 0 }));
+let shut = false, thing = null; const far = s => shut && !thing?.indoor_ && s.radius > (on.shop ? 400 : 30) &&      /* shop: its open door, which stands in the room, is one piece with the fronts of the street */
+  !(s.radius < 70 && on.home({ center: s.center, radius: 0 }));
 const whole = THREE.Frustum.prototype.intersectsObject; THREE.Frustum.prototype.intersectsObject = function (o) { thing = o; const seen = whole.call(this, o); thing = null; return seen; };
 const plain = THREE.Frustum.prototype.intersectsSphere; THREE.Frustum.prototype.intersectsSphere = function (s) { return plain.call(this, s) && (!on || this === shade || !far(s) && on.home(s) || through(s)); };
 // Asks the graphics chip which openings can really be seen past the walls inside: after the picture each is drawn once more, without colour, and the chip counts its dots. The answer comes a frame or two later;
@@ -32,9 +34,10 @@ class Asked {
     m.onBeforeRender = () => { gl.beginQuery(K, q); }; m.onAfterRender = () => { gl.endQuery(K); h.busy = true; }; this.scene.add(m); return m;
   }
   // which of these openings (all in the direction one looks) to count as seen
-  sift(list, e) {
+  // moved: whoever looks has turned or walked. A wall is in the picture long before its window is, so then it counts as seen at once; the answer of the chip would come too late.
+  sift(list, e, moved) {
     this.n++; const jump = this.eye.distanceTo(e) > 1.5; this.eye.copy(e);
-    return list.filter(h => { h.mesh ||= this.quad(h); h.ask(); if (jump || h.last !== this.n - 1 || h.s.distanceToPoint(e) < .8) { h.seen = this.n; h.no = 0; } h.last = this.n; return this.n - h.seen < 24 || h.no < 2; });
+    return list.filter(h => { h.mesh ||= this.quad(h); h.ask(); if (jump || h.wall && moved || h.last !== this.n - 1 || (h.wall ? Math.abs(h.n.dot(b.subVectors(h.c[0], e))) : h.s.distanceToPoint(e)) < .8)      /* wall: so large that its ball fills the room */ { h.seen = this.n; h.no = 0; } h.last = this.n; return this.n - h.seen < 24 || h.no < 2; });
   }
   after(list, camera, e) {
     const { r, scene } = this; let some = false; for (const m of scene.children) m.visible = false; for (const h of list) if (!h.busy) { const m = h.mesh; m.visible = some = true; m.matrixWorld.makeTranslation(a.subVectors(e, h.s.center).setLength(.1)); } if (!some) return;
@@ -69,14 +72,15 @@ const away = (h, e) => { const s = h.n.dot(b.subVectors(e, h.c[0])); return Math
 
 export class Outlook {
   // o: renderer, camera, sun, touch, inside(eye) for the café, houses: the others; `into`: the house whose rooms are also looked into from outside
-  constructor(o) { Object.assign(this, o); this.into = o.houses?.[0]; this.houses = [{ holes: HOLES, inside: o.inside, home, dark: true, own: o.own }, ...o.houses || []]; this.n = 0; this.was = false; this.off = false; this.peek = null; this.asked = new Asked(o.renderer); this.list = []; this.loose = []; this.left = []; this.age = this.turn = 0; for (const h of this.houses) for (const g of h.own || []) g.traverse(q => { q.indoor_ = true; }); }
+  constructor(o) { Object.assign(this, o); this.into = o.houses?.[0]; this.houses = [{ holes: HOLES, inside: o.inside, home, dark: true, own: o.own }, ...o.houses || []]; this.n = 0; this.was = false; this.off = false; this.peek = null; this.asked = new Asked(o.renderer); this.list = []; this.loose = []; this.age = 0; this.seat = Array(16).fill(0); for (const h of this.houses) for (const g of h.own || []) g.traverse(q => { q.indoor_ = true; }); }
   // Does an opening show this, seen from outside?
   shows(s) { return !this.peek || through(s); }
   // Just before the picture is drawn, and just after.
   before() {
     const { camera, renderer, touch } = this, S = renderer.shadowMap; on = this.peek = null; shut = false; this.list = []; e.copy(camera.position); const H = this.off ? null : this.houses.find(h => h.inside(e)), I = H || (this.off || this.into?.near(e) ? null : this.into); if (!H?.dark) this.was = false; if (!I) return;
-    view.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); open.length = 0; looks(camera); for (const h of I.holes) if (plain.call(view, h.s) && !(H && away(h, e))) open.push(h);
-    if (H) { this.list = open.slice(); const seen = this.asked.sift(this.list, e); open.length = 0; open.push(...seen); shut = !open.length; } for (const h of open) { aim(h, e); if (h.next) { h.beyond = h.next.holes.filter(q => q !== h.same && plain.call(view, q.s)); for (const q of h.beyond) aim(q, e); } }
+    view.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); open.length = 0; for (const h of I.holes) if (h.wall ? ahead(h) : plain.call(view, h.s)) open.push(h);
+    const E = camera.matrixWorldInverse.elements, moved = this.seat.some((v, i) => Math.abs(v - E[i]) > (i > 11 ? .01 : .0005)); if (moved) this.seat = [...E];
+    if (H) { this.list = open.slice(); const seen = this.asked.sift(this.list, e, moved); open.length = 0; open.push(...seen); shut = !open.length; } for (const h of open) aim(h, e);
     if (shut) { if (!(this.age++ % 240)) { this.loose = []; this.scene.traverse(o => { if (o.isInstancedMesh && !o.frustumCulled && !o.indoor_) this.loose.push([o, 0]); }); } for (const q of this.loose) { q[1] = q[0].layers.mask; q[0].layers.mask = 0; } }      // things without a place of their own, such as the traffic
     if (H?.spare) this.leave(H.spare);
     shade = this.sun.shadow.getFrustum(); if (!H) { this.peek = I; return; } on = H; if (!H.dark) { if (shut) { if (this.n++ % 6) S.needsUpdate = false; } else if (this.blind) S.needsUpdate = true; else if (H.spare && this.n++ % 3) S.needsUpdate = false; this.blind = shut; return; }      // with no opening in sight the sun reaches nothing you see: its shadows are only kept roughly up to date; from a house with `spare` they are drawn anew for every third picture
