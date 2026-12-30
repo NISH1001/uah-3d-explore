@@ -12,9 +12,12 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i)
 #if HALL||H8
 float body(float s){return s<10.7?0.:s<20.?.4:s<24.5?1.2:s<29.?1.95:s<37.4?2.7:s<40.?0.:s<41.?3.3:s<43.5?0.:s<56.5?3.3:s<59.?1.4:s<66.?0.:s<88.5?5.03:s<90.?3.:s<95.5?0.:s<133.?5.03:s<138.?4.4:0.;}
 #endif
+#if HALL||H8
+vec2 hull(float s,float w){float k=smoothstep(s-w,s+w,39.),m=smoothstep(s-w,s+w,61.);return vec2(mix(mix(5.03,3.3,m),mix(.4,2.7,clamp((s-10.7)/26.7,0.,1.)),k),clamp(smoothstep(10.7-w,10.7+w,s)-smoothstep(37.4-w,37.4+w,s)+smoothstep(43.5-w,43.5+w,s)-smoothstep(56.5-w,56.5+w,s)+smoothstep(66.-w,66.+w,s)-.75*(smoothstep(88.5-w,88.5+w,s)-smoothstep(95.5-w,95.5+w,s))-smoothstep(133.-w,133.+w,s),0.,1.));}
+#endif
 float gBare=0.;      // 1 where the soft shadows of the rocket come from a picture
 #if HALL
-float pass(vec3 p,vec3 q){if(gBare>.99)return 1.;vec2 a=p.yz-AX,d=(q-p).yz;float k=clamp(-dot(a,d)/max(dot(d,d),.001),0.,1.),R=body(mix(p.x,q.x,k));return mix(R<.1?1.:mix(.12,1.,smoothstep(R*.55,R*.99,length(a+d*k))),1.,gBare);}
+float pass(vec3 p,vec3 q){if(gBare>.99)return 1.;vec2 a=p.yz-AX,d=(q-p).yz;float k=clamp(-dot(a,d)/max(dot(d,d),.001),0.,1.);vec2 h=hull(mix(p.x,q.x,k),1.6);return mix(mix(1.,mix(.12,1.,smoothstep(h.x*.45,h.x*1.12,length(a+d*k))),h.y),1.,gBare);}
 #endif
 #if HALL
 float north(vec3 p,vec3 n,float a,float b){vec3 q=vec3(mix(clamp(p.x,a,b),(a+b)*.5,.3),mix(clamp(p.y,2.9,15.1),9.,.5),TN),d=q-p;float r=dot(d,d);vec3 l=d/sqrt(r);float A=(b-a)*12.2;return A/(3.1416*r+A)*max(0.,dot(n,l)*.72+.28)*max(0.,.1-l.z)*pass(p,q);}
@@ -42,11 +45,11 @@ float frames(float x,float n,float v){float f=abs(fract(x/n)-.5)*n;return 1.-min
 #endif
 #if H5
 vec3 polish(vec3 o,vec3 d,vec3 c){
-  vec3 k=1./(abs(d)+1e-4)*sign(d+1e-6);vec3 far=vec3(.035)*uLamp+uDay*vec3(.10,.115,.13)*(.4+.6*smoothstep(75.,120.,o.x));c=far;
-  if(d.z<0.){float t=(TN-o.z)*k.z;vec3 e=o+d*t;float v=.04+.034*t,y=.5+.24*t;c+=uDay*vec3(1.55,2.0,2.65)*max(edge(e.x,112.1,140.1,v),edge(e.x,79.1,107.1,v))*edge(e.y,2.9,15.1,y)*frames(e.x-112.1,3.11,v)*frames(e.y,1.52,y);}
-  if(d.x>0.){float t=(LEN-o.x)*k.x;vec3 e=o+d*t;float v=.04+.034*t,y=.5+.24*t;c+=uDay*vec3(1.45,1.9,2.5)*edge(e.z,7.3,25.1,v)*edge(e.y,.4,15.1,y)*frames(e.z-7.3,2.96,v)*frames(e.y,1.52,y);}
+  vec3 k=1./(abs(d)+1e-4)*sign(d+1e-6);vec3 far=vec3(.035)*uLamp+uDay*vec3(.17,.23,.30)*(.55+.45*smoothstep(75.,120.,o.x));c=far;
+  if(d.z<0.){float t=(TN-o.z)*k.z;vec3 e=o+d*t;float v=.30+.075*t,y=.9+.26*t;c+=uDay*vec3(1.55,2.0,2.65)*max(edge(e.x,112.1,140.1,v),edge(e.x,79.1,107.1,v))*edge(e.y,2.9,15.1,y)*frames(e.x-112.1,3.11,v)*frames(e.y,1.52,y);}
+  if(d.x>0.){float t=(LEN-o.x)*k.x;vec3 e=o+d*t;float v=.30+.075*t,y=.9+.26*t;c+=uDay*vec3(1.45,1.9,2.5)*edge(e.z,7.3,25.1,v)*edge(e.y,.4,15.1,y)*frames(e.z-7.3,2.96,v)*frames(e.y,1.52,y);}
   {float t=(TOP-o.y)*k.y;vec3 q=o+d*t;float w=.05+.05*t;vec2 e=vec2(abs(fract(q.x/8.)-.5)*8.,min(abs(q.z-5.),abs(q.z-26.5)));c+=uLamp*4.*exp(-dot(e,e)/(.05+w*w*1.5))*min(1.,.12/(.04+w*w));}
-  vec2 f=o.yz-AX,g=d.yz;float A=dot(g,g),B=dot(f,g);if(A>1e-4){float x=o.x-d.x*B/A,R=body(min(x,132.)),D=B*B-A*(dot(f,f)-R*R);if(R>.1&&D>0.){float h=(-B-sqrt(D))/A;if(h>.02){vec2 n=(f+g*h)/R;c=mix(c,uDay*(.10+.5*max(0.,-n.y))*smoothstep(60.,90.,x)+uLamp*(.10+.3*max(0.,n.x)),smoothstep(0.,R*(.1+.07*h),D/A)*(1.-smoothstep(132.6-.13*h,133.+.06*h,x)));}}}
+  vec2 f=o.yz-AX,g=d.yz;float A=max(dot(g,g),1e-4),h=max(0.,-dot(f,g)/A),b=.7+.16*h;vec2 m=f+g*h,hu=hull(o.x+d.x*h,.8+.2*h);c=mix(c,uDay*vec3(.17,.21,.25)*(.5+.5*smoothstep(60.,100.,o.x))+uLamp*.09,hu.y*(1.-smoothstep(hu.x-b*1.6,hu.x+b,length(m)))*.72);
   return c;}
 #endif
 #if H5
@@ -189,7 +192,7 @@ void main(){
 #endif
 #if H5
   else if(K5){
-    float m=vn(P.xz*.45)*.5+vn(P.xz*1.7)*.3+vn(P.xz*7.)*.2;col=((MUS==1)?vec3(.15,.148,.14):vec3(.078,.081,.080))*(.72+.56*m);vec2 j=abs(fract(P.xz/vec2(7.4,6.6))-.5)*vec2(7.4,6.6);float l=max(smoothstep(3.7-.02-px,3.7-.004,j.x),smoothstep(3.3-.02-px,3.3-.004,j.y));col*=1.-.55*l*min(1.,.03/px);
+    float m=vn(P.xz*.45)*.5+vn(P.xz*1.7)*.3+vn(P.xz*7.)*.2;col=((MUS==1)?vec3(.15,.148,.14):mix(vec3(.222,.250,.236),vec3(.196,.218,.212),smoothstep(35.,80.,P.x)))*(.84+.32*m);vec2 j=abs(fract(P.xz/vec2(7.4,6.6))-.5)*vec2(7.4,6.6);float l=max(smoothstep(3.7-.02-px,3.7-.004,j.x),smoothstep(3.3-.02-px,3.3-.004,j.y));col*=1.-.55*l*min(1.,.03/px);
     vec3 blue=(MUS==1)?vec3(.035,.24,.56):vec3(.026,.135,.30);float r=length(P.xz-vec2(126.,15.7)),q=px+.01,lane=abs(P.z-15.7-1.6*sin(P.x*.045)),bow=length(P.xz-vec2(155.,4.));
     float b=max((1.-smoothstep(1.25-q,1.25+q,lane))*step(P.x,122.)*step(24.,P.x),max(edge(r,3.3,5.1,q),edge(bow,25.4,28.2,q)*step(P.x,143.)));col=mix(col,blue*(.85+.3*m),b*.93);
     float y=(1.-smoothstep(.16-q,.16+q,abs(P.z-15.7-1.6*sin(P.x*.045)-.2)))*step(P.x,121.)*step(24.,P.x)*step(.45,fract(P.x/2.6));col=mix(col,vec3(.8,.58,.04),y);
@@ -206,8 +209,11 @@ void main(){
 #elif LOB_
   L=inLobby(P,n,up);
 #elif HALL
-  {float w=north(P,n,112.1,140.1)+north(P,n,79.1,107.1),e=east(P,n);vec2 v=AX-P.yz;float d=length(v),R=body(P.x),o=R<.1?0.:clamp(R/max(d,.1),0.,1.),shut=1.-.62*o*o*max(0.,dot(n.yz,v/max(d,.1)));
-    float open=.65+.35*smoothstep(35.,115.,P.x);float far=(1.-smoothstep(30.,85.,P.x))*(K5?.4:1.);L=uDay*((1.35*w+1.1*e)*near.r+open*(.06+.09*(1.-up))*shut*near.b)+uLamp*((1.2+1.7*far)*lamps(P,n)*near.g+(.18+.1*(1.-up)+far*(.2+.12*(1.-up)))*shut*near.b);L*=1.22;{vec2 z=P.xz-vec2(8.2,22.2);if(P.y<4.6&&P.y>.27&&dot(z,z)<9.6)L+=uLamp*(.7+.9*max(0.,dot(n,normalize(vec3(-z.x,4.6-P.y,-z.y+.01))))+.3*max(0.,.6-P.y*.2));}if(P.y<4.)L*=.82+.18*smoothstep(0.,1.5,P.y+max(0.,n.y)*2.);}
+  {float w=north(P,n,112.1,140.1)+north(P,n,79.1,107.1),e=east(P,n);vec2 v=AX-P.yz;vec2 hu=hull(P.x,1.6);float d=length(v),o=hu.y*clamp(hu.x/max(d,.1),0.,1.),shut=1.-.62*o*o*max(0.,dot(n.yz,v/max(d,.1)));
+    float open=.65+.35*smoothstep(35.,115.,P.x);float far=(1.-smoothstep(30.,85.,P.x))*(K5?.8:1.);L=uDay*((1.35*w+1.1*e)*near.r+open*(.06+.09*(1.-up))*shut*near.b)+uLamp*((1.2+1.7*far)*lamps(P,n)*near.g+(.18+.1*(1.-up)+far*(.2+.12*(1.-up)))*shut*near.b);L*=1.22;{vec2 z=P.xz-vec2(8.2,22.2);if(P.y<4.6&&P.y>.27&&dot(z,z)<9.6)L+=uLamp*(.7+.9*max(0.,dot(n,normalize(vec3(-z.x,4.6-P.y,-z.y+.01))))+.3*max(0.,.6-P.y*.2));}if(P.y<4.)L*=.82+.18*smoothstep(0.,1.5,P.y+max(0.,n.y)*2.);}
+#endif
+#if H4&&HALL
+  if(K4){L=L*1.35+uLamp*.12+uDay*.08;float x=(fract((P.x-4.)/8.)-.5)*8.;for(int i=0;i<2;i++){vec3 d=vec3(-x,-1.05,(i==0?5.:26.5)-P.z);float r=length(d);d/=r;L+=uLamp*2.2*max(0.,dot(n,d))/(1.+r*r*1.6);col+=vec3(1.,.93,.80)*uLamp*pow(max(0.,dot(normalize(d-I),n)),26.)*.9/(1.+r*r*.35);}}
 #endif
   L*=mix(.12,1.,open_);float c=max(0.,-dot(n,I)),F=pow(1.-c,5.)*(K5||K14?.38+.3*vn(P.xz*vec2(.9,2.3)):1.),rough=1.-gloss;vec3 r=reflect(I,n),E=L*.25;
 #if MUS
@@ -227,7 +233,7 @@ void main(){
 #if H8
   else if(K8){gl_FragColor=vec4(E,.06+.5*F);}
 #endif
-  else{vec3 base=K5||K14?vec3(K5&&!(MUS==1)?.17:.1):mix(vec3(.04),col,metal);if(K4)E*=.45;gl_FragColor=vec4(col*L*(1.-metal*.72)+E*(base+(1.-base)*F*gloss)*mix(gloss,1.,metal),alpha);}
+  else{vec3 base=K5||K14?vec3(K5&&!(MUS==1)?.17:.1):mix(vec3(.04),col,metal);if(K4)E*=.8;gl_FragColor=vec4(col*L*(1.-metal*.72)+E*(base+(1.-base)*F*gloss)*mix(gloss,1.,metal),alpha);}
   }
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
