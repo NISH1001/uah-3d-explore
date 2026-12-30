@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { Shape, Sheet, materials, MATT, PAINT, METAL, DULL, RIB, PRINT, FOIL, GROUND, GLOW, CLEAR, VEIL } from './hallmesh.js';
+import { Shape, Sheet, materials, MATT, PAINT, METAL, DULL, RIB, PRINT, GROUND, GLOW, CLEAR, VEIL } from './hallmesh.js';
 import { fetchTail, saturnTail } from './saturntail.js';
+import { roof, walls } from './hallroof.js';
 import { rocket, cradles, f1, h1 } from './hallrocket.js';
 import { back, BAYS, NORTH, PASS, PORTAL, FLOOR, LEN } from './davidson.js';
 import { lobbyRooms } from './lobbyrooms.js';
@@ -27,16 +28,12 @@ export async function build(rest, touch) {
   add('floor', M => M.quad([.2, 0, TN], [LEN, 0, TN], [LEN, 0, TS], [.2, 0, TS], 0x808080, GROUND));
   add('shell', M => {
     const hole = (L, s0, s1, y1, f) => { const X = [...new Set([s0, s1, ...L.flatMap(c => [c[0], c[1]])])].sort((a, b) => a - b), Y = [...new Set([0, y1, ...L.flatMap(c => [c[2], c[3]])])].sort((a, b) => a - b); for (let i = 1; i < X.length; i++) for (let j = 1; j < Y.length; j++) { const s = (X[i] + X[i - 1]) / 2, y = (Y[j] + Y[j - 1]) / 2; if (!L.some(c => s > c[0] && s < c[1] && y > c[2] && y < c[3])) f(X[i - 1], X[i], Y[j - 1], Y[j]); } }, g0 = 2.9, g1 = 15.1, n0 = NORTH.s - NORTH.w / 2, n1 = NORTH.s + NORTH.w / 2;
-    hole([...BAYS.map(([a, b]) => [a, b, g0, g1]), [n0, n1, 0, NORTH.h]], .2, LEN, 19.6, (a, b, y0, y1) => M.quad([b, y1, TN], [a, y1, TN], [a, y0, TN], [b, y0, TN], WALL, MATT)); for (const [a, b] of BAYS) for (const s of [a, b]) M.box(.5, 16, .5, s, 0, TN + .1, 0x2a2c30);
+    hole([...BAYS.map(([a, b]) => [a, b, g0, g1]), [n0, n1, 0, NORTH.h]], .2, LEN, 19.6, (a, b, y0, y1) => M.quad([b, y1, TN], [a, y1, TN], [a, y0, TN], [b, y0, TN], 0x3b3e43, RIB(150), [1 - b / LEN, 0, 1 - a / LEN, 1])); for (const [a, b] of BAYS) for (const s of [a, b]) M.box(.5, 16, .5, s, 0, TN + .1, 0x2a2c30);
     // black curtains over the two western windows
-    for (const [a, b] of BAYS.slice(0, 2)) M.sheet([15.6, 2.4].map(y => Array.from({ length: 57 }, (_, i) => [a - .3 + (b - a + .6) * i / 56, y, TN + .35 + (i & 1 ? .14 : 0)])), 0x101114);
-    M.quad([.2, 19.6, TS], [LEN, 19.6, TS], [LEN, 0, TS], [.2, 0, TS], 0x303338, RIB(100)); M.quad([.3, 19.6, TN], [.3, 19.6, TS], [.3, 0, TS], [.3, 0, TN], 0x303338, RIB(20));
-    for (let s = 4; s < LEN; s += 7.4) { M.box(.38, 19, .5, s, 0, TS - .25, 0x17181b); } for (const y of [6, 11.4]) M.box(LEN, .3, .22, LEN / 2, y, TS - .1, 0x17181b); for (let s = 9; s < 140; s += 7.4) for (const [y, h, w] of [[7, 3.4, 5.4], [12.4, 3, 4.6]]) if ((s * 7 | 0) % 3) M.box(w, h, .12, s, y, TS - .2, 0x1e2024); for (const t of [8, 15.7, 23]) M.box(.5, 19, .38, .5, 0, t, 0x17181b);
+    for (const [a, b] of BAYS.slice(0, 2)) M.sheet([15.6, 2.4].map(y => Array.from({ length: 57 }, (_, i) => [a - .3 + (b - a + .6) * i / 56, y, TN + .35 + (i & 1 ? .14 : 0)])), 0x1d1f23);
+    walls(M, LEN, TN, TS);
     const o = [[PORTAL.t - PORTAL.w / 2, PORTAL.t + PORTAL.w / 2, 0, PORTAL.h], [7.3, 25.1, 0, 15.1], [PASS.t - PASS.w / 2, PASS.t + PASS.w / 2, 0, PASS.h]]; hole(o, TN, TS, 19.6, (a, b, y0, y1) => M.quad([LEN - .15, y1, b], [LEN - .15, y1, a], [LEN - .15, y0, a], [LEN - .15, y0, b], WALL, MATT));
-    // roof: crinkled foil between black girders, boards hung in rows against the echo, lamps
-    M.quad([.2, 19, TS], [LEN, 19, TS], [LEN, 19.5, TN], [.2, 19.5, TN], 0x45464a, FOIL); for (let s = 4; s < LEN; s += 7.4) { M.box(.34, .9, 27.4, s, 18.2, 15.7, 0x0e0f11); } for (let t = 4.6; t < 29; t += 3.1) M.box(LEN - 1, .28, .16, LEN / 2, 18.95, t, 0x111214); for (let s = 7.7, i = 0; s < LEN - 4; s += 3.7, i++) for (const t of [5.4, 9, 12.6, 18.8, 22.4, 26]) if ((i + t * 5 | 0) % 7) M.box(.07, 1.35, 2.3, s, 17, t + (i & 1 ? .4 : -.4), 0x1a1b1d);
-    for (let s = 8; s < LEN; s += 8) for (const t of [5, 26.5]) { M.tube([s, 18.9, t], [s, 18.35, t], .16, 0x55585c, PAINT, 10); M.lathe([[18.34, .001], [18.34, .14, 0xfff2dc]], { seg: 10, k: GLOW, x: s, z: t }); } for (const t of [3.6, 28.4]) M.box(LEN - 6, .22, .22, LEN / 2, 15.9, t, 0x3b3d41);
-  }); await rest();
+  }); await rest(); add('roof', M => roof(M, LEN, TN, TS, touch)); await rest();
   for (const f of [rocket, cradles]) { add('rocket', M => f === rocket ? rocket(M, S, model) : cradles(M, solid, model)); await rest(); }
 
   // ---- things used often
