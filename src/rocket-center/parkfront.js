@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { at, back as toAB } from './museum.js';
 import { pierced } from './davidson.js';
-import { park, porchY, GATES, PORCH, RAISE } from './museumrooms.js';
+import { park, porchY, GATES, PORCH, RAISE, HIGH } from './museumrooms.js';
 
 // The main building's front to the Rocket Park, after a photograph of September 2025 (Wikimedia Commons, Main Building 2025n); widths and heights from the mapped outline and the 2024 lidar:
 // a glass wall with two pairs of doors set back under a flat roof with a white edge, a blue truss under it, a wing of glass on the left, a ribbed one on the right,
@@ -26,7 +26,7 @@ export function parkFront(K, T, X, pane, L, up, say, FLOOR) {
   const truss = (a, b, o = .1) => { const s = K.side(a, b), n = Math.max(2, Math.round(s.L / 1.5)), p = (i, v) => s.at(s.L * i / n, v, o); for (const v of [14.42, 15.5]) T.bar(L.sky, p(0, v), p(n, v), .1); for (let i = 0; i < n; i++) { T.bar(L.sky, p(i, 14.42), p(i + .5, 15.5), .055); T.bar(L.sky, p(i + .5, 15.5), p(i + 1, 14.42), .055); } };
   truss(w(0, 0), w(PORCH.s, 0), -.1); for (const l of [PORCH.wing, PORCH.right]) for (let i = 1; i < l.length; i++) truss(at(...l[i - 1]), at(...l[i]));
   // above
-  const r = (s0, s1, t0, t1) => [w(s0, t0), w(s1, t0), w(s1, t1), w(s0, t1)]; up(r(-4, 24, -9, -5.1), 22.1, L.clad, L.pale, 15.9); up(r(-2, 6, -5.2, -3.1), 20.6, L.gravel, L.pale, 15.9); up(r(16, 22.4, -5.2, -3.1), 20.6, L.gravel, L.pale, 15.9);
+  const r = (s0, s1, t0, t1) => [w(s0, t0), w(s1, t0), w(s1, t1), w(s0, t1)]; up(r(-4, 24, -8.2, -5.1), 22.1, L.clad, L.pale, 15.9); up(r(-2, 6, -5.2, -3.1), 20.6, L.gravel, L.pale, 15.9); up(r(16, 22.4, -5.2, -3.1), 20.6, L.gravel, L.pale, 15.9);
   { const a = w(6, -5.04), b = w(16, -5.04), p = pane.side(a, b), t = T.side(a, b); p.face(L.pane, 0, 10, 16, 20.1); for (let i = 0; i <= 10; i++) t.box(L.dark, i, 16, .02, .06, 4.1, .08); for (const v of [16.05, 18, 20.05]) t.box(L.dark, 5, v, .02, 10, .06, .08); }
   // black railings along the edge of the floor, open where the two paths arrive
   for (const [s0, s1] of [[.4, 4], [17, 20.6]]) { const n = 3, p = (i, v) => { const s = s0 + (s1 - s0) * i / n, [x, z] = w(s, PORCH.out - .15); return new THREE.Vector3(x, FLOOR + porchY(...park(s, PORCH.out - .15)) + v, z); }; for (let i = 0; i <= n; i++) K.bar(L.dark, p(i, -.1), p(i, 1.02), .05); for (const v of [.52, 1.02]) K.bar(L.dark, p(0, v), p(n, v), .05); }
@@ -35,6 +35,9 @@ export function parkFront(K, T, X, pane, L, up, say, FLOOR) {
 }
 // the low roof of the southern part, open under its edge where the glass and the recess are
 export function parkRoof(K, L, c, near) {
-  K.slab(L.old, c, TOP); const l = [...c]; l.forEach((p, i) => { const q = l[(i + 1) % l.length], k = K.side(p, q), n = near(p, q); if (n) { k.face(L.white, 0, k.L, EDGE, TOP, .12); k.face(L.white, 0, k.L, EDGE, TOP, -.12); } else k.face(L.fluted, 0, k.L, 13.55, TOP); });
+  // where a higher block stands on it the roof is left out: it would run through the rooms in there. What is outside its first edge, then what is inside that one and outside the next, and so on
+  const cut = (l, p, q, s) => l.flatMap((a, i) => { const b = l[(i + 1) % l.length], d = ([x, z]) => s * ((q[0] - p[0]) * (z - p[1]) - (q[1] - p[1]) * (x - p[0])), u = d(a), v = d(b), k = u / (u - v), r = u >= 0 ? [a] : []; if (u * v < 0) r.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); return r; });
+  const B = HIGH[4].map(q => at(...q)), way = Math.sign(B.reduce((s, p, i) => { const q = B[(i + 1) % B.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)); let rest = c; B.forEach((p, i) => { const q = B[(i + 1) % B.length], out = cut(rest, p, q, -way); if (out.length > 2) K.slab(L.old, out, TOP); rest = cut(rest, p, q, way); });
+  const l = [...c]; l.forEach((p, i) => { const q = l[(i + 1) % l.length], k = K.side(p, q), n = near(p, q); if (n) { k.face(L.white, 0, k.L, EDGE, TOP, .12); k.face(L.white, 0, k.L, EDGE, TOP, -.12); } else k.face(L.fluted, 0, k.L, 13.55, TOP); });
   K.slab(L.soffit, [[-.05, .1], [PORCH.s + .05, .1], [PORCH.s + .05, PORCH.t], [-.05, PORCH.t]].map(q => at(...park(...q))), EDGE);
 }
