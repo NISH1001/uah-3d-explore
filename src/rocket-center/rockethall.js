@@ -105,7 +105,7 @@ class Inside {
   before(dt, time) {
     const e = this.camera.position, d = this.gap(e), high = e.y > 60, [get, see] = this.touch ? this.reach[1] : this.reach[0]; if (this.wait > 0) this.wait -= dt; if (!this.state && d < get && !high && !(this.wait > 0)) this.fetch(); if (this.state < 2) return;
     const { all, glare } = this.hall, on = !high && d < (all.visible ? 1.06 : 1) * see, inside = on && this.inside(e); if (all.visible !== on) { all.visible = on; for (const m of this.pane.mesh) m.material = this.glass[on ? 1 : 0]; } if (!on) return;
-    for (const m of this.pane.mesh) m.visible = !inside; if (glare) glare.visible = inside; { const [s, t] = this.back(e.x, e.z); this.hall.eye.set(s, e.y - this.floor, t); } hour(time, this.renderer.toneMappingExposure);
+    for (const m of this.pane.mesh) m.visible = !inside; if (glare) glare.visible = inside; { const [s, t] = this.back(e.x, e.z); this.hall.eye.set(s, e.y - this.floor, t); } hour(time, this.renderer.toneMappingExposure); this.hall.step?.(this.renderer);
   }
 }
 export class RocketHall {

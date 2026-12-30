@@ -3,6 +3,7 @@ import { Shape, Sheet, materials, MATT, PAINT, METAL, DULL, RIB, PRINT, FOIL, GL
 import { O, U, N, FLOOR, RISE, UP, WING, LINK, TICKETS, HALL, TO_HALL, NORTH, REC } from './museum.js';
 import { RAISE, RAMP } from './museumrooms.js';
 import { spaces } from './museumspaces.js';
+import { Tunnel } from './tunnelroom.js';
 
 // Inside the front of the main building: the glass wing with the shop, the ticket hall and the Mars gallery; the rooms behind them are in src/rocket-center/museumspaces.js. Fetched when one comes near.
 // The gallery "Discovering Mars: Robot Explorers" after photographs of December 2024 to September 2025: the picture wall, the red floor behind its rail, and full-size models of five machines, from left to right in their real order.
@@ -170,5 +171,6 @@ export async function build(rest, touch) {
   spaces({ add, wall, rail, slab, block, solid, put, T, S, touch }); await rest();
 
   const M = materials(S.texture(), [O, U, N, FLOOR], 1), all = new THREE.Group(); let dots = 0; for (const [name, s] of parts) { const m = s.mesh(M.solid); m.name = 'museum ' + name; dots += s.n; all.add(m); s.P = s.N = s.C = s.K = s.U = s.I = null; await rest(); }
-  return { all, solid, eye: M.eye, dots };
+  const tunnel = new Tunnel(touch, M.eye); tunnel.mesh.position.set(O[0], FLOOR, O[1]); tunnel.mesh.rotation.y = Math.atan2(N[0], N[1]); all.add(tunnel.mesh); await rest();
+  return { all, solid, eye: M.eye, dots: dots + tunnel.dots, step: r => tunnel.step(Math.hypot(Math.max(0, -37 - M.eye.x, M.eye.x + 29), Math.max(0, 23.4 - M.eye.z, M.eye.z - 38)), r) };
 }
