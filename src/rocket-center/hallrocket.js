@@ -65,6 +65,12 @@ export function rocket(M, S, model) {
     // the yellow cover over its front with a small wheel
     M.lathe([[19, R], [22, 1.75, 0xe8c077]], { seg, k: PAINT }); for (let i = 0; i < 28; i++) { const a = i / 28 * TAU; M.bar([Math.cos(a) * 5, 19.05, Math.sin(a) * 5], [Math.cos(a) * 1.8, 22, Math.sin(a) * 1.8], .05, .1, 0xcfa04f); } M.lathe([[21.9, 1.55], [21.9, 1.85, GOLD], [22.6, 1.85, GOLD], [22.6, 1, 0xe9b955], [22.45, .95, GOLD]], { seg: 40, k: PAINT }); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; M.bar([Math.cos(a) * 1.1, 22.5, Math.sin(a) * 1.1], [0, 22.5, 0], .1, .16, GOLD); } M.lathe([[21, .001], [21, 1, 0x20211c]], { seg: 24 });
   });
+  // ---- third stage, ring, adapter, modules and tower: with the models only their lettering
+  if (model) {
+    M.at(frame(56.6), () => { for (const a of [1.85, 4.43]) M.wrap(3.32, 4.2, 8.4, a, 1.1, usa, 0xd7d6d1); });
+    M.at(frame(37.4), () => { const T = S.text('UNITED\nSTATES', 44, '#1a1b1e'); const n = 8, G = [14.98, 14.42].map(y => Array.from({ length: n + 1 }, (_, i) => { const r = 1.967 - (y - 13.62) * .566, a = 1.7 + (i / n - .5) * .7; return [Math.cos(a) * r, y, Math.sin(a) * r]; })); M.sheet(G, 0xe2e1dc, PRINT, (u, v) => [T[2] + (T[0] - T[2]) * u, T[1] + (T[3] - T[1]) * v]); });
+    return;
+  }
   // ---- third stage
   M.at(frame(56.6), () => {
     const r = 3.3, K = RIB(27); M.lathe([[.1, 3], [0, 3, GOLD], [0, r + .1, GOLD], [.22, r + .1, GOLD], [.22, r, GOLD], [2.6, r + .02, f => f > .1 && f < .22 || f > .6 && f < .72 ? B : W, K], [2.65, r, W, PAINT], [10.6, r, W, PAINT], [10.65, r + .03, 0xbbbcbc, METAL], [12.9, r + .02, W, K], [12.95, r + .1, GOLD, PAINT], [13.15, r + .1, GOLD, PAINT], [13.15, 2.9, GOLD, PAINT]], { seg: 60, k: PAINT });

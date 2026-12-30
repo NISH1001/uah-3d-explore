@@ -1,6 +1,6 @@
-// The rocket in the hall for phones: without the finest engines, and the large pieces with fewer triangles (no corner moves by more than about 4 mm). From models/ to public/models/phone. Run after npm run models: node tools/pack_phone.mjs
+// The rocket in the hall for phones: without the finest engines, and the large pieces with fewer triangles (no corner moves by more than about 6 mm). From models/ to public/models/phone. Run after npm run models: node tools/pack_phone.mjs
 import fs from 'node:fs'; import path from 'node:path'; import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions'; import { reorder, weld, simplifyPrimitive, prune } from '@gltf-transform/functions'; import { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer';
-const root = path.join(import.meta.dirname, '..'), TO = path.join(root, 'public/models/phone'), GRID = { POSITION: 2 ** 11, NORMAL: 2 ** 7, TEXCOORD: 2 ** 12, COLOR: 2 ** 7 }, MM = .004;
+const root = path.join(import.meta.dirname, '..'), TO = path.join(root, 'public/models/phone'), GRID = { POSITION: 2 ** 11, NORMAL: 2 ** 7, TEXCOORD: 2 ** 12, COLOR: 2 ** 7 }, MM = .006;
 await MeshoptEncoder.ready; await MeshoptDecoder.ready; await MeshoptSimplifier.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder }); fs.mkdirSync(TO, { recursive: true }); let all = 0;
 const count = d => d.getRoot().listMeshes().reduce((s, m) => s + m.listPrimitives().reduce((t, p) => t + p.getIndices().getCount() / 3, 0), 0);
