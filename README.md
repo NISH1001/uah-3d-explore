@@ -2,7 +2,17 @@
 
 Walk, bike or skate around a 3D model of the University of Alabama in Huntsville campus, right in the browser. Unofficial, and built from public map data.
 
-**Play it: https://nishparadox.com/uah-explore/** (works on computers and phones; the first load is about 20 MB)
+**Play it: https://nishparadox.com/uah-explore/** (works on computers and phones; the first load is about 17 MB)
+
+![Rockets and visitors in the Rocket Park](docs/figures/rocket-park.webp)
+
+| | |
+| --- | --- |
+| ![Cars parked in front of a campus building](docs/figures/campus.webp) The campus | ![The Space Shuttle Pathfinder on its stands](docs/figures/shuttle.webp) Space Shuttle Pathfinder |
+| ![Under the engines of the Saturn V](docs/figures/saturn-v.webp) Under the Saturn V | ![The payload operations room with its flags](docs/figures/mission-control.webp) Payload operations |
+| ![The main hall with its rockets](docs/figures/main-hall.webp) The main hall | ![The entrance of the planetarium](docs/figures/planetarium.webp) The planetarium |
+
+All pictures are from the game.
 
 ## What is in it
 
@@ -23,6 +33,7 @@ Walk, bike or skate around a 3D model of the University of Alabama in Huntsville
 - A pine grove with concrete benches and tables by the Duck Pond, an old picnic table behind the NSSTC, and an old tree to meditate under, alone or with somebody
 - The University Fitness Center from the inside: scan your card at the turnstile, use the treadmills and exercise bikes, do yoga on a mat, change the lights and fans in the class room, and see the weight room, the courts and the track upstairs
 - A bigger map: Summer Crossing and Nexus on Holmes, Sparkman Drive down to the interstate, Technology Drive, Huntsville Landing and the U.S. Space & Rocket Center
+- The U.S. Space & Rocket Center from the inside: the museum halls, a planetarium, space station cabins, the Saturn V hall and the Rocket Park, with visitors walking around
 - The Student Services Building's back entrance, the plaza behind it and the Charger Union
 - Nessa, the cat who runs the front lobby. Pet her, play ball with her, or be her for a while
 - Mallards and geese on the lakes, songbirds and crows in the trees, and turtles: they all keep out of your way
@@ -76,6 +87,24 @@ The game is a static site: no server code and no database. `npm run build` write
 **GitHub Pages (how the live site is hosted, free for public repos).** The `gh-pages` branch holds the finished site. GitHub Actions keeps it up to date (`.github/workflows/site.yml`): every pull request to `main` is built and checked, and everything that arrives on `main` is built, checked, published and tagged with the version in `package.json`. A change to the game needs a higher version there, or the check stops. The work is done in `tools/site.mjs`; to use it for a copy of your own, change `SITE_URL` in the workflow and give your `gh-pages` branch a locked file of your own (`tools/lock.mjs`, `tools/send-lock.mjs`).
 
 **Cloudflare Pages (free, also works with a private repo).** Create a Pages project, connect the repository, and set the build command to `npm run build` and the output directory to `dist`.
+
+## How heavy it is
+
+Measured with v0.13.0 on an Apple M3 Max with 36 GB, in Chrome at 1280 x 720 with an empty cache. These are rough numbers; other computers and phones will differ.
+
+| | Campus | Rocket Center | Campus at phone size |
+| --- | --- | --- | --- |
+| Ready to play after | 6.1 s | 6.1 s | 5.4 s |
+| Downloaded before the start | 14 MB | 14 MB | 14 MB |
+| Downloaded after 17 seconds | 16.5 MB | 17.5 MB | 16.5 MB |
+| Frames a second | 60 | 60 | 60 |
+| Memory of the game's own data (script heap) | 180 MB | 321 MB | 160 MB |
+| Memory of the whole browser page | 1.3 to 2.1 GB | 2.2 to 2.5 GB | 1.8 GB |
+| Memory for graphics | 0.7 to 0.8 GB | 0.9 GB | 0.5 GB |
+
+The whole game is 50 MB on the server; areas are fetched when you come near them. "Phone size" is a phone's screen on the same computer, not a phone's slower chip. The memory of the whole page changes a lot from one run to the next.
+
+Measure it yourself with `tools/benchmark.mjs`; `AGENTS.md` says what else to test before a pull request.
 
 ## How it is built
 
