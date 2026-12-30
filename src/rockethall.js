@@ -10,7 +10,7 @@ import { at, back, davidsonY, inDavidson, inHall, inLobby, BAYS, NORTH, PASS, FL
 const H = (name, s, t, ls, lt, y, text) => ({ name, p: at(s, t), to: at(ls, lt), y, text }), O = (name, x, z, tx, tz, y, text) => ({ name, p: [x, z], to: [tx, tz], y, text });
 const E = (name, a, b, la, lb, y, text) => ({ name, p: F.at(a, b), to: F.at(la, lb), y, text });
 export const STOPS = [
-  E('Main entrance', 22.6, 19.4, 6, 19.4, 11, ['The museum opened here in 1970. Tickets are to the right at the far side of the shop, the gallery about Mars to the left.', 'The tour goes on through the gallery, out at the west side and over to the Saturn V.']),
+  E('Main entrance', 21.8, 14.6, 6, 14.6, 11, ['The museum opened here in 1970. Tickets are to the right at the far side of the shop, the gallery about Mars to the left.', 'The tour goes on through the gallery, out at the west side and over to the Saturn V.']),
   E('InSight', 14.6, 28.3, 14.4, 32.2, 10.4, ['A lander, not a rover: it stood still and listened. It set down in November 2018 and lowered the white dome to the ground, an instrument that felt more than 1,300 marsquakes.', 'Dust on its round solar wings ended the mission in December 2022. The machines in this gallery are full-size models.']),
   E('Ingenuity', 12, 28.3, 11.9, 33.5, 11.4, ['On 19 April 2021 this small helicopter made the first powered flight on another planet. It weighed 4 pounds; its rotors are 4 feet across, for the air there is only about one hundredth as dense as ours.', 'Five flights were planned. It made 72, the last in January 2024.']),
   E('Curiosity', 9.4, 28.3, 9.7, 32.3, 10.6, ['As big as a small car, about 2,000 pounds. It landed in Gale crater in August 2012, let down on cables from a hovering rocket stage.', 'The drum at the back makes electricity from the heat of plutonium, so it needs no sun. It found that a lake there once had what simple life needs.']),
@@ -41,7 +41,7 @@ export const hallSpot = (x, z) => HALL_PLACES.some(p => p[1] === x && p[2] === z
 // The ways in and out for whoever is led there, a pair of points for each: just inside and just outside. The hall has its glass doors in the north and the red ones in the east;
 // the main building the front door, the one under the canopy, and one in the west. Undefined if neither end is in one of the two.
 const HOUSES = [{ has: (x, z) => inHall(x, z) || inLobby(x, z), in: inDavidson, gates: [[at(82.1, 4), at(82.1, -1.2)], [at(LEN - 2, 12.6), at(LEN + 4, 12.6)]] },
-  { has: F.inMuseum, in: F.inside, gates: [[F.at(24.6, F.EAST.b), F.at(31, F.EAST.b)], [F.at(F.NORTH.a - .9, 1.8), F.at(F.NORTH.a - .9, -5.6)], [F.at(-49.6, F.WEST.b), F.at(-56.4, F.WEST.b)]] }];
+  { has: F.inMuseum, in: F.inside, gates: [[F.at(23, F.EAST.b), F.at(31.6, F.EAST.b)], [F.at(F.NORTH.a - .9, 1.8), F.at(F.NORTH.a - .9, -5.6)], [F.at(-49.6, F.WEST.b), F.at(-56.4, F.WEST.b)]] }];
 export function hallPlan(guide, P, b) {
   const ia = HOUSES.findIndex(h => h.in(P)), ib = HOUSES.findIndex(h => h.has(...b)); if (ia < 0 && ib < 0) return undefined; const p = ([x, z]) => ({ x, z, tight: true }), B = p(b); if (ia === ib) return guide.round(P, B, 30000);
   const from = [P.x, P.z], d = (q, r) => Math.hypot(q[0] - r[0], q[1] - r[1]), out = ia < 0 ? [null] : HOUSES[ia].gates, into = ib < 0 ? [null] : HOUSES[ib].gates, ways = out.flatMap(o => into.map(i => ({ o, i, L: (o ? d(from, o[0]) : 0) + d(o ? o[1] : from, i ? i[1] : b) + (i ? d(i[0], b) : 0) }))).sort((u, v) => u.L - v.L);
@@ -58,8 +58,8 @@ export function hallHouse(room) {
 
 // and the front of the main building: all the glass of the wing, and the three doors
 export function frontHouse(room) {
-  const V = (a, h, b) => { const [x, z] = F.at(a, b); return new THREE.Vector3(x, F.FLOOR + h, z); }, q = (a0, b0, a1, b1, h0, h1) => hole([V(a0, h0, b0), V(a1, h0, b1), V(a1, h1, b1), V(a0, h1, b0)]), { EAST: e, NORTH: n, WEST: w } = F;
-  return { own: [], holes: [q(-.2, 0, 13.4, 0, .7, 5.9), q(13.4, 0, 27.1, 0, .7, 5.9), q(26.9, -.2, 26.9, 12.8, .7, 5.9), q(26.9, 12.8, 26.9, 25.6, .7, 5.9), q(0, -.2, 0, 6.9, .7, 5.9), q(n.a - n.w / 2 - .2, 0, n.a + n.w / 2 + .2, 0, -.2, n.h), q(26.9, e.b - e.w / 2 - .2, 26.9, e.b + e.w / 2 + .2, -.2, e.h), q(-51.7, w.b - w.w / 2 - .2, -51.7, w.b + w.w / 2 + .2, -.2, w.h + .1)],
+  const V = (a, h, b) => { const [x, z] = F.at(a, b); return new THREE.Vector3(x, F.FLOOR + h, z); }, q = (a0, b0, a1, b1, h0, h1) => hole([V(a0, h0, b0), V(a1, h0, b1), V(a1, h1, b1), V(a0, h1, b0)]), { NORTH: n, WEST: w } = F;
+  return { own: [], holes: [q(-.2, 0, 13.4, 0, .7, 5.9), q(13.4, 0, 27.1, 0, .7, 5.9), q(26.9, -.2, 26.9, 8.2, .5, 5.9), q(26.9, 17.4, 26.9, 25.6, .5, 5.9), q(24.3, 8.2, 26.9, 8.2, -.2, 4.8), q(24.3, 17.4, 26.9, 17.4, -.2, 4.8), q(24.3, 8.2, 24.3, 17.4, -.2, 4.8), q(0, -.2, 0, 6.9, .7, 5.9), q(n.a - n.w / 2 - .2, 0, n.a + n.w / 2 + .2, 0, -.2, n.h), q(-51.7, w.b - w.w / 2 - .2, -51.7, w.b + w.w / 2 + .2, -.2, w.h + .1)],
     inside: p => { if (room.state !== 2 || !room.hall.all.visible || p.y < F.FLOOR || p.y > F.FLOOR + 4.4) return false; const [a, b] = F.back(p.x, p.z); return F.inMuseum(p.x, p.z) && a > -51 && a < 26 && b > .9; },
     home: s => { const [a, b] = F.back(s.center.x, s.center.z), i = Math.max(-52.6 - a, 0, a - 27.6), j = Math.max(-1 - b, 0, b - 39.5), k = Math.max(F.FLOOR - 1 - s.center.y, 0, s.center.y - F.FLOOR - 6); return i * i + j * j + k * k <= s.radius * s.radius; } };
 }
