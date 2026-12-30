@@ -79,7 +79,7 @@ gl_FragColor=vec4(col/max(a,.05),a);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` });
-    this.mesh = new THREE.Mesh(geo, this.mat); this.mesh.position.y = this.level; this.mesh.renderOrder = 2; this.out = true;
+    this.mat.plain_ = 0x3f5f5c; this.mesh = new THREE.Mesh(geo, this.mat); this.mesh.position.y = this.level; this.mesh.renderOrder = 2; this.out = true;
   }
   // Asks the graphics chip whether a single dot of the water gets past the buildings and hills in front of it; the answer (`out`) comes a frame or two later.
   watch(renderer) {

@@ -7,7 +7,7 @@ const c = new THREE.Vector3(), DOTS = 750, HAZE = 1520;      // dots that one me
 export class Afar {
   constructor(scene) { this.scene = scene; this.list = []; this.i = 0; this.age = 1e9; this.at = new THREE.Vector3(1e9, 0, 0); this.had = new WeakSet(); this.gone = new WeakMap(); }
   scan() {
-    this.age = 0; this.list = this.list.filter(q => q.o.parent); this.scene.traverse(o => {
+    this.age = 0; const here = o => { while (o.parent) o = o.parent; return o === this.scene; }; this.list = this.list.filter(q => here(q.o)); this.scene.traverse(o => {
       if (!o.isMesh || o.isSkinnedMesh || !o.frustumCulled || o.cell || this.had.has(o) || !o.geometry.attributes.position) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); let e = 0;
       if (o.isInstancedMesh) { if (!o.count) return; if (!o.boundingSphere) o.computeBoundingSphere(); e = o.whole?.e || reach(o); if (!e) return; }
       if (!((o.isInstancedMesh ? o.boundingSphere : g.boundingSphere).radius > 0)) return; this.had.add(o); this.list.push({ o, e, mist: !o.land && !o.isInstancedMesh && [o.material].flat().every(m => m.isMeshStandardMaterial && m.fog) && (o.strip || (g.index || g.attributes.position).count > 12000 || g.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() < 20), flat: !!o.flat && g.type === 'PlaneGeometry' && o.material.side === THREE.FrontSide && !o.castShadow });

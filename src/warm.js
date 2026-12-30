@@ -20,6 +20,8 @@ export class Warm {
     const add = (o, no) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && [o.material].flat().every(m => m?.isMaterial)) for (const m of [o.material].flat()) { const k = key(o, m); if (this.seen.has(k)) continue; this.seen.add(k); const d = v.setFromMatrixPosition(o.matrixWorld).distanceTo(p) - (o.isInstancedMesh ? 0 : o.geometry.boundingSphere?.radius || 0); this.todo.push({ o, m, d }); if (!no) this.todo.push({ o, m, d: d + this.last, mirror: true }); } for (const c of o.children) add(c, no || this.hide.includes(c)); };
     add(this.scene, false); this.todo.sort((a, b) => b.d - a.d);      // the nearest last, which is taken first
   }
+  // What is taken away for good is not to be kept alive here.
+  forget(group) { const G = new Set(); group.traverse(o => G.add(o)); this.todo = this.todo.filter(e => !G.has(e.o)); this.ready = this.ready.filter(e => !e.o || !G.has(e.o)); }
   // Runs `f` with nothing but these things and the lamps in the scene.
   alone(list, mirror, f) {
     const { renderer: R, scene } = this, S = R.shadowMap, kids = scene.children, was = list.map(o => [o.children, o.visible, o.frustumCulled, o.count]), old = [R.getRenderTarget(), S.autoUpdate, S.needsUpdate, scene.matrixWorldAutoUpdate];
@@ -38,7 +40,7 @@ export class Warm {
   // The light way.
   programs(ms, most) {
     const { renderer: R, scene, todo, ready } = this, all = R.info.programs, t0 = performance.now(), d = t0 - this.then; this.then = t0; if (d > 90 && this.n - this.asked < 5) this.rest = t0 + d * 5; if (t0 < this.rest) return; this.nearest();
-    for (let i = 0; i < most && ready.length && this.n - ready[0].n > 12; i++) { if (!ready[0].p.isReady()) break; const q = ready.shift().p; if (q.program) q.getUniforms(); }      // first, so that the question does not wait behind new ones
+    for (let i = 0; i < most && ready.length && (ready[0].p.program || ready.shift()) && ready.length && this.n - ready[0].n > 12; i++) { if (!ready[0].p.isReady()) break; const q = ready.shift().p; if (q.program) q.getUniforms(); }      // first, so that the question does not wait behind new ones
     let k = all.length; const end = k + most; if (this.gate.busy && this.n % 4) return; while (todo.length && all.length < end && (!this.gate.able || this.gate.fly.size < (this.gate.slow ? this.gate.room : 3)) && performance.now() < t0 + ms) { const e = todo.pop(); this.alone([e.o], e.mirror, q => R.compile(scene, q)); for (; k < all.length; k++) { ready.push({ p: all[k], n: this.n }); this.asked = this.n; } }
   }
   // Hands over what `e` still needs and has not got: its pictures and its program. False: one of them took long, so the rest waits for another frame. Asked once for each thing, not again.

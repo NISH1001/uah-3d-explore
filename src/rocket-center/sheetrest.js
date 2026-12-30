@@ -6,7 +6,7 @@ export class SheetRest {
   step(dt) {
     if ((this.t += dt) < .25) return; const gone = this.t; this.t = 0;
     for (const r of this.rocketHall.rooms) {
-      if (r.state !== 2) continue; let q = this.of.get(r); if (!q) { let sheet = null; r.hall.all.traverse(o => { sheet ||= o.material?.uniforms?.uSheet?.value; }); this.of.set(r, q = { sheet, away: 0, off: false }); } if (!q.sheet) continue;
+      if (r.state !== 2) { this.of.delete(r); continue; } let q = this.of.get(r); if (!q) { let sheet = null; r.hall.all.traverse(o => { sheet ||= o.material?.uniforms?.uSheet?.value; }); this.of.set(r, q = { sheet, away: 0, off: false }); } if (!q.sheet) continue;
       const d = r.gap(this.camera.position);
       if (q.off) { if (d < BACK || r.hall.all.visible) { q.off = false; this.renderer.initTexture(q.sheet); return; } }      // one at a time
       else if (d > AWAY && !r.hall.all.visible) { if ((q.away += gone) > WAIT) { q.off = true; q.away = 0; q.sheet.dispose(); this.freed++; } } else q.away = 0;
