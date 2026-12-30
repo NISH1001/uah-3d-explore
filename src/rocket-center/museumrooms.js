@@ -12,6 +12,11 @@ export const RAISE = .45, LOW = ['west', 'out', 'lobby', 'dome'];
 export const PIT = [-33, -6.6, 38.7, 72], NOOK = [-33, -14.4, 72, 75.9], STEPS = [{ r: [-33, -31.7, 39.6, 49.6], down: 1 }, { r: [-33, -31.7, 55, 65], down: 1 }, { r: [-7.9, -6.6, 40, 49], down: -1 }, { r: [-7.9, -6.6, 53, 62], down: -1 }];
 // the door to the park
 export const SOUTH = { a: -11.2, b: 79.5, w: 3, h: 2.5 };
+// the front to the Rocket Park: s along it from the corner of the glass wing, t outwards; the recess with its two pairs of doors, the corners of the wings beside it
+const F0 = [10, 95.9], FE = [.4997, .8662]; export const park = (s, t) => [F0[0] + FE[0] * s - FE[1] * t, F0[1] + FE[1] * s + FE[0] * t], parkBack = (a, b) => { const x = a - F0[0], y = b - F0[1]; return [x * FE[0] + y * FE[1], y * FE[0] - x * FE[1]]; };
+export const GATES = [[7.5, 9.3], [11.8, 13.6]], PORCH = { s: 21, t: -3.2, out: 2.6, wing: [[-1.1, 86.6], [5.7, 98.3], [10, 95.9]], right: [[20.5, 114.1], [16.3, 116.4], [23.9, 129.6]] };
+// height before the doors over the floor of the tickets, or undefined elsewhere
+export const porchY = (a, b, e = 0) => { const [s, t] = parkBack(a, b); return s > -e && s < PORCH.s + e && t > PORCH.t && t < PORCH.out + e ? RAISE + .24 * Math.min(1, Math.max(0, (t + 2.9) / 4.5)) : undefined; };
 const rim = (n, w) => { const l = []; for (let i = 0; i <= n; i++) { const t = Math.PI + w + (2 * Math.PI - 2 * w) * i / n; l.push([DOME.a + Math.cos(t) * DOME.r, DOME.b + Math.sin(t) * DOME.r]); } return l; };
 // id, name on the wall, corners, height inside, wall colour, floor colour
 export const ROOMS = [
@@ -25,7 +30,7 @@ export const ROOMS = [
   { id: 'spark', name: 'Kids’ play area', poly: box(-.4, 8.2, 34.9, 47), h: 3.9, wall: 0xd9b24a, floor: 0x8c8a84 },
   { id: 'weather', name: 'How We Know the Weather', poly: [[-50.9, 66], [-33.3, 66], [-33.3, 71.8], [-37.5, 71.8], [-37.5, 79], [-50.9, 79]], h: 3.9, wall: 0x2f6f95, floor: 0x55616a },
   { id: 'hyper', name: 'HyperShip', poly: box(-.4, 10.8, 47.6, 65.8), h: 3.9, wall: 0x59637a, floor: 0x6c6e75 },
-  { id: 'sims', name: 'Simulators', poly: [[-.4, 66.4], [8.3, 66.4], [8.3, 77.3], [11.8, 77.3], [13.1, 79.6], [18.4, 76.6], [20, 79.4], [25.2, 76.4], [26.8, 79.1], [32, 76.1], [32.8, 77.8], [14.4, 88.7], [27.6, 111.6], [20.4, 113.5], [10.1, 96.2], [5.8, 98], [-.9, 86.3], [-5.1, 86.2], [-7.4, 83.6], [-7.4, 79.8], [-.4, 79.8]], h: 3.9, wall: 0x54708f, floor: 0x74767c },
+  { id: 'sims', name: 'Simulators', poly: [[-.4, 66.4], [8.3, 66.4], [8.3, 77.3], [11.8, 77.3], [13.1, 79.6], [18.4, 76.6], [20, 79.4], [25.2, 76.4], [26.8, 79.1], [32, 76.1], [32.8, 77.8], [14.4, 88.7], [27.6, 111.6], park(21.2, -3.24), park(-.25, -3.24), park(-.25, -.25), [5.55, 97.8], [-.9, 86.3], [-5.1, 86.2], [-7.4, 83.6], [-7.4, 79.8], [-.4, 79.8]], h: 3.9, wall: 0x54708f, floor: 0x74767c },
   { id: 'orbit', name: 'ISS: Science on Orbit', poly: slant(.4, 30, .4, 14.6), h: 6, wall: 0x2b2f39, floor: 0x5c626d },
   { id: 'tank', name: 'Underwater Astronaut Trainer', poly: slant(.4, 30, 15, 27.6), h: 9, wall: 0x4d7f9c, floor: 0x83878a },
   { id: 'iss', name: 'International Space Station', poly: slant(30.4, 66.8, 15, 27.6), h: 10.5, wall: 0x303238, floor: 0x94979a },
@@ -41,6 +46,7 @@ export const GAPS = [
   { p: [-.6, 38.4], q: [-.6, 42.6], h: 2.8 }, { p: [-.6, 49.6], q: [-.6, 62.6], h: 3.4 }, { p: [-.6, 67], q: [-.6, 72], h: 3.4 }, { p: [1.6, 66.1], q: [6, 66.1], h: 3 },
   { p: [-13.6, 72.7], q: [-1.6, 72.7], h: 3.2 },
   { p: askew(.1, 4), q: askew(.1, 8), h: 3 }, { p: askew(.1, 17), q: askew(.1, 21), h: 3 }, { p: askew(16, 14.8), q: askew(21, 14.8), h: 3 }, { p: askew(30.2, 18), q: askew(30.2, 24), h: 4 }, { p: askew(44, 14.8), q: askew(52, 14.8), h: 3.4 },
+  { p: park(4, -3.12), q: park(16.4, -3.12), h: 3.7 },      // the glass front to the Rocket Park, with its two pairs of doors
   { p: [22.15, 30.4], q: [22.15, 34.2], h: 2.9 }, { p: [36.6, 44.8], q: [36.6, 48.4], h: 2.7 },
 ];
 // the parts of the floor: [corners, height at (a, b)]
