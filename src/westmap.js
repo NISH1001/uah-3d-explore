@@ -21,6 +21,7 @@ import { museumGround } from './rocket-center/museum.js';
 import { parkGround, FLAT as PLATFORM, PARK_BEDS, PARK_ROAD, PARK_WALKS } from './rocket-center/rocketpark.js';
 import { openTile, BLOCKS } from './rocket-center/parkground.js';
 import { SHUTTLE_BEDS, SHUTTLE_WALKS } from './rocket-center/shuttlepark.js';
+import { look } from './rocket-center/detail.js';
 import { ENTRY_WALK, ENTRY_TREES, inEntry } from './rocket-center/rocketentry.js';
 import { realTrees } from './realtrees.js';
 import { buildRocketCenter, ROCKET_PLACES, ROCKET_ROWS } from './rocket-center/rocketcenter.js';
@@ -161,7 +162,7 @@ export function buildWest(terrain, world, o, U, touch, grass) {
   for (const f of [buildLanding, buildTown, buildRocketCenter]) for (const [g, x, z, far, wall] of f(terrain, o, touch, U)) add(g, x, z, far, wall);
   const mine = o.trees; world.trees.push(...mine); const woods = treeBlocks(mine.filter(t => !inLanding(t) && !inEntry(t)), terrain, U, touch, [150, 150]); for (const l of woods.children) l.addLevel(new THREE.Object3D(), touch ? 420 : 760); out.add(woods, realTrees(mine.filter(inEntry), (x, z) => terrain.heightAt(x, z), U, touch), landingTrees(mine.filter(t => inLanding(t) && !EVERGREENS.some(e => Math.hypot(e[0] - t[0], e[1] - t[1]) < .2)), terrain, U, touch)); add(landingEvergreens(EVERGREENS, terrain, U, touch), -1450, 930, touch ? 260 : 480, false);
   // grass, made when one first comes near
-  const lawns = terrain.more.filter(T => T.west).map(T => ({ T, m: null })), before = grass.userData.update; let tick = 0; const see = v => { for (const [g, x, z, far] of things) g.visible = Math.hypot(v.x - x, v.z - z) < far; };
+  const lawns = terrain.more.filter(T => T.west).map(T => ({ T, m: null })), before = grass.userData.update; let tick = 0; const see = v => { for (const [g, x, z, far] of things) g.visible = Math.hypot(v.x - x, v.z - z) < far; look(v); };
   grass.userData.update = v => { before(v); for (const l of lawns) { const on = l.T.on(v.x, v.z, -18); if (on && !l.m) { l.m = buildGrass(l.T, U, touch ? 26000 : 70000); out.add(l.m); } if (l.m) { l.m.visible = on; if (on) l.m.userData.update(v); } } if (!(tick++ % 12)) see(v); }; see({ x: 0, z: 0 });
   out.userData.solid = solid; out.add(solid); return out;
 }

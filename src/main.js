@@ -151,6 +151,7 @@ import { GarageCars } from './garagecars.js';
 import { UfcLife } from './ufclife.js';
 import { openWest, joinWest, buildWest, WEST_IDS, WEST_PLACES } from './westmap.js';
 import { buildRocketCenter } from './rocket-center/rocketcenter.js';
+import { useWarm } from './rocket-center/detail.js';
 import { CourtGate } from './rocket-center/courtyard.js';
 import { ParkRides } from './rocket-center/rides.js';
 import { openEast, buildEast, inHouse, EAST_PLACES } from './eastmap.js';
@@ -343,7 +344,9 @@ new Passers({ people, scene, terrain, physics, traffic, picnic, hall, touch, car
 const ufclife = new UfcLife({ people, scene, physics, traffic, touch, all: () => allCars() }), garagecars = ufclife.cars = new GarageCars({ scene, physics, traffic, touch, camera, drive, life: ufclife, others: () => allCars(), tickets: () => tickets });
 crowd(saved === null ? touch ? 8 : 24 : Math.min(MAX_PEOPLE, Math.max(0, +saved || 0)));
 ready();
-const wide = new Wide(touch, $('sideways')), begin = () => { wide.enter(); store.begin(); playing = true; player.intro = false; player.heading = player.yaw; $('start').hidden = true; $('hud').hidden = false; canvas.focus(); lock(); };
+const wide = new Wide(touch, $('sideways')), enter = () => { playing = true; player.intro = false; player.heading = player.yaw; $('start').hidden = true; $('hud').hidden = false; canvas.focus(); };
+// What needs the click itself (full screen, the mouse) is asked for at once. The start page stays, its button saying so, until there is a first picture behind it.
+let drawnOnce = false, waiting = false; const begin = old => { if (playing || waiting) return; wide.enter(); store.begin(); lock(); if (drawnOnce) return enter(); waiting = true; const b = $(old ? 'again' : 'go'); b.textContent = 'Getting the view ready…'; b.setAttribute('aria-busy', 'true'); $('go').disabled = $('again').disabled = true; const no = () => { if (!waiting || drawnOnce) return; b.textContent = 'No picture yet. Load the page again'; b.removeAttribute('aria-busy'); b.disabled = false; b.onclick = () => location.reload(); }; setTimeout(no, 15000); if (renderer.getContext().isContextLost()) no(); else canvas.addEventListener('webglcontextlost', no, { once: true }); };
 canvas.onclick = () => { if (!playing || touch) return; if (document.pointerLockElement) crosswalk.push(player.pos); else lock(); };
 let drag = false; canvas.onpointerdown = () => drag = !touch; addEventListener('pointerup', () => drag = false);
 addEventListener('pointermove', e => { if (playing && (document.pointerLockElement || drag)) { player.yaw -= e.movementX * .0024; player.pitch = Math.min(1.2, Math.max(-1.2, player.pitch - e.movementY * .0022)); } });
@@ -414,7 +417,7 @@ function tick(dt) {
   if (!(drawn % 60)) plainPeople(scene); fit.before(dt, time); cafe.before(dt, time); rocketHall.before(dt, time); sheetRest.step(dt); mirrors.before(camera, drive, hide); if (!shut) { afar.update(camera.position); warm?.before(playing ? 3 : 14, fresh); } outlook.before(); if (!shut && warm?.wiped) S.needsUpdate = true; shadows(sun, camera, U.sun.value, mirrors.seen || fit.here(camera.position)); scene.only_ = shut ? 1 << 5 : 0;      /* in the locked room only what is in it */ hidden.before(!unlock.inside && !(unlock.home?.way?.k > 0)); unlock.render(renderer, scene, camera); hidden.after(); shadowed(); outlook.after(); fit.after(); screens.film(canvas, dt); if (playing && frame++ % 6 === 0) drawMap();
 }
 const taking = new Alternate(), warm = new Warm({ renderer, scene, camera, mirror: duck, hide, gate: dress, light: touch || !renderer.extensions.has('KHR_parallel_shader_compile') });
-const fit = new FitRoom({ inner: fitInside, shell: fitShell, scene, renderer, camera, player, people, acts, hemi, sun, sky, physics, touch, life: ufclife }), cafe = new CafeRoom({ ...around.userData.cafe, scene, renderer, camera, player, people, touch }), rocketHall = new RocketHall({ pane: buildRocketCenter.pane, front: buildRocketCenter.front, scene, renderer, camera, player, physics, touch, acts, guide }), outlook = new Outlook({ renderer, scene, own: [cafe.inner.all, fitInside.all], camera, sun, touch, houses: [nsstcHouse(indoors), gymHouse(fitShell), ...centerHouses(rocketHall, rocketHall.rooms[1])], inside: e => inCafe(e) && back(e.x, e.z)[1] > 190 }); rocketHall.early(warm);
+const fit = new FitRoom({ inner: fitInside, shell: fitShell, scene, renderer, camera, player, people, acts, hemi, sun, sky, physics, touch, life: ufclife }), cafe = new CafeRoom({ ...around.userData.cafe, scene, renderer, camera, player, people, touch }), rocketHall = new RocketHall({ pane: buildRocketCenter.pane, front: buildRocketCenter.front, scene, renderer, camera, player, physics, touch, acts, guide }), outlook = new Outlook({ renderer, scene, own: [cafe.inner.all, fitInside.all], camera, sun, touch, houses: [nsstcHouse(indoors), gymHouse(fitShell), ...centerHouses(rocketHall, rocketHall.rooms[1])], inside: e => inCafe(e) && back(e.x, e.z)[1] > 190 }); rocketHall.early(warm); useWarm(warm);
 const sheetRest = new SheetRest(rocketHall, renderer, camera);
 const unseen = new Unseen({ camera, lakes, sun: U.sun.value, all: () => [people.all, office.list] });
 const hidden = new Hidden({ renderer, scene, camera, not: lakes.map(l => l.mesh) });
@@ -426,7 +429,7 @@ for (const o of scene.children) { let rig = false; if (!o.isMesh) o.traverse(q =
 player.update(0, camera, 1); const skins = (g, l = []) => { g.traverse(o => { if (o.isSkinnedMesh) l.push(o); }); return l; }, look = firstLook(renderer, scene, camera, () => afar.update(camera.position), dress, [[hidden.mark, null], ...lakes.map(l => [l.mesh, null]), ...lakes.map(l => [new THREE.Mesh(hidden.mark.geometry, l.sim.material), l.a])], skins(player.rig.root)); const clock = new THREE.Timer(); let slow = 0, quick = 0, ratio = Math.min(devicePixelRatio, 1.5); const best = ratio;
 renderer.setAnimationLoop(t => {
   clock.update(t); const d = Math.max(0, clock.getDelta());   // the first frame can carry a time from before the clock was made
-  if (paused || !look()) return; tick(Math.min(d, .05)); if (!playing || d > .25) return;
+  if (paused || !look()) return; tick(Math.min(d, .05)); if (!drawnOnce && !renderer.getContext().isContextLost()) { drawnOnce = true; if (waiting) enter(); } if (!playing || d > .25) return;
   if (d > 1 / (touch ? 27 : 48)) { slow++; quick = 0; } else { quick++; slow = Math.max(0, slow - .5); }
   const next = slow > 40 ? Math.max(touch ? .85 : .6, ratio * .85) : quick > 900 ? Math.min(best, ratio * 1.1) : ratio; if (next !== ratio) { ratio = next; renderer.setPixelRatio(ratio); slow = quick = 0; }
 });
