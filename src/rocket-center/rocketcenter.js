@@ -5,6 +5,7 @@ import { buildDavidson, davidsonY } from './davidson.js';
 import { lobbyY } from './lobbyplan.js';
 import { buildMuseum, museumY } from './museum.js';
 import { buildFrontPieces, frontLooks } from './frontpieces.js';
+import { buildHabitat, buildYard } from './habitat.js';
 import { buildEntry, entryLooks } from './rocketentry.js';
 import { buildPark, parkY } from './rocketpark.js';
 import { buildMilitary, GROUND_PLACES } from './militarypark.js';
@@ -59,6 +60,7 @@ export function* buildRocketCenter(terrain, o, touch) {
   yield;
   // ---- the camp: the tent like a sausage, the white dome
   { const half = (x0, z0, x1, z1, r, h, m) => { const L_ = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / L_, uz = (z1 - z0) / L_, g = Math.min(y(x0, z0), y(x1, z1)) - .3, R = 14, V = []; for (const e of [0, 1]) for (let i = 0; i <= 6; i++) { const t = i / 6 * D90; V.push(e ? { c: L_ + Math.sin(t) * r, k: Math.cos(t) } : { c: -Math.cos(t) * r, k: Math.sin(t) }); } V.sort((a, b) => a.c - b.c); const at = (v, j) => { const a = j / R * Math.PI, s = Math.cos(a) * r * v.k, c = v.c; return [x0 + ux * c - uz * s, g + Math.sin(a) ** .75 * h * (.25 + .75 * v.k) * (v.k > .01 ? 1 : 0), z0 + uz * c + ux * s]; }; for (let i = 1; i < V.length; i++) for (let j = 0; j < R; j++) K.quad(m, [at(V[i - 1], j), at(V[i], j), at(V[i], j + 1), at(V[i - 1], j + 1)]); }; half(-803.6, 1449, -770, 1439.6, 14.6, 10.8, L.tent); half(-720.6, 1410.6, -719.6, 1409.6, 9.6, 12.4, L.tent); for (const [x, z] of [[-802, 1435], [-779, 1428]]) K.box(L.stone, x, y(x, z) - .3, z, 10.6, 3.6, 4.6, .28); }
+  yield; L.boardblue = S(0x2b4a93, { roughness: .6 }); buildHabitat(K, T, X, L); buildYard(K, T, X, L, y, say);
   // ---- the walk to the front doors: src/rocket-center/rocketentry.js
   const plants = buildEntry(K, T, X, L, y, extra, touch);
   // lamps over the big lots
