@@ -43,7 +43,7 @@ export function buildDavidson(K, T, X, L, y, say) {
   // names, plain letters
   { const q = north.at(37, 26.75, .16), f = north.at(37, 0, 1), g = north.at(37, 0, 0), d = [f[0] - g[0], f[2] - g[2]]; say('Davidson Center for Space Exploration', 61, 3.3, q, d, '#23303f'); const h = [U[0], U[1]]; say('U.S. Space &', 6.4, 1.2, east.at(21.6, 27.2, .16), h, '#b3242b'); say('Rocket Center', 6.4, 1.2, east.at(21.6, 26, .16), h, '#b3242b'); }
   // the terrace along the front with its rail
-  for (let s = 6; s < LEN - 6; s += 2.4) { const [x, z] = at(s, -1.7), g = y(x, z), way = o => Math.abs(o - NORTH.s) < 2.3; if (way(s)) continue; T.box(L.steel, x, g, z, .05, 1.05, .05); if (s > 8 && !way(s - 2.4) && !way(s - 1.2)) { const [a, b] = at(s - 2.4, -1.7), h = y(a, b); for (const v of [1.02, .55]) T.bar(L.steel, [a, h + v, b], [x, g + v, z], .045); } }
+  for (let s = 6; s < LEN - 9; s += 2.4) { const [x, z] = at(s, -1.7), g = y(x, z), way = o => Math.abs(o - NORTH.s) < 2.3; if (way(s)) continue; T.box(L.steel, x, g, z, .05, 1.05, .05); if (s > 8 && !way(s - 2.4) && !way(s - 1.2)) { const [a, b] = at(s - 2.4, -1.7), h = y(a, b); for (const v of [1.02, .55]) T.bar(L.steel, [a, h + v, b], [x, g + v, z], .045); } }
   // wing behind: the theatre
   const wing = [at(83, T1), at(LEN, T1), [-1111, 1402.6], [-1131.8, 1414], [-1138.6, 1407], [-1160.6, 1418.6]]; K.prism(L.clad, wing, 4, 16.4, L.ribs);
   lobbyFront(K, T, X, pane, L, pierced);
