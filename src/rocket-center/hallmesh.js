@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { light } from './fitlight.js';
+import { light } from '../fitlight.js';
 import { A, U, N, FLOOR, LEN } from './davidson.js';
 
 // Shapes and light for the insides of the Rocket Center: the Davidson Center (room 0) and the front of the main building (room 1). Everything in there is drawn with one program: what a surface is made of comes with its corners.

@@ -4,7 +4,7 @@ import { O, U, N, FLOOR, RISE, UP, WING, LINK, TICKETS, HALL, TO_HALL, NORTH, RE
 import { RAISE } from './museumrooms.js';
 import { spaces } from './museumspaces.js';
 
-// Inside the front of the main building: the glass wing with the shop, the ticket hall and the Mars gallery; the rooms behind them are in src/museumspaces.js. Fetched when one comes near.
+// Inside the front of the main building: the glass wing with the shop, the ticket hall and the Mars gallery; the rooms behind them are in src/rocket-center/museumspaces.js. Fetched when one comes near.
 // The gallery "Discovering Mars: Robot Explorers" after photographs of December 2024 to September 2025: the picture wall, the red floor behind its rail, and full-size models of five machines, from left to right in their real order.
 // The machines have the sizes NASA gives. The gallery's room and the counter at the west end are as they were in November 2026. Guessed: the shop's shelves.
 const TAU = Math.PI * 2, D90 = Math.PI / 2, BLACK = 0x15161a, BLUE_ = 0x1d2f49, W = 0xe9e8e3, SILVER = 0xc6cacc, GOLD = 0xc79a35, CON = 0x8f887a, GREY = 0x8b8e91, m4 = () => new THREE.Matrix4();
@@ -136,7 +136,7 @@ export async function build(rest, touch) {
     for (const [t, x, z, fx, fz] of [['Planetarium', a1 - .06, 32.3, -1, 0], ['Restrooms', 16, b1 - .06, 0, -1], ['Tickets', TO_HALL.a, b0 + .06, 0, 1]]) put(M, T(t, 60, '#f4f3ee'), x, 3.05, z, .36, fx, fz, BLUE_); for (const x of [-4, 2, 8]) slab(M, 2.4, .44, .55, x, 0, 33.8, 0x5a4634, PAINT);
   }); await rest();
 
-  // ---- all the rooms behind: src/museumspaces.js
+  // ---- all the rooms behind: src/rocket-center/museumspaces.js
   spaces({ add, wall, rail, slab, block, solid, put, T, S, touch }); await rest();
 
   const M = materials(S.texture(), [O, U, N, FLOOR], 1), all = new THREE.Group(); let dots = 0; for (const [name, s] of parts) { const m = s.mesh(M.solid); m.name = 'museum ' + name; dots += s.n; all.add(m); s.P = s.N = s.C = s.K = s.U = s.I = null; await rest(); }

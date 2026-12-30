@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { later } from './letgo.js';
+import { later } from '../letgo.js';
 import { lathe, flatGeo, boxGeo, WHITE, BLACK } from './rocketshape.js';
 
 // The Rocket Park as rebuilt in 2024: five rockets of the Redstone family on a platform of pale concrete with grey rings, the Saturn I, a piece of the SLS

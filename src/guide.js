@@ -3,7 +3,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { WELLS } from './upper.js';
 import { fitPlan, roomY } from './fitroute.js';
 import { cafePlan } from './cafe.js';
-import { hallPlan } from './rockethall.js';
+import { hallPlan } from './rocket-center/rockethall.js';
 import { LEVELS, storey, above } from './storey.js';
 // Going somewhere by name: land there at once, or be walked there along the paths, over the crossing, through the doors, down the hallways, and up the stairs or the elevator to the second floor.
 const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), STEER = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];

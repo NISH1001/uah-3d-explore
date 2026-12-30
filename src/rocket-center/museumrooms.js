@@ -1,4 +1,4 @@
-// The rooms of the Rocket Center's main building, as corners in the building's own measure (a eastward along it, b southward from the north front, metres; see src/museum.js).
+// The rooms of the Rocket Center's main building, as corners in the building's own measure (a eastward along it, b southward from the north front, metres; see src/rocket-center/museum.js).
 // Walls after the museum's own visitor map of spring 2026, laid over the mapped outline and the 2024 lidar (they agree to 1 to 3 m). Only shapes and names: the outside, the inside and the plan all read them.
 const box = (a0, a1, b0, b1) => [[a0, b0], [a1, b0], [a1, b1], [a0, b1]];
 // the training hall stands askew: p along it from its south-west end, q across from its north-west side

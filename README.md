@@ -83,6 +83,7 @@ The game is a static site: no server code and no database. `npm run build` write
 ## How it is built
 
 - `src/`: the game, using Three.js for graphics and Rapier for physics
+- `src/rocket-center/`: everything only the U.S. Space & Rocket Center needs: its buildings, their insides, the park and the tour
 - `public/`: models and map data the game loads
 - `models/`: the original models. `npm run models` makes the small copies in `public/models/`
 - All people, vehicles and buildings are generated 3D models. There are no photos of people in this repo.

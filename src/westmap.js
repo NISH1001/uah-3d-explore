@@ -14,13 +14,13 @@ import { atWynn, WYNN_ISLANDS, WYNN_PATHS, paintWynn, wynnSignals, arms } from '
 import { byHand, layPike, paintPike, pikeGround, pikePockets, pikeSeam } from './pikelanes.js';
 import { wearGround, fade, buildLandingRoad, GRASS, WIDE, LANES } from './landingroad.js';
 import { landingTrees, landingEvergreens, inLanding, LEAN, EVERGREENS } from './westwoods.js';
-import { HALL_PLACES } from './rockethall.js';
-import { davidsonGround } from './davidson.js';
-import { museumGround } from './museum.js';
-import { parkGround, FLAT as PLATFORM } from './rocketpark.js';
-import { ENTRY_WALK, ENTRY_TREES, inEntry } from './rocketentry.js';
+import { HALL_PLACES } from './rocket-center/rockethall.js';
+import { davidsonGround } from './rocket-center/davidson.js';
+import { museumGround } from './rocket-center/museum.js';
+import { parkGround, FLAT as PLATFORM } from './rocket-center/rocketpark.js';
+import { ENTRY_WALK, ENTRY_TREES, inEntry } from './rocket-center/rocketentry.js';
 import { realTrees } from './realtrees.js';
-import { buildRocketCenter, ROCKET_PLACES, ROCKET_ROWS } from './rocketcenter.js';
+import { buildRocketCenter, ROCKET_PLACES, ROCKET_ROWS } from './rocket-center/rocketcenter.js';
 
 // The town west and south-west of Technology Hall: Technology Drive, Wynn Drive and Old Madison Pike to Huntsville Landing, Robinhood Lane and the
 // Rocket Center. Grounds of their own beside the old map, as in ufcmap.js: fine where one walks (2 m), coarse elsewhere (4 m). Data: tools/build_west.py.

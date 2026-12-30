@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { later } from './letgo.js';
-import { skin } from './jones.js';
-import { buildShrubs } from './shrubs.js';
+import { later } from '../letgo.js';
+import { skin } from '../jones.js';
+import { buildShrubs } from '../shrubs.js';
 import { SHOP, at, REC, RAMP_E, EAST, EAST2 } from './museum.js';
 
 // The way to the front doors of the Rocket Center: the wide walk under the blue arch, its lamps, benches and beds, and what stands before the glass.

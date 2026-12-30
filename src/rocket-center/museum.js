@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { Kit } from './outer.js';
+import { Kit } from '../outer.js';
 import { pierced } from './davidson.js';
 import { nameNet } from './rocketentry.js';
 import { inRooms, roomY, FLOORS, HIGH, STEPS, SOUTH, RAISE, PIT, NOOK } from './museumrooms.js';
 
-// The main building of the Rocket Center from outside, hollow where one can walk: the glass wing with the front entrance, the ticket hall, the long low room behind it, and the rooms of src/museumrooms.js.
-// What is inside is src/museumhall.js, fetched when one comes near.
+// The main building of the Rocket Center from outside, hollow where one can walk: the glass wing with the front entrance, the ticket hall, the long low room behind it, and the rooms of src/rocket-center/museumrooms.js.
+// What is inside is src/rocket-center/museumhall.js, fetched when one comes near.
 //
 // Measure: a runs along the building from west to east, b from its north front southward, both in metres. Roofs and the floor (the scan's light went in at the skylights) from the 2024 lidar,
 // rooms from the museum's own map, the front from photographs of September 2025. Guessed: the ticket hall's inner walls.

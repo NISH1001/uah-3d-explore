@@ -1,12 +1,12 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { hour } from './fitlight.js';
+import { hour } from '../fitlight.js';
 import * as THREE from 'three';
-import { hole } from './outlook.js';
+import { hole } from '../outlook.js';
 import * as F from './museum.js';
 import { RAISE, SOUTH, askew } from './museumrooms.js';
 import { at, back, davidsonY, inDavidson, inHall, inLobby, BAYS, NORTH, PASS, FLOOR, LEN, TURN, T0, T1 } from './davidson.js';
 
-// The tour of the Rocket Center: stops with a short plaque each, and the insides of the Davidson Center and of the front of the main building, which src/saturnhall.js and src/museumhall.js bring when one comes near.
+// The tour of the Rocket Center: stops with a short plaque each, and the insides of the Davidson Center and of the front of the main building, which src/rocket-center/saturnhall.js and src/rocket-center/museumhall.js bring when one comes near.
 // The words are our own; the facts are from NASA's histories, the museum and the National Air and Space Museum. What no source shows is not claimed.
 const H = (name, s, t, ls, lt, y, text) => ({ name, p: at(s, t), to: at(ls, lt), y, text }), O = (name, x, z, tx, tz, y, text) => ({ name, p: [x, z], to: [tx, tz], y, text });
 const E = (name, a, b, la, lb, y, text) => ({ name, p: F.at(a, b), to: F.at(la, lb), y, text });

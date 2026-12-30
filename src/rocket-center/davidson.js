@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { Kit } from './outer.js';
+import { Kit } from '../outer.js';
 
-// The Davidson Center, the long hall the real Saturn V lies in: its walls, glass and ways in. What is inside is src/saturnhall.js, fetched when one comes near.
+// The Davidson Center, the long hall the real Saturn V lies in: its walls, glass and ways in. What is inside is src/rocket-center/saturnhall.js, fetched when one comes near.
 //
 // Measured in the 2024 lidar, whose light went in at the glass and met the floor: s runs along the hall from its west corner, t across it from north to south, both in metres.
 // Bays, piers and doors of the north front from public photographs, within about a metre and a half. Guessed: the stairs from the plaza up to the hall, and the walls of that lobby.

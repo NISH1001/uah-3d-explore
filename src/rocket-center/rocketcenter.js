@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { Kit, looks, sign } from './outer.js';
-import { skin } from './jones.js';
+import { Kit, looks, sign } from '../outer.js';
+import { skin } from '../jones.js';
 import { buildDavidson, davidsonY } from './davidson.js';
 import { buildMuseum, museumY } from './museum.js';
 import { buildEntry, entryLooks } from './rocketentry.js';
@@ -46,9 +46,9 @@ export function buildRocketCenter(terrain, o, touch) {
   entryLooks(L, S); L.panelling = S(0xb7a98d, { roughness: .8 }); L.leaf = S(0xbdb8ae, { roughness: .5, metalness: .35, name: 'nocollide' }); const near = [], far = [], groups = [], pads = [];      // pads: round floors one can stand on, [x, z, radius, height]
   // ---- the Saturn V on its plaza
   const sx = -1091, sz = 1342, sy = y(sx, sz); { const base = sy + 6.8; for (let i = 0; i < 4; i++) { const a = i * D90, c = new THREE.CylinderGeometry(1.5, 3, 7.4, 4); c.rotateY(Math.PI / 4); c.scale(1, 1, .72); c.rotateY(-a); c.translate(sx + Math.cos(a) * 5, sy + 3.2, sz + Math.sin(a) * 5); K.put(L.pier, c.toNonIndexed()); } K.tube(L.stone, sx, sy - .3, sz, 11, 11, .75, 32); far.push(saturnV(sx, base, sz)); T.tube(L.brickred, sx, sy - .4, sz, 21, 21, .46, 40); pads.push([sx, sz, 11, sy + .45], [sx, sz, 21, sy + .06]); }
-  // ---- Davidson Center: src/davidson.js
+  // ---- Davidson Center: src/rocket-center/davidson.js
   const X = new Kit({}), pane = buildDavidson(K, T, X, L, y, say);
-  // ---- the museum: src/museum.js, and the round theatre beside it
+  // ---- the museum: src/rocket-center/museum.js, and the round theatre beside it
   let front = null; { const r = o.buildings.find(b => b.id === 477340414); if (r) front = buildMuseum(K, T, X, L, r.pts, y, say, extra);
     const cx = -905.6, cz = 1284, g = y(cx, cz); K.tube(L.beton, cx, 17.7, cz, 9.6, 9.6, g + 14 - 17.7, 32); K.tube(L.old, cx, g + 14, cz, 9.6, 9.6, .3, 32); const c = new THREE.CylinderGeometry(9.7, 13, 3.4, 36, 1, true); c.translate(cx, g + 9.5, cz); K.put(L.metal, c); const w = new THREE.CylinderGeometry(11.6, 11.6, 4.3, 32, 1, true); w.translate(cx, 15.7, cz); K.put(L.beton, w); }
   // ---- the rocket park: the Redstone family upright, Saturn I, the moon crater, rides, lying rockets, the sails and the round tent
@@ -69,7 +69,7 @@ export function buildRocketCenter(terrain, o, touch) {
   near.push(shuttle()); for (const [x, z, h, w] of [[-822.4, 1371.6, 16.7, 2.6], [-820, 1387.4, 16.7, 2.6], [-816.4, 1373.4, 15.2, 2], [-814.2, 1385.4, 15.2, 2], [-790.6, 1367.8, 11.6, 2.2], [-788.6, 1382, 11.6, 2.2]]) { const g = y(x, z) - .4, c = new THREE.CylinderGeometry(w * .42, w * .8, h - g, 4); c.rotateY(Math.PI / 4 + .1); c.translate(x, (g + h) / 2, z); K.put(L.pier, c.toNonIndexed()); K.box(L.pier, x, h - .5, z, w * .9, 1.2, w * .9, .1); } T.tube(L.stone, -806, y(-806, 1378) - .5, 1378, 20.6, 20.6, .58, 40); pads.push([-806, 1378, 20.6, y(-806, 1378) + .08]);
   // ---- the camp: the tent like a sausage, the white dome
   { const half = (x0, z0, x1, z1, r, h, m) => { const L_ = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / L_, uz = (z1 - z0) / L_, g = Math.min(y(x0, z0), y(x1, z1)) - .3, R = 14, V = []; for (const e of [0, 1]) for (let i = 0; i <= 6; i++) { const t = i / 6 * D90; V.push(e ? { c: L_ + Math.sin(t) * r, k: Math.cos(t) } : { c: -Math.cos(t) * r, k: Math.sin(t) }); } V.sort((a, b) => a.c - b.c); const at = (v, j) => { const a = j / R * Math.PI, s = Math.cos(a) * r * v.k, c = v.c; return [x0 + ux * c - uz * s, g + Math.sin(a) ** .75 * h * (.25 + .75 * v.k) * (v.k > .01 ? 1 : 0), z0 + uz * c + ux * s]; }; for (let i = 1; i < V.length; i++) for (let j = 0; j < R; j++) K.quad(m, [at(V[i - 1], j), at(V[i], j), at(V[i], j + 1), at(V[i - 1], j + 1)]); }; half(-803.6, 1449, -770, 1439.6, 14.6, 10.8, L.tent); half(-720.6, 1410.6, -719.6, 1409.6, 9.6, 12.4, L.tent); for (const [x, z] of [[-802, 1435], [-779, 1428]]) K.box(L.stone, x, y(x, z) - .3, z, 10.6, 3.6, 4.6, .28); }
-  // ---- the walk to the front doors: src/rocketentry.js
+  // ---- the walk to the front doors: src/rocket-center/rocketentry.js
   const plants = buildEntry(K, T, X, L, y, extra, touch);
   // lamps over the big lots
   if (!touch) for (const [x, z] of [[-1236, 1338], [-1206, 1317], [-1184, 1307], [-1164, 1298], [-1112, 1277], [-768, 1226], [-744, 1234], [-720, 1236], [-697, 1238], [-650, 1226], [-593, 1360]]) { const g = y(x, z); K.tube(L.grey, x, g - .2, z, .12, .08, 10, 6); T.box(L.dark, x, g + 9.7, z, 1.8, .16, .5); }

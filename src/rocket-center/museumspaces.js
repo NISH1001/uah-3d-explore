@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MATT, PAINT, METAL, DULL, RIB, FOIL, GLOW, CARPET, CONCRETE, STONE, SCREEN, PRINT } from './hallmesh.js';
 import { ROOMS, GAPS, FLOORS, PIT, NOOK, STEPS, RAISE, LOW, roomY, DOME, SOUTH, askew, along, roomAt, E1 } from './museumrooms.js';
 
-// The rooms behind the entrance of the Rocket Center's main building in plain shapes: walls, names over the doors, and the main things that stand there. Corners in src/museumrooms.js.
+// The rooms behind the entrance of the Rocket Center's main building in plain shapes: walls, names over the doors, and the main things that stand there. Corners in src/rocket-center/museumrooms.js.
 // What is open comes from the museum's own list of late 2026. Places within a room are plausible, not measured, except the cupola, the great rocket model and the suits, which its map marks.
 const TAU = Math.PI * 2, D90 = Math.PI / 2, WHITE = 0xe9e8e3, DARK = 0x15161a, SILVER = 0xc6cacc, BLUE = 0x1d2f49, ORANGE = 0xb9622a, CON = 0x8f887a;
 const LEADS = { great: 'Dare to Explore', out: 'To the park and the Saturn V', iss: 'Space Station', orbit: 'Science on Orbit', tank: 'Astronaut Trainer', camp: 'Mission Center', lobby: 'Planetarium', dome: 'Planetarium', weather: 'How We Know the Weather', mars: 'Discovering Mars' };
