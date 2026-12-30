@@ -68,13 +68,16 @@ export function buildCourt(terrain, L, say) {
 }
 
 // The gate stands open for two minutes out of every eight. A leaf waits as long as anybody is in its way, and it never closes on someone standing in the opening.
-export const ROUND = 480, OPEN = [300, 420];
+export const ROUND = 480, OPEN = [300, 420], clock = { t: 0 };
+// the one answer to "is it open now", for every door that follows this gate
+export const courtOpen = () => clock.t > OPEN[0] && clock.t < OPEN[1];
 export class CourtGate {
-  constructor(scene, world) { this.t = 0; this.open = 0; this.leaves = court.leaves || []; this.mid = [(GATE.a[0] + GATE.b[0]) / 2, (GATE.a[1] + GATE.b[1]) / 2]; for (const l of this.leaves) { scene.add(l.o); const q = l.o.quaternion; l.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(l.h[0], l.base, l.h[1]).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w })); world.createCollider(RAPIER.ColliderDesc.cuboid(l.w / 2 - .02, 1.9, .05).setTranslation(l.s * l.w / 2, 1.3, 0), l.body); } }
+  constructor(scene, world) { this.open = 0; this.leaves = court.leaves || []; this.mid = [(GATE.a[0] + GATE.b[0]) / 2, (GATE.a[1] + GATE.b[1]) / 2]; for (const l of this.leaves) { scene.add(l.o); const q = l.o.quaternion; l.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(l.h[0], l.base, l.h[1]).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w })); world.createCollider(RAPIER.ColliderDesc.cuboid(l.w / 2 - .02, 1.9, .05).setTranslation(l.s * l.w / 2, 1.3, 0), l.body); } }
+  get t() { return clock.t; } set t(v) { clock.t = v; }
   // how near someone at (x, z) is to a leaf turned by `e`
   near(l, e, x, z) { const a = l.turn + l.s * -e, dx = Math.cos(a) * l.s, dz = -Math.sin(a) * l.s, t = Math.min(l.w, Math.max(0, (x - l.h[0]) * dx + (z - l.h[1]) * dz)); return Math.hypot(l.h[0] + dx * t - x, l.h[1] + dz * t - z); }
   step(h, player, driving) {
-    this.t = (this.t + h) % ROUND; const P = player.cur, d = Math.hypot(P.x - this.mid[0], P.z - this.mid[1]), far = d > 160; for (const l of this.leaves) l.o.visible = d < 260; const want = this.t > OPEN[0] && this.t < OPEN[1] ? 1 : 0; if (want === this.open) return;
+    clock.t = (clock.t + h) % ROUND; const P = player.cur, d = Math.hypot(P.x - this.mid[0], P.z - this.mid[1]), far = d > 160; for (const l of this.leaves) l.o.visible = d < 260; const want = courtOpen() ? 1 : 0; if (want === this.open) return;
     const next = far ? want : this.open + Math.max(-h * .28, Math.min(h * .28, want - this.open)), e = v => v * v * (3 - 2 * v) * 1.62, room = driving ? 2.9 : .75; if (!far && (d < room + 1.9 && !want || this.leaves.some(l => this.near(l, e(next), P.x, P.z) < room && this.near(l, e(next), P.x, P.z) < this.near(l, e(this.open), P.x, P.z) + 1e-6))) return;
     this.open = next; for (const l of this.leaves) { const a = l.turn - l.s * e(next); l.o.rotation.y = a; l.o.updateMatrix(); l.o.updateMatrixWorld(true); l.body.setNextKinematicRotation({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) }); }
   }
