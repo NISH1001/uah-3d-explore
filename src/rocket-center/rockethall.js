@@ -72,7 +72,7 @@ export function hallPlan(guide, P, b) {
 // For src/outlook.js: the openings of the hall. Its two western windows are behind black curtains; from inside, the campus is drawn only where one of these shows it.
 function hallHouse(room) {
   const V = (s, h, t) => { const [x, z] = at(s, t); return new THREE.Vector3(x, FLOOR + h, z); }, n = (a, b, y0, y1) => hole([V(a - .2, y0, T0), V(b + .2, y0, T0), V(b + .2, y1, T0), V(a - .2, y1, T0)]), e = (a, b, y0, y1) => hole([V(LEN, y0, a - .2), V(LEN, y0, b + .2), V(LEN, y1, b + .2), V(LEN, y1, a - .2)]);
-  return { holes: [...BAYS.slice(2).map(([a, b]) => n(a, b, 2.7, 15.4)), n(NORTH.s - NORTH.w / 2, NORTH.s + NORTH.w / 2, -.2, NORTH.h + .2), e(7.3, 25.1, -.2, 15.4), e(PASS.t - PASS.w / 2, PASS.t + PASS.w / 2, -.2, PASS.h + .2)], own: [],
+  return { holes: [...BAYS.slice(1).map(([a, b]) => n(a, b, 2.7, 15.4)), n(NORTH.s - NORTH.w / 2, NORTH.s + NORTH.w / 2, -.2, NORTH.h + .2), e(7.3, 25.1, -.2, 15.4), e(PASS.t - PASS.w / 2, PASS.t + PASS.w / 2, -.2, PASS.h + .2)], own: [],
     inside: p => { if (room.state !== 2 || !room.hall.all.visible || p.y < FLOOR || p.y > FLOOR + 18.5) return false; const [s, t] = back(p.x, p.z); return s > .6 && s < LEN - .6 && t > T0 + .8 && t < T1 - .8; },
     home: s => { const [x, z] = back(s.center.x, s.center.z), a = Math.max(-1 - x, 0, x - LEN - 1), b = Math.max(T0 - 1 - z, 0, z - T1 - 1), c = Math.max(FLOOR - 1 - s.center.y, 0, s.center.y - FLOOR - 21); return a * a + b * b + c * c <= s.radius * s.radius; } };
 }

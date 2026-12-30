@@ -91,10 +91,10 @@ float edge(float x,float a,float b,float w){return smoothstep(a-w,a+w,x)-smooths
 #if HALL||H8
 vec3 seen(vec3 o,vec3 d,float w){
   vec3 k=1./(abs(d)+1e-4)*sign(d+1e-6),a=(vec3(.05,0.,TN)-o)*k,b=(vec3(LEN,TOP,TS)-o)*k,m=max(a,b);float t=min(m.x,min(m.y,m.z));vec3 q=o+d*t;w=w*t+.05;vec3 c=vec3(.03)*uLamp;
-  if(d.z<0.){vec3 e=o+d*m.z;float v=min(3.,w*m.z/max(t,.1));c+=uDay*2.6*max(edge(e.x,112.1,140.1,v),edge(e.x,79.1,107.1,v))*edge(e.y,0.,15.1,v);}if(d.x>0.){vec3 e=o+d*m.x;float v=min(3.,w*m.x/max(t,.1));c+=uDay*2.4*edge(e.z,7.3,25.1,v)*edge(e.y,0.,15.1,v);}
+  if(d.z<0.){vec3 e=o+d*m.z;float v=min(3.,w*m.z/max(t,.1));c+=uDay*2.6*max(max(edge(e.x,112.1,140.1,v),edge(e.x,79.1,107.1,v)),edge(e.x,46.1,74.1,v))*edge(e.y,0.,15.1,v);}if(d.x>0.){vec3 e=o+d*m.x;float v=min(3.,w*m.x/max(t,.1));c+=uDay*2.4*edge(e.z,7.3,25.1,v)*edge(e.y,0.,15.1,v);}
   if(t<m.y);else if(d.y>0.){vec2 e=vec2(abs(fract(q.x/8.)-.5)*8.,min(abs(q.z-5.),abs(q.z-26.5)));c+=uLamp*(.05+5.*exp(-dot(e,e)/(.05+w*w*1.5))*min(1.,.12/(.04+w*w)));}
-  else c+=(uDay*.16*(1.+smoothstep(75.,120.,q.x))+uLamp*.12);
-  vec2 f=o.yz-AX,g=d.yz;float A=dot(g,g),B=dot(f,g);if(A>1e-4){float x=o.x-d.x*B/A,R=body(x),D=B*B-A*(dot(f,f)-R*R);if(R>.1&&D>0.){float h=(-B-sqrt(D))/A;if(h>.02&&h<t){vec2 n=(f+g*h)/R;float s=smoothstep(0.,R*R*.25*A*(w+.2),D);c=mix(c,uDay*(.10+.5*max(0.,-n.y))*smoothstep(60.,90.,x)+uLamp*(.10+.3*max(0.,n.x)),s);}}}
+  else c+=(uDay*.16*(1.+smoothstep(45.,95.,q.x))+uLamp*.12);
+  vec2 f=o.yz-AX,g=d.yz;float A=dot(g,g),B=dot(f,g);if(A>1e-4){float x=o.x-d.x*B/A,R=body(x),D=B*B-A*(dot(f,f)-R*R);if(R>.1&&D>0.){float h=(-B-sqrt(D))/A;if(h>.02&&h<t){vec2 n=(f+g*h)/R;float s=smoothstep(0.,R*R*.25*A*(w+.2),D);c=mix(c,uDay*(.10+.5*max(0.,-n.y))*smoothstep(32.,62.,x)+uLamp*(.10+.3*max(0.,n.x)),s);}}}
   return c;}
 #endif
 // what the polished floor shows: the tall windows with their frames, drawn out downwards; then the engines and the posts of their stand, softer the higher they are
@@ -103,19 +103,19 @@ float frames(float x,float n,float v){float f=abs(fract(x/n)-.5)*n;return 1.-min
 #endif
 #if H5
 vec3 polish(vec3 o,vec3 d,vec3 c){
-  vec3 k=1./(abs(d)+1e-4)*sign(d+1e-6);vec3 far=vec3(.035)*uLamp+uDay*vec3(.17,.23,.30)*(.55+.45*smoothstep(75.,120.,o.x));c=far;
-  if(d.z<0.){float t=(TN-o.z)*k.z;vec3 e=o+d*t;float v=.30+.075*t,y=.9+.26*t;c+=uDay*vec3(1.55,2.0,2.65)*max(edge(e.x,112.1,140.1,v),edge(e.x,79.1,107.1,v))*edge(e.y,2.9,15.1,y)*frames(e.x-112.1,3.11,v)*frames(e.y,1.52,y);}
+  vec3 k=1./(abs(d)+1e-4)*sign(d+1e-6);vec3 far=vec3(.035)*uLamp+uDay*vec3(.17,.23,.30)*(.55+.45*smoothstep(45.,95.,o.x));c=far;
+  if(d.z<0.){float t=(TN-o.z)*k.z;vec3 e=o+d*t;float v=.30+.075*t,y=.9+.26*t;c+=uDay*vec3(1.55,2.0,2.65)*max(max(edge(e.x,112.1,140.1,v),edge(e.x,79.1,107.1,v)),edge(e.x,46.1,74.1,v))*edge(e.y,2.9,15.1,y)*frames(mod(e.x-13.1,33.),3.11,v)*frames(e.y,1.52,y);}
   if(d.x>0.){float t=(LEN-o.x)*k.x;vec3 e=o+d*t;float v=.30+.075*t,y=.9+.26*t;c+=uDay*vec3(1.45,1.9,2.5)*edge(e.z,7.3,25.1,v)*edge(e.y,.4,15.1,y)*frames(e.z-7.3,2.96,v)*frames(e.y,1.52,y);}
   {float t=(TOP-o.y)*k.y;vec3 q=o+d*t;float w=.05+.05*t;vec2 a=d.xz/(length(d.xz)+1e-4);float x0=(floor(q.x/8.)+.5)*8.,g=0.;for(int i=0;i<6;i++){vec2 e=q.xz-vec2(x0+8.*float(i/2-1),i%2==0?5.:26.5);float u=dot(e,a),v=e.x*a.y-e.y*a.x;g+=exp(-v*v/(.05+w*w)-u*u/(.2+min(w*w*14.,9.)));}c+=uLamp*22.*g*min(1.,.2/(.06+w*w*1.4));}      // drawn out towards whoever looks
-  vec2 f=o.yz-AX,g=d.yz;float A=max(dot(g,g),1e-4),h=max(0.,-dot(f,g)/A),b=.7+.16*h;vec2 m=f+g*h,hu=hull(o.x+d.x*h,.8+.2*h);c=mix(c,uDay*vec3(.17,.21,.25)*(.5+.5*smoothstep(60.,100.,o.x))+uLamp*.09,hu.y*(1.-smoothstep(hu.x-b*1.6,hu.x+b,length(m)))*.72);
+  vec2 f=o.yz-AX,g=d.yz;float A=max(dot(g,g),1e-4),h=max(0.,-dot(f,g)/A),b=.7+.16*h;vec2 m=f+g*h,hu=hull(o.x+d.x*h,.8+.2*h);c=mix(c,uDay*vec3(.17,.21,.25)*(.5+.5*smoothstep(32.,72.,o.x))+uLamp*.09,hu.y*(1.-smoothstep(hu.x-b*1.6,hu.x+b,length(m)))*.72);
   return c;}
 #endif
 #if H5&&FINE
-// what stands on the floor, from a small map seen from above (its colour, and in alpha its height in 5 m): some steps along the mirrored look, each wider than the last
+// what stands on the floor, from a small map seen from above (its colour, and in alpha its height in 5 m): some steps along the mirrored look, each longer than the last and each read over its whole length, so that no edge falls between two of them
 vec3 stand(vec3 o,vec3 d,vec3 c){
   vec2 g=d.xz;float l=length(g)+1e-4,s=d.y/l,a=0.,h=.10,in_=smoothstep(.0,.12,textureLod(uStand,(o.xz-vec2(0.,2.))/vec2(145.25,27.5),0.).a);if(in_>.99)return c*.12;g/=l;vec3 e=vec3(0.);
-  for(int i=0;i<16;i++){float w=max(.13,h*.30),y=s*h,b=.05+.11*h;if(y>5.||a>.97)break;vec4 t=textureLod(uStand,(o.xz+g*h-vec2(0.,2.))/vec2(145.25,27.5),max(0.,log2(w*2.6)));float v=smoothstep(y-b,y+b,t.a*5.)*smoothstep(0.,.05,t.a)*(1.-a);e+=t.rgb*t.rgb*v;a+=v;h+=w;}
-  return a<.01?c*(1.-.88*in_):mix(c,e/a*(uDay*vec3(.34,.40,.46)*(.55+.45*smoothstep(60.,100.,o.x))+uLamp*.42)*1.8,a*.88)*(1.-.88*in_);}
+  for(int i=0;i<18;i++){float w=max(.13,h*.24),y=s*h,b=.05+.11*h;if(y>5.||a>.97)break;vec4 t=textureGrad(uStand,(o.xz+g*h-vec2(0.,2.))/vec2(145.25,27.5),g*w*1.1/vec2(145.25,27.5),vec2(-g.y,g.x)*(.08+.10*w)/vec2(145.25,27.5));float v=smoothstep(y-b,y+b,t.a*5.)*smoothstep(0.,.05,t.a)*(1.-a);e+=t.rgb*t.rgb*v;a+=v;h+=w;}
+  return a<.01?c*(1.-.88*in_):mix(c,e/a*(uDay*vec3(.34,.40,.46)*(.55+.45*smoothstep(32.,72.,o.x))+uLamp*.42)*1.8,a*.88)*(1.-.88*in_);}
 #endif
 #if H5
 vec3 tail(vec3 o,vec3 d,vec3 c){
@@ -278,8 +278,8 @@ void main(){
 #elif LOB_
   L=inLobby(P,n,up);
 #elif HALL
-  {float w=north(P,n,112.1,140.1)+north(P,n,79.1,107.1),e=east(P,n);vec2 v=AX-P.yz;vec2 hu=hull(P.x,1.6);float d=length(v),o=hu.y*clamp(hu.x/max(d,.1),0.,1.),shut=1.-.62*o*o*max(0.,dot(n.yz,v/max(d,.1)));
-    float open=.65+.35*smoothstep(35.,115.,P.x);float far=(1.-smoothstep(30.,85.,P.x))*(K5?.8:1.);L=uDay*((1.35*w+1.1*e)*near.r+open*(.06+.09*(1.-up))*shut*near.b)+uLamp*((1.2+1.7*far)*lamps(P,n)*near.g+(.18+.1*(1.-up)+far*(.2+.12*(1.-up)))*shut*near.b);L*=1.22;{vec2 z=P.xz-vec2(8.2,22.2);if(P.y<4.6&&P.y>.27&&dot(z,z)<9.6)L+=uLamp*(.7+.9*max(0.,dot(n,normalize(vec3(-z.x,4.6-P.y,-z.y+.01))))+.3*max(0.,.6-P.y*.2));}if(P.y<4.)L*=.82+.18*smoothstep(0.,1.5,P.y+max(0.,n.y)*2.);}
+  {float w=north(P,n,112.1,140.1)+north(P,n,79.1,107.1)+north(P,n,46.1,74.1),e=east(P,n);vec2 v=AX-P.yz;vec2 hu=hull(P.x,1.6);float d=length(v),o=hu.y*clamp(hu.x/max(d,.1),0.,1.),shut=1.-.62*o*o*max(0.,dot(n.yz,v/max(d,.1)));
+    float open=.65+.35*smoothstep(12.,90.,P.x);float far=(1.-smoothstep(12.,55.,P.x))*(K5?.8:1.);L=uDay*((1.35*w+1.1*e)*near.r+open*(.06+.09*(1.-up))*shut*near.b)+uLamp*((1.2+1.7*far)*lamps(P,n)*near.g+(.18+.1*(1.-up)+far*(.2+.12*(1.-up)))*shut*near.b);L*=1.22;{vec2 z=P.xz-vec2(8.2,22.2);if(P.y<4.6&&P.y>.27&&dot(z,z)<9.6)L+=uLamp*(.7+.9*max(0.,dot(n,normalize(vec3(-z.x,4.6-P.y,-z.y+.01))))+.3*max(0.,.6-P.y*.2));}if(P.y<4.)L*=.82+.18*smoothstep(0.,1.5,P.y+max(0.,n.y)*2.);}
 #endif
 #if H4&&HALL
   if(K4){L=L*1.35+uLamp*.12+uDay*.08;float x=(fract((P.x-4.)/8.)-.5)*8.;for(int i=0;i<2;i++){vec3 d=vec3(-x,-1.05,(i==0?5.:26.5)-P.z);float r=length(d);d/=r;L+=uLamp*2.2*max(0.,dot(n,d))/(1.+r*r*1.6);col+=vec3(1.,.93,.80)*uLamp*pow(max(0.,dot(normalize(d-I),n)),26.)*.9/(1.+r*r*.35);}}
