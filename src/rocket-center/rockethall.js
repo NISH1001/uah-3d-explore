@@ -3,7 +3,7 @@ import { hour } from '../fitlight.js';
 import * as THREE from 'three';
 import { hole } from '../outlook.js';
 import * as F from './museum.js';
-import { RAISE, GATES, PORCH, park, askew } from './museumrooms.js';
+import { RAISE, GATES, PORCH, SOUTH, park, askew } from './museumrooms.js';
 import { inLower, inUpper, onTerrace, YARDDOOR, EAST_, DOWN, SUIT, stairY, WIN, EASTDOOR, C, RD, WA, WB, P0, P1, LOW, arc } from './lobbyplan.js';
 import { SuitPhoto } from './suitphoto.js';
 import { TimeDoors } from './timedoors.js';
@@ -49,7 +49,7 @@ export const STOPS = [
   O('Shuttle Pathfinder', -836, 1398, -808, 1378, 9, ['Pathfinder was built in 1977 of steel and wood, as heavy and as large as an orbiter, to practise lifting and moving one.', 'It rests on a tank and two boosters. The whole stack was restored by 2024.']),
 ];
 export const HALL_PLACES = STOPS.map(s => [`Rocket Center tour: ${s.name}`, ...s.p, ...s.to]);
-export const PLACES_IN = [['Rocket Center tickets', ...F.at(-24, 10.6), ...F.at(-30, 10.6)], ['Rocket Center shop', ...F.at(12.4, 14.6), ...F.at(12.4, 8)], ...[['Mars gallery', -45.4, 57, -50, 57], ['middle hall, Dare to Explore', -4, 51.7, -20, 52], ['walkway beside the hall', 1.5, 40, 1.5, 60], ['media zone (Space Craze)', -40, 45, -47, 42], ['spacesuits', -34.6, 50.8, -36.7, 50.8], ['kids’ play area', 4.4, 39, 8, 39], ['weather exhibit', -36, 68, -44, 72.4], ['Spark!Lab', 5.4, 55.8, 10, 55.8], ['HyperShip', 2.4, 71, 6, 73], ['simulators', 2.4, 79.4, 9, 86], ['Planetarium lobby', 26.4, 44, 34, 46], ['Planetarium dome', 38.2, 46.6, 49, 46.6], ['Discovery Theater', -22, 33.6, -22, 25], ['south door to the park', -11.2, 76, -11.2, 84]].map(([n, a, b, c, d]) => [`Rocket Center ${n}`, ...F.at(a, b), ...F.at(c, d)])];
+export const PLACES_IN = [['Rocket Center tickets', ...F.at(-24, 10.6), ...F.at(-30, 10.6)], ['Rocket Center shop', ...F.at(12.4, 14.6), ...F.at(12.4, 8)], ...[['Mars gallery', -45.4, 57, -50, 57], ['middle hall, Dare to Explore', -6, 50, -20, 52], ['walkway beside the hall', 1.5, 40, 1.5, 60], ['media zone (Space Craze)', -40, 45, -47, 42], ['spacesuits', -34.6, 50.8, -36.7, 50.8], ['kids’ play area', 4.4, 39, 8, 39], ['weather exhibit', -36, 68, -44, 72.4], ['Spark!Lab', 5.4, 55.8, 10, 55.8], ['HyperShip', 2.4, 71, 6, 73], ['simulators', 2.4, 79.4, 9, 86], ['Planetarium lobby', 26.4, 44, 34, 46], ['Planetarium dome', 38.2, 46.6, 49, 46.6], ['Discovery Theater', -22, 33.6, -22, 25], ['south doors of the middle hall', -21.25, 72.6, -21.25, 82]].map(([n, a, b, c, d]) => [`Rocket Center ${n}`, ...F.at(a, b), ...F.at(c, d)])];
 PLACES_IN.push(['Davidson Center lobby', -1088, 1371.4, -1098, 1372.6], ['Davidson Center spacesuit', SUIT.at[0] - 1.9, SUIT.at[1] + .25, ...SUIT.at], ['Davidson Center terrace', -1130, 1360.4, -1091, 1342]);
 HALL_PLACES.push(...PLACES_IN);
 export const centerY = (x, z) => davidsonY(x, z) ?? F.museumY(x, z), inCenter = p => inDavidson(p) || F.inside(p);
@@ -62,7 +62,7 @@ const HOUSES = [{ has: (x, z) => inHall(x, z) || (onTerrace(x, z) || inLobby(x, 
   { has: below, in: p => inDavidson(p) && !inHall(p.x, p.z) && !upstairs(p) }, { has: F.inMuseum, in: F.inside }];
 let LINKS; const land = q => inFence(...q) ? COURT : PUBLIC, door = (from, a, b, o) => ({ from, to: land(b), a, b, ...o });
 const links = () => LINKS ||= [{ from: 0, to: 1, a: PASS_, b: DOWN.at(-1), via: DOWN.slice(0, -1) }, door(0, at(82.1, 4), at(82.1, -1.2), { timed: true }), door(1, YARDDOOR.in, YARDDOOR.out), door(1, EAST_.in, EAST_.out),
-  door(2, F.at(23, F.EAST.b), F.at(31.6, F.EAST.b)), door(2, F.at(F.NORTH.a, 1.8), F.at(F.NORTH.a, -5.6)), door(2, F.at(-21.25, 73.6), F.at(-21.7, 107), { via: [F.at(-21.25, 78)] }), door(2, F.at(-6.5, 74.7), F.at(-16.9, 107), { via: [F.at(-15.6, 74.7), F.at(-15.6, 81.4)] }), ...GATES.map(([s, e]) => door(2, ...[-5, 1.6].map(t => F.at(...park((s + e) / 2, t))))), { from: COURT, to: PUBLIC, a: [-1125.4, 1338], b: [-1127.6, 1333.8], timed: true, both: true }];
+  door(2, F.at(23, F.EAST.b), F.at(31.6, F.EAST.b)), door(2, F.at(F.NORTH.a, 1.8), F.at(F.NORTH.a, -5.6)), door(2, F.at(-6.5, 74.7), F.at(-16.9, 107), { via: [F.at(-15.6, 74.7), F.at(-15.6, 81.4)] }), door(2, F.at(-21.25, 73.6), F.at(-21.25, 97)), ...GATES.map(([s, e]) => door(2, ...[-5, 1.6].map(t => F.at(...park((s + e) / 2, t))))), { from: COURT, to: PUBLIC, a: [-1125.4, 1338], b: [-1127.6, 1333.8], timed: true, both: true }];
 // Undefined if nothing of this lies between the two.
 export function hallPlan(guide, P, b) {
   const a = [P.x, P.z], ia = HOUSES.findIndex(h => h.in(P)), ib = HOUSES.findIndex(h => h.has(...b)), from = ia < 0 ? land(a) : ia, to = ib < 0 ? land(b) : ib; if (from === PUBLIC && to === PUBLIC) return undefined;
@@ -90,7 +90,7 @@ export function centerHouses(room, front) {
 // and the front of the main building: all the glass of the wing, the doors, and the foot of the stair to the restrooms
 function frontHouse(room) {
   const V = (a, h, b) => { const [x, z] = F.at(a, b); return new THREE.Vector3(x, F.FLOOR + h, z); }, q = (a0, b0, a1, b1, h0, h1) => hole([V(a0, h0, b0), V(a1, h0, b1), V(a1, h1, b1), V(a0, h1, b0)]), { NORTH: n } = F;
-  return { own: [], holes: [q(-.2, 0, 13.4, 0, .7, 5.9), q(13.4, 0, 27.1, 0, .7, 5.9), q(26.9, -.2, 26.9, 8.2, .5, 5.9), q(26.9, 17.4, 26.9, 25.6, .5, 5.9), q(24.3, 8.2, 26.9, 8.2, -.7, 4.8), q(24.3, 17.4, 26.9, 17.4, -.7, 4.8), q(24.3, 8.2, 24.3, 17.4, -.7, 4.8), q(0, -.2, 0, 6.9, .7, 5.9), q(n.a - n.w / 2 - .2, 0, n.a + n.w / 2 + .2, 0, -.7, n.h), q(-9, 72.9, -9, 76.5, -3.1, -.2), q(...park(3.8, PORCH.t), ...park(16.6, PORCH.t), .2, 4.4)],
+  return { own: [], holes: [q(-.2, 0, 13.4, 0, .7, 5.9), q(13.4, 0, 27.1, 0, .7, 5.9), q(26.9, -.2, 26.9, 8.2, .5, 5.9), q(26.9, 17.4, 26.9, 25.6, .5, 5.9), q(24.3, 8.2, 26.9, 8.2, -.7, 4.8), q(24.3, 17.4, 26.9, 17.4, -.7, 4.8), q(24.3, 8.2, 24.3, 17.4, -.7, 4.8), q(0, -.2, 0, 6.9, .7, 5.9), q(n.a - n.w / 2 - .2, 0, n.a + n.w / 2 + .2, 0, -.7, n.h), q(-9, 72.9, -9, 76.5, -3.1, -.2), ...SOUTH.glass.map(([a, c, b, h0, h1], i) => q(a, b + .1, c, b + .1, i ? h0 : -.3, h1)), q(...park(3.8, PORCH.t), ...park(16.6, PORCH.t), .2, 4.4)],
     inside: p => { if (room.state !== 2 || !room.hall.all.visible || p.y > F.FLOOR + 11) return false; const [a, b] = F.back(p.x, p.z); if (p.y < F.FLOOR - (F.onStair(a, b) ? 3.2 : .7)) return false; return F.inMuseum(p.x, p.z) && a < (b < 25 ? 26 : 90) && b > .9 && b < 78.6 + (a > -9 ? 40 : 0) && (b > 24 || p.y < F.FLOOR + 4.4); },
     home: s => { const [a, b] = F.back(s.center.x, s.center.z), i = Math.max(-54.6 - a, 0, a - 90), j = Math.max(-1 - b, 0, b - 116), k = Math.max(F.FLOOR - 2 - s.center.y, 0, s.center.y - F.FLOOR - 13); return i * i + j * j + k * k <= s.radius * s.radius; } };
 }
