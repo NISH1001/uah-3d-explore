@@ -4,7 +4,7 @@ import { A, U, N, FLOOR, LEN } from './davidson.js';
 
 // Shapes and light for the insides of the Rocket Center: the Davidson Center (room 0) and the front of the main building (room 1). Everything in there is drawn with one program: what a surface is made of comes with its corners.
 // Places are in the hall's own measure: x along it from the west, y over its floor, z across it from the north, all in metres.
-export const AXIS = [8.08, 15.7];      // the middle of the lying rocket: height, place across
+export const AXIS = [8.5, 15.7];      // the middle of the lying rocket: height (measured, within .1), place across
 // what it is made of: kind, gloss, metal or glow, ribs (times four, once round or along the whole length)
 export const MATT = [0, 25, 0, 0], PAINT = [0, 130, 0, 0], METAL = [1, 150, 255, 0], DULL = [1, 60, 150, 0], RIB = n => [2, 90, 0, n], PRINT = [3, 60, 0, 0], FOIL = [4, 160, 255, 0], GROUND = [5, 220, 0, 0], GLOW = [6, 0, 255, 0], TUBES = n => [7, 110, 170, n], CLEAR = [8, 255, 0, 0], VEIL = [9, 0, 0, 0], CARPET = [10, 0, 0, 0], ROCKS = [11, 70, 0, 0], PANORAMA = [12, 20, 0, 0], CONCRETE = [13, 20, 0, 0], PANELS = [13, 20, 0, 1], STONE = [14, 215, 0, 0], SCREEN = [15, 0, 0, 0];
 const TAU = Math.PI * 2, V = a => new THREE.Vector3(...a);
