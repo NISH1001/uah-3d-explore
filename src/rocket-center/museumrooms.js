@@ -9,7 +9,7 @@ export const DOME = { a: 48.9, b: 46.6, r: 12.2 };
 // By how much is a guess: as many steps as there are, 15 cm each.
 export const RAISE = .45, LOW = ['west', 'out', 'lobby', 'dome'];
 // that lower floor (it runs on to the south wall in the west), and its steps: [a0, a1, b0, b1], going down towards larger or smaller a
-export const PIT = [-33, -6.6, 38.7, 72], NOOK = [-33, -14.4, 72, 75.9], STEPS = [{ r: [-33, -31.7, 39.6, 49.6], down: 1 }, { r: [-33, -31.7, 55, 65], down: 1 }, { r: [-7.9, -6.6, 40, 49], down: -1 }, { r: [-7.9, -6.6, 53, 62], down: -1 }];
+export const PIT = [-33, -6.6, 38.7, 72], NOOK = [-33, -14.4, 72, 75.9], STEPS = [{ r: [-33, -31.5, 43.6, 60], down: 1 }, { r: [-7.9, -6.6, 40, 49], down: -1 }, { r: [-7.9, -6.6, 53, 62], down: -1 }];
 // the door to the park
 export const SOUTH = { a: -11.2, b: 79.5, w: 3, h: 2.5 };
 // the front to the Rocket Park: s along it from the corner of the glass wing, t outwards; the recess with its two pairs of doors, the corners of the wings beside it
