@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Shape, Sheet, materials, MATT, PAINT, METAL, DULL, RIB, PRINT, FOIL, GROUND, GLOW, CLEAR, VEIL } from './hallmesh.js';
+import { fetchTail, saturnTail } from './saturntail.js';
 import { rocket, cradles, f1, h1 } from './hallrocket.js';
 import { back, BAYS, NORTH, PASS, PORTAL, FLOOR, LEN } from './davidson.js';
 import { lobbyRooms } from './lobbyrooms.js';
@@ -9,6 +10,7 @@ import { lobbyRooms } from './lobbyrooms.js';
 const TAU = Math.PI * 2, BLACK = 0x121316, WALL = 0x1b1c1f, W = 0xe9e8e3, SILVER = 0xc9cccd, BLUE = 0x4d9adb, NAVY = 0x1c2a4a, RED = 0xb52a24, GOLD = 0xd9a23a, TN = 2, TS = 29.4;
 
 export async function build(rest, touch) {
+  const model = await fetchTail();
   const S = new Sheet(touch ? 1024 : 2048, 1.5), solid = [], parts = [], block = (w, h, d, x, y, z, turn = 0) => solid.push({ w, h, d, x, y, z, turn }), add = (name, f) => { const M = new Shape(); f(M); parts.push([name, M]); };
   const T = (t, h, c, f, w) => S.text(t, h, c, f, w), put = (M, slot, x, y, z, h, fx, fz, col, k) => M.board(x, y, z, h * slot.ratio, h, fx, fz, slot, col, k);
   // a picture for a panel: a coloured ground, a heading, grey lines for the small print, and a plain drawing
@@ -29,7 +31,7 @@ export async function build(rest, touch) {
     M.quad([.2, 19, TS], [LEN, 19, TS], [LEN, 19.5, TN], [.2, 19.5, TN], 0x45464a, FOIL); for (let s = 4; s < LEN; s += 7.4) { M.box(.34, .9, 27.4, s, 18.2, 15.7, 0x0e0f11); } for (let t = 4.6; t < 29; t += 3.1) M.box(LEN - 1, .28, .16, LEN / 2, 18.95, t, 0x111214); for (let s = 7.7, i = 0; s < LEN - 4; s += 3.7, i++) for (const t of [5.4, 9, 12.6, 18.8, 22.4, 26]) if ((i + t * 5 | 0) % 7) M.box(.07, 1.35, 2.3, s, 17, t + (i & 1 ? .4 : -.4), 0x1a1b1d);
     for (let s = 8; s < LEN; s += 8) for (const t of [5, 26.5]) { M.tube([s, 18.9, t], [s, 18.35, t], .16, 0x55585c, PAINT, 10); M.lathe([[18.34, .001], [18.34, .14, 0xfff2dc]], { seg: 10, k: GLOW, x: s, z: t }); } for (const t of [3.6, 28.4]) M.box(LEN - 6, .22, .22, LEN / 2, 15.9, t, 0x3b3d41);
   }); await rest();
-  for (const f of [rocket, cradles]) { add('rocket', M => f === rocket ? rocket(M, S) : cradles(M, solid)); await rest(); }
+  for (const f of [rocket, cradles]) { add('rocket', M => f === rocket ? rocket(M, S, model) : cradles(M, solid, model)); await rest(); }
 
   // ---- things used often
   const rail = (M, L, h = 1) => { for (let i = 1; i < L.length; i++) { const [a, b] = [L[i - 1], L[i]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.6)); for (const y of [h, h * .55]) M.tube([a[0], y, a[1]], [b[0], y, b[1]], .025, SILVER, METAL, 6); for (let k = 0; k <= n; k++) { const f = k / n; M.tube([a[0] + (b[0] - a[0]) * f, 0, a[1] + (b[1] - a[1]) * f], [a[0] + (b[0] - a[0]) * f, h, a[1] + (b[1] - a[1]) * f], .025, SILVER, METAL, 6); } const l = Math.hypot(b[0] - a[0], b[1] - a[1]); block(l, h, .08, (a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2, -Math.atan2(b[1] - a[1], b[0] - a[0])); } };
@@ -93,6 +95,6 @@ export async function build(rest, touch) {
   lobbyRooms({ add, T, put, S, solid, block, touch }); await rest();
   // the glare of the day in the windows, seen from inside
   const veil = new Shape(), v = (a, b, c, d) => veil.quad(a, b, c, d, 0xffffff, VEIL), z = TN - .2; for (const [a, b] of BAYS.slice(2)) v([b, 15.1, z], [a, 15.1, z], [a, 2.9, z], [b, 2.9, z]); { const x = LEN - .1, p = PORTAL, a = p.t - p.w / 2, b = p.t + p.w / 2; v([x, 15.1, 7.3], [x, 15.1, a], [x, 0, a], [x, 0, 7.3]); v([x, 15.1, a], [x, 15.1, b], [x, p.h, b], [x, p.h, a]); v([x, 15.1, b], [x, 15.1, 23.4], [x, 0, 23.4], [x, 0, b]); v([x, 15.1, 23.4], [x, 15.1, 25.1], [x, PASS.h, 25.1], [x, PASS.h, 23.4]); }
-  const M = materials(S.texture()), all = new THREE.Group(); let dots = 0; for (const [name, s] of parts) { const m = s.mesh(M.solid); m.name = 'hall ' + name; dots += s.n; all.add(m); s.P = s.N = s.C = s.K = s.U = s.I = null; await rest(); } const glass = panes.mesh(M.clear), glare = veil.mesh(M.clear); glass.renderOrder = 4; glare.renderOrder = 3; all.add(glass, glare);
+  const M = materials(S.texture()), all = new THREE.Group(); let dots = 0; for (const [name, s] of parts) { const m = s.mesh(M.solid); m.name = 'hall ' + name; dots += s.n; all.add(m); s.P = s.N = s.C = s.K = s.U = s.I = null; await rest(); } const glass = panes.mesh(M.clear), glare = veil.mesh(M.clear); if (model) { M.uniforms.uNear.value = model[1]; M.uniforms.uTail.value = 1; all.add(await saturnTail(model[0], M.solid, touch, rest)); } glass.renderOrder = 4; glare.renderOrder = 3; all.add(glass, glare);
   return { all, glare, solid, eye: M.eye, sun: M.sun, sunC: M.sunC, dots };
 }
