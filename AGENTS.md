@@ -25,6 +25,42 @@ Never put real room numbers on the public site or in the public repo. Showing th
 - `data/locked.bin` is never in `main`. Each publish keeps the one that is on `gh-pages`. A new one goes out by itself: the owner runs `node tools/lock.mjs again room.local.json` in a Terminal of their own, then `node tools/send-lock.mjs room.local.json`. Never ask for the passphrase.
 - `dev/` on `gh-pages` is a separate test version, and publishing leaves it alone.
 
+## Adding a new place
+
+1. **Collect sources first.** Official floor plans and maps, OpenStreetMap, public aerial images, then photos. Newer beats older: places get rebuilt. Write down what is known and what is a guess, and ask the owner about the guesses.
+2. **Photos are for looking only.** Never put them into the repo or use them as textures. Look for size, order, color and light in them, not for things to copy.
+3. **Get the layout right before the looks.** Walls, doors, stairs and floor heights at true size, then walk through it the way a visitor would. Then light and surfaces, then small things, then people.
+4. **One area, one folder or file.** Use `src/rocket-center/` as the model. Reuse what is there: `litroom.js` (rooms with baked light), `museumdoors.js` (glass doors), `visitors.js` (people), `hallmesh.js` (surfaces).
+5. **Connect it.** A name on the map, places the guide can lead to, paths from the nearest street, and a way out again.
+6. **Leave out** logos, real posters, license plates, parcel labels, papers and faces. Plain lettering is fine.
+
+## People
+
+- All names in the game are nicknames. Real names, workplaces, team names and private stories never go into the repo.
+- A person's look, habits and lines are made up or approved by the owner.
+
+## Working together
+
+- Start from the newest `main` and merge it into your branch often. The longer a branch waits, the harder it gets.
+- Two people or agents never change the same area at the same time. Say in the pull request which files belong to it.
+- Fix bugs before adding new things.
+- Small pull requests: one place or one fix. Say what changed, what was tested, the numbers before and after, and what is still open.
+- Only the owner decides when something is merged into `main`, because that publishes the site.
+- Delete the branch after it is merged. Never delete `gh-pages`: it is the website.
+- Agents: at most one test browser and one server at a time on the owner's computer, and close them when done.
+- "Pages build and deployment: cancelled" on GitHub is normal when a second run for the same version succeeded.
+
+## Mistakes to learn from
+
+- **A doorway needs a hole in every layer.** The planetarium was closed by its outer wall and by the ribs on it, while the inner wall was open. After changing any wall, walk through all doors near it.
+- **What hangs overhead must not block the ground.** One box around a big exhibit makes invisible walls. Use several, only where somebody would bump into it.
+- **Two surfaces in the same place flicker.** Keep a few millimetres between them, or leave one out.
+- **Phones count differently.** Very bright values turn into infinity there and make everything black. The sky is capped for that reason (`src/main.js`).
+- **Changing the picture size empties the canvas.** Do it right before drawing, or one blank picture shows.
+- **Jumping by map is not walking.** Whoever jumps arrives before anything is loaded. Test it for every place.
+- **Long searches freeze the game.** Looking for a way is spread over many frames, and a place that can't be reached is the slowest case.
+- **A test can be wrong too.** Look at a picture before believing a number, and set everything back between two runs.
+
 ## Keeping the game fast
 
 The map keeps growing, and it must still run on a phone. Whatever is added costs nothing until somebody is near it, and nothing again after they have left. Follow these rules for every new building, room or area:
@@ -93,6 +129,16 @@ Take the numbers on `main` first and then on your branch, on the same computer, 
 | Loading time | From the click on start to the first picture, and from arriving to the area being there; with an empty cache and with a full one | Start no slower than `main` |
 
 If a number gets clearly worse, fix that first, or say in the pull request why it is worth it.
+
+### The benchmark
+
+`tools/benchmark.mjs` takes the numbers of the table "How heavy it is" in the README: loading time, download, frames and the memory of the whole browser page. The first lines of the file say how to start it.
+
+- Run it on `main` and on your branch before every pull request that touches `src/`, `public/` or `index.html`, two or three times each, and put both results in the pull request.
+- Compare only runs from the same computer with nothing else busy. The page's memory can differ by 1 GB between two runs of the same version, so go by the script heap first, and call the page's memory worse only when every run says so.
+- A new area must not change the numbers of the campus. If it does, something of it is loaded too early.
+- With every release, bring the README's table up to date, with the version and the computer.
+- The page needs 1.3 to 2.5 GB now. That is a lot for a phone, so bringing it down is welcome.
 
 For reference, v0.13.0 against v0.12.1: 50.1 MB in total (43.5 before), 3.02 MB of start code compressed (2.86 before), 60 frames a second with 0.5 to 0.9 million triangles in the Rocket Center.
 Going to the museum and away four times, Chrome's `heapMB` was 1140, 1167, 1156 and 1176 there, and shaders and textures stayed the same from the second round on. `heapMB` jumps a little between two looks, because the browser cleans up when it likes.
