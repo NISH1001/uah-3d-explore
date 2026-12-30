@@ -46,6 +46,8 @@ ${seen}void main(){
     else if(kind==20){      // short pile, thread by thread of slightly different colour
       float k=clamp(1.5-px*150.,0.,1.),k2=clamp(1.5-px*40.,0.,1.);col*=mix(1.,.62+.76*vn(P.xz*230.),k)*mix(1.,.74+.52*vn(P.xz*74.+9.),k2)*(.84+.32*fb(P.xz*2.1));col*=mix(vec3(1.),vec3(1.12,1.,.86),.7*(vn(P.xz*130.+5.)-.5)*k2);
       if(vK.w>.5){vec2 t=floor(P.xz/vec2(.5,1.)+vec2(0.,.5*mod(floor(P.x/.5),2.)));vec2 q=mod(t.x+t.y,2.)<1.?P.xz:P.zx;col*=(.92+.15*h1(t))*(1.-.16*smoothstep(.6,.78,vn(q*vec2(1.7,46.)+t*3.))*clamp(1.4-px*30.,0.,1.));}}
+    else if(kind==25){      // ground and polished concrete: small stones, clouds, a few hair cracks
+      float k=clamp(1.4-px*70.,0.,1.),a=vn(P.xz*95.),b=vn(P.xz*61.+20.),cl=fb(P.xz*.55);col*=(.72+.5*cl)*(1.+k*(.3*smoothstep(.66,.8,a)-.34*smoothstep(.68,.82,b)));float cr=abs(vn(P.xz*.9+3.*vn(P.xz*.6))-.5);col*=1.-.35*smoothstep(.006,.001,cr)*clamp(1.3-px*60.,0.,1.);gloss*=.86+.14*cl;}
     else if(kind==24){      // chequered steel: short raised bars, turned by turns
       vec2 q=P.xz/.05,id=floor(q),g=fract(q)-.5;if(mod(id.x+id.y,2.)>.5)g=g.yx;g=mat2(.707,.707,-.707,.707)*g;float k=clamp(1.4-px*45.,0.,1.),d=length(vec2(max(0.,abs(g.x)-.26),g.y)),m=smoothstep(.13,.07,d);col*=mix(1.,.8+.4*m,k);if(abs(gn.y)>.6)n=normalize(n+k*.5*smoothstep(.02,.1,d)*m*vec3(g.x,0.,g.y)*3.);}
     else if(kind==23){      // birch: long pale grain, a little cloud

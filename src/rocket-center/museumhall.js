@@ -7,6 +7,7 @@ import { Tunnel } from './tunnelroom.js';
 import { tunnelShape } from './tunnelshape.js';
 import { LitRoom, places, INK, BOARD } from './litroom.js';
 import { mars, MARS } from './marsroom.js';
+import { tickets, TICKET_HALL } from './ticketsroom.js';
 
 // Inside the front of the main building: the glass wing with the shop, the ticket hall and the Mars gallery; the rooms behind them are in src/rocket-center/museumspaces.js. Fetched when one comes near.
 // The gallery "Discovering Mars: Robot Explorers" (built in src/rocket-center/marsroom.js): the picture wall, the red floor behind its rail, and full-size models of five machines, from left to right in their real order.
@@ -65,23 +66,8 @@ export async function build(rest, touch) {
     slab(M, 3.6, 1.02, .8, 15.6, 0, 7.4, 0x27324a, PAINT); M.box(3.7, .05, .9, 15.6, 1.02, 7.4, 0xd9d6cd, PAINT); for (const x of [14.6, 16.4]) { M.box(.36, .3, .06, x, 1.07, 7.4, 0x1a1b1e, PAINT, Math.PI + .3); }
   }, RISE); await rest();
 
-  // ---- the ticket hall: seven places at one long desk
-  add('tickets', M => {
-    const [a0, a1, b0, b1] = TICKETS, h = 4.2, w = 0xb09c78; floor(M, TICKETS, 0x9a958a, STONE); lid(M, TICKETS, h, 0x8f8576, CONCRETE); for (let x = a0 + 1; x < a1; x += 1.5) M.box(.2, .34, b1 - b0, x, h - .34, (b0 + b1) / 2, 0x9d9280, CONCRETE); wall(M, [a0, b0], [a1, b0], h, w, CONCRETE); wall(M, [a1, b0], [a1, b1], h, w, CONCRETE, [[LINK[2] - b0, LINK[3] - b0, 4.04]]); wall(M, [a1, b1], [a0, b1], h, w, CONCRETE, [[a1 - TO_HALL.a - TO_HALL.w / 2, a1 - TO_HALL.a + TO_HALL.w / 2, TO_HALL.h], [a1 + 22.6, a1 + 26.4, 2.9], [a1 + 28.9, a1 + 32.54, 3.74]]); wall(M, [a0, b1], [a0, b0], h, CON, CONCRETE); 
-    // round the mouth of the tunnel
-    { const x0 = -30.72, R = 1.82, P = Array.from({ length: 19 }, (_, i) => { const a = i / 18 * Math.PI; return [x0 + Math.cos(a) * R, 1.85 + Math.sin(a) * R]; }); for (let i = 1; i < 19; i++) { const [p, q] = [P[i - 1], P[i]]; M.quad([p[0], 3.75, b1 - .01], [q[0], 3.75, b1 - .01], [q[0], q[1], b1 - .01], [p[0], p[1], b1 - .01], w); } }
-    // the way to the planetarium, in the left wall near the steps
-    { const x = TO_HALL.a, r = TO_HALL.w / 2, y = TO_HALL.h; for (const e of [-1, 1]) M.quad(...(e < 0 ? [[x - r, y, 24.62], [x - r, y, b1], [x - r, 0, b1], [x - r, 0, 24.62]] : [[x + r, y, b1], [x + r, y, 24.62], [x + r, 0, 24.62], [x + r, 0, b1]]), w); M.quad([x - r, y, 24.62], [x + r, y, 24.62], [x + r, y, b1], [x - r, y, b1], w); M.quad([x - r, .004, b1 - .05], [x + r, .004, b1 - .05], [x + r, .004, 24.65], [x - r, .004, 24.65], 0x9a958a, STONE); put(M, T('Planetarium', 56, '#f4f3ee'), x, 3.05, b1 - .06, .36, 0, -1, BLUE_); }
-    for (let x = a0 + 2; x < a1; x += 3.2) for (let z = b0 + 2.4; z < b1; z += 3.6) M.box(1.2, .03, .3, x, h - .37, z, 0xffe2b0, GLOW); M.box(4.3, .5, .3, -24.5, 2.9, b1 - .1, 0xb8a683, CONCRETE); for (let i = 0; i < 9; i++) M.box(.012, h, .012, a0 + 1.6 + i * 2.44, 0, b0 + .01, 0x6f6146); for (const v of [1.22, 2.44, 3.66]) { M.box(a1 - a0, .014, .012, (a0 + a1) / 2, v, b0 + .01, 0x6f6146); M.box(4.2, .014, .012, -20.4, v, b1 - .01, 0x6f6146); M.box(.012, .014, 8.6, a1 - .01, v, b1 - 4.4, 0x6f6146); } for (const x of [-22.3, -19.9, -17.5, -15.1]) M.box(.012, h, .012, x, 0, b1 - .01, 0x6f6146); for (const x of [-22.4, -15.8]) { slab(M, .6, h, .6, x, 0, 17, 0xa89a80, CONCRETE); }
-    // the counter at the far end in the west, right across; the way on is at its left
-    moved(M, -30.4, 10.6, D90, () => { slab(M, 10.6, 1.06, .75, 0, 0, 0, 0x2b5f9e, PAINT); M.box(10.8, .05, .95, 0, 1.06, 0, 0xe4e1d8, PAINT); M.box(10.6, .12, .5, 0, 0, .1, 0x191b1f); slab(M, 11, 4.1, .2, 0, 0, -2.4, 0x20344f, PAINT); for (let i = 0; i < 7; i++) { const x = (i - 3) * 1.48, n = T(String(i + 1), 60, '#f4f3ee', '700', 60); M.box(.46, .32, .05, x + .3, 1.12, -.15, 0x1a1b1e, PAINT, .2); M.box(1.34, .75, .08, x, 2.2, -2.2, 0x101622, PAINT); M.board(x - .4, 2.32, -2.15, .5, .5, 0, 1, n, 0x101622); M.box(.6, .06, .02, x + .28, 2.6, -2.15, 0x9fc4e8, GLOW); M.box(.5, .05, .02, x + .24, 2.44, -2.15, 0x6f94b8, GLOW); } put(M, T('TICKETS', 110, '#f4f3ee'), 0, 3.15, -2.28, .72, 0, 1, 0x20344f);
-      // posts with a band between them
-      for (const z of [2.6, 4.2]) for (let i = 0; i < 4; i++) { const x = -4.6 + i * 2.2; M.lathe([[0, .17], [.03, .17, 0x26282c], [.05, .03, 0x26282c], [.95, .03, 0x26282c], [1, .001, 0x26282c]], { seg: 12, k: PAINT, x, z }); solid.push({ r: .16, h: 1, x, z }); if (i) M.quad([x - 2.2, .95, z], [x, .95, z], [x, .89, z], [x - 2.2, .89, z], 0x2b5f9e); } });
-    // banners drawn for this place: the Moon rocket, the shuttle, a wanderer on Mars
-    const flag = (t, c, f) => S.put(150, 330, (q, a, b) => { q.fillStyle = c; q.fillRect(0, 0, a, b); q.fillStyle = 'rgba(255,255,255,.88)'; f(q, a, b); q.font = '700 24px Arial'; q.textAlign = 'center'; q.fillText(t, a / 2, b - 20); }); [['To the Moon', '#1d2f49', (q, a, b) => { q.fillRect(a * .42, 90, a * .16, 180); q.beginPath(); q.moveTo(a * .42, 90); q.lineTo(a * .5, 40); q.lineTo(a * .58, 90); q.fill(); q.fillRect(a * .34, 250, a * .32, 20); }], ['Into orbit', '#7a2f2a', (q, a) => { q.beginPath(); q.moveTo(a / 2, 50); q.lineTo(a * .6, 130); q.lineTo(a * .62, 190); q.lineTo(a * .88, 262); q.lineTo(a * .12, 262); q.lineTo(a * .38, 190); q.lineTo(a * .4, 130); q.fill(); }], ['On to Mars', '#a84a1f', (q, a) => { q.beginPath(); q.arc(a / 2, 150, 52, 0, TAU); q.fill(); q.fillStyle = 'rgba(168,74,31,.5)'; for (const [x, y, r] of [[60, 130, 10], [90, 165, 14], [72, 180, 7]]) { q.beginPath(); q.arc(x, y, r, 0, TAU); q.fill(); } q.fillStyle = 'rgba(255,255,255,.88)'; }]].forEach(([t, c, f], i) => M.board([-34, -20.6, -16.4][i] + (i ? 0 : .72), .9, b1 - .06, 1.4, 3.1, 0, -1, flag(t, c, f))); slab(M, 2.6, .44, .55, -18.5, 0, 22.8, 0x9b6a45, PAINT);
-    // the washrooms lie behind the left wall, between here and the shop
-    put(M, T('EXIT', 60, '#ff5a48'), a1 - .1, 3.35, 14.6, .2, -1, 0, 0x2a0f0c, SCREEN);
-  }); await rest();
+  // ---- the ticket hall: src/rocket-center/ticketsroom.js
+  lit(TICKET_HALL, M => tickets(M, { wall, slab, moved, solid, T, S })); await rest();
 
   // ---- the Mars gallery: src/rocket-center/marsroom.js
   lit(MARS, M => mars(M, { rail, block, S, moved, door: (M, x, y, z) => { const s = T('Dare to Explore', 56, '#f4f3ee'); M.board(x, y, z, .3 * s.ratio + .2, .4, 0, 1, [0, 0, 0, 0], 0x1d2f49, BOARD); M.board(x, y + .05, z + .015, .3 * s.ratio, .3, 0, 1, s, 0x1d2f49, INK); } }), -RAISE); await rest();
