@@ -49,7 +49,7 @@ export function buildUnder(terrain, L, say) {
   // the third way, a dead end below the big tree, and the wall of the bed the tree stands in
   { const z0 = 1343.4, z1 = 1359.6; K.box(M.pebble, EAST + .18, 6.8, (z0 + z1) / 2, .36, 2.35, z1 - z0); K.box(M.smooth, EAST + .85, 8.7, (z0 + z1) / 2, 1.8, .42, z1 - z0); rail([[EAST + .18, 9.12, z0], [EAST + .18, 9.12, z1 - .4]]); K.box(M.pebble, EAST + 4.4, 6.8, z1, 8.8, 2.2, .36); }
   // words that show the way
-  const sign = (t, a, b, y, n, w, k = 1) => { say(t, w, .2 * k, P(a, b, y), n, '#f4f5f3'); const [x, z] = at(a, b); T.box(M.door, x - n[0] * .035, y - .17 * k, z - n[1] * .035, w + .16, .34 * k, .05, Math.atan2(n[0], n[1])); }, N = [.27, .963], W = [-.963, .27]; sign('Restrooms', -39.66, 87.6, 7.55, W, 1.2); sign('Restrooms', -40.12, 100.4, 8.9, W, 1.6, 1.2); sign('Restrooms', -29.9, 89, 8.15, N, 1.2); sign('Museum', -22.3, 89.06, 12.7, N, 1.6, 1.3);
+  const sign = (t, a, b, y, n, w, k = 1) => { say(t, w, .2 * k, P(a, b, y), n, '#f4f5f3'); const [x, z] = at(a, b); T.box(M.door, x - n[0] * .035, y - .17 * k, z - n[1] * .035, w + .16, .34 * k, .05, Math.atan2(n[0], n[1])); }, N = [.27, .963], W = [-.963, .27]; say('Snacks and drinks', 2.6, .2, P(-34.3, 106.73, 9.925), N, '#fbf6ee'); sign('Restrooms', -39.66, 87.6, 7.55, W, 1.2); sign('Restrooms', -40.12, 100.4, 8.9, W, 1.6, 1.2); sign('Restrooms', -29.9, 89, 8.15, N, 1.2); sign('Museum', -22.3, 89.06, 12.7, N, 1.6, 1.3);
   const solid = K.build([M.glow]), small = T.build([M.glow]), hard = X.build(); for (const q of [...hard.children]) { q.castShadow = q.receiveShadow = false; solid.add(q); }
   { const old = terrain.padAt; terrain.padAt = (x, z) => old?.(x, z) ?? underY(x, z); }
   return [[solid, -968, 1350, 700], [small, -968, 1350, 220]];
