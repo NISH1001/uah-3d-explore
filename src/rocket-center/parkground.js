@@ -29,7 +29,7 @@ export const BLOCKS = [block(-7101, at4(-39.9, -28.7, 90.3, 105.4), 7, 11), bloc
 export async function openTile(o, heights) {
   await layTile(o, heights, { ...TILE, h: HEIGHTS, paint, shape(x, z, y, old) {
     const d = Math.hypot(x - TOWER.x, z - TOWER.z); if (d < 4.5) y = 8.1; else if (d < 6) y = 8.1 + (y - 8.1) * (d - 4.5) / 1.5; if (Math.hypot(x - CRATER.x, z - CRATER.z) < 13.4) y = 6.98; if (Math.hypot(x - SMALL.x, z - SMALL.z) < 6) y = 8.22; return x > -1007 && inside(FLAT, x, z) ? Math.min(y, 7.41, old) : y; } });
-  await openUnder(o, heights); await openCourt(o, heights); o.trees = o.trees.filter(t => !READ_AS_TREES.some(([x, z]) => Math.hypot(t[0] - x, t[1] - z) < 1.2) && !(t[0] > -1100 && t[0] < -1034 && t[1] > 1398 && t[1] < 1456));
+  await openUnder(o, heights); await openCourt(o, heights); o.trees = o.trees.filter(t => !READ_AS_TREES.some(([x, z]) => Math.hypot(t[0] - x, t[1] - z) < 1.2) && !(t[0] > -1100 && t[0] < -1034 && t[1] > 1398 && t[1] < 1456) && !(t[0] > -806 && t[0] < -791 && t[1] > 1405 && t[1] < 1418) && !(t[0] > -760 && t[0] < -731 && t[1] > 1383 && t[1] < 1408));
 }
 
 // Moon ground in both craters: a skin of grey dust over the tile, with small craters in it that one can walk over.
