@@ -3,6 +3,7 @@ import { Kit } from '../outer.js';
 import { skin } from '../jones.js';
 import { at, back } from './museum.js';
 import { layTile } from './tile.js';
+import { GUARD } from './guard.js';
 
 // The sunken ways at the back of the museum, down to the restrooms. Measure as in museum.js: a from west to east, b southward, along the building.
 // From the 2024 lidar: the open slope in the west (7.5 down to 6.3), the slab beside it, the low building, the passage and the ramp under the wing that stands out over them, and the narrow way with steps between slab and building.
@@ -27,7 +28,8 @@ export function buildUnder(terrain, L, say) {
   const K = new Kit(M), T = new Kit(M), X = new Kit(M), P = (a, b, y) => { const [x, z] = at(a, b); return [x, y, z]; }, box = (m, a0, a1, b0, b1, y0, y1, k = K) => k.prism(m, [at(a0, b0), at(a1, b0), at(a1, b1), at(a0, b1)], y0, y1);
   // a wall along b with a top that follows the ground beside it
   const wall = (a, w, b0, b1, y0, top, m = M.pebble, n = 1) => { for (let i = 0; i < n; i++) { const u = b0 + (b1 - b0) * i / n, v = b0 + (b1 - b0) * (i + 1) / n, f = (x, z) => top(back(x, z)[1]); K.prism(m, [at(a - w / 2, u), at(a + w / 2, u), at(a + w / 2, v), at(a - w / 2, v)], y0, f); } };
-  const rail = (l, h = 1.05) => { for (let i = 1; i < l.length; i++) { const p = l[i - 1], q = l[i], n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[2] - p[2]) / 1.8)), m = t => p.map((v, k) => v + (q[k] - v) * t), up = (v, e) => [v[0], v[1] + e, v[2]]; for (const e of [h, h * .5]) T.bar(M.rail, up(p, e), up(q, e), .045); for (let k = 0; k <= n; k++) { const v = m(k / n); T.bar(M.rail, v, up(v, h), .045); } X.quad(L.no, [up(p, -.2), up(q, -.2), up(q, 1.35), up(p, 1.35)]); } };
+  const walls = [], guard = (p, q) => { const l = Math.hypot(q[0] - p[0], q[2] - p[2]), x = (q[2] - p[2]) / l * .06, z = (p[0] - q[0]) / l * .06, P = []; for (const v of [p, q]) for (const e of [-1, 1]) for (const h of [-.2, GUARD]) P.push(v[0] + x * e, v[1] + h, v[2] + z * e); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); const o = new THREE.Mesh(g, L.no); o.userData.hull = true; walls.push(o); };      // nobody gets over, not from the rail itself either
+  const rail = (l, h = 1.05) => { for (let i = 1; i < l.length; i++) { const p = l[i - 1], q = l[i], n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[2] - p[2]) / 1.8)), m = t => p.map((v, k) => v + (q[k] - v) * t), up = (v, e) => [v[0], v[1] + e, v[2]]; for (const e of [h, h * .5]) T.bar(M.rail, up(p, e), up(q, e), .045); for (let k = 0; k <= n; k++) { const v = m(k / n); T.bar(M.rail, v, up(v, h), .045); } guard(p, q); } };
   // ---- 1: the open slope; west of it the terrace, two and a half metres higher
   wall(-46.65, .5, 79.4, 101.4, 5.8, b => b < 96 ? 8.98 : 8.98 - (b - 96) * .17, M.pebble, 6); box(M.smooth, -48.4, -46.6, 79.5, 96, 8.4, 8.84); K.prism(M.smooth, [at(-48.4, 96), at(-46.8, 96), at(-46.8, 101.4), at(-48.4, 101.4)], 6.5, (x, z) => 8.84 - (back(x, z)[1] - 96) * .17); rail([P(-46.65, 79.6, 8.98), P(-46.65, 96, 8.98), P(-46.65, 101.2, 8.1)]);
   box(M.green, -46.2, -44.6, 81, 83.2, 6.2, 7.6); box(M.white, -46.2, -44.7, 84, 86, 6.2, 7.5);
@@ -45,12 +47,12 @@ export function buildUnder(terrain, L, say) {
   for (const a of [-26.8, -22, -17.4]) for (const b of [82, 85.8]) { const [x, z] = at(a, b); K.tube(M.glow, x, SOFFIT - .1, z, .24, .24, .12, 18); }
   box(M.pebble, -28.8, -24.6, 79.5, 79.9, 6.9, SOFFIT); for (const e of [-1, 1]) { box(M.door, -26.7 + e * .5 - .47, -26.7 + e * .5 + .47, 79.9, 79.98, PASS, PASS + 2.1); T.bar(L.steel, P(-26.7 + e * .14, 80.03, PASS + .9), P(-26.7 + e * .14, 80.03, PASS + 1.3), .04); }
   box(M.smooth, -24.5, -14.3, 79.45, 89, DECK - .3, DECK); box(M.smooth, -14.4, -12.8, 79.8, 86.4, DECK - .4, DECK + .1); box(M.pebble, -24.4, -14.3, 88.7, 88.98, 6.9, DECK - .28); K.prism(M.smooth, [at(-24.5, 88.9), at(-20, 88.9), at(-20, 104.6), at(-24.5, 104.6)], 6.9, (x, z) => Math.max(ramp(back(x, z)[1]), pass(104.6) - .02));
-  wall(-24.55, .34, 79.5, 89, 6.9, () => DECK + 1.02); wall(-24.55, .34, 89, 104.4, 6.9, b => ramp(b) + .95); wall(-20.05, .34, 88.9, 104.4, 6.9, b => ramp(b) + .95); rail([P(-19.9, 88.8, DECK), P(-14.9, 88.8, DECK)]);
+  wall(-24.55, .34, 79.5, 89, 6.9, () => DECK + 1.02); wall(-24.55, .34, 89, 104.4, 6.9, b => ramp(b) + .95); wall(-20.05, .34, 88.9, 104.4, 6.9, b => ramp(b) + .95); rail([P(-19.9, 88.8, DECK), P(-14.9, 88.8, DECK)]); guard(P(-24.55, 79.5, DECK), P(-24.55, 89, DECK)); for (const a of [-24.55, -20.05]) guard(P(a, 88.9, DECK), P(a, 104.4, ramp(104.4)));
   // the third way, a dead end below the big tree, and the wall of the bed the tree stands in
-  { const z0 = 1343.4, z1 = 1359.6; K.box(M.pebble, EAST + .18, 6.8, (z0 + z1) / 2, .36, 2.35, z1 - z0); K.box(M.smooth, EAST + .85, 8.7, (z0 + z1) / 2, 1.8, .42, z1 - z0); rail([[EAST + .18, 9.12, z0], [EAST + .18, 9.12, z1 - .4]]); K.box(M.pebble, EAST + 4.4, 6.8, z1, 8.8, 2.2, .36); }
+  { const z0 = 1343.4, z1 = 1359.6; K.box(M.pebble, EAST + .18, 6.8, (z0 + z1) / 2, .36, 2.35, z1 - z0); K.box(M.smooth, EAST + .85, 8.7, (z0 + z1) / 2, 1.8, .42, z1 - z0); rail([[EAST + .18, 9.12, z0], [EAST + .18, 9.12, z1 - .4]]); K.box(M.pebble, EAST + 4.4, 6.8, z1, 8.8, 2.2, .36); guard([EAST + .18, 9.12, z1 - .4], [EAST + .18, 9.12, z1]); guard([EAST + .18, 9, z1], [EAST + 5, 9, z1]); }
   // words that show the way
   const sign = (t, a, b, y, n, w, k = 1) => { say(t, w, .2 * k, P(a, b, y), n, '#f4f5f3'); const [x, z] = at(a, b); T.box(M.door, x - n[0] * .035, y - .17 * k, z - n[1] * .035, w + .16, .34 * k, .05, Math.atan2(n[0], n[1])); }, N = [.27, .963], W = [-.963, .27]; say('Snacks and drinks', 2.6, .2, P(-34.3, 106.73, 9.925), N, '#fbf6ee'); sign('Restrooms', -39.66, 87.6, 7.55, W, 1.2); sign('Restrooms', -40.12, 100.4, 8.9, W, 1.6, 1.2); sign('Restrooms', -29.9, 89, 8.15, N, 1.2); sign('Museum', -22.3, 89.06, 12.7, N, 1.6, 1.3);
-  const solid = K.build([M.glow]), small = T.build([M.glow]), hard = X.build(); for (const q of [...hard.children]) { q.castShadow = q.receiveShadow = false; solid.add(q); }
+  const solid = K.build([M.glow]), small = T.build([M.glow]), hard = X.build(); for (const q of [...hard.children]) { q.castShadow = q.receiveShadow = false; solid.add(q); } solid.add(...walls);
   { const old = terrain.padAt; terrain.padAt = (x, z) => old?.(x, z) ?? underY(x, z); }
   return [[solid, -968, 1350, 700], [small, -968, 1350, 220]];
 }

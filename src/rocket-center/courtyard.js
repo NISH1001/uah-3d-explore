@@ -4,6 +4,7 @@ import { Kit } from '../outer.js';
 import { letgo } from '../letgo.js';
 import { Piece } from './shapes.js';
 import { layTile } from './tile.js';
+import { GUARD } from './guard.js';
 import { onTerrace } from './lobbyplan.js';
 import { paintMat, merge } from './rocketshape.js';
 import { contact, paving } from './moonrocket.js';
@@ -75,7 +76,7 @@ export function buildCourt(terrain, L, say) {
   for (const line of FENCE) { let gate = false; const c = []; for (const v of line) if (v === 1 || v === null) c.push(v); else c.push(v); for (let i = 1; i < c.length; i++) { if (!Array.isArray(c[i])) continue; const opens = c[i - 1] === null, shut = c[i - 1] === 1, a = Array.isArray(c[i - 1]) ? c[i - 1] : c[i - 2], b = c[i]; if (opens) continue; const len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = shut ? 2 : Math.max(1, Math.round(len / 2.44)), p = k => [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n];
       for (let k = 0; k < n; k++) { const u = p(k), v = p(k + 1), Q = part((u[0] + v[0]) / 2), g = Math.min(...[0, .25, .5, .75, 1].map(f => y(u[0] + (v[0] - u[0]) * f, u[1] + (v[1] - u[1]) * f))), yu = Math.min(y(...u), g + .5) + .05, yv = Math.min(y(...v), g + .5) + .05, t = Math.atan2(v[0] - u[0], v[1] - u[1]), w = len / n; panel(Q.V, u, v, yu, yv, w); if (line === EAST || line === FRONT && u[0] < -1064) { rails.push([u, v, yu, yv]); for (let i = 0; ; i++) { const e = (i * 16 + 7.5) / 128 * .9 / w; if (e > 1) break; near.push([u[0] + (v[0] - u[0]) * e, yu + (yv - yu) * e, u[1] + (v[1] - u[1]) * e, t]); } } for (const [q, h] of k + 1 === n ? [[u, yu], [v, yv]] : [[u, yu]]) Q.P.box(M.iron, q[0], h - .35, q[1], shut ? .12 : .065, TALL + .45, shut ? .12 : .065, t);
         if (shut) { Q.P.bar(M.iron, [u[0], yu + .1, u[1]], [v[0], yv + TALL - .2, v[1]], .05); for (const h of [.06, TALL - .1]) Q.P.bar(M.iron, [u[0], yu + h, u[1]], [v[0], yv + h, v[1]], .06); }
-        Q.X.box(L.no, (u[0] + v[0]) / 2, Math.min(yu, yv) - 1, (u[1] + v[1]) / 2, .3, Math.abs(yu - yv) + 4.2, w + .2, t); Q.x += u[0]; Q.z += u[1]; Q.n++; if (line === FRONT && u[0] < -1066) Q.P.box(M.kerb, (u[0] + v[0]) / 2, Math.min(yu, yv) - .5, (u[1] + v[1]) / 2, .22, .55 + Math.abs(yu - yv), w + .1, t); } } }
+        Q.X.box(L.no, (u[0] + v[0]) / 2, Math.min(yu, yv) - 1, (u[1] + v[1]) / 2, .3, Math.abs(yu - yv) + 1 + GUARD, w + .2, t); Q.x += u[0]; Q.z += u[1]; Q.n++; if (line === FRONT && u[0] < -1066) Q.P.box(M.kerb, (u[0] + v[0]) / 2, Math.min(yu, yv) - .5, (u[1] + v[1]) / 2, .22, .55 + Math.abs(yu - yv), w + .1, t); } } }
   { const o = rods(near, TALL - .06, .02, M.iron), R = new Kit(M); for (const [u, v, a, b] of rails) for (const h of [16, 44, 230]) { const e = TALL * (1 - (h + 3) / 256); R.bar(M.iron, [u[0], a + e, u[1]], [v[0], b + e, v[1]], .038); } const g = R.build(); g.add(o); groups.push([g, -1103, 1330, 75]); }
   const far = new THREE.Group(); for (const Q of parts.values()) { const x = Q.x / Q.n, z = Q.z / Q.n, v = Q.V.build([veil]), p = Q.P.build(), h = Q.X.build(); for (const m of [...h.children]) { m.castShadow = m.receiveShadow = false; p.add(m); } for (const m of v.children) m.renderOrder = 2; groups.push([v, x, z, 420, false], [p, x, z, 260]); }
   // the gate that opens: two leaves on posts; CourtGate below moves them
