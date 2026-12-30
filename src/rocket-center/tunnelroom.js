@@ -43,18 +43,18 @@ vec3 seen(vec3 o,vec3 d,float w){
   o.y-=gr(o.z);d.y-=${f(RISE / 11.1)}*d.z;float x=o.x-X0,t=(sign(d.x)*R-x)/(abs(d.x)<1e-4?1e-4*sign(d.x+1e-6):d.x),y=o.y+d.y*t;if(y>UP){float a=o.y-UP,A=d.x*d.x+d.y*d.y,B=x*d.x+a*d.y,D=B*B-A*(x*x+a*a-R*R);t=(-B+sqrt(max(D,0.)))/max(A,1e-5);}
   float g=d.y<-1e-4?-o.y/d.y:1e3,e=abs(d.z)<1e-4?1e3:((d.z>0.?Z1:Z0)-o.z)/d.z;if(g<t&&g<e){vec3 q=o+d*g;return at(${rect('floor')},vec2((q.z-23.24)/11.64,(q.x-X0+R+.03)/(2.*R+.06)),w*g,46.);}
   if(e<t){vec3 q=o+d*e;if(d.z<0.){float a=q.x-X0,r=R-(q.y>UP?length(vec2(a,q.y-UP)):abs(a)),s=q.y<UP?q.y/${f(LEN)}:(UP+atan(q.y-UP,abs(a))*R)/${f(LEN)};return mix(at(${rect('vault')},vec2(.01,a<0.?1.-s:s),w*e,46.),vec3(.17,.115,.07),smoothstep(0.,w*e*1.6+.05,r));}vec3 p=at(${rect('end')},vec2((q.x-X0+R)/(2.*R),1.-q.y/3.63),w*e,23.);float m=min(${f(DOOR.w)}-abs(q.x-${f(DOOR.x)}),${f(DOOR.h)}-q.y);return m>0.?mix(p,vault(vec3(q.xy,B0+.02),d,w,e),smoothstep(0.,w*e+.02,m)):p;}
-  vec3 q=o+d*t;if(d.x<0.&&q.z>24.4&&q.z<33.6){float u=(33.6-q.z)/9.2;if(q.y>.2&&q.y<2.36){vec4 k=textureLod(uPrint,vec2(u,(2.36-q.y)/4.32),clamp(log2(max(1.,w*t*${low ? 111 : 222}.)),0.,6.));return k.rgb*at(${rect('poster')},vec2(u,.5),.2,20.)*2.2;}if(q.y>=2.36&&q.y<2.9)return at(${rect('sign')},vec2(u,.5),w*t,20.);}
+  vec3 q=o+d*t;if(d.x<0.&&q.z>24.4&&q.z<33.6){float u=(33.6-q.z)/9.2;if(q.y>.2&&q.y<2.36){vec4 k=textureLod(uPrint,vec2(u,(2.36-q.y)/4.32),clamp(log2(max(1.,w*t*${low ? 111 : 222}.)),0.,7.5));return k.rgb*at(${rect('poster')},vec2(u,.5),.2,20.)*2.2;}if(q.y>=2.36&&q.y<2.9)return at(${rect('sign')},vec2(u,.5),w*t,20.);}
   float s=q.y<UP?q.y/${f(LEN)}:(UP+atan(q.y-UP,abs(q.x-X0))*R)/${f(LEN)};if(q.x<X0)s=1.-s;return at(${rect('vault')},vec2((q.z-Z0)/(Z1-Z0),s),w*t,46.);}
 void main(){
   int kind=int(vK.x+.5);float gloss=vK.y/255.,metal=vK.z/255.,px=length(fwidth(vP));vec3 I=normalize(vP-eye),n=normalize(vN);if(dot(n,I)>0.)n=-n;vec3 col=pow(vC,vec3(2.2)),c;
-  if(kind==3){float e=.62+.38*smoothstep(0.,.18,vU.x)*(1.-smoothstep(.82,1.,vU.x));vec2 h=fract(vec2(vU.x*6.,vU.y*54.))-.5;float dots=clamp(1.3-px*90.,0.,1.);c=mix(vec3(.5,.93,1.),vec3(1.),.4)*vK.y/255.*2.4*e*(1.-.25*dots*smoothstep(.2,.34,length(h)));}
+  if(kind==3){float e=.62+.38*smoothstep(0.,.18,vU.x)*(1.-smoothstep(.82,1.,vU.x));vec2 h=fract(vec2(vU.x*6.,vU.y*54.))-.5;float dots=clamp(1.3-px*90.,0.,1.);c=mix(vec3(.4,.88,1.),vec3(1.),.25)*vK.y/255.*2.4*e*(1.-.25*dots*smoothstep(.2,.34,length(h)));}
   else if(kind==8){vec2 u=vec2(vK.w*256.,700.)/vec2(2048.,1024.)+(.04+.92*vU)*vec2(.125,.25);float v=texture2D(uPrint,u).r;c=mix(col*v*.9,mix(col,vec3(1.),.4)*1.7,smoothstep(.55,1.,v));}
-  else if(kind==7){float F=pow(1.-abs(dot(n,I)),3.);vec3 r=reflect(I,n);float edge=length(vP.xz-vec2(X0,26.4+3.*floor((vP.z-24.9)/3.)));float rim=smoothstep(.485,.5,edge);c=seen(vP+n*.02,r,.04)*(.1+.7*F)+vec3(.35,.8,.95)*(rim*.55+.02);gl_FragColor=vec4(c*uLamp*2.6,.05+.4*F+.5*rim);
+  else if(kind==7){float F=pow(1.-abs(dot(n,I)),3.);vec3 r=reflect(I,n);float edge=length(vP.xz-vec2(X0,26.4+3.*floor((vP.z-24.9)/3.)));float rim=smoothstep(.485,.5,edge);c=seen(vP+n*.02,r,.04)*(.1+.7*F)+vec3(.22,.74,1.)*(rim*.55+.02);gl_FragColor=vec4(c*uLamp*2.6,.05+.4*F+.5*rim);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     return;}
   else{
-    vec3 L;if(kind==6)L=vec3(.24,.42,.48)*(.55+.45*n.y);else{vec3 t=texture2D(uLit,vL).rgb;L=mix(vec3(.17,.33,.38),t*t*4.,uOn);}
+    vec3 L;if(kind==6)L=vec3(.13,.38,.52)*(.55+.45*n.y);else{vec3 t=texture2D(uLit,vL).rgb;L=mix(vec3(.12,.32,.44),t*t*4.,uOn);}
     float rough=1.-gloss,wide=.05+rough*.55;vec3 f0=mix(vec3(.04),vec3(.72,.76,.78),metal);
     if(kind==1){bool flat_=vK.w>.5;
       // thin sheet is never quite even; crimps where it is bent, screws in the straight parts
@@ -66,15 +66,15 @@ void main(){
       else{vec2 w=abs(n.z)>.5?vP.xy:abs(n.x)>.5?vP.zy:vP.xz;float k=clamp(1.2-px*300.,0.,1.);col*=.95+.1*vn(w*vec2(2.,3.))+.1*k*(vn(w*vec2(9.,420.))-.5);n=normalize(n+.02*(vec3(vn(w*1.7),vn(w*1.9+7.),vn(w*1.3+3.))-.5));}
       col*=.93+.14*vn(vP.xy*1.3+vP.z*.9);}
     else if(kind==2){      // ground stone: chips of many sizes in a grey bed, polished
-      vec2 w=vP.xz;float k1=clamp(1.5-px*55.,0.,1.),k2=clamp(1.5-px*130.,0.,1.),b=.9+.2*vn(w*.8);vec2 a=w*68.;a+=.7*vec2(vn(a*1.3),vn(a*1.3+5.));float r=h1(floor(a)),s=h1(floor(w*170.+vec2(vn(w*90.),vn(w*90.+3.))));vec3 chip=r>.9?vec3(2.1,2.05,1.95):r>.78?vec3(1.3):r<.16?vec3(.34,.36,.38):r<.28?vec3(.75,.7,.62):vec3(1.);col*=b*mix(vec3(1.),chip,k1)*mix(1.,.72+.56*s,k2);}
+      vec2 w=vP.xz;float k0=clamp(1.5-px*42.,0.,1.),k1=clamp(1.6-px*95.,0.,1.),k2=clamp(1.6-px*300.,0.,1.),b=.94+.12*vn(w*.8);vec2 a=w*135.;a+=.7*vec2(vn(a*1.3),vn(a*1.3+5.));float r=h1(floor(a)),s=h1(floor(w*330.+vec2(vn(w*170.),vn(w*170.+3.))));vec3 chip=r>.93?vec3(1.5,1.47,1.4):r>.8?vec3(1.16):r<.07?vec3(.36,.38,.4):r<.2?vec3(.78,.74,.68):vec3(1.);vec2 g=w*52.;g+=.6*vec2(vn(g*1.7+3.),vn(g*1.7+8.));float u=h1(floor(g)+31.),big=length(fract(g)-.5);col*=1.-k0*(1.-smoothstep(.2,.42,big))*(u<.1?.6:u>.93?-.45:0.);col*=b*mix(vec3(.98),chip,k1)*mix(1.,.86+.28*s,k2);}
     else if(kind==4){vec4 t=texture2D(uPrint,vU);col=pow(t.rgb,vec3(2.2));}
     else if(kind==5&&vU.x>0.){col*=.9+.2*vn(vU*vec2(60.,90.));}
     float cs=max(0.,-dot(n,I)),F=pow(1.-cs,5.);vec3 r=reflect(I,n),E;
     if(kind==2){      // drawn out towards the eye, as polished floors do
-      E=vec3(0.);${low ? 'E=seen(vP+vec3(0.,.01,0.),r,.1);' : 'float j=h1(gl_FragCoord.xy*.37)-.5;for(int i=0;i<5;i++){float a=(float(i)-2.+j*.8);vec3 m=normalize(vec3(I.x,0.,I.z))*a*.09;E+=seen(vP+vec3(0.,.01,0.),reflect(I,normalize(vec3(0.,1.,0.)+m+vec3(I.z,0.,-I.x)*(j*.03))),.085)*(3.-abs(a)*.8);}E/=11.4;'}
+      E=vec3(0.);${low ? 'E=seen(vP+vec3(0.,.01,0.),r,.1);' : 'vec3 m=normalize(vec3(I.x,0.,I.z))*.045;for(int i=0;i<7;i++){float a=float(i)-3.;E+=seen(vP+vec3(0.,.01,0.),reflect(I,normalize(n+m*a)),.07)*(4.-abs(a));}E/=16.;'}
       F=.02+.62*F;c=col*L*(1.-F)+E*F*1.15;}
-    else if(kind==6)c=col*L+vec3(.3,.7,.8)*(.03+.5*F)*gloss;
-    else{${low ? 'E=kind==1?L*.8:seen(vP+n*.03,r,wide);' : 'if(kind==1){E=vec3(0.);float j=h1(gl_FragCoord.xy*.37)-.5,h=h1(gl_FragCoord.yx*.53)-.5;for(int i=0;i<3;i++){float a=(float(i)-1.+j)*.24;vec3 d=normalize(r+vec3(h*.2-a*.5,a,a*.5+h*.2));if(dot(d,n)<.02)d=normalize(d+n*(.04-dot(d,n)));E+=seen(vP+n*.03,d,wide+.12);}E/=3.;}else E=seen(vP+n*.03,r,wide);'}vec3 G=f0+(1.-f0)*F*gloss;if(kind==1)E=mix(E,L*.75,vK.w>.5?.7:.45);c=col*L*(1.-metal*.6)+E*G*(kind==1?1.25:gloss);}
+    else if(kind==6)c=col*L+vec3(.2,.66,.95)*(.03+.5*F)*gloss;
+    else{${low ? 'E=kind==1?L*.8:seen(vP+n*.03,r,wide);' : 'if(kind==1){E=vec3(0.);if(vK.w>.5&&abs(n.z)<.5&&vP.z>Z1-.03)E=L*.8;else{for(int i=0;i<3;i++){float a=(float(i)-1.)*.26;vec3 d=normalize(r+vec3(-a*.5,a,a*.5));if(dot(d,n)<.02)d=normalize(d+n*(.04-dot(d,n)));E+=seen(vP+n*.03,d,wide+.3);}E/=3.;}}else E=seen(vP+n*.03,r,wide);'}vec3 G=f0+(1.-f0)*F*gloss;if(kind==1)E=mix(E,L*.75,vK.w>.5?.7:.62);c=col*L*(1.-metal*.6)+E*G*(kind==1?1.25:gloss);}
   }
   gl_FragColor=vec4(c*uLamp*2.6,1.);
   #include <tonemapping_fragment>
