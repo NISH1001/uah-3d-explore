@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { later } from '../letgo.js';
 import { skin } from '../jones.js';
 import { buildShrubs } from '../shrubs.js';
+import { FRONT_SHRUBS, FRONT_TREES } from './frontpieces.js';
 import { SHOP, at, REC, RAMP_E, EAST, EAST2 } from './museum.js';
 
 // The way to the front doors of the Rocket Center: the wide walk under the blue arch, its lamps, benches and beds, and what stands before the glass.
@@ -14,7 +15,7 @@ const BEDS = [[[-854.6, 1243.42], [-849, 1243.78], [-843.4, 1243.85], [-842.9, 1
 export const ENTRY_WALK = [...BEDS, [...NORTH, ...[...SOUTH].reverse()], [...ARM.map(r => [r[0], r[2]]), ...[...ARM].reverse().map(r => [r[1], r[2]])]];
 // What grows here: [x, z, height, radius, evergreen]. The tall ones from the scan's list, which counts crowns, and trunks beside the walk that it shows below them.
 export const inEntry = t => t[0] > -941 && t[0] < -843 && t[1] > 1224 && t[1] < 1273;
-export const ENTRY_TREES = [[-857.9, 1252.6, 23, 4.6], [-859.2, 1253.6, 25, 5], [-866, 1253.4, 27, 5.2, 1], [-871.4, 1239, 28, 5.4, 1], [-889.4, 1239.4, 29, 5.6, 1], [-852.6, 1233.4, 25, 5.2, 1], [-862.4, 1237.6, 26, 5], [-899.4, 1254.6, 24, 5.6], [-920.2, 1240.6, 21, 5, 1], [-887.2, 1255.6, 28, 5.4, 1], [-877.4, 1254.6, 26, 5], [-862.6, 1261.4, 27, 5.4, 1], [-868.4, 1232, 26, 5.4]];
+export const ENTRY_TREES = [[-857.9, 1252.6, 23, 4.6], [-859.2, 1253.6, 25, 5], [-866, 1253.4, 27, 5.2, 1], [-871.4, 1239, 28, 5.4, 1], [-889.4, 1239.4, 29, 5.6, 1], [-852.6, 1233.4, 25, 5.2, 1], [-862.4, 1237.6, 26, 5], [-899.4, 1254.6, 24, 5.6], [-920.2, 1240.6, 21, 5], [-887.2, 1255.6, 28, 5.4, 1], [-877.4, 1254.6, 26, 5], [-862.6, 1261.4, 27, 5.4, 1], [-868.4, 1232, 26, 5.4], ...FRONT_TREES];
 const LAMPS = [[-851.6, 1243.1, 3.95], [-897.8, 1244.1, 3.95]], ARCH = { x: -857.1, z: 1247.2, half: 3.1 };
 
 const CONC = 'vec2 p=vW;float k=clamp(1.-fwidth(p.x)*9.,0.,1.),n=fbm(p*.33),m=fbm(p*2.7+7.);vec2 b=p/vec2(3.05,3.3),c=floor(b),f=fract(b);diffuseColor.rgb*=(.8+.26*n+.14*(m-.5))*(.94+.1*h21(c));diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.86,.74,.58),.75*smoothstep(.5,.72,fbm(p*vec2(.55,.95)+3.)));diffuseColor.rgb*=1.-.2*smoothstep(.56,.7,fbm(p*vec2(1.6,.7)+21.));vec2 e=min(f,1.-f)*vec2(3.05,3.3);diffuseColor.rgb*=1.-.5*k*(1.-smoothstep(.004,.016,min(e.x,e.y)));diffuseColor.rgb*=1.+.12*k*(h21(floor(p*160.))-.5);';
@@ -54,13 +55,12 @@ export function buildEntry(K, T, X, L, y, extra, touch) {
   for (let i = 0; i < 20; i++) { const x = i < 15 ? -851.6 + i * .56 : -852.8 + (i - 15) * .5, z = i < 15 ? 1243 - (i * 7 % 5) * .09 : 1251.2 + (i * 3 % 4) * .12; green.push([x, z, .11, .16, 2, [0x9a6ad0, 0xf2e27a, 0xf4f1ea, 0xc45a8e, 0x5a50b8][i * 3 % 5]]); }
 
   // ---- before the doors: posts faced with pebbles, pots, a bin; the raised bed; lights set along the lawn
-  const post = (x, z, h = .86, r = .15) => { const g = y(x, z) - .1, o = new THREE.CylinderGeometry(r, r, h + .1, 20), u = o.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * r * 6.283, u.getY(i) * h); o.translate(x, g + (h + .1) / 2, z); K.put(L.pebble, o); X.box(L.no, x, g, z, r * 1.7, 1.5, r * 1.7); }; for (const [x, z] of [[-929.7, 1258.9], [-927.6, 1258.1], [-925.8, 1257.7], [-924.3, 1257.2], [-921.4, 1256.6]]) post(x, z);
   const F = a => a < 26.9 ? SHOP : SHOP + (RAMP_E.y - SHOP) * (a - 26.9) / (RAMP_E.a - 26.9), P = (a, b, v = 0) => { const [x, z] = at(a, b); return [x, F(a) + v, z]; }, mid = (EAST.b + EAST2.b) / 2, round = (m, a, b, r0, r1, h, n = 22) => { const [x, g, z] = P(a, b), o = new THREE.CylinderGeometry(r1, r0, h, n), u = o.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * r1 * 6.283, u.getY(i) * h); o.translate(x, g + h / 2 - .02, z); K.put(m, o); X.box(L.no, x, g, z, r1 * 1.7, 1.5, r1 * 1.7); return [x, g, z]; };
   round(L.pebble, 25.6, EAST2.b - 1.35, .16, .16, .8); round(L.pebble, 25.6, EAST.b + 1.4, .16, .16, .8); round(L.clay, 25, mid, .17, .27, .42); K.box(L.slat, ...P(25, mid, -.02), .5, .07, .5); round(L.pebble, 25.4, REC.b1 - .75, .56, .56, .74, 28);
   const fan = (a, b, v, n, l, w, m, up) => { const [x, g, z] = P(a, b, v); for (let i = 0; i < n; i++) { const t = i * 2.4, s = l * (.75 + (i * 7 % 5) * .1), c = Math.cos(t), k = Math.sin(t), q = (d, h, e) => [x + c * d - k * e, g + h, z + k * d + c * e], e = up * (.6 + (i * 3 % 4) * .18); T.quad(m, [q(.03, 0, -.008), q(.03, 0, .008), q(s * .45, s * e, w), q(s * .45, s * e, -w)]); T.quad(m, [q(s * .45, s * e, -w), q(s * .45, s * e, w), q(s, s * e * .72, .004), q(s, s * e * .72, -.004)]); } }; fan(25, mid, .4, 22, .55, .075, L.leafy, 1.2); for (const [o, h] of [[0, .95], [.18, .75], [-.2, .62]]) { const [x, g, z] = P(25.4 + o, REC.b1 - .75 + o, .7); T.bar(L.blade, [x, g, z], [x, g + h, z], .025); fan(25.4 + o, REC.b1 - .75 + o, .7 + h, 26, .5, .012, L.blade, .35); }
   { const [x, g, z] = P(25.2, REC.b0 + .75), t = Math.atan2(.27, .963); K.box(L.bin, x, g, z, .52, .92, .52, t); K.box(L.lid, x, g + .92, z, .56, .16, .56, t); K.box(L.lid, x, g + 1.08, z, .4, .1, .4, t); X.box(L.no, x, g, z, .56, 1.5, .56, t); }
   { const x = -928.2, z = 1246.2, g = y(x, z), t = Math.atan2(.27, .963); K.box(L.conc, x, g - .3, z, 3.5, .85, 3.3, t); K.box(L.mulch, x, g + .52, z, 3.1, .05, 2.9, t); X.box(L.no, x, g, z, 3.5, 1.5, 3.3, t); } const over = (x, z) => Math.hypot(x + 928.2, z - 1246.2) < 2 ? y(x, z) + .56 : y(x, z);
-  green.push([-929.1, 1246.6, .7, .7], [-927.4, 1246, .65, .6], [-928.3, 1245.4, .55, .5, 2], [-930.9, 1252.4, .62, .62], [-931.2, 1249.7, .7, .7]); return buildShrubs(green, over, touch);
+  green.push([-929.1, 1246.6, .7, .7], [-927.4, 1246, .65, .6], [-928.3, 1245.4, .55, .5, 2], [-930.9, 1252.4, .62, .62], [-931.2, 1249.7, .7, .7]); green.push(...FRONT_SHRUBS); return buildShrubs(green, over, touch);
 }
 
 // The name over the doors: white letters on a see-through net, hung before the truss

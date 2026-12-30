@@ -33,7 +33,7 @@ export class Grounds {
   get ready() { return this.state === 2; }
   covers(x, z, r = NEAR) { return Math.hypot(x - AT[0], z - AT[1]) < r; }
   // Is this a place that is not there yet? Then `f` is called as soon as it is. Only the last one who asks is remembered.
-  wait(x, z, f) { if (this.state >= 2 || !this.covers(x, z)) return false; this.then = f; this.fast = true; this.say?.('Opening the Rocket Center …'); this.start(); return true; }
+  wait(x, z, f) { this.then = null; if (this.state >= 2 || !this.covers(x, z)) return false; this.then = f; this.fast = true; this.say?.('Opening the Rocket Center …'); this.start(); return true; }
   update(p, h) { if (this.state === 0) { if (this.covers(p.x, p.z)) this.start(); } else if (this.state === 2) for (const q of this.parts) q.step(h.step, h.player, h.driving); }
   start() { if (this.state === 0) this.done = this.make().catch(e => { console.error('The Rocket Center could not be built', e); this.state = 3; const f = this.then; this.then = null; f?.(); }); return this.done; }
   async make() {
