@@ -64,7 +64,7 @@ c=mix(c,vec3(.72),smoothstep(.4,.6,m.b)*smoothstep(.3,.6,max(m.r,m.g))*(.75+.25*
   // the ground, or the pad or bank that lies on it
   landAt(x, z) { return this.padAt?.(x, z) ?? this.heightAt(x, z); }
   // the bridge deck when standing on it (or arriving from above), otherwise the ground
-  floorAt(x, z, y = 1e9) { if (y < 1e3) { const f = garage.at(x, z, y); if (f !== undefined) return f; } const d = this.deck.heightAt(x, z); return d !== undefined && y > d - 1.2 ? d : this.padAt?.(x, z) ?? this.heightAt(x, z); }
+  floorAt(x, z, y = 1e9) { if (y < 1e3) { const f = garage.at(x, z, y); if (f !== undefined) return f; const g = this.storeys?.(x, z, y); if (g !== undefined) return g; } const d = this.deck.heightAt(x, z); return d !== undefined && y > d - 1.2 ? d : this.padAt?.(x, z) ?? this.heightAt(x, z); }
   heightAt(x, z) {
     if (this.more) { const p = this.part(x, z); if (p !== this) return p.heightAt(x, z); }
     const { x0, z0, cell, nx, nz } = this.g;

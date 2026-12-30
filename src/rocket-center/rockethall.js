@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import { hole } from '../outlook.js';
 import * as F from './museum.js';
 import { RAISE, SOUTH, GATES, PORCH, park, askew } from './museumrooms.js';
-import { at, back, davidsonY, inDavidson, inHall, inLobby, BAYS, NORTH, PASS, FLOOR, LEN, TURN, T0, T1 } from './davidson.js';
+import { inLower, onTerrace, YARDDOOR, EAST_, DOWN, SUIT, stairY } from './lobbyplan.js';
+import { SuitPhoto } from './suitphoto.js';
+import { at, back, davidsonY, inDavidson, inHall, inLobby, BAYS, NORTH, PASS, FLOOR, LEN, TURN, T0, T1, U, N } from './davidson.js';
 
 // The tour of the Rocket Center: stops with a short plaque each, and the insides of the Davidson Center and of the front of the main building, which src/rocket-center/saturnhall.js and src/rocket-center/museumhall.js bring when one comes near.
 // The words are our own; the facts are from NASA's histories, the museum and the National Air and Space Museum. What no source shows is not claimed.
@@ -43,18 +45,23 @@ export const STOPS = [
 ];
 export const HALL_PLACES = STOPS.map(s => [`Rocket Center tour: ${s.name}`, ...s.p, ...s.to]);
 export const PLACES_IN = [['Rocket Center tickets', ...F.at(-24, 10.6), ...F.at(-30, 10.6)], ['Rocket Center shop', ...F.at(12.4, 14.6), ...F.at(12.4, 8)], ...[['Mars gallery', -45.4, 57, -50, 57], ['middle hall, Dare to Explore', -3, 50.8, -20, 52], ['media zone (Space Craze)', -40, 45, -47, 42], ['spacesuits', -34.6, 50.8, -36.7, 50.8], ['kids’ play area', .8, 40.6, 5, 40.6], ['weather exhibit', -36, 68, -44, 72.4], ['HyperShip', 1.4, 55, 6, 57], ['simulators', 8, 80, 4, 83], ['Planetarium lobby', 26.4, 44, 34, 46], ['Planetarium dome', 38.2, 46.6, 49, 46.6], ['Discovery Theater', -22, 33.6, -22, 25], ['south door to the park', -11.2, 76, -11.2, 84]].map(([n, a, b, c, d]) => [`Rocket Center ${n}`, ...F.at(a, b), ...F.at(c, d)])];
+PLACES_IN.push(['Davidson Center lobby', -1088, 1371.4, -1098, 1372.6], ['Davidson Center spacesuit', SUIT.at[0] - 1.9, SUIT.at[1] + .25, ...SUIT.at], ['Davidson Center terrace', -1130, 1360.4, -1091, 1342]);
 HALL_PLACES.push(...PLACES_IN);
 export const centerY = (x, z) => davidsonY(x, z) ?? F.museumY(x, z), inCenter = p => inDavidson(p) || F.inside(p);
-export const hallSpot = (x, z) => HALL_PLACES.some(p => p[1] === x && p[2] === z) && (inHall(x, z) || inLobby(x, z) || F.inMuseum(x, z));
+export const hallSpot = (x, z) => HALL_PLACES.some(p => p[1] === x && p[2] === z) && (inHall(x, z) || inLobby(x, z) || onTerrace(x, z) || F.inMuseum(x, z));
 
 // The ways in and out for whoever is led there, a pair of points for each: just inside and just outside. The hall has its glass doors in the north and the red ones in the east;
 // the main building the front door, the one under the canopy, and one in the west. Undefined if neither end is in one of the two.
-const HOUSES = [{ has: (x, z) => inHall(x, z) || inLobby(x, z), in: inDavidson, gates: [[at(82.1, 4), at(82.1, -1.2)], [at(LEN - 2, 12.6), at(LEN + 4, 12.6)]] },
+// Between the long hall and the plaza one may also go by the lobby: `via` are the points down its stairs. Whoever stands in the lower lobby has a house of their own, with two doors and the stairs.
+const PASS_ = at(LEN - 2.4, PASS.t), below = (x, z) => inLower(x, z) && stairY(x, z) === undefined, upstairs = p => p.y > 7.8 || stairY(p.x, p.z) !== undefined;
+const HOUSES = [{ has: (x, z) => inHall(x, z) || (onTerrace(x, z) || inLobby(x, z)) && !below(x, z), in: p => inDavidson(p) && (inHall(p.x, p.z) || upstairs(p)) || p.y > 7.8 && onTerrace(p.x, p.z), gates: [[at(82.1, 4), at(82.1, -1.2)], Object.assign([PASS_, YARDDOOR.out], { via: [...DOWN, YARDDOOR.in] }), Object.assign([PASS_, EAST_.out], { via: [...DOWN, EAST_.in] })] },
+  { has: below, in: p => inDavidson(p) && !inHall(p.x, p.z) && !upstairs(p), gates: [[YARDDOOR.in, YARDDOOR.out], [EAST_.in, EAST_.out]] },
   { has: F.inMuseum, in: F.inside, gates: [[F.at(23, F.EAST.b), F.at(31.6, F.EAST.b)], [F.at(F.NORTH.a - .9, 1.8), F.at(F.NORTH.a - .9, -5.6)], [F.at(SOUTH.a, 77.4), F.at(SOUTH.a, 84)], ...GATES.map(([s, e]) => [-5, 1.6].map(t => F.at(...park((s + e) / 2, t))))] }];
 export function hallPlan(guide, P, b) {
   const ia = HOUSES.findIndex(h => h.in(P)), ib = HOUSES.findIndex(h => h.has(...b)); if (ia < 0 && ib < 0) return undefined; const p = ([x, z]) => ({ x, z, tight: true }), B = p(b); if (ia === ib) return guide.round(P, B, 30000);
-  const from = [P.x, P.z], d = (q, r) => Math.hypot(q[0] - r[0], q[1] - r[1]), out = ia < 0 ? [null] : HOUSES[ia].gates, into = ib < 0 ? [null] : HOUSES[ib].gates, ways = out.flatMap(o => into.map(i => ({ o, i, L: (o ? d(from, o[0]) : 0) + d(o ? o[1] : from, i ? i[1] : b) + (i ? d(i[0], b) : 0) }))).sort((u, v) => u.L - v.L);
-  for (const { o, i } of ways.slice(0, 4)) { const u = o ? guide.round(P, p(o[0]), 30000) : [], v = u && guide.outdoors(o ? o[1] : from, i ? i[1] : b), w = v && (i ? guide.round(p(i[0]), B, 30000) : []); if (w) return [...u, ...(o ? [p(o[1])] : []), ...v, ...(i ? [p(i[1]), p(i[0])] : []), ...w]; } return null;
+  if (ia < 2 && ib < 2 && ia >= 0 && ib >= 0) { const l = ia ? [...DOWN].reverse() : DOWN, a = ia ? null : guide.round(P, p(PASS_), 30000), u = ia ? guide.round(P, p(l[0]), 30000) : a, w = guide.round(p(ia ? PASS_ : l.at(-1)), B, 30000); return u && w && [...u, ...l.map(p), ...(ia ? [p(PASS_)] : []), ...w]; }      // from one floor to the other
+  const from = [P.x, P.z], d = (q, r) => Math.hypot(q[0] - r[0], q[1] - r[1]), out = ia < 0 ? [null] : HOUSES[ia].gates, into = ib < 0 ? [null] : HOUSES[ib].gates, len = l => l.reduce((s, q, i) => i ? s + d(l[i - 1], q) : 0, 0), whole = g => [g[0], ...(g.via || []), g[1]], ways = out.flatMap(o => into.map(i => ({ o, i, L: (o ? d(from, o[0]) : 0) + d(o ? o[1] : from, i ? i[1] : b) + (i ? d(i[0], b) : 0) + (o?.via ? len(whole(o)) : 0) + (i?.via ? len(whole(i)) : 0) }))).sort((u, v) => u.L - v.L);
+  for (const { o, i } of ways.slice(0, 4)) { const u = o ? guide.round(P, p(o[0]), 30000) : [], v = u && guide.outdoors(o ? o[1] : from, i ? i[1] : b), w = v && (i ? guide.round(p(i[0]), B, 30000) : []); if (w) return [...u, ...(o ? whole(o).slice(1).map(p) : []), ...v, ...(i ? whole(i).reverse().map(p) : []), ...w]; } return null;
 }
 
 // For src/outlook.js: the openings of the hall. Its two western windows are behind black curtains; from inside, the campus is drawn only where one of these shows it.
@@ -96,11 +103,11 @@ export class RocketHall {
     Object.assign(this, o); this.rooms = [
       new Inside(o, { load: () => import('./saturnhall.js'), at, back, floor: FLOOR, turn: TURN, inside: inDavidson, clear: .5, reach: [[110, 62], [70, 40]], gap: p => { const [s, t] = back(p.x, p.z); return Math.hypot(Math.max(0, -s, s - LEN - 45), Math.max(0, T0 - t, t - T1)); } }),
       new Inside({ ...o, pane: o.front }, { load: () => import('./museumhall.js'), at: F.at, back: F.back, floor: F.FLOOR, turn: F.TURN, inside: F.inside, clear: .42, reach: [[80, 42], [55, 30]], gap: p => { const [a, b] = F.back(p.x, p.z); return Math.hypot(Math.max(0, -53 - a, a - (b < 30 ? 27 : 84)), Math.max(0, -b, b - 112)); } })];
-    this.acts.add(p => this.plaque(p));
+    this.acts.add(p => this.plaque(p)); this.photo = new SuitPhoto(o); this.acts.add(p => this.rooms[0].state === 2 ? this.photo.offer(p) : null); this.sun = o.scene.children.find(q => q.isDirectionalLight);
   }
   // of the long hall
   get state() { return this.rooms[0].state; } get hall() { return this.rooms[0].hall; }
-  before(dt, time) { for (const r of this.rooms) r.before(dt, time); }
+  before(dt, time) { this.photo.before(); for (const r of this.rooms) r.before(dt, time); const h = this.rooms[0].hall; if (h?.all.visible && this.sun) { const v = h.sun.copy(this.sun.position).sub(this.sun.target.position).normalize(), x = v.x, z = v.z; v.set(x * U[0] + z * U[1], v.y, x * N[0] + z * N[1]); h.sunC.copy(this.sun.color).multiplyScalar(this.sun.intensity * .32 / this.renderer.toneMappingExposure); } }
   // Reading a plaque, and going on to the next.
   plaque(P) {
     let i = -1, m = 2.6; STOPS.forEach((s, k) => { const d = Math.hypot(s.p[0] - P.x, s.p[1] - P.z); if (d < m) { m = d; i = k; } }); if (i < 0) return null; const s = STOPS[i], go = k => ({ label: `${k === i + 1 ? 'On to' : 'Walk to'}: ${STOPS[k].name}`, run: () => this.lead(k) }), dx = s.to[0] - P.x, dz = s.to[1] - P.z, l = Math.hypot(dx, dz) || 1, k = Math.min(l, 1.8);
