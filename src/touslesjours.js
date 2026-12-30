@@ -121,6 +121,6 @@ export function buildBakery(K, terrain) {
   const g = M.build(); g.position.set(A[0], BASE, A[1]); g.rotation.y = -Q; g.updateMatrixWorld(true); { const v = new THREE.Vector3(); for (const p of M.hard) { v.copy(p).applyMatrix4(g.matrixWorld); K.T.hard.push(v.x, v.y, v.z); } }
   const halo = halos(glow); g.add(halo); const inner = g.children.filter(m => m.userData.indoors), lit = g.children.filter(m => m.userData.lit);
   for (const m of inner) inRoom(m, g); let folk = null; const back = g.matrixWorld.clone().invert(); g.userData.people = p => { folk = buildFolk(g, p, back, BAKERY); };
-  g.userData.show = (P, e, high) => { const d = Math.hypot(P.x - A[0], P.z - A[1] - 3); g.visible = d < 400; if (!g.visible) return; const near = d < 55; for (const m of inner) m.visible = near; if (near) { room.use(); ROOM.uEye.value = .62 / e; ROOM.uDay.value = 1 - dusk(e); } if (folk) { folk.visible = near; if (near) folk.userData.show(P); } halo.userData.show(high); for (const m of lit) m.material.emissiveIntensity = .05 + dusk(e) * .9; };
+  g.userData.room = room; g.userData.show = (P, e, high) => { const d = Math.hypot(P.x - A[0], P.z - A[1] - 3); g.visible = d < 400; if (!g.visible) return; const near = d < 55; for (const m of inner) m.visible = near; if (near) { room.use(); ROOM.uEye.value = .62 / e; ROOM.sky = 1 - dusk(e); } if (folk) { folk.visible = near; if (near) folk.userData.show(P); } halo.userData.show(high); for (const m of lit) m.material.emissiveIntensity = .05 + dusk(e) * .9; };
   return g;
 }

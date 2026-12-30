@@ -21,10 +21,11 @@ export function lightRoom(M, low, high, lamps, { cell = .06, more = [], panels }
   const room = { use() { if (ROOM.now === room) return; ROOM.now = room; ROOM.uCells.value = T; ROOM.uLow.value.set(...low); ROOM.uSize.value.set(...n).multiplyScalar(cell); ROOM.uStep.value = cell / .06; for (let i = 0; i < MAX; i++) { if (L[i]) { ROOM.uL.value[i].copy(L[i][0]); ROOM.uC.value[i].copy(L[i][1]); } else { ROOM.uL.value[i].set(0, 99, 0, 1); ROOM.uC.value[i].set(0, 0, 0); } } if (panels) { ROOM.uPanel.value.set(...panels.step, ...panels.half); ROOM.uPanelAt.value.set(...panels.at, panels.y, 1); } else ROOM.uPanelAt.value.set(0, 0, 0, 0); } }; return room;
 }
 // call before a thing of this room is drawn: from the eye of whoever looks to the axes of the room
-export const inRoom = (o, g) => { o.onBeforeRender = (r, s, camera) => { ROOM.uTo.value.copy(inv.copy(g.matrixWorld).invert()).multiply(camera.matrixWorld); }; };
+ROOM.sky = 1;      // how light it is outside; `open` of a room: how much of that comes in
+export const inRoom = (o, g) => { o.onBeforeRender = (r, s, camera) => { const d = g.userData; d.room?.use(); ROOM.uDay.value = ROOM.sky * (d.open ?? 1); ROOM.uTo.value.copy(inv.copy(g.matrixWorld).invert()).multiply(camera.matrixWorld); }; };
 // lite: for small things and people, where fewer looks around will do
 export function roomShader(s, lite) { lite = lite === true;
-  Object.assign(s.uniforms, ROOM); delete s.uniforms.now;
+  Object.assign(s.uniforms, ROOM); delete s.uniforms.now; delete s.uniforms.sky;
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 uTo;varying vec3 vRoom;').replace('#include <project_vertex>', '#include <project_vertex>\nvRoom=(uTo*mvPosition).xyz;');
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 uniform mediump sampler3D uCells;uniform mat4 uTo;uniform vec3 uLow,uSize,uC[${MAX}];uniform vec4 uL[${MAX}],uPanel,uPanelAt;uniform float uEye,uDay,uStep;varying vec3 vRoom;

@@ -46,9 +46,7 @@ function homes(K, F, y) {
     // its part along Makers Way, its car park, Wellory and Encore are in mceast.js
    
   }
-  { // Hotel Indigo
-    flats(K, [[-2173.2, -1542.2], [-2153.5, -1530.5], [-2185.7, -1476.4], [-2202.1, -1486], [-2188.9, -1508.2], [-2192.3, -1510.1]], { base: 12.4, g: 16, y, top: 34.6, balcony: 0, shop: true, h1: 4.8, skins: [DARKB, WHITE, DARKB, [PANEL, 0x39506e]], foot: DARKB, units: [[-2176, -1520], [-2190, -1488]] }); const a = [-2153.5, -1530.5], b = [-2185.7, -1476.4], L = dist(a, b), n = [(b[1] - a[1]) / L, -(b[0] - a[0]) / L], m = mix(a, b, .24), q = r => [m[0] + n[0] * r, 31, m[1] + n[1] * r]; K.sign('hotel', 3, 1, [q(.3)[0], 32.2, q(.3)[2]], [q(9)[0], 32.2, q(9)[2]], '#f4f2ea'); K.sign('INDIGO', 7, 1.6, q(.3), q(9), '#f4f2ea');
-    K.T.at = null; const c = [m[0] + n[0] * 2, m[1] + n[1] * 2], t = Math.atan2(b[1] - a[1], b[0] - a[0]); K.T.block(PLAIN, 0x2f3336, c[0], 19.6, c[1], 9, .35, 4, t, { under: true }); for (const s of [-4, 4]) { const x = c[0] + (b[0] - a[0]) / L * s + n[0] * 1.6, z = c[1] + (b[1] - a[1]) / L * s + n[1] * 1.6, h = y(x, z); K.T.block(PLAIN, 0x2f3336, x, h - .3, z, .25, 19.7 - h + .2, .25, t, { solid: true }); } }
+  // Hotel Indigo with The Indie on its ground floor is in roomindie.js
 }
 
 function topgolf(K, F, y) {
