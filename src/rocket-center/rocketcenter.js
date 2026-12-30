@@ -50,7 +50,7 @@ export function* buildRocketCenter(terrain, o, touch) {
   yield;
   // ---- the rocket park: the Redstone family upright, Saturn I, the moon crater, rides, lying rockets, the sails and the round tent
   { const list = [], put = (g, x, z, h = 0) => { g.translate(x, y(x, z) + h, z); list.push(g); };
-    const marks = [], beds = buildPark(K, T, X, L, y, list, marks, pads, touch); extra.push(...marks); yield; groups.push([beds, -950, 1420, touch ? 120 : 220]);
+    const marks = []; groups.push(...(yield* buildPark(K, T, X, L, y, list, marks, pads, touch))); extra.push(...marks); yield;
 
     // the black spy plane at the west end of the lot
     { const x = -1268, z = 1346, g = y(x, z) + 2.2, t = -.32, c = Math.cos(t), s = Math.sin(t), q = (u, v, h) => [x + u * c + v * s, g + h, z - u * s + v * c], f = [[0, -20, .4], [1, -6, 0], [8.4, 5, 0], [8.4, 9.6, 0], [3, 12, 0]], P = []; for (const e of [-1, 1]) for (const h of [0, .35]) { const l = f.map(([u, v]) => q(u * e, v, h)); P.push(l[0], l[1], l[4], l[1], l[2], l[4], l[2], l[3], l[4], q(0, -20, h), l[4], q(0, 12, h)); } list.push(flatGeo(P, 0x1b1c20)); for (const e of [-1, 1]) { const n = lathe([[0, .1], [2, .8, BLACK], [11, .8, BLACK], [12, .5, 0x3b3c3e]], 12); n.rotateX(D90); n.rotateY(-t); const p = q(e * 4.6, -1, .2); n.translate(...p); list.push(n); const w = q(e * 4.6, 9, 1.8); list.push(boxGeo(.14, 2.6, 2.6, ...w, 0x1b1c20, t)); } const b = lathe([[0, .05], [6, .75, BLACK], [30, .8, BLACK], [32, .2, BLACK]], 12); b.rotateX(D90); b.rotateY(t); b.translate(...q(0, -20, .2)); list.push(b); for (const [u, v] of [[0, -8], [2.4, 4], [-2.4, 4]]) K.box(L.steel, ...((p) => [p[0], g - 2.2, p[2]])(q(u, v, 0)), .2, 2.2, .2); }

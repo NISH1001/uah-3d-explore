@@ -9,7 +9,7 @@ const WHITE = 0xeceae4, BLACK = 0x151618, GREY = 0x9a9da0, SILVER = 0xc3c8cc, PI
 // what a surface is: [ribs, metres apart; roughness; metal; seams, metres apart (0: none)]
 const TANK = [0, .42, .02, 2.62], SKIRT = [.146, .5, .02, 0], PLAIN = [0, .5, .02, 0], METAL = [0, .34, .85, 1.1], BARE = [0, .5, .7, 0], DULL = [0, .58, .55, 1.1], CONCRETE = [0, .93, 0, 1.22];
 
-class Paint {
+export class Paint {
   constructor() { this.P = []; this.N = []; this.C = []; this.M = []; this.R = []; this.c = new THREE.Color(); }
   // p, n: three numbers; run: metres round it and up it, which seams, ribs and streaks go by
   dot(p, n, col, make, run) { this.P.push(...p); this.N.push(...n); this.c.set(col); this.C.push(this.c.r, this.c.g, this.c.b); this.M.push(...make); this.R.push(...run); }
@@ -35,15 +35,16 @@ export function worn(o = {}) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vMake;varying vec2 vRun;${NOISE}
 float line(float x,float w){float d=abs(fract(x+.5)-.5),f=fwidth(x);return clamp(w/max(f,1e-5),0.,1.)*(1.-smoothstep(max(w,f)*.5,max(w,f)*1.5,d));}
 vec3 bump(vec3 n,vec2 g){vec3 X=dFdx(-vViewPosition),Y=dFdy(-vViewPosition),A=cross(Y,n),B=cross(n,X);float d=dot(X,A);return normalize(abs(d)*n-sign(d)*(g.x*A+g.y*B));}
-float seam_=0.,dirt_=0.;`)
+float seam_=0.,dirt_=0.,rivet_=0.;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 {vec2 r=vRun;float light=dot(diffuseColor.rgb,vec3(.333)),stone=step(.9,vMake.y),near=clamp(1.2-fwidth(r.y)*14.,0.,1.);
 if(vMake.w>0.){float w=.011/vMake.w;seam_=max(line(r.y/vMake.w,w),(1.-stone)*line(r.x/(vMake.w*1.508),w*.7));}
+if(vMake.w>0.&&near>0.){vec2 q=vec2(r.x/.075,abs(fract(r.y/vMake.w+.5)-.5)*vMake.w);rivet_=near*(1.-stone)*(1.-smoothstep(.007,.012,length(vec2((fract(q.x)-.5)*.075,q.y-.045))));}
 float broad=fbm(r*vec2(.42,.17)+vn(r*.6)*.7),run_=fbm(vec2(r.x*2.6,r.y*.11)),fine=mix(.5,vn(r*vec2(46.,9.)),near);
 float lap=vMake.w>0.?exp(-fract(-r.y/vMake.w)*vMake.w*1.5):exp(-fract(-r.y/3.1)*4.);dirt_=clamp(smoothstep(.36,.7,run_)*(.45+.6*lap)+smoothstep(.45,.72,broad)*.4,0.,1.);      // streaks begin under a seam and run down
 vec3 old=light>.3?mix(vec3(1.),vec3(.70,.665,.59),dirt_*(.6+.3*fine)):vec3(1.)+vec3(.95,1.,1.08)*dirt_*(1.1+fine);
 diffuseColor.rgb*=mix(old,vec3(.86+.22*broad)*(1.-.22*dirt_)*(.94+.12*fine),stone);
-diffuseColor.rgb*=1.-.34*seam_;if(vMake.x>0.)diffuseColor.rgb*=.93+.07*cos(r.x/vMake.x*6.2832)*clamp(1.4-fwidth(r.x)/vMake.x*3.,0.,1.);}`)
+diffuseColor.rgb*=(1.-.34*seam_)*(1.-.22*rivet_);if(vMake.x>0.)diffuseColor.rgb*=.93+.07*cos(r.x/vMake.x*6.2832)*clamp(1.4-fwidth(r.x)/vMake.x*3.,0.,1.);}`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vMake.y+.22*dirt_-.03,.05,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vMake.z*(1.-.35*dirt_);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {vec2 r=vRun;if(vMake.x>0.){float k=clamp(1.6-fwidth(r.x)/vMake.x*3.6,0.,1.);if(k>0.)normal=bump(normal,-sin(r.x/vMake.x*6.2832)*.62*k*vec2(dFdx(r.x),dFdy(r.x)));}
