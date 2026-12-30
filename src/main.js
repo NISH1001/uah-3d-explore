@@ -196,10 +196,10 @@ const hemi = new THREE.HemisphereLight(0xbfd8f2, 0x5a5a3a, .5); scene.add(sun, s
 const sky = new Sky(), OUT = 'gl_FragColor = vec4( texColor, 1.0 );'; if (!sky.material.fragmentShader.includes(OUT)) console.error('Sky shader changed: the brightness cap is missing');
 sky.material.fragmentShader = sky.material.fragmentShader.replace(OUT, 'gl_FragColor = vec4( min( texColor, vec3( 16000.0 ) ), 1.0 );'); sky.scale.setScalar(3500); scene.add(sky);
 const pmrem = new THREE.PMREMGenerator(renderer), skyScene = new THREE.Scene(); let env;
-const TIMES = [
+const TIMES = [      // each a step darker than the one before, in the shade as well
   { name: 'Morning', el: 34, az: 118, c: 0xfff1dc, i: 5.1, amb: [.50, .64, .82], fog: 0xa9c0d2, env: .37, tur: 2.2, ray: 1.1, exp: .5 },
-  { name: 'Golden hour', el: 9, az: 252, c: 0xffb469, i: 3.0, amb: [.50, .47, .52], fog: 0xcdb193, env: .347, tur: 5, ray: 2.2, exp: .62 },
-  { name: 'Dusk', el: 2.2, az: 262, c: 0xff7d45, i: .9, amb: [.24, .26, .40], fog: 0x66677f, env: 1.5, hemi: 1.1, tur: 6, ray: 3, exp: 1.35 },
+  { name: 'Golden hour', el: 9, az: 252, c: 0xffb469, i: 3.0, amb: [.50, .47, .52], fog: 0xcdb193, env: .8, tur: 5, ray: 2.2, exp: .8 },
+  { name: 'Dusk', el: 2.2, az: 262, c: 0xff7d45, i: .9, amb: [.24, .26, .40], fog: 0x66677f, env: 1.5, hemi: 1.1, tur: 6, ray: 3, exp: .95 },
 ];
 let time = 0, lit = null;
 function setTime(n) {
