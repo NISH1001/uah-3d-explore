@@ -30,7 +30,8 @@ export class Guide {
   say(t, s = 3) { this.note = t; this.left = s; }
   jump(t) {
     if (this.grounds?.wait(t.x, t.z, () => this.jump(t))) return true; this.stop(); const P = this.player; let { x, z } = t; if (!t.indoor) { const b = t.landing(x, z); if (!b) return false; [x, z] = b; }
-    P.place(x, z, Math.atan2(x - t.tx, z - t.tz)); const r = t.indoor && this.I.room(x, z, t.f ? LEVELS[t.f] + this.I.D.base + .5 : undefined); if (r) { P.cur.y = r[4] + this.I.D.base + .05; P.prev.copy(P.cur); P.pos.copy(P.cur); } this.say(t.name); return true;
+    P.place(x, z, Math.atan2(x - t.tx, z - t.tz)); const r = t.indoor && this.I.room(x, z, t.f ? LEVELS[t.f] + this.I.D.base + .5 : undefined); if (r) { const L = LEVELS[t.f || 0], y = t.f && Math.abs(r[4] - L) > 1 ? L : r[4];   // in a stairwell the room is the one at its foot
+      P.cur.y = y + this.I.D.base + .05; P.prev.copy(P.cur); P.pos.copy(P.cur); } this.say(t.name); return true;
   }
   walk(t) { this.stop(); this.player.setMode('walk'); this.goal = t; const b = t.indoor ? [t.x, t.z] : t.landing(t.x, t.z); if (b) this.end = b; this.path = b && this.plan(); if (!this.path) { this.goal = null; this.say(`No way to walk to ${t.name} from here`); return false; } this.to = t; this.tries = 0; this.fresh(); return true; }
   fresh() { this.i = 0; this.still = 0; this.mark = [this.player.cur.x, this.player.cur.z]; this.cross = false; }
@@ -117,6 +118,7 @@ export class Guide {
     if (held || P.mode !== 'walk' || P.frozen) return this.stop('Stopped'); const wait = () => { P.auto = { x: 0, z: 0 }; this.still = 0; this.mark = [c.x, c.z]; }; if (this.people.talk) return wait();
     let n = this.path[this.i], dx, dz, r; for (;;) { dx = n.x - c.x; dz = n.z - c.z; r = Math.hypot(dx, dz); const last = this.i === this.path.length - 1; if (r > (last ? .3 : n.tight ? .4 : .7) || n.tight && !last && r > .12 && !this.clearTo(c, this.path[this.i + 1])) break; if (n.lift && !this.board(n)) return wait(); if (last) { const t = this.to; this.stop(); this.aim = null; return this.say(`You are at ${t.name}`, 4); } n = this.path[++this.i]; }
     if (n.cross && !this.cross) { if (!n.cross.walk) { n.cross.ask(P); this.why = 'Waiting for the walk signal'; return wait(); } this.cross = true; } if (!n.cross) this.cross = false; this.why = '';
+    if (r > .05 && !n.round) { const q = this.I.past(c, n, r); if (q) { n = { x: q[0], z: q[1], tight: true, round: true }; this.path.splice(this.i, 0, n); dx = n.x - c.x; dz = n.z - c.z; r = Math.hypot(dx, dz); } }
     const d = this.I.ahead(c, dx / r, dz / r); if (d === 'wait') return wait(); if (d === 'no') return this.stop('That door does not open from here');
     // no progress: look for another way from here, and give up politely after a few tries
     if ((this.still += h) > 2.5) { if (Math.hypot(c.x - this.mark[0], c.z - this.mark[1]) < .7) { if (this.i === this.path.length - 1 && r < 1.6) { this.say(`You are at ${asOkt(this.to.name)}`, 4); this.to = this.path = P.auto = null; return; } if (++this.tries > 4) return this.stop('Something is in the way'); // outdoors, first look for a way round to a point further along the same route
