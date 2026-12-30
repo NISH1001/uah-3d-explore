@@ -1,0 +1,13 @@
+// The light of a room of the museum, worked out once: builds the room as the game does, then lets Blender follow its light (tools/bake_room.py).
+// It keeps to four threads and steps back for other work.
+// node tools/bake_room.mjs mars [rays for each dot] [path of Blender]      gives public/data/mars_light.webp, mars_dots.webp and mars_probe.webp
+import { spawnSync } from 'child_process'; import { mkdtempSync, writeFileSync, rmSync, existsSync } from 'fs'; import { tmpdir } from 'os'; import { join, dirname } from 'path'; import { fileURLToPath } from 'url';
+// a canvas that draws nothing: for the light no letters are needed
+const q = new Proxy(() => q, { get: (t, k) => k === 'measureText' ? s => ({ width: String(s).length * 30 }) : k === Symbol.toPrimitive ? () => 0 : q, set: () => true }); globalThis.document = { createElement: () => ({ width: 1, height: 1, getContext: () => q }), querySelector: () => null, addEventListener() {} }; globalThis.window = globalThis;
+const here = dirname(fileURLToPath(import.meta.url)), [name = 'mars', rays = '1024', blender = '/Applications/Blender.app/Contents/MacOS/Blender'] = process.argv.slice(2);
+const { build } = await import('../src/rocket-center/museumhall.js'), { places, WIDTH, ROW, TOP, SHINE, SOIL } = await import('../src/rocket-center/litroom.js'), { O, U, N, FLOOR } = await import('../src/rocket-center/museum.js');
+const { rooms } = await build(async () => {}, false), found = rooms.find(r => r[0].name === name); if (!found) { console.error('no such room:', name); process.exit(1); } const [about, s] = found, { L, H, charts } = places(s), dir = mkdtempSync(join(tmpdir(), 'room-'));
+for (const [k, A, v] of [['P', Float64Array, s.P], ['N', Float32Array, s.N], ['C', Uint8Array, s.C], ['K', Uint8Array, s.K], ['U', Float32Array, s.U.map(x => x / 65535)], ['L', Float32Array, L], ['I', Uint32Array, s.I], ['R', Uint32Array, charts.flat()]]) writeFileSync(join(dir, k + '.bin'), Buffer.from(A.from(v).buffer));
+const picture = join(here, `../public/data/${name}_picture.webp`); writeFileSync(join(dir, 'about.json'), JSON.stringify({ name, O, U, N, FLOOR, WIDTH, ROW, TOP, SHINE, SOIL, H, mid: about.mid, wall: about.wall, air: about.air || 0, lamps: about.lamps(), glow: about.glow || [], picture: about.picture && existsSync(picture) ? picture : '' }));
+console.log(name, s.n, 'corners', s.I.length / 3, 'triangles', charts.length, 'flat parts, sheet', WIDTH, 'x', H);
+const r = spawnSync('nice', ['-n', '19', blender, '-b', '--factory-startup', '--python-exit-code', '1', '--python', join(here, 'bake_room.py'), '--', dir, join(here, '../public/data'), rays], { stdio: 'inherit' }); rmSync(dir, { recursive: true }); process.exit(r.status ?? 1);

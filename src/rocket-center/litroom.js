@@ -1,0 +1,66 @@
+import * as THREE from 'three';
+import { light } from '../fitlight.js';
+import { O, U, FLOOR } from './museum.js';
+
+// Rooms of the museum whose light was worked out once in Blender (tools/bake_room.mjs). A room is a Shape as everywhere; what is flat and large has a place on a picture of the light,
+// every other corner has one dot on a second one, and what shines sees a small picture of the whole room. The pictures lie in public/data: <room>_light, _dots, _probe, and where something is printed _picture, with _picture_small for phones.
+export const WIDTH = 1024, ROW = 512, TOP = 8, SHINE = 16;      // of the sheets; the brightest light they hold
+const DENSE = { 11: 44, 12: 24, 10: 26 };      // dots to a metre on some kinds of surface, 13 on others
+// where the light of each corner lies: [u, v] on the sheet, or -1 for those with a dot of their own. The baker and the game both ask here, so both agree.
+export function places(s) {
+  const L = new Float32Array(s.n * 2).fill(-1), l = [], P = s.P, d = (a, b) => Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]);
+  for (let t = 0; t + 5 < s.I.length; t += 3) { const i = s.I[t]; if (s.I[t + 1] !== i + 2 || s.I[t + 2] !== i + 1 || s.I[t + 3] !== i || s.I[t + 4] !== i + 3 || s.I[t + 5] !== i + 2) continue; const k = s.K[i * 4], w = Math.max(d(i, i + 1), d(i + 3, i + 2)), h = Math.max(d(i, i + 3), d(i + 1, i + 2)), m = DENSE[k] || 13; if (k === 6 || k === 15 || w * h < .3 || Math.min(w, h) < .14) continue; l.push([i, Math.min(1000, Math.max(5, Math.ceil(w * m))), Math.min(1000, Math.max(5, Math.ceil(h * m)))]); t += 3; }
+  l.sort((a, b) => b[2] - a[2] || b[1] - a[1] || a[0] - b[0]); let x = 0, y = 0, row = 0; for (const r of l) { if (x + r[1] + 4 > WIDTH) { x = 0; y += row; row = 0; } r.push(x + 2, y + 2); x += r[1] + 4; row = Math.max(row, r[2] + 4); }
+  const H = Math.ceil((y + row) / 4) * 4 || 4; for (const [i, w, h, X, Y] of l) [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([u, v], j) => { L[(i + j) * 2] = (X + .5 + u * (w - 1)) / WIDTH; L[(i + j) * 2 + 1] = (Y + .5 + v * (h - 1)) / H; }); return { L, H, charts: l };
+}
+// the printed ground: metres along the wall and away from it, running on down the sides of a block. The baker uses the same rule.
+export const SOIL = [48.4, 17, -52.95, 5];
+
+const f = x => { const s = (+x).toFixed(4); return x < 0 ? `(${s})` : s; };
+const vert = `attribute vec4 side,tint,make;attribute vec2 spot,lit;uniform highp sampler2D uDots;uniform vec3 uFrom;uniform vec2 uAlong;varying vec3 vP,vN,vC,vB;varying vec2 vU,vL;flat varying vec4 vK;
+void main(){vec3 q=position-uFrom;vP=vec3(dot(q.xz,uAlong),q.y,dot(q.xz,vec2(-uAlong.y,uAlong.x)));vN=side.xyz;vC=tint.rgb;vU=spot;vL=lit;vK=make;vB=vec3(0.);if(lit.x>.9999){vec3 t=texelFetch(uDots,ivec2(gl_VertexID%${ROW},gl_VertexID/${ROW}),0).rgb;vB=t*t*${f(TOP)};}gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`;
+const frag = `uniform vec3 uLamp,eye,uMin,uMax,uMid;uniform float uOn,uWall;uniform sampler2D uSheet,uLit,uProbe,uPic;varying vec3 vP,vN,vC,vB;varying vec2 vU,vL;flat varying vec4 vK;
+float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float vn(vec2 p){vec2 i=floor(p),g=fract(p);g=g*g*(3.-2.*g);return mix(mix(h1(i),h1(i+vec2(1.,0.)),g.x),mix(h1(i+vec2(0.,1.)),h1(i+1.),g.x),g.y);}
+float fb(vec2 p){return vn(p)*.5+vn(p*2.03+7.)*.27+vn(p*4.1+3.)*.15+vn(p*8.3)*.08;}
+// what is seen from o along d, blurred: followed to the wall of the room, and from its middle looked up in the round picture
+vec3 seen(vec3 o,vec3 d,float lod){vec3 k=1./(abs(d)+1e-4)*sign(d+1e-6),m=max((uMin-o)*k,(uMax-o)*k);vec3 q=normalize(o+d*max(0.,min(m.x,min(m.y,m.z)))-uMid);vec3 t=textureLod(uProbe,vec2(atan(q.x,q.z)*.1591549+.5,acos(clamp(q.y,-1.,1.))*.3183099),lod).rgb;return t*t*${f(SHINE)};}
+void main(){
+  int kind=int(vK.x+.5);float gloss=vK.y/255.,metal=kind==6?0.:vK.z/255.,px=length(fwidth(vP));vec3 P=vP,I=normalize(P-eye),n=normalize(vN),gn=normalize(cross(dFdx(vP),dFdy(vP)));if(dot(gn,I)>0.)gn=-gn;if(dot(n,gn)<0.)n=-n;vec3 col=pow(vC,vec3(2.2)),c;
+  if(kind==15){vec4 t=texture2D(uSheet,vU);c=pow(mix(vC,t.rgb/max(t.a,.01),t.a),vec3(2.2))*1.1;}
+  else if(kind==6)c=col*vK.z/60.;
+  else{
+    vec3 L=vL.x>.9999?vB:texture2D(uLit,vL).rgb;if(vL.x<=.9999)L=L*L*${f(TOP)};L=mix(vec3(.3,.26,.21),L,uOn);
+    if(kind==3){vec4 t=texture2D(uSheet,vU);col=mix(col,pow(t.rgb/max(t.a,.01),vec3(2.2)),t.a);}
+    else if(kind==2){float x=vU.x*vK.w*4.,w=fwidth(x),k=clamp(1.4-w*2.5,0.,1.),a=x*6.2832;col*=1.+k*.3*cos(a);}
+    else if(kind==10){      // woven tiles, laid by turns
+      vec2 g=P.xz/.61,j=floor(g);bool turn_=mod(j.x+j.y,2.)>.5;vec2 q=turn_?P.zx:P.xz,w=q/vec2(.034,.0115);w.x+=.5*mod(floor(w.y),2.);float r=h1(floor(w)),k=clamp(1.5-px*75.,0.,1.),k2=clamp(1.4-px*16.,0.,1.),e=abs(fract(w.y)-.5);col*=mix(1.,(.62+.76*r)*(1.-.35*smoothstep(.3,.5,e)),k)*mix(1.,.86+.28*h1(floor(w*vec2(.25,.2))+7.),k2)*(.93+.14*vn(P.xz*.9))*(turn_?1.04:.97);}
+    else if(kind==11){vec2 q=vec2((P.z-${f(SOIL[0])}+P.y-.45)/${f(SOIL[1])},(P.x+${f(-SOIL[2])}+P.y-.45)/${f(SOIL[3])});col=pow(texture2D(uPic,vec2(q.x,mix(uWall,1.,.002+.996*(1.-abs(fract(q.y*.5)*2.-1.))))).rgb,vec3(2.2));}
+    else if(kind==12)col=pow(texture2D(uPic,vec2(vU.x,vU.y*(uWall-.002))).rgb,vec3(2.2));
+    else if(kind==13){      // poured between boards: their edges, pores, weather
+      bool under=abs(gn.y)>.6,xw=abs(gn.x)>.5;vec2 q=under?(uMax.x>uMin.x?P.zx:P.xz):vec2(xw?P.z:P.x,P.y);float b=q.y/.145,id=floor(b),k=clamp(1.3-px*20.,0.,1.),k2=clamp(1.3-px*90.,0.,1.),t=fract(b);col*=(.62+.62*fb(q*vec2(.9,1.6)+id*.13))*(1.+k*(.16*(h1(vec2(id,3.))-.5)-.3*smoothstep(.93,1.,t)))*(.93+.14*vn(q*vec2(3.,40.)));float o=h1(floor(q*70.));col*=1.-k2*.4*step(.965,o)*smoothstep(.5,.2,length(fract(q*70.)-.5));n=normalize(n+.05*k*(vec3(vn(q*9.),vn(q*9.+5.),vn(q*9.+9.))-.5));}
+    else if(kind==4){vec3 q=vec3(vn(P.xy*31.+P.z*17.),vn(P.yz*29.+P.x*13.),vn(P.zx*33.+P.y*19.))-.5;n=normalize(n+q*.9);col*=.8+.5*vn(P.xy*23.+P.z*31.);}
+    else col*=.95+.1*fb(P.xz*2.3+P.y*3.1)-.05*metal*vn(P.xy*21.+P.z*13.);
+    float cs=max(0.,-dot(n,I)),F=pow(1.-cs,5.),rough=1.-gloss;vec3 f0=mix(vec3(.04),min(col*1.25+.04,vec3(1.)),metal),G=f0+(1.-f0)*F*gloss*gloss;vec3 E=seen(P,reflect(I,n),1.+rough*4.6)*uOn;E*=min(1.,.25+1.6*dot(L,vec3(.33)));
+    c=col*L*(1.-metal*.75)+E*G*(kind==10||kind==11?.25:1.);}
+  gl_FragColor=vec4(c*uLamp,1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+const dot = () => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; return t; };
+export class LitRoom {
+  // box: the room from corner to corner [a, height, b], mid: from where its round picture was taken; bright: how bright its lamps look; picture: which part of the picture's height is the wall's
+  constructor(shape, sheet, eye, { name, box, mid, bright = 1, wall = 1, picture = false }, touch) {
+    const s = shape, { L } = places(s), g = new THREE.BufferGeometry(), A = (n, a, k, norm) => g.setAttribute(n, new THREE.BufferAttribute(a, k, norm)); Object.assign(this, { name, box, picture, touch, dots: s.n }); g.setIndex(new THREE.BufferAttribute(s.n > 65535 ? new Uint32Array(s.I) : new Uint16Array(s.I), 1));
+    A('position', new Float32Array(s.P), 3); A('side', new Int8Array(s.N), 4, true); A('tint', new Uint8Array(s.C), 4, true); A('make', new Uint8Array(s.K), 4); A('spot', new Uint16Array(s.U), 2, true); A('lit', Uint16Array.from(L, v => v < 0 ? 65535 : Math.min(65000, Math.round(v * 65535))), 2, true); g.computeBoundingSphere(); g.computeBoundingBox();
+    const V = l => new THREE.Vector3(...l), u = this.u = { uFrom: { value: new THREE.Vector3(O[0], FLOOR, O[1]) }, uAlong: { value: new THREE.Vector2(...U) }, uLamp: { value: new THREE.Color() }, eye: { value: eye }, uMin: { value: V(box[0]) }, uMax: { value: V(box[1]) }, uMid: { value: V(mid) }, uOn: { value: 0 }, uWall: { value: wall }, uSheet: { value: sheet }, uLit: { value: dot() }, uDots: { value: dot() }, uProbe: { value: dot() }, uPic: { value: dot() } };
+    this.bright = bright; this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, vertexShader: vert, fragmentShader: frag, side: THREE.DoubleSide, name: 'nocollide' })); this.mesh.name = 'museum ' + name;
+  }
+  // how far away it is, in metres; its pictures are fetched on coming nearer than thirty-four, one after the other so that no frame has to wait for all
+  step(eye, renderer) {
+    this.u.uLamp.value.setScalar(light.uLamp.value.r * this.bright); if (this.asked) return; const [p, q] = this.box, d = Math.hypot(Math.max(0, p[0] - eye.x, eye.x - q[0]), Math.max(0, p[2] - eye.z, eye.z - q[2])); if (d > 34) return; this.asked = true;
+    const get = async (part, { mips = false, near = false, round = false, srgb = false } = {}) => { const r = await fetch(`data/${this.name}_${part}.webp`); if (!r.ok) throw new Error(this.name + ' ' + part); const o = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }, blob = await r.blob(); const b = await createImageBitmap(blob, o);
+      const t = new THREE.Texture(b); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = mips; t.magFilter = near ? THREE.NearestFilter : THREE.LinearFilter; t.minFilter = near ? THREE.NearestFilter : mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; if (round) t.wrapS = THREE.RepeatWrapping; if (srgb) t.anisotropy = this.touch ? 2 : 8; t.needsUpdate = true; await new Promise(requestAnimationFrame); renderer.initTexture(t); b.close(); return t; };
+    (async () => { const u = this.u, set = (k, t) => { u[k].value.dispose(); u[k].value = t; }; const pic = this.picture ? await get(this.touch ? 'picture_small' : 'picture', { mips: true, srgb: true }) : null; const l = await get('light'), d_ = await get('dots', { near: true }), e = await get('probe', { mips: true, round: true }); if (pic) set('uPic', pic); set('uLit', l); set('uDots', d_); set('uProbe', e); u.uOn.value = 1; })().catch(e => { console.warn('The light of a room did not load', e); setTimeout(() => { this.asked = false; }, 2e4); });
+  }
+}
