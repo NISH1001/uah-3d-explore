@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Shape, Sheet, materials, MATT, PAINT, METAL, DULL, RIB, PRINT, FOIL, GLOW, CARPET, ROCKS, PANORAMA, CONCRETE, STONE, SCREEN } from './hallmesh.js';
-import { O, U, N, FLOOR, RISE, UP, WING, LINK, TICKETS, HALL, TO_HALL, TO_WAY, NORTH, REC } from './museum.js';
+import { O, U, N, FLOOR, RISE, UP, WING, LINK, TICKETS, HALL, TO_HALL, NORTH, REC } from './museum.js';
+import { RAISE } from './museumrooms.js';
 import { spaces } from './museumspaces.js';
 
 // Inside the front of the main building: the glass wing with the shop, the ticket hall and the Mars gallery; the rooms behind them are in src/museumspaces.js. Fetched when one comes near.
@@ -85,9 +86,11 @@ export async function build(rest, touch) {
 
   // ---- the ticket hall: seven places at one long desk
   add('tickets', M => {
-    const [a0, a1, b0, b1] = TICKETS, h = 4.2, w = 0xcfc8ba; floor(M, TICKETS, 0x9a958a, STONE); lid(M, TICKETS, h, 0xdfdfda); wall(M, [a0, b0], [a1, b0], h, w); wall(M, [a1, b0], [a1, b1], h, w, MATT, [[LINK[2] - b0, LINK[3] - b0, 4.04]]); wall(M, [a1, b1], [a0, b1], h, w, MATT, [[a1 - TO_HALL.a - TO_HALL.w / 2, a1 - TO_HALL.a + TO_HALL.w / 2, TO_HALL.h], [a1 + 29.6, a1 + 32.3, 2.9]]); wall(M, [a0, b1], [a0, b0], h, CON, CONCRETE); { const s = T('Start here: Space Craze', 56, '#f4f3ee'); put(M, s, -30.95, 3.05, b1 - .06, .34, 0, -1, BLUE_); }
-    // the way into the gallery, framed in rust red
-    { const t = T('Planetarium', 56, '#f4f3ee'); put(M, t, TO_HALL.a, 3.05, b1 - .06, .36, 0, -1, BLUE_); }
+    const [a0, a1, b0, b1] = TICKETS, h = 4.2, w = 0xcfc8ba; floor(M, TICKETS, 0x9a958a, STONE); lid(M, TICKETS, h, 0xdfdfda); wall(M, [a0, b0], [a1, b0], h, w); wall(M, [a1, b0], [a1, b1], h, w, MATT, [[LINK[2] - b0, LINK[3] - b0, 4.04]]); wall(M, [a1, b1], [a0, b1], h, w, MATT, [[a1 + 29.4, a1 + 32.5, 3.32]]); wall(M, [a0, b1], [a0, b0], h, CON, CONCRETE); 
+    // round the mouth of the tunnel
+    { const x0 = -30.95, R = 1.56, P = Array.from({ length: 19 }, (_, i) => { const a = i / 18 * Math.PI; return [x0 + Math.cos(a) * R, 1.72 + Math.sin(a) * R]; }); for (let i = 1; i < 19; i++) { const [p, q] = [P[i - 1], P[i]]; M.quad([p[0], 3.33, b1 - .01], [q[0], 3.33, b1 - .01], [q[0], q[1], b1 - .01], [p[0], p[1], b1 - .01], w); } }
+    // a closed double door: what lies behind it is not known
+    { const x = TO_HALL.a, z = b1 - .05; M.box(2.3, 2.4, .08, x, 0, z, 0x55585c, PAINT); for (const e of [-1, 1]) { M.box(1.04, 2.24, .04, x + e * .535, .02, z - .05, 0x8a8478, PAINT); M.box(.03, .5, .05, x + e * .1, .9, z - .1, SILVER, METAL); } }
     for (let x = a0 + 2; x < a1; x += 3.2) for (let z = b0 + 2.4; z < b1; z += 3.6) M.box(1.2, .03, .6, x, h - .04, z, 0xfff6e8, GLOW); for (const x of [-22.4, -15.8]) { M.lathe([[0, .36], [h, .36, 0xdedbd2]], { seg: 24, k: PAINT, x, z: 17 }); solid.push({ r: .37, h: 4, x, z: 17 }); }
     // the counter at the far end in the west, right across; the way on is at its left
     moved(M, -30.4, 10.6, D90, () => { slab(M, 10.6, 1.06, .75, 0, 0, 0, 0x2b5f9e, PAINT); M.box(10.8, .05, .95, 0, 1.06, 0, 0xe4e1d8, PAINT); M.box(10.6, .12, .5, 0, 0, .1, 0x191b1f); slab(M, 11, 4.1, .2, 0, 0, -2.4, 0x20344f, PAINT); for (let i = 0; i < 5; i++) { const x = (i - 2) * 2.1, n = T(String(i + 1), 60, '#f4f3ee', '700', 60); M.box(.46, .32, .05, x + .3, 1.12, -.15, 0x1a1b1e, PAINT, .2); M.box(1.8, .75, .08, x, 2.2, -2.2, 0x101622, PAINT); M.board(x - .55, 2.32, -2.15, .5, .5, 0, 1, n, 0x101622); M.box(.9, .06, .02, x + .3, 2.6, -2.15, 0x9fc4e8, GLOW); M.box(.7, .05, .02, x + .2, 2.44, -2.15, 0x6f94b8, GLOW); } put(M, T('TICKETS', 110, '#f4f3ee'), 0, 3.15, -2.28, .72, 0, 1, 0x20344f);
@@ -116,21 +119,21 @@ export async function build(rest, touch) {
     const P = [[14.9, ink('InSight', ['Landed 26 November 2018', 'Listened for marsquakes', 'until December 2022'], q => { q.strokeRect(-26, -14, 52, 10); for (const e of [-1, 1]) { q.beginPath(); q.ellipse(e * 52, -10, 24, 9, 0, 0, TAU); q.stroke(); q.beginPath(); q.moveTo(e * 14, -4); q.lineTo(e * 30, 28); q.stroke(); } q.beginPath(); q.arc(0, 28, 11, Math.PI, 0); q.stroke(); })], [12.2, ink('Ingenuity', ['First flight 19 April 2021', '72 flights in all', 'Air as thin as 1 % of ours'], q => { q.strokeRect(-9, -6, 18, 20); for (const y of [-20, -30]) { q.beginPath(); q.moveTo(-58, y); q.lineTo(58, y); q.stroke(); } q.beginPath(); q.moveTo(0, -32); q.lineTo(0, -6); for (const e of [-1, 1]) { q.moveTo(e * 8, 6); q.lineTo(e * 30, 38); } q.stroke(); })], [9.6, ink('Curiosity', ['Landed August 2012', 'Gale crater', 'About 2,000 pounds'], q => { q.strokeRect(-46, -20, 84, 24); W6(q, 40, 14); q.beginPath(); q.moveTo(-30, -20); q.lineTo(-30, -56); q.stroke(); q.strokeRect(-42, -70, 24, 14); })], [6.2, ink('Spirit and Opportunity', ['Landed January 2004', 'Planned for 90 days', 'Opportunity: 28 miles'], q => { q.beginPath(); q.moveTo(-60, -8); q.lineTo(-20, -2); q.lineTo(24, -2); q.lineTo(60, -8); q.stroke(); W6(q, 28, 8); q.beginPath(); q.moveTo(-14, -2); q.lineTo(-14, -48); q.stroke(); q.strokeRect(-26, -56, 24, 8); })], [2.9, ink('Sojourner', ['Landed 4 July 1997', 'First wheels on Mars', '23 pounds'], q => { q.strokeRect(-34, -8, 64, 8); W6(q, 24, 9); q.beginPath(); q.moveTo(-24, -8); q.lineTo(-24, -60); q.stroke(); })]];
     const lean = (x, w, slot, col = 0xc7cbcd, k = PRINT, z = RAIL - .2) => { M.quad([x + w / 2 + .05, 1.2, z + .3], [x - w / 2 - .05, 1.2, z + .3], [x - w / 2 - .05, .8, z - .32], [x + w / 2 + .05, .8, z - .32], SILVER, METAL); M.quad([x + w / 2, 1.208, z + .27], [x - w / 2, 1.208, z + .27], [x - w / 2, .834, z - .29], [x + w / 2, .834, z - .29], col, k, slot || [0, 0, 0, 0]); }; for (const [x, s] of P) lean(x, 1.22, s);
     const glow = S.put(200, 120, (q, a, b) => { const g = q.createLinearGradient(0, 0, a, b); g.addColorStop(0, '#0e3f78'); g.addColorStop(1, '#2f8fd0'); q.fillStyle = g; q.fillRect(0, 0, a, b); q.fillStyle = '#d9ecfa'; q.font = '700 22px Arial'; q.fillText('Touch to drive', 22, 40); q.beginPath(); q.arc(100, 82, 20, 0, TAU); q.stroke(); }); for (const [x, w] of [[13.5, 1], [7.9, .5]]) { if (w === 1) { M.box(1.1, .85, .55, x, 0, RAIL - .35, 0x6d6a66, METAL); block(1.1, 1, .6, x, 0, RAIL - .35); } lean(x, w, glow, 0x1a5f9e, SCREEN); }
-  })); await rest();
+  }), -RAISE); await rest();
 
   add('machines', room(M => {
     M.move(14.4, .01, 32.15, Math.PI - .25, () => insight(M)); M.move(11.9, 2.42, 33.5, .4, () => ingenuity(M)); M.tube([11.9, 2.86, 33.5], [11.9, 3.7, 33.5], .003, 0x8f9396, METAL, 4); M.move(9.7, .01, 32.3, Math.PI + .55, () => curiosity(M)); M.move(5.9, .01, 31.7, Math.PI + .35, () => twin(M));
     // the block the smallest stands on, in the pattern of the floor
     { const x = 2.6, z = 31.7, w = .75, h = 1.04, A = [x + w, h, z + .4], B = [x - w, h, z + .4], C = [x - w, h, z - .35], D = [x + w, h, z - .35], a = [x + w + .1, 0, z + .5], b = [x - w - .1, 0, z + .5], c = [x - w - .1, 0, z - .8], d = [x + w + .1, 0, z - .8]; M.quad(A, B, C, D, 0x5a1f10, ROCKS); M.quad(D, C, c, d, 0x5a1f10, ROCKS); M.quad(A, D, d, a, 0x5a1f10, ROCKS); M.quad(C, B, b, c, 0x5a1f10, ROCKS); M.move(x, h, z + .02, Math.PI + .75, () => sojourner(M)); }
     for (const [x, z, r] of [[1.15, 33.4, .42], [1.5, 32.9, .26], [.95, 32.8, .3], [16.6, 33.7, .3], [8, 33.8, .22], [4.2, 33.6, .18]]) M.at(m4().makeScale(1, .62, .85).setPosition(x, r * .4, z), () => M.lathe(Array.from({ length: 6 }, (_, i) => { const a = -D90 + i / 5 * Math.PI; return [Math.sin(a) * r * (1 + .12 * Math.sin(i * 7 + x)), Math.max(.001, Math.cos(a) * r * (1 + .15 * Math.cos(i * 5 + z))), [0x5d4a38, 0x6b5642, 0x4e4034][i % 3]]; }), { seg: 7 }));
-  })); await rest();
+  }), -RAISE); await rest();
 
   // ---- the long low hall behind the shop: the way to the planetarium
   add('hall', M => {
-    const [a0, a1, b0, b1] = HALL, h = 4.12, w = 0xb9b2a4; floor(M, HALL, 0x9a958a, STONE); lid(M, HALL, h, CON, CONCRETE); for (const [g, z0, z1] of [[TO_HALL, 23.5, 24.65], [TO_WAY, 34.4, 35]]) { for (const e of [-1, 1]) M.quad([g.a + e * g.w / 2, g.h, z0], [g.a + e * g.w / 2, g.h, z1], [g.a + e * g.w / 2, 0, z1], [g.a + e * g.w / 2, 0, z0], w); lid(M, [g.a - g.w / 2, g.a + g.w / 2, z0, z1], g.h, w); floor(M, [g.a - g.w / 2, g.a + g.w / 2, z0, z1], 0x9a958a, STONE); }
-    wall(M, [a1, b0], [a0, b0], h, w, MATT, [[a1 - TO_HALL.a - TO_HALL.w / 2, a1 - TO_HALL.a + TO_HALL.w / 2, TO_HALL.h]]); wall(M, [a0, b0], [a0, b1], h, w); wall(M, [a1, b1], [a1, b0], h, w, MATT, [[b1 - 34.2, b1 - 30.4, 2.9]]); wall(M, [a0, b1], [a1, b1], h, w, MATT, [[TO_WAY.a - TO_WAY.w / 2 - a0, TO_WAY.a + TO_WAY.w / 2 - a0, TO_WAY.h]]);
+    const [a0, a1, b0, b1] = HALL, h = 4.12, w = 0xb9b2a4; floor(M, HALL, 0x9a958a, STONE); lid(M, HALL, h, CON, CONCRETE);
+    wall(M, [a1, b0], [a0, b0], h, w, MATT, []); wall(M, [a0, b0], [a0, b1], h, w); wall(M, [a1, b1], [a1, b0], h, w, MATT, [[b1 - 34.2, b1 - 30.4, 2.9]]); wall(M, [a0, b1], [a1, b1], h, w);
     for (let z = b0 + .9; z < b1; z += 1.5) M.box(a1 - a0, .3, .16, (a0 + a1) / 2, h - .3, z, 0x9b9484, CONCRETE); for (let x = a0 + 2; x < a1; x += 3.4) for (const z of [27.4, 31.8]) M.box(1.2, .03, .5, x, h - .34, z, 0xfff6e8, GLOW);
-    for (const [t, x, z, fx, fz] of [['Planetarium', a1 - .06, 32.3, -1, 0], ['Dare to Explore', TO_WAY.a, b1 - .06, 0, -1], ['Tickets and Gift Shop', TO_HALL.a, b0 + .06, 0, 1], ['Restrooms', 16, b1 - .06, 0, -1]]) put(M, T(t, 60, '#f4f3ee'), x, 3.05, z, .36, fx, fz, BLUE_); for (const x of [-4, 2, 8]) slab(M, 2.4, .44, .55, x, 0, 33.8, 0x5a4634, PAINT);
+    for (const [t, x, z, fx, fz] of [['Planetarium', a1 - .06, 32.3, -1, 0], ['Restrooms', 16, b1 - .06, 0, -1]]) put(M, T(t, 60, '#f4f3ee'), x, 3.05, z, .36, fx, fz, BLUE_); for (const x of [-4, 2, 8]) slab(M, 2.4, .44, .55, x, 0, 33.8, 0x5a4634, PAINT);
   }); await rest();
 
   // ---- all the rooms behind: src/museumspaces.js
