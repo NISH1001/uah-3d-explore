@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { PAINT, METAL, DULL, PRINT, GLOW, SCREEN, CONCRETE, MATT } from './hallmesh.js';
 import { INK } from './litroom.js';
 import { TICKETS, LINK, TO_HALL } from './museum.js';
+import { unit } from './museumkit.js';
+import { planets } from './planetsroom.js';
 
 // The ticket hall: raw concrete in warm light, a polished floor, seven places at one long blue desk in the west, the mouth of the tunnel at its left.
 // The light was worked out once (tools/bake_room.mjs, src/rocket-center/litroom.js), so nothing here may depend on the device. From pictures: the walls; from a newspaper: seven places. Guessed: the desk, its screens, the posts, the lamps.
@@ -54,3 +56,4 @@ export function tickets(M, { wall, slab, moved, solid, T, S }) {
   slab(M, 2.6, .44, .55, -18.5, 0, 22.8, 0x8a5e3c, MATT); for (const e of [-.13, .13]) M.box(2.6, .006, .012, -18.5, .44, 22.8 + e, 0x2f2118, MATT); M.box(2.64, .36, .57, -18.5, 0, 22.8, 0x3a3d42, DULL);
   say('EXIT', A1 - .03, 3.35, 14.6, .2, -1, 0, 0x2a0f0c, '#ff5a48', 60, SCREEN);
 }
+export const build = unit(async K => { K.lit(TICKET_HALL, M => tickets(M, K)); K.plain(['planets']); K.add('planets', M => planets(M, K)); }, [1024, 1]);

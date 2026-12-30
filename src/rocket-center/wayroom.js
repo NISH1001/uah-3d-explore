@@ -3,6 +3,7 @@ import { PAINT, METAL, DULL, GLOW, SCREEN, CONCRETE, MATT } from './hallmesh.js'
 import { INK } from './litroom.js';
 import { HALL, TO_HALL } from './museum.js';
 import { RAISE, RAMP } from './museumrooms.js';
+import { unit } from './museumkit.js';
 
 // The long low hall behind the shop: from the tickets to the planetarium, with washrooms, a lift, and the ramp up to the great hall.
 // The light was worked out once (tools/bake_room.mjs). From the plan: its place, its openings, the ramp, the doors. Guessed, after the ticket hall next to it: concrete, lamps, benches.
@@ -35,3 +36,4 @@ export function way(M, { wall, block, T }) {
     const post = (x, y) => { M.lathe([[y, .05], [y + .008, .05, 0x8f9397], [y + .01, .022, SILVER], [y + .9, .022, SILVER]], { seg: 10, k: METAL, x, z: z + .05 }); }; for (const v of [.9, .5]) { M.tube([t, k + v, z + .05], [p, k + v, z + .05], .022, SILVER, METAL, 8); M.tube([p, k + v, z + .05], [q, v, z + .05], .022, SILVER, METAL, 8); M.tube([t, k + v, z + .05], [t, k + v, 34.3], .022, SILVER, METAL, 8); M.tube([p, k + v, B1 - .08], [q, v, B1 - .08], .02, SILVER, METAL, 6); } for (let i = 0; i <= 7; i++) { const x = t + (q - t) * i / 7; post(x, k * Math.min(1, (q - x) / (q - p))); } M.tube([t, k, 34.3], [t, k + .9, 34.3], .022, SILVER, METAL, 8);
     block(q - t, 1.35, .08, (q + t) / 2, 0, z + .04); block(.08, 1.35, 1.35, t, 0, 33.63); }
 }
+export const build = unit(async K => K.lit(WAY_ROOM, M => way(M, K)), [1024, .5]);
