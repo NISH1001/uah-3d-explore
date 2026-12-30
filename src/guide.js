@@ -3,6 +3,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { WELLS } from './upper.js';
 import { fitPlan, roomY } from './fitroute.js';
 import { cafePlan } from './cafe.js';
+import { hallPlan } from './rockethall.js';
 import { LEVELS, storey, above } from './storey.js';
 // Going somewhere by name: land there at once, or be walked there along the paths, over the crossing, through the doors, down the hallways, and up the stairs or the elevator to the second floor.
 const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), STEER = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
@@ -99,7 +100,7 @@ export class Guide {
   }
   // For the player, or for anybody else from P; whichever is quicker, stairs or elevator.
   plan(P = this.player.cur, b = this.end, t = this.goal || this.to) {
-    if (!t.indoor) { const r = fitPlan(this, P, b, t.y ?? roomY(...b)); if (r !== undefined) return r; const c = cafePlan(this, P, b); if (c !== undefined) return c; }
+    if (!t.indoor) { const r = fitPlan(this, P, b, t.y ?? roomY(...b)); if (r !== undefined) return r; const c = cafePlan(this, P, b); if (c !== undefined) return c; const h = hallPlan(this, P, b); if (h !== undefined) return h; }
     this.climb = this.stairsOnly; const I = this.I, g = t.f || 0, a = [P.x, P.z], ia = !!I.lifts.of(P) || !!I.room(...a, P.y), ib = !!t.f || !!I.room(...b), wrap = l => l && l.map(([x, z]) => ({ x, z, tight: true })), last = { x: b[0], z: b[1], tight: true };
     if (ia && ib) return this.from(b, g, P)?.concat(last) || null; if (!ia && !ib) return this.outdoors(a, b);
     let best = null, m = 1e9; const all = [...Object.entries(I.gates).map(([k, q]) => { const D = this.people.doorways.find(d => d.name === k); return [q, 0, D.via, [D.x, D.z]]; }), ...I.high.map(q => [q, q.f, q.via, q.at])]; for (const [q, f, V, A] of all) {

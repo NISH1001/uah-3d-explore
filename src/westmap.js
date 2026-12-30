@@ -14,12 +14,13 @@ import { atWynn, WYNN_ISLANDS, WYNN_PATHS, paintWynn, wynnSignals, arms } from '
 import { byHand, layPike, paintPike, pikeGround, pikePockets, pikeSeam } from './pikelanes.js';
 import { wearGround, fade, buildLandingRoad, GRASS, WIDE, LANES } from './landingroad.js';
 import { landingTrees, landingEvergreens, inLanding, LEAN, EVERGREENS } from './westwoods.js';
+import { HALL_PLACES } from './rockethall.js';
 import { davidsonGround } from './davidson.js';
 import { buildRocketCenter, ROCKET_PLACES, ROCKET_ROWS } from './rocketcenter.js';
 
 // The town west and south-west of Technology Hall: Technology Drive, Wynn Drive and Old Madison Pike to Huntsville Landing, Robinhood Lane and the
 // Rocket Center. Grounds of their own beside the old map, as in ufcmap.js: fine where one walks (2 m), coarse elsewhere (4 m). Data: tools/build_west.py.
-export const WEST_IDS = [], WEST_PLACES = [...LANDING_PLACES, ...TOWN_PLACES, ...ROCKET_PLACES];
+export const WEST_IDS = [], WEST_PLACES = [...LANDING_PLACES, ...TOWN_PLACES, ...ROCKET_PLACES, ...HALL_PLACES];
 const pairs = f => { const out = []; for (let i = 0; i < f.length; i += 2) out.push([f[i] / 10, f[i + 1] / 10]); return out; }, FOOT = ['footway', 'cycleway', 'steps'];
 // Ways on foot the map does not have: along the verge of Technology Drive, over the side streets, and up Robinhood Lane. Nothing is painted for them.
 const LINKS = [[[-262, 411.4], [-300, 401.6], [-352, 407], [-398, 416.4], [-436, 424.4], [-470, 431], [-560, 451], [-640, 469], [-730, 490], [-800, 506], [-830, 514], [-829, 560], [-821.6, 622]], [[-1327.6, 1103.8], [-1331.5, 1090], [-1329.4, 1070], [-1328.2, 1059.4], [-1327.4, 1053], [-1325.2, 1047], [-1324.8, 1041], [-1323.4, 1027.5], [-1316.8, 1027.4]], [[-866.4, 1205.4], [-830, 1201.5], [-782, 1192.4]], [[-753.4, 1281.4], [-753.2, 1287.4]],
