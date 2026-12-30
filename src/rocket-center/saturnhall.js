@@ -1,7 +1,7 @@
 import { GUARD } from './guard.js';
 import * as THREE from 'three';
 import { Shape, Sheet, materials, MATT, PAINT, METAL, DULL, RIB, PRINT, GROUND, GLOW, CLEAR, VEIL } from './hallmesh.js';
-import { fetchTail, saturnTail } from './saturntail.js';
+import { fetchTail, saturnTail, floorMaps } from './saturntail.js';
 import { roof, walls } from './hallroof.js';
 import { moonWay } from './hallmoon.js';
 import { rocket, cradles, f1, h1 } from './hallrocket.js';
@@ -120,6 +120,6 @@ export async function build(rest, touch) {
   lobbyRooms({ add, T, put, S, solid, block, touch }); await rest();
   // the glare of the day in the windows, seen from inside
   const veil = new Shape(), v = (a, b, c, d) => veil.quad(a, b, c, d, 0xffffff, VEIL), z = TN - .2; for (const [a, b] of BAYS.slice(2)) v([b, 15.1, z], [a, 15.1, z], [a, 2.9, z], [b, 2.9, z]); { const x = LEN - .1, p = PORTAL, a = p.t - p.w / 2, b = p.t + p.w / 2; v([x, 15.1, 7.3], [x, 15.1, a], [x, 0, a], [x, 0, 7.3]); v([x, 15.1, a], [x, 15.1, b], [x, p.h, b], [x, p.h, a]); v([x, 15.1, b], [x, 15.1, 23.4], [x, 0, 23.4], [x, 0, b]); v([x, 15.1, 23.4], [x, 15.1, 25.1], [x, PASS.h, 25.1], [x, PASS.h, 23.4]); }
-  const M = materials(S.texture()), all = new THREE.Group(); let dots = 0; for (const [name, s] of parts) { dots += s.n; for (const m of name === 'floor' ? [s.mesh(M.of('floor'))] : sides(s.mesh(M.of('hall')), M.of('lobby'))) { m.name = 'hall ' + name; all.add(m); } s.P = s.N = s.C = s.K = s.U = s.I = null; await rest(); } const glass = panes.mesh(M.of('glass')), glare = veil.mesh(M.of('glass')); if (model) { M.uniforms.uNear.value = model[1]; M.uniforms.uTail.value = 1; all.add(await saturnTail(model, M.of('rocket'), touch, rest)); } glass.renderOrder = 4; glare.renderOrder = 3; all.add(glass, glare);
+  const M = materials(S.texture(), undefined, 0, touch), all = new THREE.Group(); let dots = 0; for (const [name, s] of parts) { dots += s.n; for (const m of name === 'floor' ? [s.mesh(M.of('floor'))] : sides(s.mesh(M.of('hall')), M.of('lobby'))) { m.name = 'hall ' + name; all.add(m); } s.P = s.N = s.C = s.K = s.U = s.I = null; await rest(); } floorMaps(M.uniforms, touch); const glass = panes.mesh(M.of('glass')), glare = veil.mesh(M.of('glass')); if (model) { M.uniforms.uNear.value = model[1]; M.uniforms.uTail.value = 1; all.add(await saturnTail(model, M.of('rocket'), touch, rest)); } glass.renderOrder = 4; glare.renderOrder = 3; all.add(glass, glare);
   return { all, glare, solid, eye: M.eye, sun: M.sun, sunC: M.sunC, dots };
 }
