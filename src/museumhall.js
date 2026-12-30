@@ -86,11 +86,11 @@ export async function build(rest, touch) {
 
   // ---- the ticket hall: seven places at one long desk
   add('tickets', M => {
-    const [a0, a1, b0, b1] = TICKETS, h = 4.2, w = 0xcfc8ba; floor(M, TICKETS, 0x9a958a, STONE); lid(M, TICKETS, h, 0xdfdfda); wall(M, [a0, b0], [a1, b0], h, w); wall(M, [a1, b0], [a1, b1], h, w, MATT, [[LINK[2] - b0, LINK[3] - b0, 4.04]]); wall(M, [a1, b1], [a0, b1], h, w, MATT, [[a1 + 28.9, a1 + 32.54, 3.74]]); wall(M, [a0, b1], [a0, b0], h, CON, CONCRETE); 
+    const [a0, a1, b0, b1] = TICKETS, h = 4.2, w = 0xcfc8ba; floor(M, TICKETS, 0x9a958a, STONE); lid(M, TICKETS, h, 0xdfdfda); wall(M, [a0, b0], [a1, b0], h, w); wall(M, [a1, b0], [a1, b1], h, w, MATT, [[LINK[2] - b0, LINK[3] - b0, 4.04]]); wall(M, [a1, b1], [a0, b1], h, w, MATT, [[a1 - TO_HALL.a - TO_HALL.w / 2, a1 - TO_HALL.a + TO_HALL.w / 2, TO_HALL.h], [a1 + 28.9, a1 + 32.54, 3.74]]); wall(M, [a0, b1], [a0, b0], h, CON, CONCRETE); 
     // round the mouth of the tunnel
     { const x0 = -30.72, R = 1.82, P = Array.from({ length: 19 }, (_, i) => { const a = i / 18 * Math.PI; return [x0 + Math.cos(a) * R, 1.85 + Math.sin(a) * R]; }); for (let i = 1; i < 19; i++) { const [p, q] = [P[i - 1], P[i]]; M.quad([p[0], 3.75, b1 - .01], [q[0], 3.75, b1 - .01], [q[0], q[1], b1 - .01], [p[0], p[1], b1 - .01], w); } }
-    // a closed double door: what lies behind it is not known
-    { const x = TO_HALL.a, z = b1 - .05; M.box(2.3, 2.4, .08, x, 0, z, 0x55585c, PAINT); for (const e of [-1, 1]) { M.box(1.04, 2.24, .04, x + e * .535, .02, z - .05, 0x8a8478, PAINT); M.box(.03, .5, .05, x + e * .1, .9, z - .1, SILVER, METAL); } }
+    // the way to the planetarium, in the left wall near the steps
+    { const x = TO_HALL.a, r = TO_HALL.w / 2, y = TO_HALL.h; for (const e of [-1, 1]) M.quad(...(e < 0 ? [[x - r, y, 24.62], [x - r, y, b1], [x - r, 0, b1], [x - r, 0, 24.62]] : [[x + r, y, b1], [x + r, y, 24.62], [x + r, 0, 24.62], [x + r, 0, b1]]), w); M.quad([x - r, y, 24.62], [x + r, y, 24.62], [x + r, y, b1], [x - r, y, b1], w); M.quad([x - r, .004, b1 - .05], [x + r, .004, b1 - .05], [x + r, .004, 24.65], [x - r, .004, 24.65], 0x9a958a, STONE); put(M, T('Planetarium', 56, '#f4f3ee'), x, 3.05, b1 - .06, .36, 0, -1, BLUE_); }
     for (let x = a0 + 2; x < a1; x += 3.2) for (let z = b0 + 2.4; z < b1; z += 3.6) M.box(1.2, .03, .6, x, h - .04, z, 0xfff6e8, GLOW); for (const x of [-22.4, -15.8]) { M.lathe([[0, .36], [h, .36, 0xdedbd2]], { seg: 24, k: PAINT, x, z: 17 }); solid.push({ r: .37, h: 4, x, z: 17 }); }
     // the counter at the far end in the west, right across; the way on is at its left
     moved(M, -30.4, 10.6, D90, () => { slab(M, 10.6, 1.06, .75, 0, 0, 0, 0x2b5f9e, PAINT); M.box(10.8, .05, .95, 0, 1.06, 0, 0xe4e1d8, PAINT); M.box(10.6, .12, .5, 0, 0, .1, 0x191b1f); slab(M, 11, 4.1, .2, 0, 0, -2.4, 0x20344f, PAINT); for (let i = 0; i < 5; i++) { const x = (i - 2) * 2.1, n = T(String(i + 1), 60, '#f4f3ee', '700', 60); M.box(.46, .32, .05, x + .3, 1.12, -.15, 0x1a1b1e, PAINT, .2); M.box(1.8, .75, .08, x, 2.2, -2.2, 0x101622, PAINT); M.board(x - .55, 2.32, -2.15, .5, .5, 0, 1, n, 0x101622); M.box(.9, .06, .02, x + .3, 2.6, -2.15, 0x9fc4e8, GLOW); M.box(.7, .05, .02, x + .2, 2.44, -2.15, 0x6f94b8, GLOW); } put(M, T('TICKETS', 110, '#f4f3ee'), 0, 3.15, -2.28, .72, 0, 1, 0x20344f);
@@ -131,9 +131,9 @@ export async function build(rest, touch) {
   // ---- the long low hall behind the shop: the way to the planetarium
   add('hall', M => {
     const [a0, a1, b0, b1] = HALL, h = 4.12, w = 0xb9b2a4; floor(M, HALL, 0x9a958a, STONE); lid(M, HALL, h, CON, CONCRETE);
-    wall(M, [a1, b0], [a0, b0], h, w, MATT, []); wall(M, [a0, b0], [a0, b1], h, w); wall(M, [a1, b1], [a1, b0], h, w, MATT, [[b1 - 34.2, b1 - 30.4, 2.9]]); wall(M, [a0, b1], [a1, b1], h, w);
+    wall(M, [a1, b0], [a0, b0], h, w, MATT, [[a1 - TO_HALL.a - TO_HALL.w / 2, a1 - TO_HALL.a + TO_HALL.w / 2, TO_HALL.h]]); wall(M, [a0, b0], [a0, b1], h, w); wall(M, [a1, b1], [a1, b0], h, w, MATT, [[b1 - 34.2, b1 - 30.4, 2.9]]); wall(M, [a0, b1], [a1, b1], h, w);
     for (let z = b0 + .9; z < b1; z += 1.5) M.box(a1 - a0, .3, .16, (a0 + a1) / 2, h - .3, z, 0x9b9484, CONCRETE); for (let x = a0 + 2; x < a1; x += 3.4) for (const z of [27.4, 31.8]) M.box(1.2, .03, .5, x, h - .34, z, 0xfff6e8, GLOW);
-    for (const [t, x, z, fx, fz] of [['Planetarium', a1 - .06, 32.3, -1, 0], ['Restrooms', 16, b1 - .06, 0, -1]]) put(M, T(t, 60, '#f4f3ee'), x, 3.05, z, .36, fx, fz, BLUE_); for (const x of [-4, 2, 8]) slab(M, 2.4, .44, .55, x, 0, 33.8, 0x5a4634, PAINT);
+    for (const [t, x, z, fx, fz] of [['Planetarium', a1 - .06, 32.3, -1, 0], ['Restrooms', 16, b1 - .06, 0, -1], ['Tickets', TO_HALL.a, b0 + .06, 0, 1]]) put(M, T(t, 60, '#f4f3ee'), x, 3.05, z, .36, fx, fz, BLUE_); for (const x of [-4, 2, 8]) slab(M, 2.4, .44, .55, x, 0, 33.8, 0x5a4634, PAINT);
   }); await rest();
 
   // ---- all the rooms behind: src/museumspaces.js

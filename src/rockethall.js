@@ -3,7 +3,7 @@ import { hour } from './fitlight.js';
 import * as THREE from 'three';
 import { hole } from './outlook.js';
 import * as F from './museum.js';
-import { SOUTH, askew } from './museumrooms.js';
+import { RAISE, SOUTH, askew } from './museumrooms.js';
 import { at, back, davidsonY, inDavidson, inHall, inLobby, BAYS, NORTH, PASS, FLOOR, LEN, TURN, T0, T1 } from './davidson.js';
 
 // The tour of the Rocket Center: stops with a short plaque each, and the insides of the Davidson Center and of the front of the main building, which src/saturnhall.js and src/museumhall.js bring when one comes near.
@@ -18,10 +18,10 @@ export const STOPS = [
   E('Curiosity', -46.85, 57.4, -50.85, 57.7, 10.6, ['As big as a small car, about 2,000 pounds. It landed in Gale crater in August 2012, let down on cables from a hovering rocket stage.', 'The drum at the back makes electricity from the heat of plutonium, so it needs no sun. It found that a lake there once had what simple life needs.']),
   E('Spirit and Opportunity', -46.85, 54.0, -50.25, 53.9, 10.4, ['Twins that landed on opposite sides of Mars in January 2004, each meant to last 90 days.', 'Spirit worked until 2010. Opportunity went on until 2018 and drove more than 28 miles, farther than anything on wheels away from Earth.']),
   E('Sojourner', -46.85, 50.8, -50.25, 50.6, 10.4, ['The first wheels on Mars. It rolled down from the Pathfinder lander in July 1997 and weighed 23 pounds.', 'Meant to work for a week, it worked for almost twelve, and never went far from its lander.']),
-  E('How We Know the Weather', -40.6, 70, -44.4, 72.4, 10.8, ['A radar sends out short pulses and listens for what rain, hail and snow throw back. From the change in tone it also reads how fast the drops move, and so sees a storm begin to turn.']),
+  E('How We Know the Weather', -40.6, 70, -44.6, 70.6, 10.8, ['A radar sends out short pulses and listens for what rain, hail and snow throw back. From the change in tone it also reads how fast the drops move, and so sees a storm begin to turn.']),
   E('Dare to Explore, the middle hall', -21.3, 53.2, -21.3, 49.3, 10, ['The large hall in the middle shows what flies now and what comes next. The tall orange and white model is the Space Launch System at one tenth of its size: the real one stands 322 feet high.', 'The other rooms open all round. The steps lead up to them.']),
   E('Cupola', -25.6, 43.9, -28.7, 42.5, 9.8, ['The bay window of the International Space Station: six windows round a seventh, almost 32 inches across. A shuttle crew brought the real one up in February 2010.', 'From there the crew watches the Earth and guides the robot arm.']),
-  E('Able and Baker', -26.4, 72.8, -27, 74.7, 10.4, ['On 28 May 1959 a Jupiter missile carried two monkeys, Able and Baker, some 300 miles up, and both came back alive. The missile was developed here in Huntsville.', 'Miss Baker later lived at this museum until 1984. Her grave is by the main entrance.']),
+  E('Able and Baker, Primate Pioneers', -26.4, 72.8, -27, 74.7, 10.4, ['On 28 May 1959 a Jupiter missile carried two monkeys, Able and Baker, some 300 miles up, and both came back alive. The missile was developed here in Huntsville.', 'Miss Baker later lived at this museum until 1984. Her grave is by the main entrance.']),
   E('Science on Orbit', ...askew(18.6, 11.8), ...askew(15, 2), 10.6, ['Modelled on the control room at the Marshall Space Flight Center, a few miles from here. Since 2001 its teams have worked day and night with the crews on the science aboard the space station.']),
   E('Underwater Astronaut Trainer', ...askew(19, 19.4), ...askew(12, 22.2), 10.6, ['A tank 24 feet deep. A diver who neither sinks nor rises feels almost weightless, which is how astronauts practise their work outside.']),
   E('Space station modules', ...askew(42, 19.4), ...askew(46, 24.6), 10.6, ['Mock-ups in full size. Zarya was the first piece of the station, launched in November 1998.', 'Kibo is the laboratory of Japan, the largest of the station’s single modules. It came up in 2008 and 2009.']),
@@ -80,7 +80,7 @@ class Inside {
   async fetch() {
     this.state = 1; try {
       const { build } = await this.load(), rest = () => new Promise(r => { const c = new MessageChannel(); requestAnimationFrame(() => { c.port1.onmessage = r; c.port2.postMessage(0); }); }); const hall = this.hall = await build(rest, this.touch);
-      const R = RAPIER, w = this.physics.world, half = this.turn / 2, q = a => ({ x: 0, y: Math.sin(half + a / 2), z: 0, w: Math.cos(half + a / 2) }); for (const b of hall.solid) { const top = (b.y || 0) + b.h; if (top > .3 && top < .62) b.h += .62 - top;      // a bench: high enough for the way-finding, which feels at half a metre, to go round it
+      const R = RAPIER, w = this.physics.world, half = this.turn / 2, q = a => ({ x: 0, y: Math.sin(half + a / 2), z: 0, w: Math.cos(half + a / 2) }); for (const b of hall.solid) { const top = b.h + (Math.abs((b.y || 0) - RAISE) < .03 ? 0 : b.y || 0); if (top > .3 && top < .62) b.h += .62 - top;      // a bench: high enough for the way-finding, which feels at half a metre, to go round it
         const [x, z] = this.at(b.x, b.z), y = this.floor + (b.y || 0) + b.h / 2; w.createCollider((b.r ? R.ColliderDesc.cylinder(b.h / 2, b.r) : R.ColliderDesc.cuboid(b.w / 2, b.h / 2, b.d / 2).setRotation(q(b.turn))).setTranslation(x, y, z).setFriction(.8)); }
       w.updateSceneQueries?.(); this.guide.cells = null; hall.all.visible = false; hall.all.still_ = true; hall.all.traverse(o => { o.indoor_ = true; }); this.scene.add(hall.all); this.state = 2;
     } catch (e) { console.warn('The hall did not load', e); this.state = 0; this.wait = 20; }
