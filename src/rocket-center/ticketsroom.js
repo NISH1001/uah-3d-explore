@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PAINT, METAL, DULL, PRINT, GLOW, SCREEN, CONCRETE, MATT } from './hallmesh.js';
-import { INK, BOARD } from './litroom.js';
+import { INK } from './litroom.js';
 import { TICKETS, LINK, TO_HALL } from './museum.js';
 
 // The ticket hall: raw concrete in warm light, a polished floor, seven places at one long blue desk in the west, the mouth of the tunnel at its left.
@@ -25,7 +25,7 @@ export function tickets(M, { wall, slab, moved, solid, T, S }) {
   // round the mouth of the tunnel
   { const x0 = -30.72, R = 1.82, P = Array.from({ length: 19 }, (_, i) => { const a = i / 18 * Math.PI; return [x0 + Math.cos(a) * R, 1.85 + Math.sin(a) * R]; }); for (let i = 1; i < 19; i++) { const [p, q] = [P[i - 1], P[i]]; M.quad([p[0], 3.75, B1 - .01], [q[0], 3.75, B1 - .01], [q[0], q[1], B1 - .01], [p[0], p[1], B1 - .01], SAND, CONCRETE); } }
   // the way to the planetarium, in the left wall near the steps
-  { const x = TO_HALL.a, r = TO_HALL.w / 2, y = TO_HALL.h; for (const e of [-1, 1]) M.quad(...(e < 0 ? [[x - r, y, 24.62], [x - r, y, B1], [x - r, 0, B1], [x - r, 0, 24.62]] : [[x + r, y, B1], [x + r, y, 24.62], [x + r, 0, 24.62], [x + r, 0, B1]]), SAND, CONCRETE); M.quad([x - r, y, 24.62], [x + r, y, 24.62], [x + r, y, B1], [x - r, y, B1], SAND, CONCRETE); lay(x - r, x + r, B1 - .02, 24.65, .004, 0x7a7467, FLOOR_, 1); say('Planetarium', x, 3.12, B1 - .02, .32, 0, -1, 0x1d2f49, '#f4f3ee', 56, BOARD); }
+  { const x = TO_HALL.a, r = TO_HALL.w / 2, y = TO_HALL.h; for (const e of [-1, 1]) M.quad(...(e < 0 ? [[x - r, y, 24.62], [x - r, y, B1], [x - r, 0, B1], [x - r, 0, 24.62]] : [[x + r, y, B1], [x + r, y, 24.62], [x + r, 0, 24.62], [x + r, 0, B1]]), SAND, CONCRETE); M.quad([x - r, y, 24.62], [x + r, y, 24.62], [x + r, y, B1], [x - r, y, B1], SAND, CONCRETE); lay(x - r, x + r, B1 - .02, 24.65, .004, 0x7a7467, FLOOR_, 1); say('Planetarium', x, 3.12, B1 - .02, .32, 0, -1, 0x1d2f49, '#f4f3ee', 56, INK); }
   M.box(4.3, .5, .3, -24.5, 2.9, B1 - .1, 0x9f978a, CONCRETE); for (const x of [-22.4, -15.8]) { slab(M, .6, TOP, .6, x, 0, 17, 0x9f978a, CONCRETE); M.box(.66, .1, .66, x, 0, 17, 0x35332f, PAINT); }
   // a low dark skirting along the free walls
   M.box(A1 - A0, .1, .03, MIDDLE, 0, B0 + .015, 0x35332f, PAINT); M.box(.03, .1, 10, A1 - .015, 0, B1 - 5.05, 0x35332f, PAINT); M.box(8.1, .1, .03, -18.1, 0, B1 - .015, 0x35332f, PAINT);
