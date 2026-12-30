@@ -10,6 +10,7 @@ import { TimeDoors } from './timedoors.js';
 import { lead, low, COURT, PUBLIC } from './centerways.js';
 import { inFence } from './courtyard.js';
 import { parkWords } from './parkwords.js';
+import { BendMirror } from './bendmirror.js';
 import { at, back, davidsonY, inDavidson, inHall, inLobby, BAYS, NORTH, PASS, FLOOR, LEN, TURN, T0, T1, U, N } from './davidson.js';
 
 // The tour of the Rocket Center: stops with a short plaque each, and the insides of the Davidson Center and of the front of the main building, which src/rocket-center/saturnhall.js and src/rocket-center/museumhall.js bring when one comes near.
@@ -17,7 +18,7 @@ import { at, back, davidsonY, inDavidson, inHall, inLobby, BAYS, NORTH, PASS, FL
 const H = (name, s, t, ls, lt, y, text) => ({ name, p: at(s, t), to: at(ls, lt), y, text }), O = (name, x, z, tx, tz, y, text) => ({ name, p: [x, z], to: [tx, tz], y, text });
 const E = (name, a, b, la, lb, y, text) => ({ name, p: F.at(a, b), to: F.at(la, lb), y, text });
 export const STOPS = [
-  E('Main entrance', 21.8, 14.6, 6, 14.6, 11, ['The museum opened here in 1970. Walk through the shop and up the wide steps to the tickets. The way on is at the left of the counter: through the blue tunnel to the media zone, then Mars, the weather and the large hall in the middle.', 'From there the tour leaves by the south door for the Saturn V.']),
+  E('Main entrance', 21.8, 14.6, 6, 14.6, 11, ['The museum opened here in 1970. Walk through the shop and up the wide steps to the tickets. The way on is at the left of the counter: through the blue tunnel to the media zone, then Mars, the weather and the large hall in the middle.', 'From there the walkway beside it leads past the simulators to the glass doors of the Rocket Park, and to the Saturn V.']),
   E('Media zone, Space Craze', -41.4, 45, -46, 42.6, 10.4, ['Long before anyone flew there, space was in toys, books, comics and films. This room shows how people played with the idea at home.']),
   E('InSight', -46.85, 62.6, -50.75, 62.4, 10.4, ['A lander, not a rover: it stood still and listened. It set down in November 2018 and lowered the white dome to the ground, an instrument that felt more than 1,300 marsquakes.', 'Dust on its round solar wings ended the mission in December 2022. The machines in this gallery are full-size models.']),
   E('Ingenuity', -46.85, 60.0, -52.05, 59.9, 11.4, ['On 19 April 2021 this small helicopter made the first powered flight on another planet. It weighed 4 pounds; its rotors are 4 feet across, for the air there is only about one hundredth as dense as ours.', 'Five flights were planned. It made 72, the last in January 2024.']),
@@ -48,7 +49,7 @@ export const STOPS = [
   O('Shuttle Pathfinder', -836, 1398, -808, 1378, 9, ['Pathfinder was built in 1977 of steel and wood, as heavy and as large as an orbiter, to practise lifting and moving one.', 'It rests on a tank and two boosters. The whole stack was restored by 2024.']),
 ];
 export const HALL_PLACES = STOPS.map(s => [`Rocket Center tour: ${s.name}`, ...s.p, ...s.to]);
-export const PLACES_IN = [['Rocket Center tickets', ...F.at(-24, 10.6), ...F.at(-30, 10.6)], ['Rocket Center shop', ...F.at(12.4, 14.6), ...F.at(12.4, 8)], ...[['Mars gallery', -45.4, 57, -50, 57], ['middle hall, Dare to Explore', -4, 51.7, -20, 52], ['walkway beside the hall', 1.5, 40, 1.5, 60], ['media zone (Space Craze)', -40, 45, -47, 42], ['spacesuits', -34.6, 50.8, -36.7, 50.8], ['kids’ play area', 4.3, 50, 9, 50], ['weather exhibit', -36, 68, -44, 72.4], ['Spark!Lab', 6.6, 58.8, 10, 58.8], ['HyperShip', 2.4, 71, 6, 73], ['simulators', 2.4, 79.4, 9, 86], ['Planetarium lobby', 26.4, 44, 34, 46], ['Planetarium dome', 38.2, 46.6, 49, 46.6], ['Discovery Theater', -22, 33.6, -22, 25], ['south door to the park', -11.2, 76, -11.2, 84]].map(([n, a, b, c, d]) => [`Rocket Center ${n}`, ...F.at(a, b), ...F.at(c, d)])];
+export const PLACES_IN = [['Rocket Center tickets', ...F.at(-24, 10.6), ...F.at(-30, 10.6)], ['Rocket Center shop', ...F.at(12.4, 14.6), ...F.at(12.4, 8)], ...[['Mars gallery', -45.4, 57, -50, 57], ['middle hall, Dare to Explore', -4, 51.7, -20, 52], ['walkway beside the hall', 1.5, 40, 1.5, 60], ['media zone (Space Craze)', -40, 45, -47, 42], ['spacesuits', -34.6, 50.8, -36.7, 50.8], ['kids’ play area', 4.4, 39, 8, 39], ['weather exhibit', -36, 68, -44, 72.4], ['Spark!Lab', 5.4, 55.8, 10, 55.8], ['HyperShip', 2.4, 71, 6, 73], ['simulators', 2.4, 79.4, 9, 86], ['Planetarium lobby', 26.4, 44, 34, 46], ['Planetarium dome', 38.2, 46.6, 49, 46.6], ['Discovery Theater', -22, 33.6, -22, 25], ['south door to the park', -11.2, 76, -11.2, 84]].map(([n, a, b, c, d]) => [`Rocket Center ${n}`, ...F.at(a, b), ...F.at(c, d)])];
 PLACES_IN.push(['Davidson Center lobby', -1088, 1371.4, -1098, 1372.6], ['Davidson Center spacesuit', SUIT.at[0] - 1.9, SUIT.at[1] + .25, ...SUIT.at], ['Davidson Center terrace', -1130, 1360.4, -1091, 1342]);
 HALL_PLACES.push(...PLACES_IN);
 export const centerY = (x, z) => davidsonY(x, z) ?? F.museumY(x, z), inCenter = p => inDavidson(p) || F.inside(p);
@@ -144,7 +145,7 @@ export class RocketHall {
   before(dt, time) { if (this.warm) { this.prepare(); this.feed(); } this.doors.step(dt); this.photo.before();
     this.greet(dt);
     { const e = this.camera.position, [a, b] = this.rooms; a.later = b.state === 1 || !b.state && b.gap(e) < a.gap(e) && b.due(e); b.later = a.state === 1 || !a.state && a.gap(e) <= b.gap(e) && a.due(e); }      // one hall is built at a time, the nearer first
-    for (const r of this.rooms) r.before(dt, time); const h = this.rooms[0].hall; if (h?.all.visible && this.sun) { const v = h.sun.copy(this.sun.position).sub(this.sun.target.position).normalize(), x = v.x, z = v.z; v.set(x * U[0] + z * U[1], v.y, x * N[0] + z * N[1]); h.sunC.copy(this.sun.color).multiplyScalar(this.sun.intensity * .32 / this.renderer.toneMappingExposure); } }
+    for (const r of this.rooms) r.before(dt, time); { const m = this.rooms[1].hall; if (m) (this.bend ||= new BendMirror(this)).before(m, dt); } const h = this.rooms[0].hall; if (h?.all.visible && this.sun) { const v = h.sun.copy(this.sun.position).sub(this.sun.target.position).normalize(), x = v.x, z = v.z; v.set(x * U[0] + z * U[1], v.y, x * N[0] + z * N[1]); h.sunC.copy(this.sun.color).multiplyScalar(this.sun.intensity * .32 / this.renderer.toneMappingExposure); } }
   // Whom the guide has led to a stop is turned towards what stands there, until they look round or take a step by themselves: only then does its plaque offer itself.
   greet(dt) {
     const G = this.guide, P = this.player, near = s => Math.hypot(s.p[0] - P.pos.x, s.p[1] - P.pos.z) < .8; if (G.to) { this.going = G.to; this.facing = null; return; }
