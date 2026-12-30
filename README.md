@@ -80,8 +80,9 @@ The game is a static site: no server code and no database. `npm run build` write
 ## How it is built
 
 - `src/`: the game, using Three.js for graphics and Rapier for physics
+- `src/rocket-center/`: everything only the U.S. Space & Rocket Center needs: its buildings, their insides, the park and the tour
 - `public/`: models and map data the game loads
-- `models/`: the original models. `npm run models` makes the small copies in `public/models/`
+- `models/`: the original models. `npm run models` makes the small copies in `public/models/`; after changing one figure, `npm run models -- NAME` redoes only that one
 - All people, vehicles and buildings are generated 3D models. There are no photos of people in this repo.
 - The rooms inside NSSTC are a simplified version for the game, not an accurate plan of the building.
 - `tools/`: Blender and Python scripts that generated the models and map data. Some of their source data, such as the lidar scan, is not in this repo; it is only needed to regenerate the map, not to build or run the game.

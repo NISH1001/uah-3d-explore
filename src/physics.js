@@ -13,24 +13,27 @@ export class Physics {
     const w = this.world = new R.World({ x: 0, y: -9.81, z: 0 }); w.timestep = STEP; w.mapNewSoftBodies = () => {};      // after every step the engine goes through thousands of walls and trees to look for pieces that torn cloth left behind; there is no cloth here
     for (const T of [terrain, ...terrain.more || []]) {
       const { cell } = T.g, m = T === terrain ? 0 : cell > 2 ? 1 : 2, nx = T.g.nx + 2 * m, nz = T.g.nz + 2 * m, hs = new Float32Array(nx * nz);      // more ground reaches two cells over its neighbours: nothing can slip through where they meet
-      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) hs[i * nz + j] = m ? terrain.heightAt(T.g.x0 + (i - m) * cell, T.g.z0 + (j - m) * cell) : T.h[j * nx + i];
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) hs[i * nz + j] = T.under && i >= m && j >= m && i < nx - m && j < nz - m ? T.h[(j - m) * T.g.nx + i - m] : m ? terrain.heightAt(T.g.x0 + (i - m) * cell, T.g.z0 + (j - m) * cell) : T.h[j * nx + i];
       w.createCollider(R.ColliderDesc.heightfield(nz - 1, nx - 1, hs, { x: (nx - 1) * cell, y: 1, z: (nz - 1) * cell }).setTranslation(T.g.x0 + T.w / 2, 0, T.g.z0 + T.d / 2).setFriction(.9));
     }
-    const v = new THREE.Vector3();
-    for (const s of solids) { s.updateMatrixWorld(true); s.traverse(o => {
-      if (!o.isMesh || o.material.name === 'nocollide') return; const p = o.geometry.attributes.position, V = new Float32Array(p.count * 3);
-      for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).toArray(V, i * 3);
-      if (o.name.startsWith('Steps')) {   // walk stairs as a ramp over the nosings, easing in from the ground
-        if (o.userData.foot) { w.createCollider(R.ColliderDesc.convexHull(Float32Array.from([...V, ...o.userData.foot])).setFriction(.8)); return; }   // stairs that say themselves where they meet the ground
-        const b = new THREE.Box3().setFromArray(V), x = b.max.x + .36, y = terrain.heightAt(x, (b.min.z + b.max.z) / 2) + .01;
-        w.createCollider(R.ColliderDesc.convexHull(Float32Array.from([...V, x, y, b.min.z, x, y, b.max.z])).setFriction(.8)); return;
-      }
-      w.createCollider(R.ColliderDesc.trimesh(V, o.geometry.index ? new Uint32Array(o.geometry.index.array) : Uint32Array.from({ length: p.count }, (_, i) => i)).setFriction(.8));
-    }); }
+    for (const s of solids) { s.updateMatrixWorld(true); s.traverse(o => this.firm(o)); }
     for (const [x, z, h] of trees) { const c = w.createCollider(R.ColliderDesc.cylinder(h * .25, trunkRadius(h)).setTranslation(x, terrain.heightAt(x, z) + h * .25 - .2, z)); this.soft.add(c.handle); }
     this.body = w.createRigidBody(R.RigidBodyDesc.kinematicPositionBased()); this.capsule = w.createCollider(R.ColliderDesc.capsule(.5, .3).setCollisionGroups(0x0001ffff), this.body);
     const c = this.ctl = w.createCharacterController(.02); c.enableAutostep(.32, .2, false); c.setMaxSlopeClimbAngle(.87); c.setMinSlopeSlideAngle(.96); this.ray = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });
     w.step();
+  }
+  // One thing that does not move: whatever one can bump into, as it stands in the world.
+  firm(o) {
+    if (!o.isMesh || o.material.name === 'nocollide') return; const w = this.world, terrain = this.terrain, v = new THREE.Vector3(), p = o.geometry.attributes.position, V = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).toArray(V, i * 3);
+    if (o.userData.hull) { w.createCollider(R.ColliderDesc.convexHull(V).setFriction(0)); return; }   // one body without seams: on the seam between two triangles of an upright wall one could stand, and climb it by jumping
+    if (o.userData.hulls) { for (let i = 0; i < V.length; i += 24) w.createCollider(R.ColliderDesc.convexHull(V.slice(i, i + 24)).setFriction(0)); return; }   // the same, many in one: eight corners each
+    if (o.name.startsWith('Steps')) {   // walk stairs as a ramp over the nosings, easing in from the ground
+      if (o.userData.foot) { w.createCollider(R.ColliderDesc.convexHull(Float32Array.from([...V, ...o.userData.foot])).setFriction(.8)); return; }   // stairs that say themselves where they meet the ground
+      const b = new THREE.Box3().setFromArray(V), x = b.max.x + .36, y = terrain.heightAt(x, (b.min.z + b.max.z) / 2) + .01;
+      w.createCollider(R.ColliderDesc.convexHull(Float32Array.from([...V, x, y, b.min.z, x, y, b.max.z])).setFriction(.8)); return;
+    }
+    w.createCollider(R.ColliderDesc.trimesh(V, o.geometry.index ? new Uint32Array(o.geometry.index.array) : Uint32Array.from({ length: p.count }, (_, i) => i)).setFriction(.8));
   }
   lakeAt(x, z) { return this.lakes.find(l => l.depthAt(x, z) > 0); }
   // Move the walker's feet; returns the distance really covered after sliding along walls.
@@ -49,7 +52,10 @@ export class Physics {
     if (ask > .004) for (let i = 0, n = this.ctl.numComputedCollisions(); i < n; i++) {
       const q = this.ctl.computedCollision(i).normal1, l = Math.hypot(q.x, q.z); if (Math.abs(q.y) > .55 || l < .1) continue; let x = q.x / l, z = q.z / l, k = d.x * x + d.z * z; if (k > 0) { x = -x; z = -z; k = -k; }
       const tx = d.x - x * k, tz = d.z - z * k, t = Math.hypot(tx, tz); if (t < ask * .15 || (m.x * tx + m.z * tz) / t > t * .8) continue;
-      const old = { x: m.x, y: m.y, z: m.z }; this.ctl.computeColliderMovement(this.capsule, { x: tx + x * .002, y: d.y, z: tz + z * .002 }, R.QueryFilterFlags.EXCLUDE_DYNAMIC, undefined, c => !this.folk.has(c.handle)); m = this.ctl.computedMovement(); if (m.x * tx + m.z * tz < old.x * tx + old.z * tz) m = old; break;
+      const old = { x: m.x, y: m.y, z: m.z }, ask2 = up => { this.ctl.computeColliderMovement(this.capsule, { x: tx + x * .002, y: up, z: tz + z * .002 }, R.QueryFilterFlags.EXCLUDE_DYNAMIC, undefined, c => !this.folk.has(c.handle)); m = this.ctl.computedMovement(); }; ask2(d.y);
+      // Floor and the corner of a wall together can lock the solver for good: a centimetre up, and it lets go. Without a gain it stays on the ground.
+      if (snap && (m.x * tx + m.z * tz) / t < t * .2) { const low = { x: m.x, y: m.y, z: m.z }; ask2(.01); if ((m.x * tx + m.z * tz) / t < t * .5) m = low; }
+      if (m.x * tx + m.z * tz < old.x * tx + old.z * tz) m = old; break;
     }
     // Caught on something that sticks out a little, a door frame or a corner: if there is room within a hand's width to one side, slip round it.
     if (snap && !met && ask > .01 && m.x * d.x + m.z * d.z < ask * ask * .25) {
