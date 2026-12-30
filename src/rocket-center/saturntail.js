@@ -11,9 +11,10 @@ const picture = async () => { const t = await new THREE.TextureLoader().loadAsyn
 export const fetchTail = touch => Promise.all(['saturn_tail', '', 'saturn_first', 'saturn_second', 'saturn_third'].map(n => n ? loadModel((touch ? 'phone/' : '') + n) : picture())).catch(e => { console.warn('The engines did not load', e); return null; });
 
 // one shape out of a model's pieces, in the form the hall's shader reads; the name of a material says what it is
-function shape(o) {
-  const L = []; o.traverse(q => { if (q.isMesh) L.push(q); }); const n = L.reduce((s, m) => s + m.geometry.attributes.position.count, 0), P = new Float32Array(n * 3), D = new Int8Array(n * 4), C = new Uint8Array(n * 4), K = new Uint8Array(n * 4), T = new Uint16Array(n * 2), I = new Uint32Array(L.reduce((s, m) => s + m.geometry.index.count, 0)); let b = 0, k = 0;
+async function shape(o, rest) {
+  const L = []; o.traverse(q => { if (q.isMesh) L.push(q); }); const n = L.reduce((s, m) => s + m.geometry.attributes.position.count, 0), P = new Float32Array(n * 3), D = new Int8Array(n * 4), C = new Uint8Array(n * 4), K = new Uint8Array(n * 4), T = new Uint16Array(n * 2), I = new Uint32Array(L.reduce((s, m) => s + m.geometry.index.count, 0)); let b = 0, k = 0, t0 = performance.now();
   for (const m of L) {
+    if (performance.now() - t0 > 8) { await rest(); t0 = performance.now(); }      // the large ones take more than one picture
     const { position: p, normal: d, color: c, uv } = m.geometry.attributes, make = m.material.name.replace(/\.\d{3}$/, '').split(',').map(Number), ix = m.geometry.index;
     for (let i = 0, j = b; i < p.count; i++, j++) { P[j * 3] = p.getX(i); P[j * 3 + 1] = p.getY(i); P[j * 3 + 2] = p.getZ(i); D[j * 4] = d.getX(i) * 127; D[j * 4 + 1] = d.getY(i) * 127; D[j * 4 + 2] = d.getZ(i) * 127; C[j * 4] = c.getX(i) * 255; C[j * 4 + 1] = c.getY(i) * 255; C[j * 4 + 2] = c.getZ(i) * 255; C[j * 4 + 3] = c.getW(i) * 255; K.set(make, j * 4); if (uv) { T[j * 2] = Math.min(1, Math.max(0, uv.getX(i))) * 65535; T[j * 2 + 1] = Math.min(1, Math.max(0, 1 - uv.getY(i))) * 65535; } }
     for (let i = 0; i < ix.count; i++) I[k++] = ix.getX(i) + b; b += p.count; m.geometry.dispose(); m.material.dispose();
@@ -21,7 +22,7 @@ function shape(o) {
   const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(n > 65535 ? I : new Uint16Array(I), 1)); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('side', new THREE.BufferAttribute(D, 4, true)); g.setAttribute('tint', new THREE.BufferAttribute(C, 4, true)); g.setAttribute('make', new THREE.BufferAttribute(K, 4)); g.setAttribute('spot', new THREE.BufferAttribute(T, 2, true)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
 }
 export async function saturnTail([scene, , first, second, third], mat, touch, rest) {
-  const all = new THREE.Group(), G = []; for (let i = touch ? 1 : 0; i < 3; i++) { G.push(shape(scene.getObjectByName('engine' + i))); await rest(); } const T = []; for (const [s, n] of [[scene, 'tail'], [first, 'first'], [first, 'support1'], [second, 'second'], [second, 'support2'], [second, 'support3'], [third, 'third'], [third, 'brain'], [third, 'craft']]) { T.push(shape(s.getObjectByName(n))); await rest(); }
+  const all = new THREE.Group(), G = []; for (let i = touch ? 1 : 0; i < 3; i++) { G.push(await shape(scene.getObjectByName('engine' + i), rest)); await rest(); } const T = []; for (const [s, n] of [[scene, 'tail'], [first, 'first'], [first, 'support1'], [second, 'second'], [second, 'support2'], [second, 'support3'], [third, 'third'], [third, 'brain'], [third, 'craft']]) { T.push(await shape(s.getObjectByName(n), rest)); await rest(); }
   const still = (o, M) => { o.matrixAutoUpdate = false; o.matrix.copy(M); return o; }, mesh = (g, n) => { const m = new THREE.Mesh(g, mat); m.name = n; m.castShadow = m.receiveShadow = false; m.matrixAutoUpdate = false; return m; };
   for (const g of T) all.add(still(mesh(g, 'hall rocket'), HALL));
   for (let i = 0; i < 5; i++) {
@@ -29,7 +30,7 @@ export async function saturnTail([scene, , first, second, third], mat, touch, re
     G.forEach((g, k) => l.addLevel(mesh(g, 'hall engine'), (touch ? [0, 22] : [0, 15, 42])[k], .06)); still(l, HALL.clone().multiply(new THREE.Matrix4().makeRotationX(i < 4 ? a + Math.PI * .75 : 1.05).setPosition(132.92, AXIS[0] + y, AXIS[1] + z))); all.add(l);
   }
   // the second stage's five J-2, and the one of the third
-  const J = []; for (let i = touch ? 1 : 0; i < 3; i++) { J.push(shape(second.getObjectByName('j2_' + i))); await rest(); }
+  const J = []; for (let i = touch ? 1 : 0; i < 3; i++) { J.push(await shape(second.getObjectByName('j2_' + i), rest)); await rest(); }
   for (let i = 0; i < 6; i++) {
     const a = Math.PI / 4 + i * Math.PI / 2, r = i < 4 ? 2.67 : 0, l = new THREE.LOD(); l.name = 'hall engine'; J.forEach((g, k) => l.addLevel(mesh(g, 'hall engine'), (touch ? [0, 16] : [0, 11, 32])[k], .06));
     still(l, HALL.clone().multiply(new THREE.Matrix4().makeRotationX(i < 4 ? a + Math.PI * .75 : 1.05).setPosition(i < 5 ? 87.1 : 58.75, AXIS[0] + r * Math.cos(a), AXIS[1] + r * Math.sin(a)))); all.add(l);

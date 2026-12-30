@@ -102,7 +102,7 @@ class Inside {
       const { build } = await this.load(), rest = () => new Promise(r => { const c = new MessageChannel(); requestAnimationFrame(() => { c.port1.onmessage = r; c.port2.postMessage(0); }); }); const hall = this.hall = await build(rest, this.touch);
       const R = RAPIER, w = this.physics.world, half = this.turn / 2, q = a => ({ x: 0, y: Math.sin(half + a / 2), z: 0, w: Math.cos(half + a / 2) }); for (const b of hall.solid) { const top = b.h + (Math.abs((b.y || 0) - RAISE) < .03 ? 0 : b.y || 0); if (top > .3 && top < .62) b.h += .62 - top;      // a bench: high enough for the way-finding, which feels at half a metre, to go round it
         const [x, z] = this.at(b.x, b.z), y = this.floor + (b.y || 0) + b.h / 2; w.createCollider((b.r ? R.ColliderDesc.cylinder(b.h / 2, b.r) : R.ColliderDesc.cuboid(b.w / 2, b.h / 2, b.d / 2).setRotation(q(b.turn))).setTranslation(x, y, z).setFriction(.8)); }
-      w.updateSceneQueries?.(); this.guide.cells = null; hall.all.visible = false; hall.all.still_ = true; hall.all.traverse(o => { o.indoor_ = true; }); this.scene.add(hall.all); this.hide?.push(hall.all); this.state = 2;
+      w.updateSceneQueries?.(); this.guide.cells = null; hall.all.visible = false; hall.all.still_ = true; hall.all.traverse(o => { o.indoor_ = o.whole_ = true; }); this.scene.add(hall.all); this.hide?.push(hall.all); this.state = 2;
     } catch (e) { console.warn('The hall did not load', e); this.state = 0; this.wait = 20; }
   }
   due(e) { return this.gap(e) < this.reach[this.touch ? 1 : 0][0] && e.y <= 60 && !(this.wait > 0); }
@@ -125,9 +125,9 @@ export class RocketHall {
   early(warm) { this.warm = warm; this.steps = 0; for (const [i, r] of this.rooms.entries()) { r.hide = warm.hide; r.zones = i ? ['museum'] : ['floor', 'rocket', 'hall', 'lobby', 'glass']; r.made = 0; } }
   async mesh() { this.kit = 0; try { this.kit = await import('./hallmesh.js'); } catch (e) { console.warn('The halls are not prepared', e); for (const r of this.rooms) r.made = r.zones.length; } }
   prepare() {
-    const W = this.warm, R = this.renderer, e = this.camera.position, G = this.guide.to, near = r => r.made < r.zones.length && (r.state > 0 || r.gap(e) < 600 || G && Number.isFinite(G.x) && r.gap(G) < 200); this.steps++;
+    const W = this.warm, R = this.renderer, e = this.camera.position, G = this.guide.to, near = r => r.made < r.zones.length && (r.state > 0 || r.gap(e) < 600 || G && Number.isFinite(G.x) && r.gap(G) < 200); this.steps++; if (W.busy && !this.now && !this.rooms.some(r => r.gap(e) < 90)) return;      // the first view of the campus goes before
     if (!this.now) { if (this.steps % 10) return; const r = this.rooms.filter(near).sort((a, b) => a.gap(e) - b.gap(e))[0]; if (!r) return; if (!this.kit) { if (this.kit === undefined) this.mesh(); return; }
-      const M = this.stuff ??= this.kit.materials(null), s = new this.kit.Shape(); s.quad([0, 0, 0], [.01, 0, 0], [.01, 0, .01], [0, 0, .01], 0x808080, [0, 0, 0, 0]); const o = s.mesh(M.of(r.zones[r.made])); o.updateMatrixWorld(); (this.specks ??= []).push(o); W.lamps ??= []; W.alone([o], false, c => R.compile(this.scene, c)); this.now = { o, r, n: 0, p: R.properties.get(o.material).currentProgram }; return; }
+      const M = this.stuff ??= this.kit.materials(null), s = new this.kit.Shape(); s.quad([0, 0, 0], [.01, 0, 0], [.01, 0, .01], [0, 0, .01], 0x808080, [0, 0, 0, 0]); const o = s.mesh(M.of(r.zones[r.made])); o.whole_ = true; o.updateMatrixWorld(); (this.specks ??= []).push(o); W.lamps ??= []; W.alone([o], false, c => R.compile(this.scene, c)); this.now = { o, r, n: 0, p: R.properties.get(o.material).currentProgram }; return; }
     const q = this.now; q.n++; if (!q.drawn) { if (W.light ? q.n < 14 : !q.p.isReady() && q.n < 900) return; if (!q.asked) { q.asked = true; q.p.getUniforms(); return; } q.drawn = true; this.dot(q.o); q.n = 0; return; }
     if (q.n > 3) { q.r.made++; this.now = null; this.steps = 9; }      // a few pictures of rest between two
   }
