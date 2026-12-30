@@ -153,9 +153,9 @@ def tail():
             for g in (-.13, .15): K.at(roll(i*TAU/4+g), lambda: (K.box((PLATE-.17, 4.5, 0), .1, .34, .09, 0x8e8b48, step=9, cut=1), K.box((PLATE-.13, 4.36, .02), .1, .08, .16, 0x3c3b22, MATT, step=9, cut=1)))
             for g in (-.43, .43): K.at(roll(i*TAU/4+g), lambda: K.plate([(PLATE-.12, 4.85, -.5), (PLATE-.12, 5.0, .5), (PLATE-.12, 5.32, .16), (PLATE-.12, 5.30, -.16)], .2, (1, 0, 0), GOLD))
         # the skirt: real ribs all round, black and white by turns, a row of clips at its edge
-        n = 216; prof = [(0, 0), (.30, 0), (.40, .055), (.72, .055), (.82, 0)]; A = [(i+f)/n*TAU for i in range(n) for f, _ in prof]; H = [h for i in range(n) for _, h in prof]; X = [PLATE-.42, PLATE-1.4, PLATE-2.6, PLATE-3.8, PLATE-5.0, PLATE-6.3]; k = len(A); b = K.put([(x, (R+h-.01)*math.cos(a), (R+h-.01)*math.sin(a)) for x in X for a, h in zip(A, H)])
+        n = 216; prof = [(0, 0), (.30, 0), (.40, .055), (.72, .055), (.82, 0)]; A = [(i+f)/n*TAU for i in range(n) for f, _ in prof]; H = [h for i in range(n) for _, h in prof]; X = [PLATE-.42, PLATE-1.4, PLATE-2.6, PLATE-3.8, PLATE-5.0, PLATE-6.2]; k = len(A); b = K.put([(x, (R+h-.01)*math.cos(a), (R+h-.01)*math.sin(a)) for x in X for a, h in zip(A, H)])
         for i in range(len(X)-1):
-            for j in range(k): e = (j+1) % k; f = (j+.5)/k; K.face([b+i*k+j, b+i*k+e, b+(i+1)*k+e, b+(i+1)*k+j], 0xe4e3de if math.floor((f+.06)*8) % 2 else 0x17181b, PAINT)
+            for j in range(k): e = (j+1) % k; f = (j+.5)/k; K.face([b+i*k+j, b+i*k+e, b+(i+1)*k+e, b+(i+1)*k+j], 0x17181b if math.floor(f*8) % 2 else 0xe4e3de, PAINT)
         for j in range(72): K.at(roll(TAU*(j+.5)/72), lambda: K.box((PLATE-.44, R+.045, 0), .07, .05, .13, 0xb9b9b5, METAL, step=9, cut=1))
         # the two upper engine covers: black outside, bare frames within, a bright rim; a fin on each
         for e in (1, -1):
@@ -251,4 +251,15 @@ out.filepath_raw = str(ROOT/'public/models/saturn_floor.webp'); out.file_format 
 bpy.ops.object.select_all(action='DESELECT')
 for o in E+[T]: o.hide_render = False; o.select_set(True)
 (ROOT/'models').mkdir(exist_ok=True); bpy.ops.export_scene.gltf(filepath=str(ROOT/'models/saturn_tail.glb'), use_selection=True, export_yup=False, export_format='GLB', export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_apply=False, export_animations=False)
+# the two lighter engines once more for the rocket that stands outside: ordinary materials, three of them
+P3 = {}
+for n, m, r in (('bare metal', .85, .42), ('dull metal', .45, .72), ('dark', 0, .9)):
+    a = P3[n] = bpy.data.materials.new(n); a.use_nodes = True; b = a.node_tree.nodes['Principled BSDF']; b.inputs['Metallic'].default_value = m; b.inputs['Roughness'].default_value = r
+for o in E[1:]:
+    old = [m.name for m in o.data.materials]; new = ['bare metal' if int(n.split('.')[0].split(',')[2]) > 160 else 'dark' if n == MATT else 'dull metal' for n in old]; i = np.zeros(len(o.data.polygons), int); o.data.polygons.foreach_get('material_index', i); K3 = list(dict.fromkeys(new)); o.data.materials.clear()
+    for n in K3: o.data.materials.append(P3[n])
+    o.data.polygons.foreach_set('material_index', np.array([K3.index(n) for n in new])[i]); o.data.uv_layers.remove(o.data.uv_layers[0])
+bpy.ops.object.select_all(action='DESELECT')
+for o in E[1:]: o.select_set(True)
+bpy.ops.export_scene.gltf(filepath=str(ROOT/'models/f1_far.glb'), use_selection=True, export_yup=False, export_format='GLB', export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_apply=False, export_animations=False)
 print('done')

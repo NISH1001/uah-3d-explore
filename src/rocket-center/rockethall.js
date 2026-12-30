@@ -102,7 +102,7 @@ class Inside {
       const { build } = await this.load(), rest = () => new Promise(r => { const c = new MessageChannel(); requestAnimationFrame(() => { c.port1.onmessage = r; c.port2.postMessage(0); }); }); const hall = this.hall = await build(rest, this.touch);
       const R = RAPIER, w = this.physics.world, half = this.turn / 2, q = a => ({ x: 0, y: Math.sin(half + a / 2), z: 0, w: Math.cos(half + a / 2) }); for (const b of hall.solid) { const top = b.h + (Math.abs((b.y || 0) - RAISE) < .03 ? 0 : b.y || 0); if (top > .3 && top < .62) b.h += .62 - top;      // a bench: high enough for the way-finding, which feels at half a metre, to go round it
         const [x, z] = this.at(b.x, b.z), y = this.floor + (b.y || 0) + b.h / 2; w.createCollider((b.r ? R.ColliderDesc.cylinder(b.h / 2, b.r) : R.ColliderDesc.cuboid(b.w / 2, b.h / 2, b.d / 2).setRotation(q(b.turn))).setTranslation(x, y, z).setFriction(.8)); }
-      w.updateSceneQueries?.(); this.guide.cells = null; hall.all.visible = false; hall.all.still_ = true; hall.all.traverse(o => { o.indoor_ = true; }); this.scene.add(hall.all); this.state = 2;
+      w.updateSceneQueries?.(); this.guide.cells = null; hall.all.visible = false; hall.all.still_ = true; hall.all.traverse(o => { o.indoor_ = true; }); this.scene.add(hall.all); this.hide?.push(hall.all); this.state = 2;
     } catch (e) { console.warn('The hall did not load', e); this.state = 0; this.wait = 20; }
   }
   before(dt, time) {
@@ -118,9 +118,17 @@ export class RocketHall {
       new Inside({ ...o, pane: o.front }, { load: () => import('./museumhall.js'), at: F.at, back: F.back, floor: F.FLOOR, turn: F.TURN, inside: F.inside, clear: .42, reach: [[80, 42], [55, 30]], gap: p => { const [a, b] = F.back(p.x, p.z); return Math.hypot(Math.max(0, -53 - a, a - (b < 30 ? 27 : 84)), Math.max(0, -b, b - 112)); } })];
     this.acts.add(p => this.plaque(p)); this.photo = new SuitPhoto(o); this.doors = new TimeDoors(o); { const T = o.player.terrain, old = T.block; T.block = (x, z) => old?.(x, z) || low(x, z); } this.acts.add(p => this.rooms[0].state === 2 ? this.photo.offer(p) : null); this.sun = o.scene.children.find(q => q.isDirectionalLight);
   }
+  // The halls' one large program takes the graphics chip half a second. So a speck in their materials goes through `warm` (src/warm.js) while the start page is up; it stays, and with it the program.
+  // The lakes leave the insides out: their mirror would need a second such program.
+  async early(warm) { for (const r of this.rooms) r.hide = warm.hide; try { const { Shape, materials } = await import('./hallmesh.js'), M = materials(null); this.speck = [M.solid, M.clear].map(m => { const s = new Shape(); s.quad([0, 0, 0], [.01, 0, 0], [.01, 0, .01], [0, 0, .01], 0x808080, [0, 0, 0, 0]); return s.mesh(m); }); for (const o of this.speck) { o.updateMatrixWorld(); warm.todo.push({ o, m: o.material, d: 0 }); } if (warm.light) this.first = warm; } catch (e) { console.warn('The halls are not prepared', e); } }
   // of the long hall
   get state() { return this.rooms[0].state; } get hall() { return this.rooms[0].hall; }
-  before(dt, time) { this.doors.step(dt); this.photo.before(); for (const r of this.rooms) r.before(dt, time); const h = this.rooms[0].hall; if (h?.all.visible && this.sun) { const v = h.sun.copy(this.sun.position).sub(this.sun.target.position).normalize(), x = v.x, z = v.z; v.set(x * U[0] + z * U[1], v.y, x * N[0] + z * N[1]); h.sunC.copy(this.sun.color).multiplyScalar(this.sun.intensity * .32 / this.renderer.toneMappingExposure); } }
+  // Where `warm` only makes programs (Firefox, phones) the first drawing still stops the picture: so the speck is drawn once, one dot large, as soon as its program is there.
+  draw() {
+    const W = this.first, R = this.renderer, o = this.speck[0]; if (!R.properties.get(o.material).currentProgram || (this.wait = (this.wait || 0) + 1) < 16) return; this.first = null; const cut = R.getScissorTest(), box = R.getScissor(new THREE.Vector4()); R.setScissor(0, 0, 1, 1); R.setScissorTest(true); W.lamps ??= [];
+    try { W.alone(this.speck, false, c => R.render(this.scene, c)); } finally { R.setScissor(box); R.setScissorTest(cut); }
+  }
+  before(dt, time) { if (this.first) this.draw(); this.doors.step(dt); this.photo.before(); for (const r of this.rooms) r.before(dt, time); const h = this.rooms[0].hall; if (h?.all.visible && this.sun) { const v = h.sun.copy(this.sun.position).sub(this.sun.target.position).normalize(), x = v.x, z = v.z; v.set(x * U[0] + z * U[1], v.y, x * N[0] + z * N[1]); h.sunC.copy(this.sun.color).multiplyScalar(this.sun.intensity * .32 / this.renderer.toneMappingExposure); } }
   // Reading a plaque, and going on to the next.
   plaque(P) {
     let i = -1, m = 2.6; STOPS.forEach((s, k) => { const d = Math.hypot(s.p[0] - P.x, s.p[1] - P.z); if (d < m) { m = d; i = k; } }); if (i < 0) return null; const s = STOPS[i], go = k => ({ label: `${k === i + 1 ? 'On to' : 'Walk to'}: ${STOPS[k].name}`, run: () => this.lead(k) }), dx = s.to[0] - P.x, dz = s.to[1] - P.z, l = Math.hypot(dx, dz) || 1, k = Math.min(l, 1.8);
