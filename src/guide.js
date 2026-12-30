@@ -109,9 +109,11 @@ export class Guide {
       if (r) { const L = this.length(a, r); if (L < m) { m = L; best = r; } }
     } return best;
   }
+  // Whether the visitor walks by themselves just now.
+  get steered() { const P = this.player; return STEER.some(k => P.keys.has(k)) || Math.hypot(P.stick?.f || 0, P.stick?.s || 0) > .2; }
   // Runs before the player's own step, and leaves the direction to walk in player.auto.
   step(h) {
-    if (this.left > 0) this.left -= h; if (!this.to || this.player.pushing) return; const P = this.player, c = P.cur, held = STEER.some(k => P.keys.has(k)) || Math.hypot(P.stick?.f || 0, P.stick?.s || 0) > .2;
+    if (this.left > 0) this.left -= h; if (!this.to || this.player.pushing) return; const P = this.player, c = P.cur, held = this.steered;
     if (held || P.mode !== 'walk' || P.frozen) return this.stop('Stopped'); const wait = () => { P.auto = { x: 0, z: 0 }; this.still = 0; this.mark = [c.x, c.z]; }; if (this.people.talk) return wait();
     let n = this.path[this.i], dx, dz, r; for (;;) { dx = n.x - c.x; dz = n.z - c.z; r = Math.hypot(dx, dz); const last = this.i === this.path.length - 1; if (r > (last ? .3 : n.tight ? .4 : .7) || n.tight && !last && r > .12 && !this.clearTo(c, this.path[this.i + 1])) break; if (n.lift && !this.board(n)) return wait(); if (last) { const t = this.to; this.stop(); this.aim = null; return this.say(`You are at ${t.name}`, 4); } n = this.path[++this.i]; }
     if (n.cross && !this.cross) { if (!n.cross.walk) { n.cross.ask(P); this.why = 'Waiting for the walk signal'; return wait(); } this.cross = true; } if (!n.cross) this.cross = false; this.why = '';

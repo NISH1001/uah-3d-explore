@@ -57,13 +57,20 @@ export function rocket(M, S, model) {
   });
   // ---- second stage; y = 0 is the edge of its skirt
   M.at(frame(88.3), () => {
+    for (const a of [1.85, 4.43]) M.wrap(R + .02, 5.2, 16.8, a, .95, us, model ? 0xd7d6d1 : W); if (model) return;
     const K = RIB(54); M.lathe([[2.4, 4.86], [.1, 4.86, 0x969b6c], [0, 4.86, 0xc4c5c3], [0, R + .08, 0xc4c5c3], [.3, R + .08, 0xc4c5c3], [.3, R, 0xc4c5c3], [4.4, R + .02, B, K], [4.45, R, W, PAINT], [17.2, R, W, PAINT], [17.25, R + .03, 0xb9babb, METAL], [18.7, R + .02, B, K], [18.8, R + .1, GOLD, PAINT], [19, R + .1, GOLD, PAINT]], { seg, k: PAINT });
     for (let i = 0; i < 48; i++) { const a = i / 48 * TAU; M.move(Math.cos(a) * 4.78, .1, Math.sin(a) * 4.78, -a, () => M.box(.14, 2.3, .07, 0, 0, 0, 0xa9ae7c)); } for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + .2, G = [.5, 1.9].map(y => Array.from({ length: 6 }, (_, j) => { const b = a + (j / 5 - .5) * .42; return [Math.cos(b) * 4.68, y, Math.sin(b) * 4.68]; })); M.sheet(G, 0xe6e6e1, RIB(3)); }
     M.lathe([[2.4, 4.86], [1.9, 3.6, 0x8a8f60], [1.2, 2.4, 0x939868], [1.1, .001, 0x8a8f60]], { seg: 48, k: RIB(12) }); for (let i = 0; i < 4; i++) { const a = D90 / 2 + i * D90; M.at(flip(Math.cos(a) * 2.67, 1.2, Math.sin(a) * 2.67, i * 1.9), () => j2(M, 5 + i * 13)); } M.at(flip(0, .95, 0, 1), () => j2(M, 77)); for (let i = 0; i < 4; i++) { const a = i * D90; M.bar([Math.cos(a) * 4.7, 1, Math.sin(a) * 4.7], [Math.cos(a) * .8, 1.05, Math.sin(a) * .8], .22, .3, 0xa3a874); }
-    for (const a of [1.85, 4.43]) M.wrap(R + .02, 5.2, 16.8, a, .95, us, W); for (const a of [.5, 2.9, 5.4]) M.tube([Math.cos(a) * 5.1, 4, Math.sin(a) * 5.1], [Math.cos(a) * 5.1, 18, Math.sin(a) * 5.1], .1, W, PAINT, 8);
+     for (const a of [.5, 2.9, 5.4]) M.tube([Math.cos(a) * 5.1, 4, Math.sin(a) * 5.1], [Math.cos(a) * 5.1, 18, Math.sin(a) * 5.1], .1, W, PAINT, 8);
     // the yellow cover over its front with a small wheel
     M.lathe([[19, R], [22, 1.75, 0xe8c077]], { seg, k: PAINT }); for (let i = 0; i < 28; i++) { const a = i / 28 * TAU; M.bar([Math.cos(a) * 5, 19.05, Math.sin(a) * 5], [Math.cos(a) * 1.8, 22, Math.sin(a) * 1.8], .05, .1, 0xcfa04f); } M.lathe([[21.9, 1.55], [21.9, 1.85, GOLD], [22.6, 1.85, GOLD], [22.6, 1, 0xe9b955], [22.45, .95, GOLD]], { seg: 40, k: PAINT }); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; M.bar([Math.cos(a) * 1.1, 22.5, Math.sin(a) * 1.1], [0, 22.5, 0], .1, .16, GOLD); } M.lathe([[21, .001], [21, 1, 0x20211c]], { seg: 24 });
   });
+  // ---- third stage, ring, adapter, modules and tower: with the models only their lettering
+  if (model) {
+    M.at(frame(56.6), () => { for (const a of [1.85, 4.43]) M.wrap(3.32, 4.2, 8.4, a, 1.1, usa, 0xd7d6d1); });
+    M.at(frame(37.4), () => { const T = S.text('UNITED\nSTATES', 44, '#1a1b1e'); const n = 8, G = [14.98, 14.42].map(y => Array.from({ length: n + 1 }, (_, i) => { const r = 1.967 - (y - 13.62) * .566, a = 1.7 + (i / n - .5) * .7; return [Math.cos(a) * r, y, Math.sin(a) * r]; })); M.sheet(G, 0xe2e1dc, PRINT, (u, v) => [T[2] + (T[0] - T[2]) * u, T[1] + (T[3] - T[1]) * v]); });
+    return;
+  }
   // ---- third stage
   M.at(frame(56.6), () => {
     const r = 3.3, K = RIB(27); M.lathe([[.1, 3], [0, 3, GOLD], [0, r + .1, GOLD], [.22, r + .1, GOLD], [.22, r, GOLD], [2.6, r + .02, f => f > .1 && f < .22 || f > .6 && f < .72 ? B : W, K], [2.65, r, W, PAINT], [10.6, r, W, PAINT], [10.65, r + .03, 0xbbbcbc, METAL], [12.9, r + .02, W, K], [12.95, r + .1, GOLD, PAINT], [13.15, r + .1, GOLD, PAINT], [13.15, 2.9, GOLD, PAINT]], { seg: 60, k: PAINT });
@@ -87,6 +94,6 @@ export function cradles(M, solid, model) {
   const T = AXIS[1], H = AXIS[0], UP = 4.23, OUT = 4.94, post = (s, t, bare) => { if (!bare) M.lathe([[0, .42], [.04, .42, BLUE], [.05, .24, BLUE], [UP, .24, BLUE]], { seg: 20, k: PAINT, x: s, z: t }); solid.push({ r: .27, h: UP, x: s, z: t }); };
   const stand = (s, n, d, tip, box) => { const a = s, b = s - d * (n - 1), m = (a + b) / 2, r = 5.03; for (const e of [-1, 1]) { for (let i = 0; i < n; i++) post(s - i * d, T + e * OUT); M.box(d * (n - 1) + 1.3, .6, .5, m, UP, T + e * OUT, BLUE, PAINT); for (const x of [a - .1, b + .9 - (n < 3 ? .8 : 0)]) M.bar([x, UP + .55, T + e * 5.1], [tip, H - .5, T + e * (r + .22)], .32, .28, BLUE); M.box(.75, .95, .3, tip, H - 1.3, T + e * (r + .2), BLUE, PAINT); const f = .42, p = x => x + (tip - x) * f, y = UP + .55 + (H - .5 - UP - .55) * f, z = T + e * (5.1 + .12 * f); M.bar([p(a - .1), y, z], [p(b + .9 - (n < 3 ? .8 : 0)), y, z], .16, .16, BLUE); }
     for (const x of [a, b]) { M.bar([x, 4.2, T - 4.9], [x, 3.02, T - 3.5], .36, .56, BLUE); M.bar([x, 3.02, T - 3.5], [x, 3.02, T + 3.5], .36, .56, BLUE); M.bar([x, 3.02, T + 3.5], [x, 4.2, T + 4.9], .36, .56, BLUE); const h = x === a && box ? .5 : .2; M.box(.6, h, 1.1, x, 3.3, T, BLUE, PAINT); } };
-  if (model) for (let i = 0; i < 4; i++) for (const e of [-1, 1]) post(134.06 - i * 2.44, T + e * OUT, true); else stand(134.06, 4, 2.44, 132.7, true); if (model) for (const x of [97.6, 95.5]) for (const e of [-1, 1]) post(x, T + e * OUT, true); for (const s of [97.6, 86.6, 71].slice(model ? 1 : 0)) stand(s, 2, 2.1, s - 1.05);
+  if (model) for (let i = 0; i < 4; i++) for (const e of [-1, 1]) post(134.06 - i * 2.44, T + e * OUT, true); else stand(134.06, 4, 2.44, 132.7, true); if (model) for (const x of [97.6, 95.5, 86.6, 84.5, 71, 68.9]) for (const e of [-1, 1]) post(x, T + e * OUT, true); if (!model) for (const s of [97.6, 86.6, 71]) stand(s, 2, 2.1, s - 1.05);
   const hang = (s, r, w = .8) => { for (const e of [-1, 1]) { M.tube([s, AXIS[0] + r * .8, T + e * r * .62], [s + e * .2, 18.6, T + e * (r * .62 + w)], .018, 0x8f9296, METAL, 5); M.box(.1, .22, .1, s, AXIS[0] + r * .8 - .05, T + e * r * .62, 0xc23a2c, PAINT); } }; for (const [s, r] of [[55.6, 3.3], [44.4, 3.3], [40.55, 3.3], [36.6, 3.2], [30, 2.1], [24.8, 1.98], [17.6, .6], [13, .36]]) hang(s, r);
 }

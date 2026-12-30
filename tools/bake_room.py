@@ -33,6 +33,8 @@ if A['picture']:
     picture = bpy.data.images.load(A['picture']); wall, S = A['wall'], A['SOIL']; s = kind == 12; pic[s, 1] *= wall; s = kind == 11; a = (P[s, 0] - O[0]) * U[0] + (P[s, 2] - O[1]) * U[1]; c = (P[s, 0] - O[0]) * V[0] + (P[s, 2] - O[1]) * V[1]; h = P[s, 1] - F; pic[s, 0] = (c - S[0] + h - .45) / S[1]; pic[s, 1] = wall + (1 - wall) * np.clip((a - S[2] + h - .45) / S[3], .002, .998)
 flat = L[I[:, 0], 0] >= 0; printed = np.isin(kind[I[:, 0]], [11, 12]) & (picture is not None); parts = [mesh('flat', I[flat & ~printed], L)]
 if (flat & printed).any(): parts.append(mesh('printed', I[flat & printed], L, pic, picture))
+if os.path.exists(src + '/X.bin'):      # ready-made things, which only stand in the light
+    q = np.fromfile(src + '/X.bin').reshape(-1, 3); m = bpy.data.meshes.new('ready'); m.from_pydata(B(q - mid).tolist(), [], np.fromfile(src + '/Y.bin', np.uint32).reshape(-1, 3).tolist()); a = m.attributes.new('tone', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.full(len(q) * 4, .4, np.float32)); m.materials.append(material('ready')); sc.collection.objects.link(bpy.data.objects.new('ready', m))
 ink = ~flat & (kind[I[:, 0]] == 3)      # letters on a thin plate of their own throw no shadow on what they stand on
 if (~flat & ~ink).any(): mesh('rest', I[~flat & ~ink])
 if ink.any(): o = mesh('ink', I[ink]); o.visible_shadow = o.visible_diffuse = o.visible_glossy = o.visible_transmission = False
