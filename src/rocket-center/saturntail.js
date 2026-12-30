@@ -3,11 +3,11 @@ import { loadModel } from '../models.js';
 import { A, U, N, FLOOR } from './davidson.js';
 import { AXIS } from './hallmesh.js';
 
-// The engine end of the lying Saturn V as a model (tools/build_saturn_tail.py): five times the same engine, each in three finenesses by distance, and the heat shield, covers, skirt and stand round them.
+// The first stage of the lying Saturn V as a model (tools/build_saturn_tail.py, tools/build_saturn_first.py): the engine end: five times the same engine, each in three finenesses by distance, and the heat shield, covers, skirt and stand round them.
 // Resolves to null if the files do not arrive; then the simple shapes of hallrocket.js stand there.
 const RING = 4.623 / Math.SQRT2, HALL = new THREE.Matrix4().set(U[0], 0, N[0], A[0], 0, 1, 0, FLOOR, U[1], 0, N[1], A[1], 0, 0, 0, 1);
 const picture = async () => { const t = await new THREE.TextureLoader().loadAsync('models/saturn_floor.webp'); t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.colorSpace = THREE.NoColorSpace; return t; };
-export const fetchTail = () => Promise.all([loadModel('saturn_tail'), picture()]).catch(e => { console.warn('The engines did not load', e); return null; });
+export const fetchTail = () => Promise.all([loadModel('saturn_tail'), picture(), loadModel('saturn_first')]).catch(e => { console.warn('The engines did not load', e); return null; });
 
 // one shape out of a model's pieces, in the form the hall's shader reads; the name of a material says what it is
 function shape(o) {
@@ -19,10 +19,10 @@ function shape(o) {
   }
   const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(n > 65535 ? I : new Uint16Array(I), 1)); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('side', new THREE.BufferAttribute(D, 4, true)); g.setAttribute('tint', new THREE.BufferAttribute(C, 4, true)); g.setAttribute('make', new THREE.BufferAttribute(K, 4)); g.setAttribute('spot', new THREE.BufferAttribute(T, 2, true)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
 }
-export async function saturnTail(scene, mat, touch, rest) {
-  const all = new THREE.Group(), G = []; for (let i = touch ? 1 : 0; i < 3; i++) { G.push(shape(scene.getObjectByName('engine' + i))); await rest(); } const T = shape(scene.getObjectByName('tail')); await rest();
+export async function saturnTail(scene, first, mat, touch, rest) {
+  const all = new THREE.Group(), G = []; for (let i = touch ? 1 : 0; i < 3; i++) { G.push(shape(scene.getObjectByName('engine' + i))); await rest(); } const T = []; for (const [s, n] of [[scene, 'tail'], [first, 'first'], [first, 'support1']]) { T.push(shape(s.getObjectByName(n))); await rest(); }
   const still = (o, M) => { o.matrixAutoUpdate = false; o.matrix.copy(M); return o; }, mesh = (g, n) => { const m = new THREE.Mesh(g, mat); m.name = n; m.castShadow = m.receiveShadow = false; m.matrixAutoUpdate = false; return m; };
-  all.add(still(mesh(T, 'hall rocket end'), HALL));
+  for (const g of T) all.add(still(mesh(g, 'hall rocket'), HALL));
   for (let i = 0; i < 5; i++) {
     const a = Math.PI / 4 + i * Math.PI / 2, y = i < 4 ? Math.SQRT2 * RING * Math.cos(a) : 0, z = i < 4 ? Math.SQRT2 * RING * Math.sin(a) : 0, l = new THREE.LOD(); l.name = 'hall engine';
     G.forEach((g, k) => l.addLevel(mesh(g, 'hall engine'), (touch ? [0, 22] : [0, 15, 42])[k], .06)); still(l, HALL.clone().multiply(new THREE.Matrix4().makeRotationX(i < 4 ? a + Math.PI * .75 : 1.05).setPosition(132.92, AXIS[0] + y, AXIS[1] + z))); all.add(l);
