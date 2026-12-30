@@ -3,7 +3,7 @@ import { hour } from '../fitlight.js';
 import * as THREE from 'three';
 import { hole } from '../outlook.js';
 import * as F from './museum.js';
-import { RAISE, SOUTH, GATES, PORCH, park, askew } from './museumrooms.js';
+import { RAISE, GATES, PORCH, park, askew } from './museumrooms.js';
 import { inLower, inUpper, onTerrace, YARDDOOR, EAST_, DOWN, SUIT, stairY, WIN, EASTDOOR, C, RD, WA, WB, P0, P1, LOW, arc } from './lobbyplan.js';
 import { SuitPhoto } from './suitphoto.js';
 import { TimeDoors } from './timedoors.js';
@@ -61,7 +61,7 @@ const HOUSES = [{ has: (x, z) => inHall(x, z) || (onTerrace(x, z) || inLobby(x, 
   { has: below, in: p => inDavidson(p) && !inHall(p.x, p.z) && !upstairs(p) }, { has: F.inMuseum, in: F.inside }];
 let LINKS; const land = q => inFence(...q) ? COURT : PUBLIC, door = (from, a, b, o) => ({ from, to: land(b), a, b, ...o });
 const links = () => LINKS ||= [{ from: 0, to: 1, a: PASS_, b: DOWN.at(-1), via: DOWN.slice(0, -1) }, door(0, at(82.1, 4), at(82.1, -1.2), { timed: true }), door(1, YARDDOOR.in, YARDDOOR.out), door(1, EAST_.in, EAST_.out),
-  door(2, F.at(23, F.EAST.b), F.at(31.6, F.EAST.b)), door(2, F.at(F.NORTH.a, 1.8), F.at(F.NORTH.a, -5.6)), door(2, F.at(SOUTH.a, 77.4), F.at(SOUTH.a, 84)), ...GATES.map(([s, e]) => door(2, ...[-5, 1.6].map(t => F.at(...park((s + e) / 2, t))))), { from: COURT, to: PUBLIC, a: [-1125.4, 1338], b: [-1127.6, 1333.8], timed: true, both: true }];
+  door(2, F.at(23, F.EAST.b), F.at(31.6, F.EAST.b)), door(2, F.at(F.NORTH.a, 1.8), F.at(F.NORTH.a, -5.6)), door(2, F.at(-6.5, 74.7), F.at(-16.9, 107), { via: [F.at(-15.6, 74.7), F.at(-15.6, 81.4)] }), ...GATES.map(([s, e]) => door(2, ...[-5, 1.6].map(t => F.at(...park((s + e) / 2, t))))), { from: COURT, to: PUBLIC, a: [-1125.4, 1338], b: [-1127.6, 1333.8], timed: true, both: true }];
 // Undefined if nothing of this lies between the two.
 export function hallPlan(guide, P, b) {
   const a = [P.x, P.z], ia = HOUSES.findIndex(h => h.in(P)), ib = HOUSES.findIndex(h => h.has(...b)), from = ia < 0 ? land(a) : ia, to = ib < 0 ? land(b) : ib; if (from === PUBLIC && to === PUBLIC) return undefined;
@@ -86,11 +86,11 @@ export function centerHouses(room, front) {
   out.next = lobby; out.same = way; way.next = hall; way.same = out; return [hall, lobby, frontHouse(front)];
 }
 
-// and the front of the main building: all the glass of the wing, and the three doors
+// and the front of the main building: all the glass of the wing, the doors, and the foot of the stair to the restrooms
 function frontHouse(room) {
   const V = (a, h, b) => { const [x, z] = F.at(a, b); return new THREE.Vector3(x, F.FLOOR + h, z); }, q = (a0, b0, a1, b1, h0, h1) => hole([V(a0, h0, b0), V(a1, h0, b1), V(a1, h1, b1), V(a0, h1, b0)]), { NORTH: n } = F;
-  return { own: [], holes: [q(-.2, 0, 13.4, 0, .7, 5.9), q(13.4, 0, 27.1, 0, .7, 5.9), q(26.9, -.2, 26.9, 8.2, .5, 5.9), q(26.9, 17.4, 26.9, 25.6, .5, 5.9), q(24.3, 8.2, 26.9, 8.2, -.7, 4.8), q(24.3, 17.4, 26.9, 17.4, -.7, 4.8), q(24.3, 8.2, 24.3, 17.4, -.7, 4.8), q(0, -.2, 0, 6.9, .7, 5.9), q(n.a - n.w / 2 - .2, 0, n.a + n.w / 2 + .2, 0, -.7, n.h), q(SOUTH.a - SOUTH.w / 2 - .2, SOUTH.b, SOUTH.a + SOUTH.w / 2 + .2, SOUTH.b, -.2, SOUTH.h + .1), q(...park(3.8, PORCH.t), ...park(16.6, PORCH.t), .2, 4.4)],
-    inside: p => { if (room.state !== 2 || !room.hall.all.visible || p.y < F.FLOOR - .7 || p.y > F.FLOOR + 11) return false; const [a, b] = F.back(p.x, p.z); return F.inMuseum(p.x, p.z) && a < (b < 25 ? 26 : 90) && b > .9 && b < 78.6 + (a > -9 ? 40 : 0) && (b > 24 || p.y < F.FLOOR + 4.4); },
+  return { own: [], holes: [q(-.2, 0, 13.4, 0, .7, 5.9), q(13.4, 0, 27.1, 0, .7, 5.9), q(26.9, -.2, 26.9, 8.2, .5, 5.9), q(26.9, 17.4, 26.9, 25.6, .5, 5.9), q(24.3, 8.2, 26.9, 8.2, -.7, 4.8), q(24.3, 17.4, 26.9, 17.4, -.7, 4.8), q(24.3, 8.2, 24.3, 17.4, -.7, 4.8), q(0, -.2, 0, 6.9, .7, 5.9), q(n.a - n.w / 2 - .2, 0, n.a + n.w / 2 + .2, 0, -.7, n.h), q(-9, 72.9, -9, 76.5, -3.1, -.2), q(...park(3.8, PORCH.t), ...park(16.6, PORCH.t), .2, 4.4)],
+    inside: p => { if (room.state !== 2 || !room.hall.all.visible || p.y > F.FLOOR + 11) return false; const [a, b] = F.back(p.x, p.z); if (p.y < F.FLOOR - (F.onStair(a, b) ? 3.2 : .7)) return false; return F.inMuseum(p.x, p.z) && a < (b < 25 ? 26 : 90) && b > .9 && b < 78.6 + (a > -9 ? 40 : 0) && (b > 24 || p.y < F.FLOOR + 4.4); },
     home: s => { const [a, b] = F.back(s.center.x, s.center.z), i = Math.max(-54.6 - a, 0, a - 90), j = Math.max(-1 - b, 0, b - 116), k = Math.max(F.FLOOR - 2 - s.center.y, 0, s.center.y - F.FLOOR - 13); return i * i + j * j + k * k <= s.radius * s.radius; } };
 }
 
