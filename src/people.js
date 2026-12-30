@@ -31,7 +31,21 @@ export function card(text, bubble) {
   const w = Math.ceil(Math.max(...lines.map(l => q.measureText(l).width))) + 48, h = lines.length * size * 1.22 + 26; c.width = w; c.height = h + (bubble ? 16 : 0);
   q.font = f; q.fillStyle = bubble ? '#fffdf8' : '#07182bd0'; q.beginPath(); q.roundRect(1, 1, w - 2, h - 2, 18); q.fill(); if (bubble) { q.beginPath(); q.moveTo(w / 2 - 13, h - 3); q.lineTo(w / 2, h + 14); q.lineTo(w / 2 + 13, h - 3); q.fill(); }
   q.fillStyle = bubble ? '#14181d' : '#ffe6cc'; q.textAlign = 'center'; q.textBaseline = 'middle'; lines.forEach((l, i) => q.fillText(l, w / 2, 13 + size * 1.22 * (i + .5) + 2));
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, fog: false })), k = bubble ? .0036 : .0032; s.scale.set(c.width * k, c.height * k, 1); s.center.set(.5, 0); s.visible = false; return s;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, fog: false })), k = bubble ? .0036 : .0032; s.scale.set(c.width * k, c.height * k, 1); s.center.set(.5, 0); s.visible = false; s.onBeforeRender = fit; s.tall = bubble ? .4 : .12; return s;
+}
+// Somebody who speaks right before the camera would fill the picture: a bubble takes at most a good third of its width (or 300 points, on an upright phone) and a fifth of its height, and stays below the name of the place and beside or below the small map.
+// The name over a head follows the same rule, at most a twentieth of the height. Signs that hang in the open (parent is the scene) are left alone.
+// Two who stand close: label.js stacks their bubbles, and where the top is reached the nearer one goes below the other.
+const seen = new THREE.Vector3(), put = { frame: -1, camera: null, all: [] };
+function fit(renderer, scene, camera) {
+  if (!this.parent || this.parent.isScene || !camera.isPerspectiveCamera) return;      // no parent: another line was said before this one was prepared
+  const M = this.matrixWorld, E = M.elements, P = camera.projectionMatrix.elements; M.multiplyMatrices(this.parent.matrixWorld, this.matrix); seen.setFromMatrixPosition(M).applyMatrix4(camera.matrixWorldInverse); const d = -seen.z; if (d < .05 || d > 8) return;
+  const f = renderer.info.render.frame; if (put.frame !== f || put.camera !== camera) { put.frame = f; put.camera = camera; put.all.length = 0; }
+  const w0 = Math.hypot(E[0], E[1], E[2]) * P[0] / d, h0 = Math.hypot(E[4], E[5], E[6]) * P[5] / d, k = Math.min(1, Math.max(.72, Math.min(1.8, 600 / innerWidth)) / w0, this.tall / h0), w = w0 * k, h = h0 * k, x = seen.x * P[0] / d, y = seen.y * P[5] / d - this.center.y * h;      // in halves of the picture
+  if (k < 1) for (let i = 0; i < 8; i++) E[i] *= k; if (Math.abs(x) > 1.2 || seen.y * P[5] / d > 2) return;
+  const soft = Math.min(1, (8 - d) / 2), map = document.documentElement.classList.contains('touch') || document.body.classList.contains('touch') ? 130 : 205, side = 1 - 2 * map / innerWidth, under = 1 - 2 * map / innerHeight, fits = w < side + .97, low = y + Math.min(0, (fits || x + w / 2 < side ? .8 : Math.min(.8, under)) - h - y) * soft, right = fits && low + h > under ? side : .97, x1 = x + (Math.max(-.97 + w / 2, Math.min(right - w / 2, x)) - x) * soft; let y1 = low; const moved = k < 1 || y1 < y;
+  for (const o of put.all) if ((moved || o.moved) && Math.abs(o.x - x1) < (o.w + w) / 2 && y1 < o.y + o.h && o.y < y1 + h) y1 = o.y - h - .01;
+  put.all.push({ x: x1, y: y1, w, h, moved }); const a = (x1 - x) * d / P[0], b = (y1 - y) * d / P[5], C = camera.matrixWorld.elements; for (let i = 0; i < 3; i++) E[12 + i] += C[i] * a + C[4 + i] * b;
 }
 
 // What Atlas says about each cast on the table; well-established facts only.

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { shrubs, tufts } from './outside.js';
+import { fill, plants } from './parkplants.js';
 import { worn } from './moonrocket.js';
 import { Shape } from './parkrockets.js';
 import { bolt } from './rocketsnear.js';
@@ -7,7 +7,7 @@ import { at as plan } from './museum.js';
 
 // The garden of the Rocket Park close by, fetched and made when somebody comes near: what stands and grows on it. After free photographs of September 2025 on Wikimedia Commons
 // (Rocket Park 2025 b, c, d, f). Guessed: the exact place of each plant, the number of lamps in the beds.
-const TAU = Math.PI * 2; let paint = null, blade = null, leaf = null;
+const TAU = Math.PI * 2; let paint = null;
 const STONE = 0xb7ab97, BRONZE = 0x4a4641, DARK = 0x1d1f21, ZINC = 0x8b9196, WHITE = 0xe6e5df, CURB = 0xc79f7c;
 const MATT = [0, .92, 0, 0], PLATE = [0, .48, .45, 0], ENAMEL = [0, .5, .05, 0], METAL = [0, .45, .6, 0], CLOTH = [0, .85, 0, 0];
 // a box about the middle c = [x, y of its foot, z]: w along t = [x, z], d along the way it faces
@@ -61,9 +61,7 @@ export function table(P, x, z, g, turn = 0) {
 export function bin(P, x, z, g, a) { const t = [Math.cos(a), Math.sin(a)]; slab(P, [x, g, z], t, .56, .06, .56, 0x2a2d30, ENAMEL); slab(P, [x, g + .06, z], t, .52, .82, .52, 0x9b8f7b, MATT); slab(P, [x, g + .88, z], t, .58, .05, .58, 0x2a2d30, ENAMEL); slab(P, [x, g + .93, z], t, .5, .24, .5, 0x2a2d30, ENAMEL); for (const e of [-1, 1]) slab(P, [x - t[1] * e * .252, g + .97, z + t[0] * e * .252], t, .34, .15, .006, 0x08090a, MATT); }
 
 // ---- what grows: places by chance inside an outline, never closer than `gap`
-export function sow(l, gap, n, rnd, ok = () => true) { const xs = l.map(p => p[0]), zs = l.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), out = []; const inside = (x, z) => { let c = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) { const [a, b] = l[i], [d, e] = l[j]; if (b > z !== e > z && x < (d - a) * (z - b) / (e - b) + a) c = !c; } return c; }; for (let i = 0; i < n * 14 && out.length < n; i++) { const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0); if (inside(x, z) && ok(x, z) && !out.some(q => Math.hypot(q[0] - x, q[1] - z) < gap)) out.push([x, z]); } return out; }
 // tall grass gone to seed: its upper third pale brown
-export function plumes(list) { const m = tufts(list), p = m.geometry.attributes.position, c = m.geometry.attributes.color; let k = 0; const each = p.count / (list.length || 1); for (const [, y, , H] of list) { for (let i = 0; i < each; i++, k++) { const t = Math.min(1, Math.max(0, (p.getY(k) - y) / H - .35) * 2); c.setXYZ(k, c.getX(k) * (1 - t) + .36 * t, c.getY(k) * (1 - t) + .235 * t, c.getZ(k) * (1 - t) + .115 * t); } } return m; }
 
 // ---- one area: D as rocketpark.js gives it, i: which of its areas
 const show = P => { paint ??= worn(); const m = new THREE.Mesh(P.geo(), paint); m.castShadow = m.receiveShadow = true; m.name = 'garden bits'; return m; };
@@ -73,8 +71,9 @@ export async function build(D, i, rest) {
   if (i === D.area(D.masts[0][0], D.masts[0][2])) { sails(P, D.edges, D.corners, D.masts, D.y); await rest(); }
   if (i === D.area(...D.tent)) { tent(P, D.tent, D.y(...D.tent) + .02); await rest(); }
   for (const l of mine(D.lamps)) lamp(P, l, D.H(...l)); for (const b of mine(D.boards)) face(P, b, G); for (const d of mine(D.drains)) drain(P, ...d, G); await rest(); if (P.P.length) o.add(show(P)); await rest();
-  const tall = [], low = [], bush = []; for (const [x, z, r, h, sort] of A.green) { const g = D.H(x, z); if (sort === 2) { bush.push([x, g, z, r, h * 1.1]); continue; } if (h > .42) for (let k = 0; k < 2; k++) tall.push([x + (rnd() - .5) * .5, g, z + (rnd() - .5) * .5, .75 + rnd() * .55]); else low.push([x, g, z, .3 + rnd() * .12], [x + rnd() * .5 - .25, g, z + rnd() * .5 - .25, .28 + rnd() * .1]); }
-  for (const [x, z] of A.ground) low.push([x, D.H(x, z), z, .26 + rnd() * .14]);
-  // in small lots, so that no frame waits
-  const lots = async (l, make, n, keep) => { for (let k = 0; k < l.length; k += n) { const m = make(l.slice(k, k + n)); m.material = keep(m.material); o.add(m); await rest(); } }; await lots(tall, plumes, 36, m => blade ??= m); await lots(low, tufts, 40, m => blade ??= m); await lots(bush, shrubs, 8, m => leaf ??= m); return o;
+  // the plants: those of the plan, and what fills the beds
+  const l = A.green.map(([x, z, r, h, sort]) => sort === 2 ? ['bloom', x, D.H(x, z), z, r, h * 1.1] : h > .42 ? ['plume', x, D.H(x, z), z, .6, .9 + rnd() * .5] : ['tuft', x, D.H(x, z), z, .4, .34 + rnd() * .12]);
+  for (const [x, z] of A.ground) l.push([rnd() < .86 ? 'tuft' : 'bloom', x, D.H(x, z), z, .32 + rnd() * .1, .28 + rnd() * .14]); await rest();
+  for (const [k, bed] of D.beds.entries()) { if (!bed.some(p => D.area(...p) === i)) continue; for (const [n, x, z, w, h] of fill(bed, k ? .5 : .62, (x, z) => D.area(x, z) === i && D.earth(x, z), (x, z) => k === 2 && Math.hypot(x + 943.5, z - 1449) < 7, (x, z) => k === 0 && x > -924.5 && z > 1424, 31 + k * 7 + i)) if (n !== 'plume' || D.earth(x, z, .85)) l.push([n, x, D.H(x, z), z, w, h]); await rest(); }
+  o.add(plants(l, 5 + i)); return o;
 }
