@@ -433,9 +433,10 @@ for (const o of scene.children) { let rig = false; if (!o.isMesh) o.traverse(q =
 player.update(0, camera, 1); const skins = (g, l = []) => { g.traverse(o => { if (o.isSkinnedMesh) l.push(o); }); return l; }, look = firstLook(renderer, scene, camera, () => afar.update(camera.position), dress, [[hidden.mark, null], ...lakes.map(l => [l.mesh, null]), ...lakes.map(l => [new THREE.Mesh(hidden.mark.geometry, l.sim.material), l.a])], skins(player.rig.root)); const clock = new THREE.Timer(); let slow = 0, quick = 0, ratio = Math.min(devicePixelRatio, 1.5); const best = ratio;
 renderer.setAnimationLoop(t => {
   clock.update(t); const d = Math.max(0, clock.getDelta());   // the first frame can carry a time from before the clock was made
-  if (paused || !look()) return; tick(Math.min(d, .05)); if (!drawnOnce && !renderer.getContext().isContextLost()) { drawnOnce = true; if (waiting) enter(); } if (!playing || d > .25) return;
+  if (paused || !look()) return; if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio); tick(Math.min(d, .05));      // before the picture is drawn: a new size empties the canvas, and one would see a blank picture
+  if (!drawnOnce && !renderer.getContext().isContextLost()) { drawnOnce = true; if (waiting) enter(); } if (!playing || d > .25) return;
   if (d > 1 / (touch ? 27 : 48)) { slow++; quick = 0; } else { quick++; slow = Math.max(0, slow - .5); }
-  const next = slow > 40 ? Math.max(touch ? .85 : .6, ratio * .85) : quick > 900 ? Math.min(best, ratio * 1.1) : ratio; if (next !== ratio) { ratio = next; renderer.setPixelRatio(ratio); slow = quick = 0; }
+  const next = slow > 40 ? Math.max(touch ? .85 : .6, ratio * .85) : quick > 900 ? Math.min(best, ratio * 1.1) : ratio; if (next !== ratio) { ratio = next; slow = quick = 0; }
 });
 built(touch || renderer.extensions.has('KHR_parallel_shader_compile') ? null : t => { if (!playing) renderer.initTexture(t); return !playing; });
 // Been here before?
