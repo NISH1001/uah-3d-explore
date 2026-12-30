@@ -23,7 +23,7 @@ import { openTile, BLOCKS } from './rocket-center/parkground.js';
 import { SHUTTLE_BEDS, SHUTTLE_WALKS } from './rocket-center/shuttlepark.js';
 import { look } from './rocket-center/detail.js';
 import { ENTRY_WALK, ENTRY_TREES, inEntry } from './rocket-center/rocketentry.js';
-import { frontGone, driveKerbs, DRIVE } from './rocket-center/frontpieces.js';
+import { frontGone, driveKerbs, newDrive, DRIVE } from './rocket-center/frontpieces.js';
 import { realTrees } from './realtrees.js';
 import { ROCKET_PLACES, ROCKET_ROWS } from './rocket-center/rocketcenter.js';
 import { straighten, middleWall, FIFTH } from './middlewall.js';
@@ -60,7 +60,7 @@ export async function openWest(world, o) {
   [...LINKS.map(pts => ({ pts, w: 1.5, bare: true })), ...LANDING_WALKS.map(pts => ({ pts, w: 1.4 }))].forEach((r, i) => o.roads.push({ id: -7000 - i, kind: 'footway', ...r }));
   southRoads(world, o.roads); knit(o.roads.filter(r => FOOT.includes(r.kind))); const boxes = o.roads.map(r => boxOf(r.pts)); o.trees = o.trees.filter(t => !o.roads.some((r, i) => t[0] > boxes[i][0] - 12.1 && t[0] < boxes[i][2] + 12.1 && t[1] > boxes[i][1] - 12.1 && t[1] < boxes[i][3] + 12.1 && near(r.pts, t[0], t[1]) < (FOOT.includes(r.kind) ? .95 : r.w / 2 + .8)));
   o.trees = o.trees.filter(t => !inTheWay(t) && !frontGone(t)); o.trees.push(LEAN, ...ENTRY_TREES); o.own = [...o.buildings]; const flats = landingBuildings(); world.buildings.push(...o.buildings, ...flats); WEST_IDS.push(...o.buildings.map(b => b.id), ...flats.map(b => b.id)); world.roads.push(...o.roads); o.rows = [...LANDING_ROWS, ...TOWN_ROWS, ...ROCKET_ROWS]; o.stand = [...LANDING_ROWS.map(nosed), ...TOWN_ROWS, ...ROCKET_ROWS]; ROWS.push(...o.stand); o.trees = o.trees.filter(t => !o.rows.some(r => { const x = t[0] - r.x, z = t[1] - r.z, u = x * r.dx + z * r.dz; return u > -r.bay * .6 && u < r.bay * (r.n - .4) && Math.abs(x * r.dz - z * r.dx) < 3.2; }));
-  const ring = f => { const out = []; for (let i = 0, x = 0, z = 0; i < f.length; i += 2) out.push([(x += f[i]) / 10, (z += f[i + 1]) / 10]); return out; }, box = l => [0, 1].flatMap(k => [Math.min(...l.map(p => p[k])), Math.max(...l.map(p => p[k]))]); o.pave = o.pave.map(l => l.map(q => { const rings = q.map(ring); return { rings, box: box(rings[0]) }; })); driveKerbs(o.pave[0].flatMap(a => a.rings));
+  const ring = f => { const out = []; for (let i = 0, x = 0, z = 0; i < f.length; i += 2) out.push([(x += f[i]) / 10, (z += f[i + 1]) / 10]); return out; }, box = l => [0, 1].flatMap(k => [Math.min(...l.map(p => p[k])), Math.max(...l.map(p => p[k]))]); o.pave = o.pave.map(l => l.map(q => { const rings = q.map(ring); return { rings, box: box(rings[0]) }; })); newDrive(o.pave); driveKerbs(o.pave[0].flatMap(a => a.rings));
   await Promise.all(o.parts.map(async p => { p.H = await heights(p); davidsonGround(p); museumGround(p); parkGround(p); })); await openTile(o, heights); world.buildings.push(...BLOCKS); WEST_IDS.push(...BLOCKS.map(b => b.id)); return o;
 }
 
