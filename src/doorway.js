@@ -17,16 +17,16 @@ export class Doorway {
     N.set(-a * k, 0, -b * k); P.set(d.at[0], y, d.at[1]).addScaledVector(N, k > 0 ? .06 : -.07); L.setFromNormalAndCoplanarPoint(N, P); if (L.distanceToPoint(c.position) > -.09) return c; L.applyMatrix4(c.matrixWorldInverse); C.set(L.normal.x, L.normal.y, L.normal.z, L.constant);
     const e = c.projectionMatrix.elements; Q.set((Math.sign(C.x) + e[8]) / e[0], (Math.sign(C.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); C.multiplyScalar(2 / C.dot(Q)); e[2] = C.x; e[6] = C.y; e[10] = C.z + 1; e[14] = C.w; c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); return c;
   }
-  // Draws the picture with the open door in it. inside: which side you are on; room: the group of the room; body: yours
-  render(renderer, scene, camera, inside, room, body) {
+  // Draws the picture with the open door in it. inside: which side you are on; room: the group of the room; body: yours; lit: draws the room in its own light
+  render(renderer, scene, camera, inside, room, body, lit = f => f()) {
     const seen = body.visible, sh = renderer.shadowMap;
     if (inside) {
-      if (!this.seen(camera, this.here, this.y)) return renderer.render(scene, camera); room.visible = body.visible = false; renderer.render(scene, this.over(camera, 1)); room.visible = true; body.visible = seen;
-      const back = scene.background, auto = renderer.autoClear; scene.background = null; renderer.autoClear = false; renderer.clearDepth(); renderer.render(scene, camera); scene.background = back; renderer.autoClear = auto; return;
+      if (!this.seen(camera, this.here, this.y)) return lit(() => renderer.render(scene, camera)); room.visible = body.visible = false; renderer.render(scene, this.over(camera, 1)); room.visible = true; body.visible = seen;
+      const back = scene.background, auto = renderer.autoClear; scene.background = null; renderer.autoClear = false; renderer.clearDepth(); lit(() => renderer.render(scene, camera)); scene.background = back; renderer.autoClear = auto; return;
     }
     if (!this.seen(camera, this.there, this.there.y) || this.from(camera.position, this.there)[0] > 0) return renderer.render(scene, camera);
     renderer.getDrawingBufferSize(S); const t = this.target ||= new THREE.WebGLRenderTarget(S.x, S.y, { type: THREE.HalfFloatType, samples: 4 }); if (t.width !== S.x || t.height !== S.y) t.setSize(S.x, S.y); const old = renderer.getRenderTarget(), need = sh.needsUpdate, back = scene.background;
-    sh.needsUpdate = false; scene.background = null; room.visible = true; body.visible = false; renderer.setRenderTarget(t); renderer.clear(); renderer.render(scene, this.over(camera, -1)); renderer.setRenderTarget(old); room.visible = false; body.visible = seen; scene.background = back; sh.needsUpdate = need;
+    sh.needsUpdate = false; scene.background = null; room.visible = true; body.visible = false; renderer.setRenderTarget(t); renderer.clear(); lit(() => renderer.render(scene, this.over(camera, -1))); renderer.setRenderTarget(old); room.visible = false; body.visible = seen; scene.background = back; sh.needsUpdate = need;
     const u = this.pane.material.uniforms; u.t.value = t.texture; u.s.value.copy(S); this.pane.visible = true; scene.add(this.pane); renderer.render(scene, camera); this.pane.visible = false; scene.remove(this.pane);
   }
   dispose() { this.target?.dispose(); this.pane.geometry.dispose(); this.pane.material.dispose(); }

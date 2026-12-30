@@ -1,5 +1,6 @@
 // People at work inside NSSTC: at their desks in the shared rooms, and walking the hallways with somewhere to be.
 import * as THREE from 'three';
+import { turnOf } from './unseen.js';
 import { Rig } from './character.js';
 import { card } from './people.js';
 import { sit } from './sit.js';
@@ -55,7 +56,7 @@ export class Office {
   // Something they have not just said.
   fresh() { const L = DESK.filter(l => !(this.past ||= []).includes(l)), l = pick(L); this.past = [...this.past, l].slice(-Math.floor(DESK.length / 2)); return l; }
   update(dt, player, t) {
-    const P = player.pos, near = P.y < 16 && (this.indoors.within(P.x, P.z, P.y) || this.indoors.near(P, 6)), tall = this.indoors.within(P.x, P.z, P.y) ? 3.4 : 7; for (const w of this.list) { const d = Math.hypot(w.pos.x - P.x, w.pos.z - P.z); if (!w.errand) w.g.visible = !!near && d < 42 && Math.abs(w.pos.y - P.y) < tall; if (w.g.visible || w.path || w.errand) w.update(dt, player, t); }
+    const P = player.pos, near = P.y < 16 && (this.indoors.within(P.x, P.z, P.y) || this.indoors.near(P, 6)), tall = this.indoors.within(P.x, P.z, P.y) ? 3.4 : 7; for (const w of this.list) { const d = Math.hypot(w.pos.x - P.x, w.pos.z - P.z); if (!w.errand) w.g.visible = !!near && d < 42 && Math.abs(w.pos.y - P.y) < tall; if (w.g.visible || w.path || w.errand) { const s = turnOf(w, dt); if (s) w.update(s, player, t); } }
     for (const d of this.indoors.doors) if (d.hold && !d.want && this.list.some(w => w.path && Math.hypot(w.pos.x - d.x, w.pos.z - d.z) < 1.9)) d.want = d.hold;
     if (!near) return;
     if (this.chat) { const c = this.chat; if ((c.t -= dt) < 0) { const line = c.lines[c.i], n = c.who.length, k = c.i++, w = c.who[k < 2 || n < 3 || k % 2 ? k % 2 : 2 + (k / 2 - 1) % (n - 2)]; if (!line || c.who.some(q => q.talking || q.errand)) { for (const q of c.who) q.mate = null; this.chat = null; this.wait = rnd(5, 14); } else { c.t = 1.4 + line.length * .06; for (const q of c.who) if (q !== w) q.mate = w; w.say(line, c.t); this.ties?.heard(w, c.who, line); } } }

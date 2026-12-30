@@ -238,7 +238,7 @@ export class Passers {
   }
   update(dt, player, camera, time) {
     if (!this.on?.length) return; this.player = player; this.eye.copy(camera.position); camera.getWorldDirection(this.dir); this.now = this.cars(); this.n = (this.n || 0) + 1;
-    this.on.forEach((p, i) => { p.owed = (p.owed || 0) + dt; if (this.eye.distanceTo(p.pos) > 200 && !p.crossing && (this.n + i) % 5) return; p.tick(Math.min(p.owed, .25), player, time); p.owed = 0; }); this.front.update(dt); this.north.update(dt); this.chats(dt);
+    this.on.forEach((p, i) => { p.owed = (p.owed || 0) + dt; if (!p.crossing && (this.eye.distanceTo(p.pos) > 200 ? (this.n + i) % 5 : p.away && p.owed + dt < .052)) return; p.tick(Math.min(p.owed, .25), player, time); p.owed = 0; }); this.front.update(dt); this.north.update(dt); this.chats(dt);
     for (const p of this.on) if (!p.hidden && !p.sat && !p.riding && !p.crossing && !p.door) for (const q of this.on) if (q !== p && !q.hidden) { const x = p.pos.x - q.pos.x, z = p.pos.z - q.pos.z, r = Math.hypot(x, z); if (r < .5 && r > .001) { const k = (.5 - r) * 3 * dt / r; p.pos.x += x * k; p.pos.z += z * k; } }
   }
 }

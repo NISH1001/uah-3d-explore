@@ -31,10 +31,10 @@ export class Nessa {
   }
   shape(f) { if (f === this.form) return; this.form = f; this.squash = 1; for (const [k, a] of Object.entries(this.forms)) for (const o of a) o.visible = k === f; this.part.Eyes.visible = f !== 'curl'; }
   near(P, r = 1.7) { return Math.hypot(P.x - this.pos.x, P.z - this.pos.z) < r && Math.abs(P.y - this.pos.y) < 1; }
-  hint(P) { if (this.driven) return 'O  meow'; return this.near(P) ? 'P  pet Nessa' : ''; }
+  hint(P) { if (this.driven) return this.paws?.(true) ? 'O  tap the remote' : 'O  meow'; return this.near(P) ? 'P  pet Nessa' : ''; }
   say(text, t = 2.4) { if (this.bubble) { this.g.remove(this.bubble); this.bubble.material.map.dispose(); this.bubble.material.dispose(); } this.bubble = card(text, true); this.bubble.position.y = .56; this.g.add(this.bubble); this.talk = t; }
   to(state, t = 0) { this.state = state; this.t = t; this.path = null; this.re = 0; }
-  use(P) { if (this.driven) return this.meow(); if (!this.near(P)) return false; if (this.state === 'leap') return true; const up = this.up_; let k; do k = pick(up ? ['purr', 'headbutt', 'blink'] : ['purr', 'headbutt', 'lean', 'blink']); while (k === this.last); this.last = k; this.perform(k); return true; }
+  use(P) { if (this.driven) return !!this.paws?.() || this.meow(); if (!this.near(P)) return false; if (this.state === 'leap') return true; const up = this.up_; let k; do k = pick(up ? ['purr', 'headbutt', 'blink'] : ['purr', 'headbutt', 'lean', 'blink']); while (k === this.last); this.last = k; this.perform(k); return true; }
   get up_() { return this.state === 'couch' || (this.state === 'act' && this.act.up); }
   // Walk up to you first if it needs that, then do it; the words only come with the deed.
   perform(k, next) { const A = ACTS[k], up = this.up_; this.act = { k, ...A, up, next, go: !up && !!A.r, k_: 0 }; this.to('act', 3.5); if (!this.act.go) this.begin(); }
@@ -105,6 +105,8 @@ export class Nessa {
     }
     this.pose(dt, t, d, P, S);
   }
+  // After her pose: up on her hind legs if the thing is high, and a front paw on it. s: how far, 0 to 1.
+  reachUp(s, high) { const b = this.body, r = high ? 1.15 * s : 0; b.rotation.x = r; b.position.y = .15 * Math.sin(r) + (high ? .2 * s : 0); b.position.z = .15 * (1 - Math.cos(r)); for (const L of this.legs) { if (!L.fore) L.up.rotation.x -= r; else if (L === this.legs[1]) { L.up.rotation.x = 1.15 * s; L.lo.rotation.x = 0; } else if (high) L.up.rotation.x = .5 * s; } }
   moveBall(dt) {
     const B = this.ball, r = this.roll; if (!B.visible) return; const n = Math.max(1, Math.ceil(Math.hypot(r.x, r.z) * dt / .06)); for (let i = 0; i < n; i++) { const x = B.position.x + r.x * dt / n, z = B.position.z + r.z * dt / n; if (this.open(x, B.position.z)) B.position.x = x; else r.x *= -.6; if (this.open(B.position.x, z)) B.position.z = z; else r.z *= -.6; } const k = Math.exp(-.9 * dt); r.x *= k; r.z *= k;
     const f = this.indoors.room(B.position.x, B.position.z); if (f) B.position.y += (f[4] + this.indoors.D.base + .045 - B.position.y) * ease(14, dt); B.rotation.x += r.z * dt / .045; B.rotation.z -= r.x * dt / .045;

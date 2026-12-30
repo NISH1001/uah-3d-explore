@@ -9,6 +9,7 @@ export class Rig {
   constructor(root) { this.root = root; this.bones = {}; root.updateMatrixWorld(true); root.traverse(o => { if (o.isBone) this.bones[o.name] = { o, rest: o.quaternion.clone(), p: o.parent.getWorldQuaternion(new THREE.Quaternion()) }; }); }
   // Rotate a joint about the figure's own side (x) and forward (z) axes, whatever the bone's roll.
   pose(name, x, z = 0, y = 0) {
+    if (this.rests) return;      // nobody sees it: src/unseen.js
     const b = this.bones[name]; qa.setFromAxisAngle(Y, y).multiply(qb.setFromAxisAngle(X, x)).multiply(qb.setFromAxisAngle(Z, z));
     b.o.quaternion.copy(b.p).invert().multiply(qa).multiply(b.p).multiply(b.rest);
   }
