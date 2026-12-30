@@ -147,8 +147,8 @@ export class RocketHall {
   // Whom the guide has led to a stop is turned towards what stands there, until they look round or take a step by themselves: only then does its plaque offer itself.
   greet(dt) {
     const G = this.guide, P = this.player, near = s => Math.hypot(s.p[0] - P.pos.x, s.p[1] - P.pos.z) < .8; if (G.to) { this.going = G.to; this.facing = null; return; }
-    if (this.going) { const t = this.going, s = STOPS.find(s => s.p[0] === t.x && s.p[1] === t.z); this.going = null; if (s && near(s)) this.facing = { s, left: 2.5, yaw: P.yaw, x: P.pos.x, z: P.pos.z }; } const f = this.facing; if (!f) return;
-    const turn = a => Math.atan2(Math.sin(a), Math.cos(a)), d = turn(Math.atan2(P.pos.x - f.s.to[0], P.pos.z - f.s.to[1]) - P.yaw); if ((f.left -= dt) < 0 || Math.abs(d) < .03 || Math.abs(turn(P.yaw - f.yaw)) > .002 || Math.hypot(P.pos.x - f.x, P.pos.z - f.z) > .12) { this.facing = null; return; } P.yaw += d * (1 - Math.exp(-3.5 * dt)); f.yaw = P.yaw;
+    if (this.going) { const t = this.going, s = STOPS.find(s => s.p[0] === t.x && s.p[1] === t.z); this.going = null; if (s && near(s)) this.facing = { s, left: 2.5, yaw: P.yaw }; } const f = this.facing; if (!f) return;
+    const turn = a => Math.atan2(Math.sin(a), Math.cos(a)), d = turn(Math.atan2(P.pos.x - f.s.to[0], P.pos.z - f.s.to[1]) - P.yaw); if ((f.left -= dt) < 0 || Math.abs(d) < .03 || Math.abs(turn(P.yaw - f.yaw)) > .002 || this.guide.steered || !near(f.s)) { this.facing = null; return; } P.yaw += d * (1 - Math.exp(-3.5 * dt)); f.yaw = P.yaw;
   }
   // Reading a plaque, and going on to the next.
   plaque(P) {
