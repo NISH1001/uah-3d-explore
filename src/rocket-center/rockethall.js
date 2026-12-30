@@ -7,6 +7,7 @@ import { RAISE, SOUTH, GATES, PORCH, park, askew } from './museumrooms.js';
 import { inLower, inUpper, onTerrace, YARDDOOR, EAST_, DOWN, SUIT, stairY, WIN, EASTDOOR, C, RD, WA, WB, P0, P1, LOW, arc } from './lobbyplan.js';
 import { SuitPhoto } from './suitphoto.js';
 import { TimeDoors } from './timedoors.js';
+import { MuseumDoors } from './museumdoors.js';
 import { lead, low, COURT, PUBLIC } from './centerways.js';
 import { inFence } from './courtyard.js';
 import { parkWords } from './parkwords.js';
@@ -109,7 +110,7 @@ class Inside {
   }
   due(e) { return this.gap(e) < this.reach[this.touch ? 1 : 0][0] && e.y <= 60 && !(this.wait > 0); }
   before(dt, time) {
-    const e = this.camera.position, d = this.gap(e), high = e.y > 60, [, see] = this.touch ? this.reach[1] : this.reach[0]; if (this.wait > 0) this.wait -= dt; if (!this.state && !this.later && this.due(e)) this.fetch(); if (this.state < 2) return;
+    const e = this.camera.position, d = this.gap(e), high = e.y > 60, [, see] = this.touch ? this.reach[1] : this.reach[0]; if (this.wait > 0) this.wait -= dt; if (!this.state && !this.later && this.due(this.goal || e)) this.fetch(); if (this.state < 2) return;
     const { all, glare } = this.hall, on = !high && !(this.zones && !this.fed) && d < (all.visible ? 1.06 : 1) * see, inside = on && this.inside(e); if (all.visible !== on) { all.visible = on; for (const m of this.pane.mesh) m.material = this.glass[on ? 1 : 0]; } for (const m of this.pane.shut || []) m.visible = !on; if (!on) return;
     for (const m of this.pane.mesh) m.visible = !inside; if (glare) glare.visible = inside; { const [s, t] = this.back(e.x, e.z); this.hall.eye.set(s, e.y - this.floor, t); } hour(time, this.renderer.toneMappingExposure); this.hall.step?.(this.renderer);
   }
@@ -119,7 +120,7 @@ export class RocketHall {
     Object.assign(this, o); this.rooms = [
       new Inside(o, { load: () => import('./saturnhall.js'), at, back, floor: FLOOR, turn: TURN, inside: inDavidson, clear: .5, reach: [[110, 62], [70, 40]], gap: p => { const [s, t] = back(p.x, p.z); return Math.hypot(Math.max(0, -s, s - LEN - 45), Math.max(0, T0 - t, t - T1)); } }),
       new Inside({ ...o, pane: o.front }, { load: () => import('./museumhall.js'), at: F.at, back: F.back, floor: F.FLOOR, turn: F.TURN, inside: F.inside, clear: .42, reach: [[80, 42], [55, 30]], gap: p => { const [a, b] = F.back(p.x, p.z); return Math.hypot(Math.max(0, -53 - a, a - (b < 30 ? 27 : 84)), Math.max(0, -b, b - 112)); } })];
-    this.acts.add(p => this.plaque(p)); this.acts.add(() => parkWords(this.player, n => STOPS.find(s => s.name === n).text, [this.tour()])); this.photo = new SuitPhoto(o); this.doors = new TimeDoors(o); { const T = o.player.terrain, old = T.block; T.block = (x, z) => old?.(x, z) || low(x, z); } this.acts.add(p => this.rooms[0].state === 2 ? this.photo.offer(p) : null); this.sun = o.scene.children.find(q => q.isDirectionalLight);
+    this.acts.add(p => this.plaque(p)); this.acts.add(() => parkWords(this.player, n => STOPS.find(s => s.name === n).text, [this.tour()])); this.photo = new SuitPhoto(o); this.doors = new TimeDoors(o); this.museumDoors = new MuseumDoors(o); { const T = o.player.terrain, old = T.block; T.block = (x, z) => old?.(x, z) || low(x, z); } this.acts.add(p => this.rooms[0].state === 2 ? this.photo.offer(p) : null); this.sun = o.scene.children.find(q => q.isDirectionalLight);
   }
   // The halls' programs: nobody pays for them who does not come. Within 600 m, or with the guide on its way here, a speck is made in each material, one after the other: the browser makes the
   // program beside the picture, it is only asked whether it is there, and then the speck is drawn once, one dot large, since the first drawing takes longest. The specks stay, and with them the programs.
@@ -127,7 +128,7 @@ export class RocketHall {
   early(warm) { this.warm = warm; this.steps = 0; for (const [i, r] of this.rooms.entries()) { r.hide = warm.hide; r.zones = i ? ['museum'] : ['floor', 'rocket', 'hall', 'lobby', 'glass']; r.made = 0; } }
   async mesh() { this.kit = 0; try { this.kit = await import('./hallmesh.js'); } catch (e) { console.warn('The halls are not prepared', e); for (const r of this.rooms) r.made = r.zones.length; } }
   prepare() {
-    const W = this.warm, R = this.renderer, e = this.camera.position, G = this.guide.to, near = r => r.made < r.zones.length && (r.state > 0 || r.gap(e) < 600 || G && Number.isFinite(G.x) && r.gap(G) < 200); this.steps++; if (W.busy && !this.now && !this.rooms.some(r => r.gap(e) < 90)) return;      // the first view of the campus goes before
+    const W = this.warm, R = this.renderer, e = this.goal || this.camera.position, G = this.guide.to, near = r => r.made < r.zones.length && (r.state > 0 || r.gap(e) < 600 || G && Number.isFinite(G.x) && r.gap(G) < 200); this.steps++; if (W.busy && !this.now && !this.rooms.some(r => r.gap(e) < 90)) return;      // the first view of the campus goes before
     if (!this.now) { if (this.steps % 10) return; const r = this.rooms.filter(near).sort((a, b) => a.gap(e) - b.gap(e))[0]; if (!r) return; if (!this.kit) { if (this.kit === undefined) this.mesh(); return; }
       const M = this.stuff ??= this.kit.materials(null, undefined, 0, this.touch), s = new this.kit.Shape(); s.quad([0, 0, 0], [.01, 0, 0], [.01, 0, .01], [0, 0, .01], 0x808080, [0, 0, 0, 0]); const o = s.mesh(M.of(r.zones[r.made])); o.whole_ = true; o.updateMatrixWorld(); (this.specks ??= []).push(o); W.lamps ??= []; W.alone([o], false, c => R.compile(this.scene, c)); this.now = { o, r, n: 0, p: R.properties.get(o.material).currentProgram }; return; }
     const q = this.now; q.n++; if (!q.drawn) { if (W.light ? q.n < 14 : !q.p.isReady() && q.n < 900) return; if (!q.asked) { q.asked = true; q.p.getUniforms(); return; } q.drawn = true; this.dot(q.o); q.n = 0; return; }
@@ -142,10 +143,10 @@ export class RocketHall {
   }
   // of the long hall
   get state() { return this.rooms[0].state; } get hall() { return this.rooms[0].hall; }
-  before(dt, time) { if (this.warm) { this.prepare(); this.feed(); } this.doors.step(dt); this.photo.before();
+  before(dt, time) { const goal = this.goal = this.guide.grounds?.goal || null; for (const r of this.rooms) r.goal = goal; if (this.warm) { this.prepare(); this.feed(); } this.doors.step(dt); this.photo.before();
     this.greet(dt);
-    { const e = this.camera.position, [a, b] = this.rooms; a.later = b.state === 1 || !b.state && b.gap(e) < a.gap(e) && b.due(e); b.later = a.state === 1 || !a.state && a.gap(e) <= b.gap(e) && a.due(e); }      // one hall is built at a time, the nearer first
-    for (const r of this.rooms) r.before(dt, time); const h = this.rooms[0].hall; if (h?.all.visible && this.sun) { const v = h.sun.copy(this.sun.position).sub(this.sun.target.position).normalize(), x = v.x, z = v.z; v.set(x * U[0] + z * U[1], v.y, x * N[0] + z * N[1]); h.sunC.copy(this.sun.color).multiplyScalar(this.sun.intensity * .32 / this.renderer.toneMappingExposure); } }
+    { const e = goal || this.camera.position, [a, b] = this.rooms; a.later = b.state === 1 || !b.state && b.gap(e) < a.gap(e) && b.due(e); b.later = a.state === 1 || !a.state && a.gap(e) <= b.gap(e) && a.due(e); }      // one hall is built at a time, the nearer first
+    for (const r of this.rooms) r.before(dt, time); this.museumDoors.step(dt, !!this.rooms[1].hall?.all.visible); const h = this.rooms[0].hall; if (h?.all.visible && this.sun) { const v = h.sun.copy(this.sun.position).sub(this.sun.target.position).normalize(), x = v.x, z = v.z; v.set(x * U[0] + z * U[1], v.y, x * N[0] + z * N[1]); h.sunC.copy(this.sun.color).multiplyScalar(this.sun.intensity * .32 / this.renderer.toneMappingExposure); } }
   // Whom the guide has led to a stop is turned towards what stands there, until they look round or take a step by themselves: only then does its plaque offer itself.
   greet(dt) {
     const G = this.guide, P = this.player, near = s => Math.hypot(s.p[0] - P.pos.x, s.p[1] - P.pos.z) < .8; if (G.to) { this.going = G.to; this.facing = null; return; }
