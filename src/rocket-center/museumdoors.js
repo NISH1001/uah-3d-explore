@@ -7,7 +7,7 @@ import { park, GATES, PORCH, RAISE, SOUTH } from './museumrooms.js';
 // Glass leaves in every way into the main building. Its rooms are fetched when one comes near; until they are drawn the leaves stay shut, so that nobody walks into a building without a floor. Then they slide apart.
 // The bodies move by themselves (kinematic): the guide, who looks for fixed walls only, finds its way through them.
 const line = (p, q, y, h) => ({ p, q, y, h }), eastern = e => line(at(REC.a - .02, e.b - e.w / 2), at(REC.a - .02, e.b + e.w / 2), SHOP, e.h);
-const WAYS = [eastern(EAST), eastern(EAST2), line(at(NORTH.a - NORTH.w / 2, .06), at(NORTH.a + NORTH.w / 2, .06), SHOP, NORTH.h), ...GATES.map(([a, b]) => line(at(...park(a, PORCH.t + .1)), at(...park(b, PORCH.t + .1)), FLOOR + RAISE, 2.2)), line(at(SOUTH.a - SOUTH.w / 2, SOUTH.b), at(SOUTH.a + SOUTH.w / 2, SOUTH.b), FLOOR, SOUTH.h)];
+const WAYS = [eastern(EAST), eastern(EAST2), line(at(NORTH.a - NORTH.w / 2, .06), at(NORTH.a + NORTH.w / 2, .06), SHOP, NORTH.h), ...GATES.map(([a, b]) => line(at(...park(a, PORCH.t + .1)), at(...park(b, PORCH.t + .1)), FLOOR + RAISE, 2.2)), line(at(SOUTH.a0, 76), at(SOUTH.a1, 76), FLOOR, SOUTH.h)];
 export class MuseumDoors {
   constructor({ scene, physics, front, camera, player, guide }) {
     Object.assign(this, { camera, player, guide, held: false, here: 0 });
