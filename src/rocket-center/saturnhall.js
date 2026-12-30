@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Shape, Sheet, materials, MATT, PAINT, METAL, DULL, RIB, PRINT, FOIL, GROUND, GLOW, CLEAR, VEIL } from './hallmesh.js';
+import { fetchTail, saturnTail } from './saturntail.js';
 import { rocket, cradles, f1, h1 } from './hallrocket.js';
 import { back, BAYS, NORTH, PASS, PORTAL, FLOOR, LEN } from './davidson.js';
 import { lobbyRooms } from './lobbyrooms.js';
@@ -8,7 +9,14 @@ import { lobbyRooms } from './lobbyrooms.js';
 // What stands where: the museum's plan, visitors' and Commons photographs up to September 2025. Places along the walls are true within some five metres.
 const TAU = Math.PI * 2, BLACK = 0x121316, WALL = 0x1b1c1f, W = 0xe9e8e3, SILVER = 0xc9cccd, BLUE = 0x4d9adb, NAVY = 0x1c2a4a, RED = 0xb52a24, GOLD = 0xd9a23a, TN = 2, TS = 29.4;
 
+// The hall and the lobby each have a light of their own. What stands beyond the hall's east wall becomes a second mesh with the lobby's, on the same corners.
+const sides = (m, lobby) => {
+  const g = m.geometry, P = g.attributes.position, I = g.index.array, L = [[], []], s = i => back(P.getX(i), P.getZ(i))[0]; for (let i = 0; i < I.length; i += 3) L[(s(I[i]) + s(I[i + 1]) + s(I[i + 2])) / 3 > LEN + .2 ? 1 : 0].push(I[i], I[i + 1], I[i + 2]);
+  if (!L[1].length) return [m]; if (!L[0].length) { m.material = lobby; return [m]; } const o = m.clone(), h = new THREE.BufferGeometry(); for (const k in g.attributes) h.setAttribute(k, g.attributes[k]); h.setIndex(new THREE.BufferAttribute(new I.constructor(L[1]), 1)); g.setIndex(new THREE.BufferAttribute(new I.constructor(L[0]), 1));
+  for (const q of [g, h]) { q.boundingBox = new THREE.Box3(); const v = new THREE.Vector3(); for (const i of q.index.array) q.boundingBox.expandByPoint(v.fromBufferAttribute(P, i)); q.boundingSphere = q.boundingBox.getBoundingSphere(new THREE.Sphere()); } o.geometry = h; o.material = lobby; return [m, o];
+};
 export async function build(rest, touch) {
+  const model = await fetchTail();
   const S = new Sheet(touch ? 1024 : 2048, 1.5), solid = [], parts = [], block = (w, h, d, x, y, z, turn = 0) => solid.push({ w, h, d, x, y, z, turn }), add = (name, f) => { const M = new Shape(); f(M); parts.push([name, M]); };
   const T = (t, h, c, f, w) => S.text(t, h, c, f, w), put = (M, slot, x, y, z, h, fx, fz, col, k) => M.board(x, y, z, h * slot.ratio, h, fx, fz, slot, col, k);
   // a picture for a panel: a coloured ground, a heading, grey lines for the small print, and a plain drawing
@@ -16,9 +24,9 @@ export async function build(rest, touch) {
   const moon = (q, a, b, r = .3) => { const g = q.createRadialGradient(a * .56, b * .5, 2, a * .6, b * .55, a * r); g.addColorStop(0, '#dcd9d0'); g.addColorStop(1, '#6d6b66'); q.fillStyle = g; q.beginPath(); q.arc(a * .6, b * .55, a * r, 0, TAU); q.fill(); q.fillStyle = 'rgba(80,78,74,.5)'; for (const [x, y, k] of [[.5, .5, .07], [.66, .6, .05], [.6, .42, .04], [.72, .48, .03], [.55, .66, .05]]) { q.beginPath(); q.arc(a * x, b * y, a * k, 0, TAU); q.fill(); } }, tall = (q, a, b) => { q.fillStyle = 'rgba(255,255,255,.75)'; for (const [x, h, w] of [[.2, .3, .03], [.36, .4, .04], [.52, .5, .05], [.72, .62, .08]]) { q.fillRect(a * x, b * (.82 - h), a * w, b * h); q.beginPath(); q.moveTo(a * x, b * (.82 - h)); q.lineTo(a * (x + w / 2), b * (.76 - h)); q.lineTo(a * (x + w), b * (.82 - h)); q.fill(); } };
 
   // ---- the shell
+  add('floor', M => M.quad([.2, 0, TN], [LEN, 0, TN], [LEN, 0, TS], [.2, 0, TS], 0x808080, GROUND));
   add('shell', M => {
     const hole = (L, s0, s1, y1, f) => { const X = [...new Set([s0, s1, ...L.flatMap(c => [c[0], c[1]])])].sort((a, b) => a - b), Y = [...new Set([0, y1, ...L.flatMap(c => [c[2], c[3]])])].sort((a, b) => a - b); for (let i = 1; i < X.length; i++) for (let j = 1; j < Y.length; j++) { const s = (X[i] + X[i - 1]) / 2, y = (Y[j] + Y[j - 1]) / 2; if (!L.some(c => s > c[0] && s < c[1] && y > c[2] && y < c[3])) f(X[i - 1], X[i], Y[j - 1], Y[j]); } }, g0 = 2.9, g1 = 15.1, n0 = NORTH.s - NORTH.w / 2, n1 = NORTH.s + NORTH.w / 2;
-    M.quad([.2, 0, TN], [LEN, 0, TN], [LEN, 0, TS], [.2, 0, TS], 0x808080, GROUND);
     hole([...BAYS.map(([a, b]) => [a, b, g0, g1]), [n0, n1, 0, NORTH.h]], .2, LEN, 19.6, (a, b, y0, y1) => M.quad([b, y1, TN], [a, y1, TN], [a, y0, TN], [b, y0, TN], WALL, MATT)); for (const [a, b] of BAYS) for (const s of [a, b]) M.box(.5, 16, .5, s, 0, TN + .1, 0x2a2c30);
     // black curtains over the two western windows
     for (const [a, b] of BAYS.slice(0, 2)) M.sheet([15.6, 2.4].map(y => Array.from({ length: 57 }, (_, i) => [a - .3 + (b - a + .6) * i / 56, y, TN + .35 + (i & 1 ? .14 : 0)])), 0x101114);
@@ -29,7 +37,7 @@ export async function build(rest, touch) {
     M.quad([.2, 19, TS], [LEN, 19, TS], [LEN, 19.5, TN], [.2, 19.5, TN], 0x45464a, FOIL); for (let s = 4; s < LEN; s += 7.4) { M.box(.34, .9, 27.4, s, 18.2, 15.7, 0x0e0f11); } for (let t = 4.6; t < 29; t += 3.1) M.box(LEN - 1, .28, .16, LEN / 2, 18.95, t, 0x111214); for (let s = 7.7, i = 0; s < LEN - 4; s += 3.7, i++) for (const t of [5.4, 9, 12.6, 18.8, 22.4, 26]) if ((i + t * 5 | 0) % 7) M.box(.07, 1.35, 2.3, s, 17, t + (i & 1 ? .4 : -.4), 0x1a1b1d);
     for (let s = 8; s < LEN; s += 8) for (const t of [5, 26.5]) { M.tube([s, 18.9, t], [s, 18.35, t], .16, 0x55585c, PAINT, 10); M.lathe([[18.34, .001], [18.34, .14, 0xfff2dc]], { seg: 10, k: GLOW, x: s, z: t }); } for (const t of [3.6, 28.4]) M.box(LEN - 6, .22, .22, LEN / 2, 15.9, t, 0x3b3d41);
   }); await rest();
-  for (const f of [rocket, cradles]) { add('rocket', M => f === rocket ? rocket(M, S) : cradles(M, solid)); await rest(); }
+  for (const f of [rocket, cradles]) { add('rocket', M => f === rocket ? rocket(M, S, model) : cradles(M, solid, model)); await rest(); }
 
   // ---- things used often
   const rail = (M, L, h = 1) => { for (let i = 1; i < L.length; i++) { const [a, b] = [L[i - 1], L[i]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.6)); for (const y of [h, h * .55]) M.tube([a[0], y, a[1]], [b[0], y, b[1]], .025, SILVER, METAL, 6); for (let k = 0; k <= n; k++) { const f = k / n; M.tube([a[0] + (b[0] - a[0]) * f, 0, a[1] + (b[1] - a[1]) * f], [a[0] + (b[0] - a[0]) * f, h, a[1] + (b[1] - a[1]) * f], .025, SILVER, METAL, 6); } const l = Math.hypot(b[0] - a[0], b[1] - a[1]); block(l, h, .08, (a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2, -Math.atan2(b[1] - a[1], b[0] - a[0])); } };
@@ -40,7 +48,8 @@ export async function build(rest, touch) {
   // ---- along the windows
   add('north', M => {
     // V-2, upright beside the tail
-    { const x = 140.4, z = 5.2; M.move(x, .35, z, .5, () => { M.lathe([[0, .5], [.9, .62, BLACK], [3.4, .82, f => (f * 4 | 0) % 2 ? BLACK : W], [7.2, .82, f => (f * 4 | 0) % 2 ? W : BLACK], [10.6, .6, f => (f * 4 | 0) % 2 ? BLACK : W], [12.7, .28, f => (f * 4 | 0) % 2 ? W : BLACK], [14, .01, f => (f * 4 | 0) % 2 ? BLACK : W]], { seg: 40, k: PAINT, smooth: true }); for (let i = 0; i < 4; i++) M.move(0, 0, 0, i * Math.PI / 2 + .785, () => { for (const o of [.05, -.05]) M.quad([.6, 4, o], [1.45, 1.5, o], [1.78, .1, o], [.5, .1, o], i % 2 ? BLACK : W, PAINT); }); }); M.lathe([[0, 1.7], [.35, 1.6, 0x33363a], [.36, .001, 0x33363a]], { seg: 32, k: PAINT, x, z }); solid.push({ r: 1.5, h: 5, x, z }); }
+    // as it stands there: above the middle it is black towards the hall and the wall, with white strips between; below it is white. How its foot is painted, behind the signs, is not known
+    { const x = 142.7, z = 6.1, W = 0xa9aeb1, Q = f => Math.abs(f % .5 - .25) < .16 ? BLACK : W; M.move(x, .35, z, 0, () => { M.lathe([[0, .5], [.9, .62, BLACK], [3.6, .83, W], [7.25, .83, W], [7.26, .83, Q], [8.6, .79, Q], [9.8, .7, Q], [11, .54, Q], [12.2, .34, Q], [13.2, .16, Q], [14, .01, Q]], { seg: 48, k: PAINT, smooth: true }); for (let i = 0; i < 4; i++) M.move(0, 0, 0, i * Math.PI / 2 + .785, () => { for (const o of [.05, -.05]) M.quad([.6, 4, o], [1.45, 1.5, o], [1.78, .1, o], [.5, .1, o], i > 1 ? BLACK : W, PAINT); }); }); M.lathe([[0, 1.7], [.35, 1.6, 0x33363a], [.36, .001, 0x33363a]], { seg: 32, k: PAINT, x, z }); solid.push({ r: 1.5, h: 5, x, z }); }
     // the years before the Moon: a wall of cases in green, ochre and blue under white pierced roofs
     const years = [['1930s', '#3f6b3c', 0x3f6b3c], ['1940s', '#b98a2c', 0xb98a2c], ['1950s', '#2c6a8f', 0x2c6a8f], ['1957', '#7a2f2a', 0x7a2f2a], ['1961', '#3f6b3c', 0x3f6b3c]]; years.forEach(([y, c, n], i) => { const x = 134.6 - i * 6.4, z = 3.3; slab(M, 4.4, 2.7, .3, x, 0, z, n, PAINT); M.box(4.4, .06, 1.5, x, .8, z + .85, 0x2b2e33, PAINT); M.box(4.4, .8, 1.4, x, 0, z + .8, 0x25282d); block(4.4, 1.5, 1.5, x, 0, z + .85); panes.box(4.3, .75, 1.35, x, .87, z + .82, 0xffffff, CLEAR); M.board(x - 1.1, 1.62, z + .16, 1.9, 1, 0, 1, poster(230, 122, c, y, i % 2 ? moon : tall)); M.board(x + 1.1, 1.62, z + .16, 1.9, 1, 0, 1, poster(230, 122, '#d9d3c4', ['Early rockets', 'From war to space', 'Redstone and Jupiter', 'A new star', 'People in space'][i], tall, '#24211c')); for (let k = 0; k < 5; k++) { const a = x - 1.6 + k * .8; if ((k + i) % 3 === 0) M.lathe([[.87, .05], [1.35, .05, k & 1 ? W : 0x55585c], [1.5, .005, RED]], { seg: 10, k: PAINT, x: a, z: z + .9 }); else M.box(.3, .12 + (k % 3) * .06, .22, a, .87, z + .8, [0x8b6b43, SILVER, 0x3b3f45][(k + i) % 3], PAINT, .3); } for (const e of [-1, 1]) { M.tube([x + e * 2.1, 0, z + 1.75], [x + e * 2.1, 3.05, z + 1.75], .04, W, PAINT, 8); } M.bar([x, 3, z - .4], [x, 3.35, z + 2.1], 4.5, .05, 0xe4e5e4, RIB(9)); }); rail(M, [[106.4, 5.6], [136.6, 5.6]], .9);
     // an F-1 lying, seen from its mouth, and the H-1 on its plinth (both by the photographs of September 2025; where the RL10 stands is in none)
@@ -93,6 +102,6 @@ export async function build(rest, touch) {
   lobbyRooms({ add, T, put, S, solid, block, touch }); await rest();
   // the glare of the day in the windows, seen from inside
   const veil = new Shape(), v = (a, b, c, d) => veil.quad(a, b, c, d, 0xffffff, VEIL), z = TN - .2; for (const [a, b] of BAYS.slice(2)) v([b, 15.1, z], [a, 15.1, z], [a, 2.9, z], [b, 2.9, z]); { const x = LEN - .1, p = PORTAL, a = p.t - p.w / 2, b = p.t + p.w / 2; v([x, 15.1, 7.3], [x, 15.1, a], [x, 0, a], [x, 0, 7.3]); v([x, 15.1, a], [x, 15.1, b], [x, p.h, b], [x, p.h, a]); v([x, 15.1, b], [x, 15.1, 23.4], [x, 0, 23.4], [x, 0, b]); v([x, 15.1, 23.4], [x, 15.1, 25.1], [x, PASS.h, 25.1], [x, PASS.h, 23.4]); }
-  const M = materials(S.texture()), all = new THREE.Group(); let dots = 0; for (const [name, s] of parts) { const m = s.mesh(M.solid); m.name = 'hall ' + name; dots += s.n; all.add(m); s.P = s.N = s.C = s.K = s.U = s.I = null; await rest(); } const glass = panes.mesh(M.clear), glare = veil.mesh(M.clear); glass.renderOrder = 4; glare.renderOrder = 3; all.add(glass, glare);
+  const M = materials(S.texture()), all = new THREE.Group(); let dots = 0; for (const [name, s] of parts) { dots += s.n; for (const m of name === 'floor' ? [s.mesh(M.of('floor'))] : sides(s.mesh(M.of('hall')), M.of('lobby'))) { m.name = 'hall ' + name; all.add(m); } s.P = s.N = s.C = s.K = s.U = s.I = null; await rest(); } const glass = panes.mesh(M.of('glass')), glare = veil.mesh(M.of('glass')); if (model) { M.uniforms.uNear.value = model[1]; M.uniforms.uTail.value = 1; all.add(await saturnTail(model[0], M.of('rocket'), touch, rest)); } glass.renderOrder = 4; glare.renderOrder = 3; all.add(glass, glare);
   return { all, glare, solid, eye: M.eye, sun: M.sun, sunC: M.sunC, dots };
 }
