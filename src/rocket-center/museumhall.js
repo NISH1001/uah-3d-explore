@@ -55,7 +55,7 @@ function insight(M) {
 }
 
 export async function build(rest, touch) {
-  const S = new Sheet(touch ? 1024 : 2048), solid = [], parts = [], block = (w, h, d, x, y, z, turn = 0) => solid.push({ w, h, d, x, y, z, turn }), add = (name, f, low = 0) => { const M = new Shape([O, U, N, FLOOR - low]), k = solid.length; f(M); if (low) for (const o of solid.slice(k)) o.y = (o.y || 0) - low; parts.push([name, M]); }, T = (...a) => S.text(...a), put = (M, slot, x, y, z, h, fx, fz, col, k) => M.board(x, y, z, h * slot.ratio, h, fx, fz, slot, col, k);
+  const S = new Sheet(touch ? 1024 : 2048, 1.5), solid = [], parts = [], block = (w, h, d, x, y, z, turn = 0) => solid.push({ w, h, d, x, y, z, turn }), add = (name, f, low = 0) => { const M = new Shape([O, U, N, FLOOR - low]), k = solid.length; f(M); if (low) for (const o of solid.slice(k)) o.y = (o.y || 0) - low; parts.push([name, M]); }, T = (...a) => S.text(...a), put = (M, slot, x, y, z, h, fx, fz, col, k) => M.board(x, y, z, h * slot.ratio, h, fx, fz, slot, col, k);
   const slab = (M, w, h, d, x, y, z, col, k, turn) => { M.box(w, h, d, x, y, z, col, k, turn); block(w, h, d, x, y, z, turn); };
   // draws what f draws, turned by t and moved to (x, z), with what one bumps into there
   const moved = (M, x, z, t, f) => { const n = solid.length, c = Math.cos(t), s = Math.sin(t); M.move(x, 0, z, t, f); for (const o of solid.slice(n)) { const u = o.x; o.x = u * c + o.z * s + x; o.z = o.z * c - u * s + z; if (!o.r) o.turn += t; } };

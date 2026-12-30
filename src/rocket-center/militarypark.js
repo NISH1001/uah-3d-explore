@@ -6,7 +6,7 @@ import { buildMoon, moonY, CRATER, SMALL, TOWER } from './parkground.js';
 import { chinook, huey } from './helicopters.js';
 
 // The south-west of the grounds: the moon craters with the lunar module, the helicopters, the missiles and vehicles. Places, sizes and directions from the 2024 lidar and a 2026 aerial picture,
-// looks from photographs of 2023 and 2025. No insignia, no people. The ground under it is src/rocket-center/parkground.js.
+// looks as in 2023 and 2025. No insignia, no people. The ground under it is src/rocket-center/parkground.js.
 export const GROUND_PLACES = [['Lunar crater', -1034.6, 1425.6, -1022.3, 1430.2], ['Chinook helicopter', -1027.6, 1456.4, -1021, 1464.6]];
 const { sin, cos, PI } = Math, ring = (c, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [c.x + cos(a) * r, c.z + sin(a) * r]; });
 
