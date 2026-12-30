@@ -34,7 +34,7 @@ const seat = ([x, z, a, b]) => { const h = face(a, b, x, z); return { x, z, in: 
 // ---- what somebody has to say, at an exhibit
 const cap = s => s[0].toUpperCase() + s.slice(1);
 function voice(kind, tag) {
-  const K = KINDS_[kind], E = EXHIBITS[tag], own = []; if (E) {
+  const K = KINDS_[kind], E = EXHIBITS[tag], own = []; if (E && tag !== 'tickets' && tag !== 'shop') {
     const facts = { say: E.fact, ask: [['Tell me more.', E.more], ['Thank you.', 'Any time.']] };
     if (kind === 'expert' || kind === 'guide') own.push([`What should I know about ${E.is}?`, facts]); else if (kind === 'child') own.push(['What are you looking at?', { say: E.ask, ask: [['I do not know.', 'Nobody knows!'], ['Ask your family.', 'I did. They said: read the sign.']] }]);
     else if (kind === 'parent') own.push(['What did they ask you just now?', { say: `“${E.ask}”`, ask: [['What did you say?', `“${E.tell}” I was quite proud.`], ['Good question.', 'They all are. All forty.']] }]); else if (kind === 'tourist') own.push(['What are you taking a picture of?', { say: `Of ${E.is}. I had to read that twice.`, ask: [['What does the sign say?', E.fact], ['Nice.', 'I will send it to everybody.']] }]);
@@ -57,6 +57,8 @@ function unbadge(g, src) {
 const spots = () => spots.made ||= contact([[0, 0, .5, .46, 0, .34], [0, -.03, .26, .27, 0, .42]], .012);
 // the rooms of the main building that belong to an area
 const UNITS = { front: ['shop', 'tickets', 'tunnel', 'craze', 'mars', 'weather'], great: ['great', 'lab', 'station'] };
+// takes the place of somebody among those one bumps into, for as long as they let one through
+const THROUGH = { on: false };
 const AT = {};
 class Visitor extends Passer {
   get kid() { return this.type === 'child'; }
@@ -66,7 +68,7 @@ class Visitor extends Passer {
     for (;;) {
       if (P.stop.queue && this.stop === P.stop) { yield* this.line(P, n); spot = this.spot; } else if (P.lead === this) { let left = P.stay * (P.n ? 1 : rnd(.3, 1)), late = 0; yield* this.be(spot, dt => { left -= dt; if (P.who.some(q => !q.here)) late += dt; return left < 0 && (late > 25 || P.who.every(q => q.here)) && !P.who.some(q => q.talking) && P.next(); }); } else yield* this.be(spot, () => P.n !== n);
       n = P.n; this.here = false; const lag = this.kid ? 0 : P.lead === this ? rnd(.4, 1) : rnd(.8, 1.8); for (let t = lag; t > 0;) { const dt = yield; t -= dt; this.still(this.h, dt); }
-      const old = this.stop, dest = P.stop, to = P.of(this), way = this.M.net(this.area).way(old.node, dest.node); const a = this.M.net(this.area).nodes[old.node], end = to.along ? to : { x: to.x, z: to.z }; const V = ([x, z]) => ({ x, z, w: .5 }), i = old.queue ? old.slots.indexOf(spot) : 0, out = old.queue ? [...old.slots.slice(0, i).reverse().map(s => ({ ...s, w: .5 })), ...old.out.map(V)] : [], into = dest.queue ? [...dest.into.map(V), ...dest.slots.slice(dest.slots.indexOf(to) + 1).reverse().map(s => ({ ...s, w: .5 }))] : [];
+      const old = this.stop, dest = P.stop, to = P.of(this), way = this.M.net(this.area).way(old.node, dest.node); const a = this.M.net(this.area).nodes[old.node], end = to.along ? to : { x: to.x, z: to.z }; const V = ([x, z]) => ({ x, z, w: .5 }), i = old.queue ? old.slots.indexOf(spot) : 0, out = old.queue ? [...old.slots.slice(1, Math.max(1, i)).reverse().map(s => ({ ...s, w: .5 })), ...(i ? (old.round || []).map(V) : []), ...old.out.map(V)] : [], into = dest.queue ? [...dest.into.map(V), ...dest.slots.slice(dest.slots.indexOf(to) + 1).reverse().map(s => ({ ...s, w: .5 }))] : [];
       this.walking = true; yield* this.travel([...out, { x: a.x, z: a.z, w: .5 }, ...way, ...into, { x: end.x, z: end.z, w: .5 }]); this.walking = false; spot = to; this.arrive_(dest, spot);
     }
   }
@@ -74,7 +76,7 @@ class Visitor extends Passer {
   *line(P, n) {
     const S = this.stop, { taken } = this.M; let i = S.slots.indexOf(this.spot), served = rnd(9, 17), t = 0; this.act = { k: 'line' };
     for (;;) {
-      const dt = yield; if (P.n !== n) break; const f = S.slots[i - 1]; if (f && !taken.has(f)) { if ((t += dt) < .5) { this.still(this.h, dt); continue; } t = 0; taken.add(f); taken.delete(this.spot); this.spot = f; P.places.set(this, f); i--; yield* this.walk([{ x: f.x, z: f.z, w: .5 }]); continue; }
+      const dt = yield; if (P.n !== n) break; const f = S.slots[i - 1]; if (f && !taken.has(f)) { if ((t += dt) < .5) { this.still(this.h, dt); continue; } t = 0; taken.add(f); taken.delete(this.spot); this.spot = f; P.places.set(this, f); i--; yield* this.walk([...i ? [] : (S.round || []).map(([x, z]) => ({ x, z, w: .5 })), { x: f.x, z: f.z, w: .5 }]); continue; }
       const c = i ? S.slots[i - 1] : { x: S.look[0], z: S.look[1] }; this.still(face(this.pos.x, this.pos.z, c.x, c.z), dt); if (i || P.lead !== this) continue; const who = this.area.who.find(p => p.party.post && p.party.post === this.area.net.staff[S.staff]); if (who) who.guest = this; served -= dt; if (served < 0 && !this.talking && P.next()) { if (who) { who.guest = null; who.say(pick(['Enjoy your visit!', 'Have fun!', 'Next, please!']), 2.6); } break; }
     }
     this.act = null;
@@ -114,6 +116,7 @@ class Visitor extends Passer {
   stranger(rel) { if (this.rest > 0 || Math.abs(rel) > 1.4 || this.mate) return; this.rest = rnd(35, 80); const K = KINDS_[this.type], r = Math.random(); this.peek = rnd(.8, 1.8); if (r < .4) { const L = K.near && r < .28 ? K.near : r < .15 ? ['Hi!', 'Hello.', 'Hi there.'] : K.say; this.say(pick(L), 2.8); } }
   show(on) { super.show(on); if (!on) this.g.visible = false; }
   tick(dt, player, time) {
+    { const { folk } = this.M.physics, h = this.body.collider(0).handle, P = player.pos; if (this.pass > 0) { if ((this.pass -= dt) <= 0) folk.set(h, this); } else if (Math.abs(P.y - this.pos.y) < 1.5 && dist(P, this.pos) < .66) { if ((this.near_ = (this.near_ || 0) + dt) > .6) { this.near_ = 0; this.pass = 2.5; folk.set(h, THROUGH); } } else this.near_ = 0; }      // pressed against: after a moment they let one through, so that nobody is shut in
     if (this.revoice && !this.talking) this.voice(); if (this.kid) this.phase += this.v * dt * 1.5; const seen = this.M.shown(this); super.tick(dt, player, time); if (this.indoors) this.mesh.castShadow = false; if (!seen) { this.g.visible = false; if (this.bubble) this.bubble.visible = false; return; }
     if (this.spot_) this.spot_.visible = this.sat < .3 && this.M.eye.distanceTo(this.pos) < 35;
     if (this.bubble) this.bubble.position.y = 1.95 * this.size + (this.kid ? .08 : 0) - this.sat * .42;
@@ -148,10 +151,12 @@ class Party {
   slot(i, q) { this.later ||= []; this.later[i] = q; if (this.who[i]) this.places.set(this.who[i], q); }
 }
 
+// Only the areas that have been walked through and checked; the ticket side and the park follow
+const OPEN = ['hall'];
 export class Visitors {
   constructor({ people, scene, physics, player, touch, rocketHall, grounds }) {
     Object.assign(this, { people, scene, physics, player, touch, rocketHall, grounds, terrain: people.terrain, traffic: people.traffic, taken: new Set(), eye: new THREE.Vector3(), dir: new THREE.Vector3(), now: [], on_: [], count: 0, warm: false, made: [], freed: 0, n: 0 });
-    this.areas = Object.entries(NETS).map(([name, net]) => ({ name, net, awake: false, away: 0, parties: [], who: [], plan: null }));
+    this.areas = Object.entries(NETS).filter(([n]) => OPEN.includes(n)).map(([name, net]) => ({ name, net, awake: false, away: 0, parties: [], who: [], plan: null }));
   }
   get on() { return this.on_; }
   net(area) { return area.graph ||= new Net(area.net); }
@@ -235,4 +240,4 @@ drawn() { if (this.n_at !== this.n) { this.n_at = this.n; const [a, b] = back(th
 }
 const SKIN = [0xe2ad88, 0xd9a27c, 0xc98f68, 0xb07a57, 0x94603f, 0x6d452e, 0x4f3324], TOP = [0x3f6f9f, 0x7a3b45, 0x4f7a5c, 0xc58b3f, 0x5b5f8f, 0x9aa7b0, 0x2f4a5f, 0xb5604a, 0x6f8f8f, 0x8a6f9f], WEAVE = { m_shirt: [2, 5, 1], f_shirt: [4, 5, 1], m_sweater: [3, 1, 1], m_tee: [3, 1], f_tee: [3, 1], f_dress: [4, 1, 3], m_polo: [3, 1, 1], f_polo: [3, 1, 1] }, HAIR = [0x15110f, 0x2c1d14, 0x4a3222, 0x7a5532, 0xb08a52, 0x6e2f1c], LEG = [0x2b3d57, 0x1e2633, 0x4a5f7d, 0x8b7a5e, 0x23252a, 0x6c7075], SHOE = [0xf2f0ea, 0x1b1c1f, 0x8e9298, 0x2f4f7d];
 const LOOK = () => { const skin = pick(SKIN); return { leg: pick(LEG), skin, hair: pick(skin < 0x950000 ? HAIR.slice(0, 2) : HAIR), shoe: pick(SHOE) }; };
-export { Visitor, Party, Net };
+export { Visitor, Party, Net };      // for a quick check of the ways without a browser
