@@ -9,6 +9,7 @@ import { SuitPhoto } from './suitphoto.js';
 import { TimeDoors } from './timedoors.js';
 import { lead, low, COURT, PUBLIC } from './centerways.js';
 import { inFence } from './courtyard.js';
+import { parkWords } from './parkwords.js';
 import { at, back, davidsonY, inDavidson, inHall, inLobby, BAYS, NORTH, PASS, FLOOR, LEN, TURN, T0, T1, U, N } from './davidson.js';
 
 // The tour of the Rocket Center: stops with a short plaque each, and the insides of the Davidson Center and of the front of the main building, which src/rocket-center/saturnhall.js and src/rocket-center/museumhall.js bring when one comes near.
@@ -117,7 +118,7 @@ export class RocketHall {
     Object.assign(this, o); this.rooms = [
       new Inside(o, { load: () => import('./saturnhall.js'), at, back, floor: FLOOR, turn: TURN, inside: inDavidson, clear: .5, reach: [[110, 62], [70, 40]], gap: p => { const [s, t] = back(p.x, p.z); return Math.hypot(Math.max(0, -s, s - LEN - 45), Math.max(0, T0 - t, t - T1)); } }),
       new Inside({ ...o, pane: o.front }, { load: () => import('./museumhall.js'), at: F.at, back: F.back, floor: F.FLOOR, turn: F.TURN, inside: F.inside, clear: .42, reach: [[80, 42], [55, 30]], gap: p => { const [a, b] = F.back(p.x, p.z); return Math.hypot(Math.max(0, -53 - a, a - (b < 30 ? 27 : 84)), Math.max(0, -b, b - 112)); } })];
-    this.acts.add(p => this.plaque(p)); this.photo = new SuitPhoto(o); this.doors = new TimeDoors(o); { const T = o.player.terrain, old = T.block; T.block = (x, z) => old?.(x, z) || low(x, z); } this.acts.add(p => this.rooms[0].state === 2 ? this.photo.offer(p) : null); this.sun = o.scene.children.find(q => q.isDirectionalLight);
+    this.acts.add(p => this.plaque(p)); this.acts.add(() => parkWords(this.player, n => STOPS.find(s => s.name === n).text, [this.tour()])); this.photo = new SuitPhoto(o); this.doors = new TimeDoors(o); { const T = o.player.terrain, old = T.block; T.block = (x, z) => old?.(x, z) || low(x, z); } this.acts.add(p => this.rooms[0].state === 2 ? this.photo.offer(p) : null); this.sun = o.scene.children.find(q => q.isDirectionalLight);
   }
   // The halls' programs: nobody pays for them who does not come. Within 600 m, or with the guide on its way here, a speck is made in each material, one after the other: the browser makes the
   // program beside the picture, it is only asked whether it is there, and then the speck is drawn once, one dot large, since the first drawing takes longest. The specks stay, and with them the programs.
@@ -153,7 +154,8 @@ export class RocketHall {
   // Reading a plaque, and going on to the next.
   plaque(P) {
     let i = -1, m = 2.6; STOPS.forEach((s, k) => { const d = Math.hypot(s.p[0] - P.x, s.p[1] - P.z); if (d < m) { m = d; i = k; } }); if (i < 0) return null; const s = STOPS[i], go = k => ({ label: `${k === i + 1 ? 'On to' : 'Walk to'}: ${STOPS[k].name}`, run: () => this.lead(k) }), dx = s.to[0] - P.x, dz = s.to[1] - P.z, l = Math.hypot(dx, dz) || 1, k = Math.min(l, 1.8);
-    return { title: s.name, hint: `read about: ${s.name}`, at: { x: P.x + dx / l * k, y: P.y + 1.1, z: P.z + dz / l * k }, r: .4, info: () => s.text.map(line), actions: [...(i + 1 < STOPS.length ? [go(i + 1)] : []), { label: 'All stops of the tour', more: () => ({ title: 'Rocket Center tour', info: null, actions: STOPS.map((_, k) => ({ label: `${k + 1}. ${STOPS[k].name}`, run: () => this.lead(k) })) }) }, { label: 'Look around on my own', run: () => {} }] };
+    return { title: s.name, hint: `read about: ${s.name}`, at: { x: P.x + dx / l * k, y: P.y + 1.1, z: P.z + dz / l * k }, r: .4, info: () => s.text.map(line), actions: [...(i + 1 < STOPS.length ? [go(i + 1)] : []), this.tour(), { label: 'Look around on my own', run: () => {} }] };
   }
+  tour() { return { label: 'All stops of the tour', more: () => ({ title: 'Rocket Center tour', info: null, actions: STOPS.map((_, k) => ({ label: `${k + 1}. ${STOPS[k].name}`, run: () => this.lead(k) })) }) }; }
   lead(k) { const s = STOPS[k], t = this.guide.places.find(p => p.x === s.p[0] && p.z === s.p[1]); if (t && !this.guide.walk(t)) this.guide.jump(t); }
 }
