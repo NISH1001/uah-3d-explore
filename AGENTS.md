@@ -13,8 +13,8 @@ Never put real room numbers on the public site or in the public repo. Showing th
 
 - Every new feature starts on its own new branch from `main`: `feature/<slug>`.
 - Every bug fix starts on its own new branch from `main`: `bugfix/<slug>`.
-- Only a hotfix, a small and urgent repair of the live game, may be done directly on `main`.
-- `<slug>` is short, lowercase and joined with hyphens, such as `feature/car-radio` or `bugfix/balcony-door`.
+- A hotfix is a small, urgent repair of the live game: `hotfix/<slug>`, from `main`, with a pull request like the others. It holds nothing but the repair, and it goes before everything else.
+- No other kinds of branches. `<slug>` is short, lowercase and joined with hyphens, such as `feature/car-radio`, `bugfix/balcony-door` or `hotfix/black-screen`.
 - The repo is public, and so is every pushed branch: branch names, commits and pull requests follow the same privacy rules as the code. Run the privacy checks before the first push of a branch.
 
 ## Publishing
