@@ -2,7 +2,7 @@
   blender -b --factory-startup -P tools/build_nsstc.py
 Footprint: OSM. Roof levels: 2024 USGS lidar. Facade: Wikimedia photo NSSTCBuilding.jpg (used as reference only).
 Coordinates are the game's: x east, y = -z_game, z up. Heights are above the building base."""
-import bpy, json, math
+import bpy, json, math, subprocess, tempfile
 from pathlib import Path
 import numpy as np
 from mathutils import Matrix, Vector
@@ -340,7 +340,8 @@ for o in baked:
 bpy.context.view_layer.objects.active = baked[0]
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=1.0, island_margin=.0015, scale_to_bounds=False); bpy.ops.object.mode_set(mode='OBJECT')
 bpy.ops.object.bake(type='AO', margin=4)
-img.filepath_raw = str(R/'public/models/nsstc_ao.png'); img.file_format = 'PNG'; img.save()
+ao = Path(tempfile.gettempdir())/'nsstc_ao.png'; img.filepath_raw = str(ao); img.file_format = 'PNG'; img.save()
+subprocess.run(['cwebp', '-quiet', '-lossless', '-exact', '-z', '9', '-m', '6', str(ao), '-o', str(R/'public/models/nsstc_ao.webp')], check=True)      # half the size, the same dots
 for o in baked: nt = o.data.materials[0].node_tree; nt.nodes.remove(nt.nodes.active)
 bpy.ops.object.select_all(action='DESELECT')
 for o in [*objs.values(), *signs]: o.location.z += BASE if o in objs.values() else 0; o.select_set(True)

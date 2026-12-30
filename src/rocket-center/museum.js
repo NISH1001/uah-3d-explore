@@ -74,6 +74,6 @@ export function buildMuseum(K, T, X, L, pts, y, say, extra) {
   for (const r of ROOMS) if (r !== LINK) X.slab(no, rect(r), r === WING ? SHOP : FLOOR); X.slab(no, rect([LINK[0], UP.a0, LINK[2], LINK[3]]), FLOOR); X.slab(no, rect([UP.a0, UP.a1, LINK[2], LINK[3]]), (x, z) => FLOOR - RISE * Math.min(1, Math.max(0, (back(x, z)[0] - UP.a0) / (UP.a1 - UP.a0))));
   X.slab(no, rect([NORTH.a - 2.5, NORTH.a + 2.5, -.4, .6]), SHOP); for (const [l, h] of FLOORS) X.slab(no, l.map(q => at(...q)), (x, z) => FLOOR + h(...back(x, z))); for (const { r, down, south } of STEPS) X.slab(no, rect(r), (x, z) => { const q = back(x, z), f = south ? (q[1] - r[2]) / (r[3] - r[2]) : (q[0] - r[0]) / (r[1] - r[0]); return FLOOR + RAISE * Math.min(1, Math.max(0, down > 0 ? 1 - f : f)); });
   // the sides of the sunken floor, where there are no steps
-  for (const l of [[[PIT[0], PIT[2]], [PIT[1], PIT[2]]], ...(s => [[[PIT[1], PIT[3]], [s[1], PIT[3]]], [[s[0], PIT[3]], [NOOK[1], PIT[3]]]])(STEPS.find(s => s.south).r)]) X.side(...l.map(q => at(...q))).face(no, 0, Math.abs(l[1][0] - l[0][0]), FLOOR - 1, FLOOR + 1.5);
+  for (const l of [[[PIT[0], PIT[2]], [PIT[1], PIT[2]]], [[PIT[1], PIT[3]], [NOOK[1], PIT[3]]]]) X.side(...l.map(q => at(...q))).face(no, 0, Math.abs(l[1][0] - l[0][0]), FLOOR - 1, FLOOR + 1.5);
   return pane;
 }
