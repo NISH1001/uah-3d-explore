@@ -4,6 +4,7 @@ import { skin } from '../jones.js';
 import { at, back } from './museum.js';
 import { layTile } from './tile.js';
 import { GUARD } from './guard.js';
+import { shut } from './outside.js';
 
 // The sunken ways at the back of the museum, down to the restrooms. Measure as in museum.js: a from west to east, b southward, along the building.
 // From the 2024 lidar: the open slope in the west (7.5 down to 6.3), the slab beside it, the low building, the passage and the ramp under the wing that stands out over them, and the narrow way with steps between slab and building.
@@ -28,7 +29,7 @@ export function buildUnder(terrain, L, say) {
   const K = new Kit(M), T = new Kit(M), X = new Kit(M), P = (a, b, y) => { const [x, z] = at(a, b); return [x, y, z]; }, box = (m, a0, a1, b0, b1, y0, y1, k = K) => k.prism(m, [at(a0, b0), at(a1, b0), at(a1, b1), at(a0, b1)], y0, y1);
   // a wall along b with a top that follows the ground beside it
   const wall = (a, w, b0, b1, y0, top, m = M.pebble, n = 1) => { for (let i = 0; i < n; i++) { const u = b0 + (b1 - b0) * i / n, v = b0 + (b1 - b0) * (i + 1) / n, f = (x, z) => top(back(x, z)[1]); K.prism(m, [at(a - w / 2, u), at(a + w / 2, u), at(a + w / 2, v), at(a - w / 2, v)], y0, f); } };
-  const walls = [], guard = (p, q) => { const l = Math.hypot(q[0] - p[0], q[2] - p[2]), x = (q[2] - p[2]) / l * .06, z = (p[0] - q[0]) / l * .06, P = []; for (const v of [p, q]) for (const e of [-1, 1]) for (const h of [-.2, GUARD]) P.push(v[0] + x * e, v[1] + h, v[2] + z * e); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); const o = new THREE.Mesh(g, L.no); o.userData.hull = true; walls.push(o); };      // nobody gets over, not from the rail itself either
+  const walls = [], guard = (p, q) => walls.push([p, q, .2, GUARD]);      // nobody gets over, not from the rail itself either
   const rail = (l, h = 1.05) => { for (let i = 1; i < l.length; i++) { const p = l[i - 1], q = l[i], n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[2] - p[2]) / 1.8)), m = t => p.map((v, k) => v + (q[k] - v) * t), up = (v, e) => [v[0], v[1] + e, v[2]]; for (const e of [h, h * .5]) T.bar(M.rail, up(p, e), up(q, e), .045); for (let k = 0; k <= n; k++) { const v = m(k / n); T.bar(M.rail, v, up(v, h), .045); } guard(p, q); } };
   // ---- 1: the open slope; west of it the terrace, two and a half metres higher
   wall(-46.65, .5, 79.4, 101.4, 5.8, b => b < 96 ? 8.98 : 8.98 - (b - 96) * .17, M.pebble, 6); box(M.smooth, -48.4, -46.6, 79.5, 96, 8.4, 8.84); K.prism(M.smooth, [at(-48.4, 96), at(-46.8, 96), at(-46.8, 101.4), at(-48.4, 101.4)], 6.5, (x, z) => 8.84 - (back(x, z)[1] - 96) * .17); rail([P(-46.65, 79.6, 8.98), P(-46.65, 96, 8.98), P(-46.65, 101.2, 8.1)]);
@@ -52,7 +53,7 @@ export function buildUnder(terrain, L, say) {
   { const z0 = 1343.4, z1 = 1359.6; K.box(M.pebble, EAST + .18, 6.8, (z0 + z1) / 2, .36, 2.35, z1 - z0); K.box(M.smooth, EAST + .85, 8.7, (z0 + z1) / 2, 1.8, .42, z1 - z0); rail([[EAST + .18, 9.12, z0], [EAST + .18, 9.12, z1 - .4]]); K.box(M.pebble, EAST + 4.4, 6.8, z1, 8.8, 2.2, .36); guard([EAST + .18, 9.12, z1 - .4], [EAST + .18, 9.12, z1]); guard([EAST + .18, 9, z1], [EAST + 5, 9, z1]); }
   // words that show the way
   const sign = (t, a, b, y, n, w, k = 1) => { say(t, w, .2 * k, P(a, b, y), n, '#f4f5f3'); const [x, z] = at(a, b); T.box(M.door, x - n[0] * .035, y - .17 * k, z - n[1] * .035, w + .16, .34 * k, .05, Math.atan2(n[0], n[1])); }, N = [.27, .963], W = [-.963, .27]; say('Snacks and drinks', 2.6, .2, P(-34.3, 106.73, 9.925), N, '#fbf6ee'); sign('Restrooms', -39.66, 87.6, 7.55, W, 1.2); sign('Restrooms', -40.12, 100.4, 8.9, W, 1.6, 1.2); sign('Restrooms', -29.9, 89, 8.15, N, 1.2); sign('Museum', -22.3, 89.06, 12.7, N, 1.6, 1.3);
-  const solid = K.build([M.glow]), small = T.build([M.glow]), hard = X.build(); for (const q of [...hard.children]) { q.castShadow = q.receiveShadow = false; solid.add(q); } solid.add(...walls);
+  const solid = K.build([M.glow]), small = T.build([M.glow]), hard = X.build(); for (const q of [...hard.children]) { q.castShadow = q.receiveShadow = false; solid.add(q); } solid.add(shut(walls, L.no));
   { const old = terrain.padAt; terrain.padAt = (x, z) => old?.(x, z) ?? underY(x, z); }
   return [[solid, -968, 1350, 700], [small, -968, 1350, 220]];
 }

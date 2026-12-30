@@ -20,6 +20,11 @@ export const panels = (color, o) => surface('panels', color, 'vec2 g=W/vec2(3.,1
 // standing seams of a metal roof, 0.6 m apart
 export const seams = (color, o) => surface('seams', color, 'float x=W.x/.6,l=line(x,.05),n=h21(vec2(floor(x+.5),3.)),d=fbm(W*vec2(.7,.09));c*=(.93+.09*n)*(.86+.24*d)*(1.-.35*l);h=.02*l;rough=roughness+.2*d-.1;', { roughness: .5, metalness: .4, ...o });
 
+// Upright invisible walls, one solid body for each stretch. `list`: [p, q, height below them, height above them]; p, q: [x, y, z]
+export function shut(list, m, thick = .12) {
+  const P = []; for (const [p, q, lo, hi] of list) { const l = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1, x = (q[2] - p[2]) / l * thick / 2, z = (p[0] - q[0]) / l * thick / 2; for (const v of [p, q]) for (const e of [-1, 1]) for (const h of [-lo, hi]) P.push(v[0] + x * e, v[1] + h, v[2] + z * e); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); const o = new THREE.Mesh(g, m); o.userData.hulls = true; return o;
+}
 // Iron grates round the trunks: a square of 1.5 m in four parts, its slots in rings, a round hole with bark in the middle.
 export function grates(list, y) {
   const g = new THREE.PlaneGeometry(1.52, 1.52); g.rotateX(-Math.PI / 2); const m = surface('grate', 0x2e2b29, 'vec2 q=(W-.5)*1.52;float r=length(q),R=r/.046,a=atan(q.y,q.x)/6.28319,w=fwidth(R),slot=smoothstep(.5+w,.5-w,abs(fract(R)-.5)*2.)*step(.33,r)*step(max(abs(q.x),abs(q.y)),.69)*step(.09,abs(fract(a*8.+.5)-.5)*r*1.6);slot=mix(slot,.42*step(.33,r)*step(max(abs(q.x),abs(q.y)),.69),clamp(w*1.4-.4,0.,1.));float seam=1.-smoothstep(.003,.006+fwidth(q.x),min(abs(q.x),abs(q.y)));float soil=step(r,.3);vec3 rust=mix(c,vec3(.13,.062,.034),smoothstep(.35,.75,fbm(P.xz*3.))*.75);c=mix(rust*(.8+.4*vn(P.xz*60.)),vec3(.012),max(slot,seam*step(.3,r)));c=mix(c,vec3(.075,.05,.033)*(.4+1.1*vn(P.xz*48.))*(.6+.8*fbm(P.xz*12.)),soil);h=-.012*slot+soil*.01*vn(P.xz*48.);rough=mix(.72,1.,max(slot,soil));', { metalness: .25, name: 'nocollide', polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });

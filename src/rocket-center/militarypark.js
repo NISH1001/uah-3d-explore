@@ -5,6 +5,7 @@ import { Piece } from './shapes.js';
 import { buildMoon, moonY, CRATER, SMALL, TOWER } from './parkground.js';
 import { chinook, huey } from './helicopters.js';
 import { GUARD } from './guard.js';
+import { shut } from './outside.js';
 
 // The south-west of the grounds: the moon craters with the lunar module, the helicopters, the missiles and vehicles. Places, sizes and directions from the 2024 lidar and a 2026 aerial picture,
 // looks as in 2023 and 2025. No insignia, no people. The ground under it is src/rocket-center/parkground.js.
@@ -27,7 +28,7 @@ function flag() { const F = new Piece(); F.rod(0xc9ccce, [0, 0, 0], [0, 1.75, 0]
 export function buildMilitary(terrain, L, own) {
   const solid = [], fine = [], X = new Kit(L), T = new Kit(L), y = (x, z) => terrain.heightAt(x, z), put = ([P, F], x, z, h, ...turn) => { solid.push(P.geo(x, h, z, ...turn)); if (F) fine.push(F.geo(x, h, z, ...turn)); };
   // a black rail on posts; one cannot walk through it
-  const fence = (l, top = 1.4, h = 1.06, w = 2.5) => { const F = new Piece(); for (let i = 1; i < l.length; i++) { const [a, b] = l[i - 1], [c, d] = l[i], n = Math.max(1, Math.round(Math.hypot(c - a, d - b) / w)), p = k => { const x = a + (c - a) * k / n, z = b + (d - b) * k / n; return [x, y(x, z), z]; }; for (let k = 0; k < n; k++) { const A = p(k), B = p(k + 1); F.bar(0x17181a, [A[0], A[1] + h, A[2]], [B[0], B[1] + h, B[2]], .05); F.bar(0x17181a, [A[0], A[1] + h * .5, A[2]], [B[0], B[1] + h * .5, B[2]], .035); F.bar(0x17181a, [A[0], A[1] - .1, A[2]], [A[0], A[1] + h, A[2]], .05); X.quad(L.no, [[A[0], A[1] - .3, A[2]], [B[0], B[1] - .3, B[2]], [B[0], B[1] + top, B[2]], [A[0], A[1] + top, A[2]]]); if (k === n - 1) F.bar(0x17181a, [B[0], B[1] - .1, B[2]], [B[0], B[1] + h, B[2]], .05); } } fine.push(F.geo(0, 0, 0)); };
+  const walls = [], fence = (l, top = 1.4, h = 1.06, w = 2.5) => { const F = new Piece(); for (let i = 1; i < l.length; i++) { const [a, b] = l[i - 1], [c, d] = l[i], n = Math.max(1, Math.round(Math.hypot(c - a, d - b) / w)), p = k => { const x = a + (c - a) * k / n, z = b + (d - b) * k / n; return [x, y(x, z), z]; }; for (let k = 0; k < n; k++) { const A = p(k), B = p(k + 1); F.bar(0x17181a, [A[0], A[1] + h, A[2]], [B[0], B[1] + h, B[2]], .05); F.bar(0x17181a, [A[0], A[1] + h * .5, A[2]], [B[0], B[1] + h * .5, B[2]], .035); F.bar(0x17181a, [A[0], A[1] - .1, A[2]], [A[0], A[1] + h, A[2]], .05); walls.push([A, B, .3, top]); if (k === n - 1) F.bar(0x17181a, [B[0], B[1] - .1, B[2]], [B[0], B[1] + h, B[2]], .05); } } fine.push(F.geo(0, 0, 0)); };
   const wall = (l, h, w, m) => { for (let i = 1; i < l.length; i++) { const [a, b] = l[i - 1], [c, d] = l[i], n = Math.hypot(c - a, d - b), g = Math.min(y(a, b), y(c, d)) - .5, t = Math.max(y(a, b), y(c, d)) + h; T.box(m, (a + c) / 2, g, (b + d) / 2, w, t - g, n + w * .6, Math.atan2(c - a, d - b)); } };
   // ---- the craters: moon ground, rails round it, open to the west where the walk comes down to its level; the outer wall with bushes
   const moon = buildMoon(y); fence(ring(CRATER, 17.3, -2.9, 2.62, 38), GUARD); fence(ring(SMALL, 6.9, .05, 2.05, 9)); fence(ring(SMALL, 6.9, 2.45, 5.2, 12)); wall(ring(CRATER, 24.3, -2.86, -.76, 40), .9, .35, L.kerb); wall(ring(CRATER, 26.1, -2.86, -.76, 40), .35, .3, L.kerb);
@@ -35,7 +36,7 @@ export function buildMilitary(terrain, L, own) {
   { const x = -1022.3, z = 1430.2; put(lander(), x, z, y(x, z) + .1, .42); const f = flag(); fine.push(f.geo(-1015.6, y(-1015.6, 1427.6), 1427.6, .3)); }
   // ---- the helicopters
   put(chinook(), -1017, 1465.9, y(-1017, 1465.9) + .02); { const x = -1052.2, z = 1438.1, g = y(x, z); put(huey(), x, z, g + 3.75, .558, -.21); const P = new Piece(); P.rod(0x2f3229, [0, -.2, 0], [0, 2.75, 0], .17, .14, 12); P.rod(0x4a4c46, [0, -.2, 0], [0, .16, 0], .7, .7, 16); solid.push(P.geo(x, g, z)); }
-  const m = (l, o) => { const q = new THREE.Mesh(merge(l), paintMat(o)); q.castShadow = q.receiveShadow = true; return q; }, S = new THREE.Group(), D = new THREE.Group(); S.name = 'military park'; S.add(m(solid), moon, ...T.build().children); for (const q of X.build().children) { q.castShadow = q.receiveShadow = false; S.add(q); } D.add(m(fine, { name: 'nocollide' }));
+  const m = (l, o) => { const q = new THREE.Mesh(merge(l), paintMat(o)); q.castShadow = q.receiveShadow = true; return q; }, S = new THREE.Group(), D = new THREE.Group(); S.name = 'military park'; S.add(m(solid), moon, ...T.build().children); for (const q of X.build().children) { q.castShadow = q.receiveShadow = false; S.add(q); } S.add(shut(walls, L.no)); D.add(m(fine, { name: 'nocollide' }));
   { const old = terrain.padAt; terrain.padAt = (x, z) => old?.(x, z) ?? (x > -1038 && x < -1000 && z > 1411 && z < 1454 ? moonY(x, z, y) : undefined); }
   return [[S, TOWER.x + 30, 1425, 900], [D, TOWER.x + 30, 1432, 190]];
 }
