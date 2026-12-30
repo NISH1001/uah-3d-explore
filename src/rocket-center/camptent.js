@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { later } from '../letgo.js';
-import { make, CLEAN, PAINT, STONE } from './fleetshape.js';
+import { curve, make, CLEAN, PAINT, STONE } from './fleetshape.js';
 
 // The long white training tent behind the two aeroplanes. Outline, slopes, eaves and the two flat roofs over its doors are from the 2024 lidar, looks from a public picture of 2017.
 // Its own frame: x along it to the east, y over the ground, z away from the shuttle (so the front is at z < 0). Guesses: the back, the far door, the posts at the ends.
@@ -28,12 +28,27 @@ export const shell = q => function* (S) {
   // the board with its name in the bed; a bin by the door
   S.box(16.65, .3, -12.55, 5.2, 1.3, .3, 0xe9e8e4, WALL); S.box(16.65, -.4, -12.55, 4.8, .72, .2, 0x8f8b82, WALL); S.box(4.7, -.05, -13.2, .55, 1.05, .55, 0xb0a06f, WALL, 0, .04); yield;
 };
-// the low stones round the planting bed
-export const BED = Array.from({ length: 21 }, (_, i) => { const a = PI * i / 20; return [16.8 + cos(a) * 6.7, 11.2 + sin(a) * 4.2]; });
+// the low stones round the planting bed, which reaches out round the two trees of the scan (2024 lidar, aerial picture)
+export const BED = Array.from({ length: 25 }, (_, i) => { const a = PI * i / 24, k = v => Math.sign(v) * Math.abs(v) ** .6; return [16.8 + k(cos(a)) * 7.2, 11.2 + k(sin(a)) * 9.3]; });
 export const stones = y => function* (S) { for (let i = 1; i < BED.length; i++) { const [a, b] = [BED[i - 1], BED[i]], n = max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / .33)); for (let k = 0; k < n; k++) { const t = (k + .5) / n, p = spot(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), e = (i * 7 + k * 3) % 5; S.box(p[0], y(...p) - .12, p[1], .3, .27 + e * .008, .2, [0x8d8577, 0x9a9183, 0x857c6f, 0x948a7a, 0x8a8375][e], make(STONE, .95, 0), Math.atan2(b[0] - a[0], b[1] - a[1]) + TENT[3] - PI / 2, .03); } if (i % 4 === 0) yield; } yield; };
-export const PLANTS = [[21.6, 13, 1.45, 3.5, 0], [12, 13, 1.55, 3.6, 0], [19.4, 12.1, .5, 2.7, 1], [16.7, 11.9, .45, 2.5, 1], [14.2, 12.1, .5, 2.7, 1], [20.2, 13.7, .55, .85, 0], [19.2, 14.1, .7, .5, 0], [16.9, 14, .5, .6, 0], [16.2, 14.2, .5, .55, 0], [16.5, 14.7, .7, .35, 0], [13.4, 13.9, .7, .45, 0], [12.3, 13.9, .5, .9, 0]];
+export const PLANTS = [[19.4, 12.1, .5, 2.7, 1], [16.7, 11.9, .45, 2.5, 1], [14.2, 12.1, .5, 2.7, 1], [20.2, 13.7, .55, .85, 0], [19.2, 14.1, .7, .5, 0], [16.9, 14, .5, .6, 0], [16.2, 14.2, .5, .55, 0], [16.5, 14.7, .7, .35, 0], [13.4, 13.9, .7, .45, 0], [12.3, 13.9, .5, .9, 0], [18.6, 16.4, .6, .5, 0], [15.2, 17.4, .7, .45, 0], [17.6, 18.9, .6, .4, 0], [11.4, 14.4, .6, .55, 0], [22.6, 14.6, .6, .5, 0], [20.3, 16.2, .5, .4, 0]];
 // plain letters on the board
 export function name(touch) {
   const k = touch ? 1 : 2, map = later(256 * k, 48 * k, (c, W, H) => { c.fillStyle = '#4b4d50'; c.font = `bold ${38 * k}px Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('ASTROTREK', W / 2, H / 2, W * .96); }), g = new THREE.PlaneGeometry(4.1, .77); g.rotateY(PI); g.translate(16.65, .96, -12.72); g.rotateY(TENT[3]); g.translate(TENT[0], TENT[1], TENT[2]);
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map, transparent: true, roughness: .7, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false, name: 'nocollide' })); m.receiveShadow = true; m.name = 'tent name'; return m;
 }
+
+// The white sail east of the aeroplanes: a leaf of cloth between two high points with a second sail hung from its south end. All heights and edges from the 2024 lidar and an aerial picture of 2026; poles and ropes are guesses.
+// per line across it: z, west edge x and height, east edge x and height, the ridge's x and height
+const LEAF = [[1398.7, -722.6, 11.2, -721, 11.2, -721.8, 11.35], [1400.2, -725.6, 10.6, -717.2, 9.9, -721.8, 11.25], [1402.5, -728.2, 9.6, -714.9, 8.9, -721.9, 10.65], [1405.5, -730.2, 8.4, -712.6, 6.9, -721.5, 9.8], [1408.5, -731.2, 6.3, -711.9, 5.8, -721, 9.35], [1411.5, -731.3, 5.2, -711.9, 6.3, -720.7, 9.25], [1414.5, -730.4, 6.4, -712.3, 7.7, -720.4, 9.6], [1417, -728.9, 7.9, -713.3, 8.5, -720.1, 10.15], [1419, -726.4, 8.9, -714.9, 9.7, -720, 10.7], [1420.6, -721.4, 10.9, -718.2, 10.8, -719.9, 11.15]];
+const HEAD = [[0, -729.4, 7.5, 1416.2], [.15, -727.6, 8.3, 1418], [.33, -724, 9.6, 1420], [.52, -719.9, 11, 1420.7], [.72, -716, 9.6, 1419.6], [.87, -713.9, 8.8, 1417.8], [1, -712.9, 8.1, 1416.2]], HEM = [[0, -730.4, 3.35, 1425.9], [.15, -727.6, 4.3, 1424.9], [.33, -724, 4.9, 1424.2], [.52, -720, 5.2, 1423.8], [.72, -716, 4.9, 1423.5], [.87, -713, 4.2, 1423.3], [1, -710.4, 3, 1423.2]];
+export const MASTS = [[-721.6, 1400.4, 11.1], [-719.9, 1420.1, 11]];
+export const sail = (q, y) => function* (S) {
+  const leaf = curve(LEAF), head = curve(HEAD), hem = curve(HEM), n = q ? 36 : 12, m = q ? 28 : 10, z0 = LEAF[0][0], z1 = LEAF.at(-1)[0];
+  const A = Array.from({ length: n + 1 }, (_, i) => { const z = z0 + (z1 - z0) * i / n, [w, hw, e, he, x, h] = leaf(z); return Array.from({ length: m + 1 }, (_, k) => { const s = 2 * k / m - 1, u = Math.abs(s); return [x + (s < 0 ? x - w : e - x) * s, h - (h - (s < 0 ? hw : he)) * u ** 2.1, z]; }); });
+  const r = q ? 14 : 5, B = Array.from({ length: r + 1 }, (_, i) => Array.from({ length: m + 1 }, (_, k) => { const t = k / m, v = i / r, a = head(t), b = hem(t), s = 2 * t - 1; return [a[0] + (b[0] - a[0]) * v - s ** 3 * 1.3 * sin(PI * v), a[1] + (b[1] - a[1]) * v - .05 - .35 * sin(PI * v), a[2] + (b[2] - a[2]) * v]; }));
+  for (const G of [A, B]) { S.skin(G, { col: 0xf0eee8, make: CLOTH }); yield; }
+  for (const [x, z, h] of MASTS) S.rod([[x, y(x, z) - .2, z], [x, h, z]], .11, 0xb9bcbd, TIN, q ? 14 : 6);
+  const ropes = [[[-731.3, 5.2, 1411.5], [-734, 1411.5]], [[-711.9, 5.8, 1408.5], [-708.6, 1408.5]], [[-721.8, 11.3, 1398.7], [-722, 1393.4]], [[-730.4, 3.4, 1425.9], [-731.2, 1427]], [[-710.4, 3.05, 1423.2], [-709.6, 1424]]]; for (const [p, [x, z]] of ropes) S.rod([p, [x, y(x, z), z]], q ? .018 : .03, 0x8c8f90, TIN, 4);
+  if (q) { const side = G => [...G.map(l => l[0]), ...G.at(-1), ...G.map(l => l.at(-1)).reverse()]; for (const G of [A, B]) S.rod(side(G).filter((p, i, l) => !i || Math.hypot(...p.map((v, j) => v - l[i - 1][j])) > .02), .025, 0xc9cac8, TIN, 5); for (const [, [x, z]] of ropes) S.box(x, y(x, z) - .1, z, .3, .22, .3, 0x6f6c66, WALL); } yield;
+};

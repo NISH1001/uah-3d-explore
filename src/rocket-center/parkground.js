@@ -30,12 +30,12 @@ const block = (id, l, base, top) => ({ id, pts: [...l, l[0]], base, top, h: top 
 export const BLOCKS = [block(-7101, at4(-39.9, -28.7, 90.3, 105.4), 7, 11), block(-7102, at4(-39.4, -29.1, 80, 89), 6.3, 9), block(-7103, round(-1022.3, 1430.2, 2.4), 7, 13), block(-7104, round(-1095.2, 1320.2, 1.6), 5, 10.8)];
 // the walk's own height round the crater, by direction: the scan took its rail for ground here and there
 const WALK = [[-3.2, 6.7], [-3, 6.7], [-2.5, 6.9], [-2, 7.33], [-1.5, 7.78], [-1, 8.18], [-.5, 8.42], [0, 8.44], [.5, 8.47], [1, 8.43], [1.7, 8.42]], walk = t => { let i = 1; while (i < WALK.length - 1 && t > WALK[i][0]) i++; const [a, b] = WALK[i - 1], [c, d] = WALK[i]; return b + (d - b) * (t - a) / (c - a); };
-// the scan's trees in the bed before the long tent: they stand there as shrubs (camptent.js)
-const bedOf = (x, z) => { const l = (x + 803.6) * .963 - (z - 1449) * .2694, r = -(x + 803.6) * .2694 - (z - 1449) * .963; return l > -2 && l < 36 && r > -15 && r < 18; };
+// beside the park's low wall the ground is level with the park's floor, or a wedge of it shows on this side
+const atWall = (x, z) => { const s = ((x + 1005) * 4.4 + (z - 1439.8) * 4.4) / 38.72; return s > .02 && s < 1 && Math.hypot(x + 1005 - 4.4 * s, z - 1439.8 - 4.4 * s) < 1.45; };
 export async function openTile(o, heights) {
   await layTile(o, heights, { ...TILE, h: HEIGHTS, paint, shape(x, z, y, old) {
-    const d = Math.hypot(x - TOWER.x, z - TOWER.z); if (d < 4.5) y = 8.1; else if (d < 6) y = 8.1 + (y - 8.1) * (d - 4.5) / 1.5;  { const dx = x - CRATER.x, dz = z - CRATER.z, r = Math.hypot(dx, dz), t = Math.atan2(dz, dx); if (r > 15.8 && r < 23.8 && (t < 1.7 || t > 3.1)) y = Math.min(y, walk(t > 3 ? -Math.PI : t) + .05); } return x > -1007 && inside(FLAT, x, z) ? Math.min(y, 7.41, old) : y; } });
-  await openUnder(o, heights); await openCourt(o, heights); o.trees = o.trees.filter(t => !READ_AS_TREES.some(([x, z]) => Math.hypot(t[0] - x, t[1] - z) < 1.2) && !(t[0] > -1100 && t[0] < -1034 && t[1] > 1398 && t[1] < 1456) && !(t[0] > -806 && t[0] < -791 && t[1] > 1405 && t[1] < 1418) && !bedOf(t[0], t[1]) && !(t[0] > -760 && t[0] < -731 && t[1] > 1383 && t[1] < 1408));
+    const d = Math.hypot(x - TOWER.x, z - TOWER.z); if (d < 4.5) y = 8.1; else if (d < 6) y = 8.1 + (y - 8.1) * (d - 4.5) / 1.5;  { const dx = x - CRATER.x, dz = z - CRATER.z, r = Math.hypot(dx, dz), t = Math.atan2(dz, dx); if (r > 15.8 && r < 23.8 && (t < 1.7 || t > 3.1)) y = Math.min(y, walk(t > 3 ? -Math.PI : t) + .05); } if (x > -1007 && inside(FLAT, x, z)) return Math.min(y, 7.41, old); return atWall(x, z) ? Math.min(y, 7.41) : y; } });
+  await openUnder(o, heights); await openCourt(o, heights); o.trees = o.trees.filter(t => !READ_AS_TREES.some(([x, z]) => Math.hypot(t[0] - x, t[1] - z) < 1.2) && !(t[0] > -1100 && t[0] < -1034 && t[1] > 1398 && t[1] < 1456) && !(t[0] > -806 && t[0] < -791 && t[1] > 1405 && t[1] < 1418) && !(t[0] > -760 && t[0] < -731 && t[1] > 1383 && t[1] < 1408));
 }
 
 // Ground of both craters: grey crumbled earth and dusty flats, small ring craters with raised dark rims in it that one can walk over. Rings and looks from a public picture of September 2025.

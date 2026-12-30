@@ -5,7 +5,7 @@ import { skin, laid, make, mesh, pieces, shade, whole, ARMY, CLEAN, GRAVEL, MESH
 import { contact, paving } from './moonrocket.js';
 import { jet, legs, trainer } from './planes.js';
 import { buildShrubs } from '../shrubs.js';
-import { BED, COLUMNS, DOORS, PLANTS, TENT, name, outline, shell, spot, stones } from './camptent.js';
+import { BED, COLUMNS, DOORS, MASTS, PLANTS, TENT, name, outline, sail, shell, spot, stones } from './camptent.js';
 import { booster, marks, orbiter, struts, tank } from './shuttle.js';
 
 // The Shuttle Park: the Pathfinder orbiter on its tank and boosters, all on one line that falls 10.3 degrees to the east, the white training plane and the small jet on its post.
@@ -25,7 +25,7 @@ export const SHUTTLE_WALKS = [ring(-810.5, 1377.7, 13.4), ring(-760.6, 1369.4, 6
   [[-806.6, 1388.6], [-800.6, 1382.4], [-796.6, 1389.6], [-792, 1389.4], [-789.2, 1393], [-790.6, 1396.8], [-784, 1403.6], [-782.2, 1408], [-784.6, 1414], [-786.8, 1420], [-792.6, 1419], [-789, 1411], [-790.4, 1406.2], [-798, 1400.2], [-801, 1398.6], [-800.8, 1393.4]],
   [[-823, 1386.6], [-817.4, 1390.8], [-820.2, 1397.4], [-822.6, 1403.6], [-831.4, 1400.4]], band([[-832, 1400], [-822.6, 1404.8], [-812, 1405.8], [-801.8, 1402.8], [-798, 1400.6]], [[-826, 1398.4], [-821.6, 1401.4], [-812, 1402.6], [-804.6, 1400.6], [-800, 1398]]),
   [[-790.6, 1398], [-758, 1393.4], [-757.6, 1397.4], [-763.6, 1400.6], [-783.4, 1403.8]], [[-763, 1375.4], [-757.4, 1375.4], [-755.2, 1394.6], [-760.6, 1395.4]], [[-804.6, 1404.4], [-800.4, 1403], [-795.6, 1408], [-794.4, 1416], [-800.4, 1417], [-801.6, 1410]], [[-802, 1416.6], [-794, 1415.4], [-787.2, 1418], [-786, 1424], [-800, 1428], [-806, 1425]],
-  [[-2, 11.4], [-2, 19.6], [9, 20], [24, 20], [35.5, 19], [35.5, 11.4], [23.7, 11.4], ...BED.slice(1, -1), [9.9, 11.4]].map(p => spot(...p))];
+  [[-2, 11.4], [-2, 19.6], [8, 22], [25, 22], [35.5, 19], [35.5, 11.4]].map(p => spot(...p))];
 
 // what the stack stands on: two tall piers under the tank, two with a head and a black saddle under the boosters, a black yoke on two short ones at the back. Metres along the line, across it, and heights in the world
 const post = (S, a, l, g, rows, col, m) => { const cut = .09, ring = ([h, w, d, A = a, L = l]) => { const o = [[-w / 2 + cut, -d / 2], [w / 2 - cut, -d / 2], [w / 2, -d / 2 + cut], [w / 2, d / 2 - cut], [w / 2 - cut, d / 2], [-w / 2 + cut, d / 2], [-w / 2, d / 2 - cut], [-w / 2, -d / 2 + cut]]; return o.map(([i, j]) => { const p = at(A + i, L + j); return [p[0], h, p[1]]; }); }; for (let i = 1; i < rows.length; i++) S.hull(ring(rows[i - 1]), ring(rows[i]), col, m, i === rows.length - 1 ? 2 : 0); };
@@ -63,17 +63,19 @@ export function buildShuttlePark(terrain, L0, touch) {
   for (const [a, l, g, w, d] of PIERS(y)) { const c = (A, B, W, D, h) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const q = at(A + i * W / 2, B + j * D / 2); return [q[0], h, q[1]]; }), b = c(a, l, w, d + .7, g), t = c(a, l, w * .75, d * .8, g + 5); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; X.quad(L.no, [b[j], b[i], t[i], t[j]]); } }
   for (const [x, z, t] of BENCH) X.box(L.no, x, y(x, z) - .1, z, 1.8, .95, .6, t); for (const [x, z, t] of BOARDS) X.box(L.no, x, y(x, z) - .1, z, 1.45, 1.25, .5, t); for (const [x, z] of FEET) X.box(L.no, x, y(x, z) - .1, z, .8, .6, .8); for (const [x, z] of POSTS) X.box(L.no, x, y(x, z) - .1, z, .18, .95, .18);
   { const o = outline(); o.forEach((p, i) => { const q = o[(i + 1) % o.length], [a, b] = [spot(...p), spot(...q)]; X.quad(L.no, [[b[0], 4, b[1]], [a[0], 4, a[1]], [a[0], 10.6, a[1]], [b[0], 10.6, b[1]]]); }); const box = (l, r, w, h, d) => { const [x, z] = spot(l, r); X.box(L.no, x, y(x, z) - .3, z, w, h + .3, d, TENT[3]); }; for (const l of COLUMNS) box(l, 13.25, .66, 3.6, .66); for (const l of DOORS) box(l, 11.7, 2.6, 3, 2.5); box(16.65, 12.55, 5.2, 1.6, .3); box(4.7, 13.2, .55, 1, .55); }
+  for (const [x, z] of MASTS) X.box(L.no, x, y(x, z) - .2, z, .24, 3, .24);
   for (const c of [...X.build().children]) { c.castShadow = c.receiveShadow = false; far.add(c); }
   // the ground: tan concrete with its joints, orange-brown gravel, soft dark under everything that stands
-  { const l_ = [], over = f => ({ polygonOffset: true, polygonOffsetFactor: -f, polygonOffsetUnits: -f * 2, name: 'nocollide' }), beds = laid(terrain, drape, SHUTTLE_BEDS, skin(over(1)), make(GRAVEL, .95, 0), 0x946742), walks = laid(terrain, drape, SHUTTLE_WALKS, paving(0xc6ae8d, null, over(2))); const mulch = laid(terrain, drape, [BED.map(p => spot(...p))], skin(over(1)), make(GRAVEL, .95, 0), 0x4d2f22); mulch.renderOrder = 1; mulch.name = 'mulch'; l_.push(mulch); beds.renderOrder = 1; walks.renderOrder = 2; beds.name = 'gravel'; walks.name = 'walks';
+  { const l_ = [], over = f => ({ polygonOffset: true, polygonOffsetFactor: -f, polygonOffsetUnits: -f * 2, name: 'nocollide' }), beds = laid(terrain, drape, SHUTTLE_BEDS, skin(over(1)), make(GRAVEL, .95, 0), 0x946742), walks = laid(terrain, drape, SHUTTLE_WALKS, paving(0xc6ae8d, null, over(2))); const mulch = laid(terrain, drape, [BED.map(p => spot(...p))], skin(over(3)), make(GRAVEL, .95, 0), 0x4d2f22); mulch.renderOrder = 3; mulch.name = 'mulch'; l_.push(mulch); beds.renderOrder = 1; walks.renderOrder = 2; beds.name = 'gravel'; walks.name = 'walks';
     const t = yaw, l = PIERS(y).map(([a, l, , w, d]) => [...at(a, l), w * 1.05, d * 1.15, t, .75]); for (const [x, z] of under) l.push([x, z, 1.5, 1.5, T.t, .7]); for (const [x, z, e] of BENCH) l.push([x, z, 1.2, .6, e, .5]); for (const [x, z] of FEET) l.push([x, z, .95, .95, 0, .6]); for (const [x, z] of POSTS) l.push([x, z, .26, .26, 0, .6]); l.push([...at(26, 0), 23, 9.5, t, .3]); for (const [a, b] of [[4.5, 5.5], [28.5, 5.5]]) l.push([...spot(a, 13), b, 2.6, TENT[3], .4]); for (const a of COLUMNS) l.push([...spot(a, 13.25), .75, .75, TENT[3], .6]); l.push([...spot(16.65, 12.6), 2.8, .5, TENT[3], .5]); fine.add(beds, walks, ...l_, shade(l, y, contact), name(touch)); }
   fine.add(mesh(whole([], small(y)), 'benches and posts'));
   // the long tent, and the bed before it
-  const tent = mesh(whole(TENT, shell(0)), 'training tent'); far.add(tent); fine.add(mesh(whole([], stones(y)), 'bed stones')); out.push([buildShrubs(PLANTS.map(([l, r, ...o]) => [...spot(l, r), ...o]), y, touch, 60, p => p[3] > .8), ...spot(16.8, 13), touch ? 120 : 220]);
+  const tent = mesh(whole(TENT, shell(0)), 'training tent'), cloth = mesh(whole([], sail(0, y)), 'white sail'); far.add(tent, cloth); fine.add(mesh(whole([], stones(y)), 'bed stones')); out.push([buildShrubs(PLANTS.map(([l, r, ...o]) => [...spot(l, r), ...o]), y, touch, 60, p => p[3] > .8), ...spot(16.8, 13), touch ? 120 : 220]);
   out.push([far, -812, 1378, 1250], [near, -780, 1400, 800, false], [fine, -812, 1378, touch ? 90 : 190, false]);
   if (!touch) {      // the close-ups
     const put = (o, x, z, r, f) => out.push([detail(o, x, z, r, async rest => f(new THREE.Group(), rest)), x, z, r + 40, false]);
     put(tent, ...spot(16.8, 6), 75, (G, rest) => pieces(G, rest, TENT, shell(1)));
+    put(cloth, -720.5, 1411, 70, (G, rest) => pieces(G, rest, [], sail(1, y)));
     put(plain, -812, 1378, 150, (G, rest) => pieces(G, rest, PLACE, tank(1), booster(1, 1), booster(1, -1), struts(1), orbiter(1))); put(feet, -812, 1378, 110, (G, rest) => pieces(G, rest, [], stands(y, 1))); put(plane, T.x + 10, T.z, 90, (G, rest) => pieces(G, rest, AT, trainer(1))); put(little, J.x + 6, J.z, 80, (G, rest) => pieces(G, rest, JT, jet(1)));
   }
   return out;
