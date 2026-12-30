@@ -111,7 +111,7 @@ const LIFT = 4.55;
 export { TAU, D90, WHITE, BLACK, OLIVE, YELLOW, TEAL, RED, PLAIN, ENAMEL, CAST, BARE, ROUGH, at, ring4, Shape, up, along, board, lump, hoop, bell, finTone, side, ARM0, TUBE0, LIFT, GREY, RUST, TIN };      // for rocketsnear.js
 export const STAYS = [[-985.6, 1396.6], [-985.6, 1397.4], [-936.6, 1394], [-916.6, 1369], [-934, 1352], [-967.6, 1350.4]], SLS_TURN = .52;
 // places: name, x, z (PARK in rocketpark.js); G: height of the platform; y: of the ground. Gives [group, x, z, seen from how far, solid] for the map
-export function standingRockets(places, G, y, touch) {
+export function* standingRockets(places, G, y, touch) {
   const mat = worn(), out = [], near = touch ? 34 : 60, ink = new THREE.MeshStandardMaterial({ map: sheet(), transparent: true, roughness: .55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, name: 'nocollide' }), spot = Object.fromEntries(places.map(([n, x, z]) => [n, [x, z]]));
   const mesh = (P, name) => { const m = new THREE.Mesh(P.geo(), mat); m.name = name; m.castShadow = m.receiveShadow = true; return m; }, shade = [], M = new Marks();
   const stand = (name, x, h, z, r, make, table, lines, far = 1250) => { const P = new Shape(), g = new THREE.Group(); make(P); g.add(mesh(P, name)); g.position.set(x, h, z); g.rotation.y = r; out.push([g, x, z, far, false]); const d = detail(null, x, z, near, async rest => { const { bits } = await import('./rocketsnear.js'), o = new THREE.Group(); await rest(); o.add(mesh(await bits(name, rest, table, lines), name + ' bits')); o.position.copy(g.position); o.rotation.y = r; return o; }); out.push([d, x, z, near + 40, false]); };
@@ -120,12 +120,14 @@ export function standingRockets(places, G, y, touch) {
     const b = G + .1 + lift, c = [x, z], on = (cell, w, h, v, angles, R = r) => { for (const a of angles) M.wrap(cell, c, a, R + .008, b + v, w, h); };
     if (name === 'Mercury-Redstone') { on('usb', .52, 7.2, 9.3, [Math.PI + .1, .1]); on('cap', .62, .16, 18.75, [Math.PI + .1, .1], .74); on('cap2', .62, .16, 18.55, [Math.PI + .1, .1], .78); on('fill', .4, .05, 3.14, [.2, 2.6]); }
     if (name === 'Jupiter-C') { on('ue', .95, .55, 10.97, [2.6, 2.6 + Math.PI]); on('ue', .95, .55, 12.47, [1.03, 1.03 + Math.PI]); on('fill', .42, .055, 4.24, [.3, .95, 2.9, 3.6, 5.2]); }
-    if (name === 'U.S. Army Redstone') on('army', .74, 5.6, 8.1, [1.75, 1.75 + Math.PI]); if (name === 'Juno II') on('nasa', .62, 2.7, 11.05, [.25, .25 + D90, .25 + 2 * D90, .25 + 3 * D90]); }
+    yield; if (name === 'U.S. Army Redstone') on('army', .74, 5.6, 8.1, [1.75, 1.75 + Math.PI]); if (name === 'Juno II') on('nasa', .62, 2.7, 11.05, [.25, .25 + D90, .25 + 2 * D90, .25 + 3 * D90]); }
   { const [x, z] = spot['Saturn I'], g = y(x, z), S = p => [p[0] - x, p[1] - g - .02, p[2] - z];
     const lines = STAYS.map(([u, w]) => { const d = Math.hypot(u - x, w - z); return [S([x + (u - x) / d * 3.2, g + LIFT + 24.1, z + (w - z) / d * 3.2]), S([u, y(u, w) + .25, w])]; });
     stand('Saturn I', x, g + .02, z, 0, SATURN.body, null, lines, 2600);
     for (let i = 1; i < 8; i += 2) { const a = TUBE0 + i * TAU / 8; M.wrap('usa', [x + Math.cos(a) * 2.36, z + Math.sin(a) * 2.36], a, .88, g + LIFT + 8.75, .84, 13.3); }
     for (let i = 0; i < 8; i++) { const a = ARM0 + i * TAU / 8, r1 = i % 2 ? 7.6 : 8.9; shade.push([x + Math.cos(a) * (r1 - 1.8), z + Math.sin(a) * (r1 - 1.8), 2.1, 1.35, -a, .95, g]); } shade.push([x, z, 4.4, 4.4, 0, .5, g]); }
+  yield;
   { const [x, z] = spot['SLS core stage section']; stand('SLS engine section', x, G + 5, z, SLS_TURN, SLS.body); shade.push([x, z, 5.3, 2.9, SLS_TURN, .7, G + .45]); }
+  yield;
   const lay = (l, f) => { const m = contact(l, 0), p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, f(p.getX(i), p.getZ(i))); return m; }, rest = new THREE.Group(); rest.add(M.mesh(ink), lay(shade, (x, z) => { const s = shade.find(s => s[6] && Math.hypot(s[0] - x, s[1] - z) < 6.2); return !s ? G + .125 : s[6] > G ? s[6] + .03 : y(x, z) + .045; })); out.push([rest, -945, 1410, 700, false]); return out;
 }

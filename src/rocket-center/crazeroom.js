@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { PAINT, METAL, DULL, PRINT, GLOW, SCREEN, MATT } from './hallmesh.js';
 import { INK } from './litroom.js';
 import { RAISE } from './museumrooms.js';
+import { unit } from './museumkit.js';
 
 // Space Craze: a dark room hung with black cloth. Along its walls tall green cases in a grid; some of their boxes are lit from above, some closed with a coloured pane. Everything in them is made up.
 // Its light was worked out once (tools/bake_room.mjs, src/rocket-center/litroom.js), so nothing here may depend on the device: every corner has a dot of light by its number.
@@ -66,3 +67,4 @@ export function craze(M, { shell, T, S, slab, block }) {
   // before the way out to the hall a floor of chequered steel with a rail
   M.box(2, .012, 2.7, -38.58, 0, 44.5, 0xa9adaf, CHEQUER); { const p = [-37.7, 45.95], q = [-39.4, 46.75], l = Math.hypot(q[0] - p[0], q[1] - p[1]), K = 0x1b1c20; for (const y of [.5, .95]) M.tube([p[0], y, p[1]], [q[0], y, q[1]], .022, K, PAINT, 10); for (const f of [0, .5, 1]) { const x = p[0] + (q[0] - p[0]) * f, z = p[1] + (q[1] - p[1]) * f; M.tube([x, 0, z], [x, .95, z], .022, K, PAINT, 10); } block(l, 1, .08, (p[0] + q[0]) / 2, 0, (p[1] + q[1]) / 2, -Math.atan2(q[1] - p[1], q[0] - p[0])); }      // one rail, slanting so that it leads out; on the other side people cut the corner
 }
+export const build = unit(async K => { K.plain(['craze']); K.lit(CRAZE, M => craze(M, K), -RAISE); }, [1024, .75]);

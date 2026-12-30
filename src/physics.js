@@ -16,23 +16,24 @@ export class Physics {
       for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) hs[i * nz + j] = T.under && i >= m && j >= m && i < nx - m && j < nz - m ? T.h[(j - m) * T.g.nx + i - m] : m ? terrain.heightAt(T.g.x0 + (i - m) * cell, T.g.z0 + (j - m) * cell) : T.h[j * nx + i];
       w.createCollider(R.ColliderDesc.heightfield(nz - 1, nx - 1, hs, { x: (nx - 1) * cell, y: 1, z: (nz - 1) * cell }).setTranslation(T.g.x0 + T.w / 2, 0, T.g.z0 + T.d / 2).setFriction(.9));
     }
-    const v = new THREE.Vector3();
-    for (const s of solids) { s.updateMatrixWorld(true); s.traverse(o => {
-      if (!o.isMesh || o.material.name === 'nocollide') return; const p = o.geometry.attributes.position, V = new Float32Array(p.count * 3);
-      for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).toArray(V, i * 3);
-      if (o.userData.hull) { w.createCollider(R.ColliderDesc.convexHull(V).setFriction(0)); return; }   // one body without seams: on the seam between two triangles of an upright wall one could stand, and climb it by jumping
-      if (o.userData.hulls) { for (let i = 0; i < V.length; i += 24) w.createCollider(R.ColliderDesc.convexHull(V.slice(i, i + 24)).setFriction(0)); return; }   // the same, many in one: eight corners each
-      if (o.name.startsWith('Steps')) {   // walk stairs as a ramp over the nosings, easing in from the ground
-        if (o.userData.foot) { w.createCollider(R.ColliderDesc.convexHull(Float32Array.from([...V, ...o.userData.foot])).setFriction(.8)); return; }   // stairs that say themselves where they meet the ground
-        const b = new THREE.Box3().setFromArray(V), x = b.max.x + .36, y = terrain.heightAt(x, (b.min.z + b.max.z) / 2) + .01;
-        w.createCollider(R.ColliderDesc.convexHull(Float32Array.from([...V, x, y, b.min.z, x, y, b.max.z])).setFriction(.8)); return;
-      }
-      w.createCollider(R.ColliderDesc.trimesh(V, o.geometry.index ? new Uint32Array(o.geometry.index.array) : Uint32Array.from({ length: p.count }, (_, i) => i)).setFriction(.8));
-    }); }
+    for (const s of solids) { s.updateMatrixWorld(true); s.traverse(o => this.firm(o)); }
     for (const [x, z, h] of trees) { const c = w.createCollider(R.ColliderDesc.cylinder(h * .25, trunkRadius(h)).setTranslation(x, terrain.heightAt(x, z) + h * .25 - .2, z)); this.soft.add(c.handle); }
     this.body = w.createRigidBody(R.RigidBodyDesc.kinematicPositionBased()); this.capsule = w.createCollider(R.ColliderDesc.capsule(.5, .3).setCollisionGroups(0x0001ffff), this.body);
     const c = this.ctl = w.createCharacterController(.02); c.enableAutostep(.32, .2, false); c.setMaxSlopeClimbAngle(.87); c.setMinSlopeSlideAngle(.96); this.ray = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });
     w.step();
+  }
+  // One thing that does not move: whatever one can bump into, as it stands in the world.
+  firm(o) {
+    if (!o.isMesh || o.material.name === 'nocollide') return; const w = this.world, terrain = this.terrain, v = new THREE.Vector3(), p = o.geometry.attributes.position, V = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).toArray(V, i * 3);
+    if (o.userData.hull) { w.createCollider(R.ColliderDesc.convexHull(V).setFriction(0)); return; }   // one body without seams: on the seam between two triangles of an upright wall one could stand, and climb it by jumping
+    if (o.userData.hulls) { for (let i = 0; i < V.length; i += 24) w.createCollider(R.ColliderDesc.convexHull(V.slice(i, i + 24)).setFriction(0)); return; }   // the same, many in one: eight corners each
+    if (o.name.startsWith('Steps')) {   // walk stairs as a ramp over the nosings, easing in from the ground
+      if (o.userData.foot) { w.createCollider(R.ColliderDesc.convexHull(Float32Array.from([...V, ...o.userData.foot])).setFriction(.8)); return; }   // stairs that say themselves where they meet the ground
+      const b = new THREE.Box3().setFromArray(V), x = b.max.x + .36, y = terrain.heightAt(x, (b.min.z + b.max.z) / 2) + .01;
+      w.createCollider(R.ColliderDesc.convexHull(Float32Array.from([...V, x, y, b.min.z, x, y, b.max.z])).setFriction(.8)); return;
+    }
+    w.createCollider(R.ColliderDesc.trimesh(V, o.geometry.index ? new Uint32Array(o.geometry.index.array) : Uint32Array.from({ length: p.count }, (_, i) => i)).setFriction(.8));
   }
   lakeAt(x, z) { return this.lakes.find(l => l.depthAt(x, z) > 0); }
   // Move the walker's feet; returns the distance really covered after sliding along walls.

@@ -50,7 +50,7 @@ function floor(q, W, H) {
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const TENT = [-918.8, 1410.2];
 
-export function buildPark(K, T, X, L0, y, list, say, pads, touch) {
+export function* buildPark(K, T, X, L0, y, list, say, pads, touch) {
   const L = { ...L0, kerb: new THREE.MeshStandardMaterial({ color: 0xb0a088, roughness: .95, side: THREE.DoubleSide }), rough: skin(0x8d877c, 'diffuseColor.rgb*=.55+.8*h21(floor(vW*42.));diffuseColor.rgb*=.85+.3*fbm(vW*1.5);', { roughness: .97 }), bark: skin(0x5d4434, 'diffuseColor.rgb*=.6+.7*h21(floor(vW*vec2(26.,40.)));', { roughness: 1, name: 'nocollide' }) };
   const G = TOP, H = (x, z) => inside(FLAT, x, z) || off(FLAT, x, z) < .6 ? G : y(x, z);
   // a wall along a line: one skin, so that it has no gaps in its bends. `h`: height over its foot, or a function of how far along
@@ -103,5 +103,6 @@ export function buildPark(K, T, X, L0, y, list, say, pads, touch) {
   const green = [], rnd = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(77), row = (l, d, e, r, h, sort, c) => { for (const [x, z] of bow(px(l), d)) green.push([x + (rnd() - .5) * e, z + (rnd() - .5) * e, r * (.8 + rnd() * .4), h * (.8 + rnd() * .4), sort, c]); };
   row([[395, 398], [420, 352], [450, 345], [478, 366], [494, 410], [490, 450], [470, 492]], .75, .5, .34, .5, 0, 0xb09a5c); row([[600, 474], [566, 436], [586, 400], [602, 344], [574, 302]], 1, .8, .4, .6, 0, 0xb59f62); row([[606, 480], [576, 436], [596, 396], [612, 340]], 1.6, .9, .4, .5, 2, 0xd9c7a0); row([[602, 640], [624, 680], [668, 728], [686, 790]], 1.1, .7, .38, .55, 0, 0xa8955c); row([[300, 262], [330, 232], [352, 240], [340, 290], [352, 330]], .7, 1.6, .5, .95, 0, 0xc2a673); row([[505, 222], [530, 216], [560, 224]], .9, .8, .35, .45, 2, 0xe2d3b0); row([[400, 545], [440, 610], [490, 650], [506, 690], [400, 690], [330, 680]], 1.2, .9, .35, .45, 0, 0x9db27c); row([[255, 780], [300, 748], [335, 733]], .45, 1.1, .2, .28, 0, 0xa9c06a); row([[270, 786], [320, 750]], .5, 1.4, .2, .24, 2, 0xf0f0ea);
   for (const p of [[595, 215], [612, 300], [624, 306], [606, 322], [530, 262], [548, 268]]) { const [x, z] = at(p); green.push([x, z, .75, 2.6, 1, 0x5f7f4c]); } for (const p of [[122, 832], [158, 836], [192, 838], [222, 834], [254, 826], [284, 814], [328, 794], [362, 778], [400, 766], [506, 846], [532, 868], [570, 880], [610, 880], [636, 470], [666, 478], [680, 510], [686, 540]]) { const [x, z] = at(p); green.push([x, z, .7, 2.4, 1, 0x55744a]); }
-  return [[buildShrubs(green, H, touch, 60, p => p[3] > 2), -950, 1420, touch ? 120 : 220], ...standingRockets(PARK, G, y, touch)];
+  yield;
+  return [[buildShrubs(green, H, touch, 60, p => p[3] > 2), -950, 1420, touch ? 120 : 220], ...(yield* standingRockets(PARK, G, y, touch))];
 }
