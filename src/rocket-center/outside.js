@@ -20,12 +20,6 @@ export const panels = (color, o) => surface('panels', color, 'vec2 g=W/vec2(3.,1
 // standing seams of a metal roof, 0.6 m apart
 export const seams = (color, o) => surface('seams', color, 'float x=W.x/.6,l=line(x,.05),n=h21(vec2(floor(x+.5),3.)),d=fbm(W*vec2(.7,.09));c*=(.93+.09*n)*(.86+.24*d)*(1.-.35*l);h=.02*l;rough=roughness+.2*d-.1;', { roughness: .5, metalness: .4, ...o });
 
-// Old paint on metal with its colour in the corners: rain has run down it, what lies flat is dusty, black has gone chalky. seam: rings of rivets and joints so many metres apart (0: none).
-export const enamel = (o = {}) => { const { seam = 0, ...q } = o; return surface('enamel' + seam, 0xffffff, `vec3 N=normalize(cross(dFdx(P),dFdy(P)));float up=abs(N.y),side=1.-smoothstep(.45,.8,up),s=fbm(vec2(P.x*2.9+P.z*2.1,P.y*.17+(P.x-P.z)*.21)),b=fbm(vec2(P.x*.8+P.y*.31,P.z*.8-P.y*.27)),g=vn(vec2(P.x*41.+P.y*13.,P.z*41.+P.y*29.)),light=dot(c,vec3(.333));float dirt=clamp(side*smoothstep(.42,.74,s)*.75+smoothstep(.48,.8,b)*.4,0.,1.),dust=step(0.,N.y*(gl_FrontFacing?1.:1.))*smoothstep(.75,.97,up)*(.35+.4*b);
-c*=mix(vec3(1.),light>.22?vec3(.77,.73,.65):vec3(.9),dirt*.75)*(.96+.08*mix(.5,g,near));c+=light<.22?vec3(.02,.021,.02)*dirt:vec3(0.);c=mix(c,vec3(.33,.3,.25),dust*.22);
-${seam ? `float y=P.y/${seam.toFixed(2)},l=line(y,.0075/${seam.toFixed(2)})*side,d=abs(fract(y+.5)-.5)*${seam.toFixed(2)};c*=1.-.3*l;h=-.002*l;` : ''}
-rough=roughness+.24*dirt+.3*dust-.05;h+=.0035*b;`, { vertexColors: true, roughness: .55, ...q }); };
-
 // Upright invisible walls, one solid body for each stretch. `list`: [p, q, height below them, height above them]; p, q: [x, y, z]
 export function shut(list, m, thick = .12) {
   const P = []; for (const [p, q, lo, hi] of list) { const l = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1, x = (q[2] - p[2]) / l * thick / 2, z = (p[0] - q[0]) / l * thick / 2; for (const v of [p, q]) for (const e of [-1, 1]) for (const h of [-lo, hi]) P.push(v[0] + x * e, v[1] + h, v[2] + z * e); }
