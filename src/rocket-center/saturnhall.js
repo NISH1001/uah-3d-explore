@@ -31,8 +31,8 @@ export async function build(rest, touch) {
   add('shell', M => {
     const hole = (L, s0, s1, y1, f) => { const X = [...new Set([s0, s1, ...L.flatMap(c => [c[0], c[1]])])].sort((a, b) => a - b), Y = [...new Set([0, y1, ...L.flatMap(c => [c[2], c[3]])])].sort((a, b) => a - b); for (let i = 1; i < X.length; i++) for (let j = 1; j < Y.length; j++) { const s = (X[i] + X[i - 1]) / 2, y = (Y[j] + Y[j - 1]) / 2; if (!L.some(c => s > c[0] && s < c[1] && y > c[2] && y < c[3])) f(X[i - 1], X[i], Y[j - 1], Y[j]); } }, g0 = 2.9, g1 = 15.1, n0 = NORTH.s - NORTH.w / 2, n1 = NORTH.s + NORTH.w / 2;
     hole([...BAYS.map(([a, b]) => [a, b, g0, g1]), [n0, n1, 0, NORTH.h]], .2, LEN, 19.6, (a, b, y0, y1) => M.quad([b, y1, TN], [a, y1, TN], [a, y0, TN], [b, y0, TN], 0x3b3e43, RIB(150), [1 - b / LEN, 0, 1 - a / LEN, 1])); for (const [a, b] of BAYS) for (const s of [a, b]) M.box(.5, 16, .5, s, 0, TN + .1, 0x2a2c30);
-    // black curtains over the two western windows
-    for (const [a, b] of BAYS.slice(0, 2)) M.sheet([15.6, 2.4].map(y => Array.from({ length: 57 }, (_, i) => [a - .3 + (b - a + .6) * i / 56, y, TN + .35 + (i & 1 ? .14 : 0)])), 0x1d1f23);
+    // a black curtain over the westernmost window
+    for (const [a, b] of BAYS.slice(0, 1)) M.sheet([15.6, 2.4].map(y => Array.from({ length: 57 }, (_, i) => [a - .3 + (b - a + .6) * i / 56, y, TN + .35 + (i & 1 ? .14 : 0)])), 0x1d1f23);
     walls(M, LEN, TN, TS);
     const o = [[PORTAL.t - PORTAL.w / 2, PORTAL.t + PORTAL.w / 2, 0, PORTAL.h], [7.3, 25.1, 0, 15.1], [PASS.t - PASS.w / 2, PASS.t + PASS.w / 2, 0, PASS.h]]; hole(o, TN, TS, 19.6, (a, b, y0, y1) => M.quad([LEN - .15, y1, b], [LEN - .15, y1, a], [LEN - .15, y0, a], [LEN - .15, y0, b], WALL, MATT));
   }); await rest(); add('roof', M => roof(M, LEN, TN, TS, touch)); await rest();
@@ -119,7 +119,7 @@ export async function build(rest, touch) {
   // ---- the lobby in front, on two floors: src/rocket-center/lobbyrooms.js
   lobbyRooms({ add, T, put, S, solid, block, touch }); await rest();
   // the glare of the day in the windows, seen from inside
-  const veil = new Shape(), v = (a, b, c, d) => veil.quad(a, b, c, d, 0xffffff, VEIL), z = TN - .2; for (const [a, b] of BAYS.slice(2)) v([b, 15.1, z], [a, 15.1, z], [a, 2.9, z], [b, 2.9, z]); { const x = LEN - .1, p = PORTAL, a = p.t - p.w / 2, b = p.t + p.w / 2; v([x, 15.1, 7.3], [x, 15.1, a], [x, 0, a], [x, 0, 7.3]); v([x, 15.1, a], [x, 15.1, b], [x, p.h, b], [x, p.h, a]); v([x, 15.1, b], [x, 15.1, 23.4], [x, 0, 23.4], [x, 0, b]); v([x, 15.1, 23.4], [x, 15.1, 25.1], [x, PASS.h, 25.1], [x, PASS.h, 23.4]); }
+  const veil = new Shape(), v = (a, b, c, d) => veil.quad(a, b, c, d, 0xffffff, VEIL), z = TN - .2; for (const [a, b] of BAYS.slice(1)) v([b, 15.1, z], [a, 15.1, z], [a, 2.9, z], [b, 2.9, z]); { const x = LEN - .1, p = PORTAL, a = p.t - p.w / 2, b = p.t + p.w / 2; v([x, 15.1, 7.3], [x, 15.1, a], [x, 0, a], [x, 0, 7.3]); v([x, 15.1, a], [x, 15.1, b], [x, p.h, b], [x, p.h, a]); v([x, 15.1, b], [x, 15.1, 23.4], [x, 0, 23.4], [x, 0, b]); v([x, 15.1, 23.4], [x, 15.1, 25.1], [x, PASS.h, 25.1], [x, PASS.h, 23.4]); }
   const M = materials(S.texture(), undefined, 0, touch), all = new THREE.Group(); let dots = 0; for (const [name, s] of parts) { dots += s.n; for (const m of name === 'floor' ? [s.mesh(M.of('floor'))] : sides(s.mesh(M.of('hall')), M.of('lobby'))) { m.name = 'hall ' + name; all.add(m); } s.P = s.N = s.C = s.K = s.U = s.I = null; await rest(); } floorMaps(M.uniforms, touch); const glass = panes.mesh(M.of('glass')), glare = veil.mesh(M.of('glass')); if (model) { M.uniforms.uNear.value = model[1]; M.uniforms.uTail.value = 1; all.add(await saturnTail(model, M.of('rocket'), touch, rest)); } glass.renderOrder = 4; glare.renderOrder = 3; all.add(glass, glare);
   return { all, glare, solid, eye: M.eye, sun: M.sun, sunC: M.sunC, dots };
 }
