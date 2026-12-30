@@ -18,7 +18,7 @@ import { HALL_PLACES } from './rocket-center/rockethall.js';
 import { davidsonGround } from './rocket-center/davidson.js';
 import { museumGround } from './rocket-center/museum.js';
 import { parkGround, FLAT as PLATFORM } from './rocket-center/rocketpark.js';
-import { openTile } from './rocket-center/parkground.js';
+import { openTile, BLOCKS } from './rocket-center/parkground.js';
 import { ENTRY_WALK, ENTRY_TREES, inEntry } from './rocket-center/rocketentry.js';
 import { realTrees } from './realtrees.js';
 import { buildRocketCenter, ROCKET_PLACES, ROCKET_ROWS } from './rocket-center/rocketcenter.js';
@@ -56,7 +56,7 @@ export async function openWest(world, o) {
   southRoads(world, o.roads); knit(o.roads.filter(r => FOOT.includes(r.kind))); const boxes = o.roads.map(r => boxOf(r.pts)); o.trees = o.trees.filter(t => !o.roads.some((r, i) => t[0] > boxes[i][0] - 12.1 && t[0] < boxes[i][2] + 12.1 && t[1] > boxes[i][1] - 12.1 && t[1] < boxes[i][3] + 12.1 && near(r.pts, t[0], t[1]) < (FOOT.includes(r.kind) ? .95 : r.w / 2 + .8)));
   o.trees = o.trees.filter(t => !inTheWay(t)); o.trees.push(LEAN, ...ENTRY_TREES); o.own = [...o.buildings]; const flats = landingBuildings(); world.buildings.push(...o.buildings, ...flats); WEST_IDS.push(...o.buildings.map(b => b.id), ...flats.map(b => b.id)); world.roads.push(...o.roads); o.rows = [...LANDING_ROWS, ...TOWN_ROWS, ...ROCKET_ROWS]; o.stand = [...LANDING_ROWS.map(nosed), ...TOWN_ROWS, ...ROCKET_ROWS]; ROWS.push(...o.stand); o.trees = o.trees.filter(t => !o.rows.some(r => { const x = t[0] - r.x, z = t[1] - r.z, u = x * r.dx + z * r.dz; return u > -r.bay * .6 && u < r.bay * (r.n - .4) && Math.abs(x * r.dz - z * r.dx) < 3.2; }));
   const ring = f => { const out = []; for (let i = 0, x = 0, z = 0; i < f.length; i += 2) out.push([(x += f[i]) / 10, (z += f[i + 1]) / 10]); return out; }, box = l => [0, 1].flatMap(k => [Math.min(...l.map(p => p[k])), Math.max(...l.map(p => p[k]))]); o.pave = o.pave.map(l => l.map(q => { const rings = q.map(ring); return { rings, box: box(rings[0]) }; }));
-  await Promise.all(o.parts.map(async p => { p.H = await heights(p); davidsonGround(p); museumGround(p); parkGround(p); })); await openTile(o, heights); return o;
+  await Promise.all(o.parts.map(async p => { p.H = await heights(p); davidsonGround(p); museumGround(p); parkGround(p); })); await openTile(o, heights); world.buildings.push(...BLOCKS); WEST_IDS.push(...BLOCKS.map(b => b.id)); return o;
 }
 
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })]; };
