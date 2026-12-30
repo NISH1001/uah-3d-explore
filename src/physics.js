@@ -52,7 +52,10 @@ export class Physics {
     if (ask > .004) for (let i = 0, n = this.ctl.numComputedCollisions(); i < n; i++) {
       const q = this.ctl.computedCollision(i).normal1, l = Math.hypot(q.x, q.z); if (Math.abs(q.y) > .55 || l < .1) continue; let x = q.x / l, z = q.z / l, k = d.x * x + d.z * z; if (k > 0) { x = -x; z = -z; k = -k; }
       const tx = d.x - x * k, tz = d.z - z * k, t = Math.hypot(tx, tz); if (t < ask * .15 || (m.x * tx + m.z * tz) / t > t * .8) continue;
-      const old = { x: m.x, y: m.y, z: m.z }; this.ctl.computeColliderMovement(this.capsule, { x: tx + x * .002, y: d.y, z: tz + z * .002 }, R.QueryFilterFlags.EXCLUDE_DYNAMIC, undefined, c => !this.folk.has(c.handle)); m = this.ctl.computedMovement(); if (m.x * tx + m.z * tz < old.x * tx + old.z * tz) m = old; break;
+      const old = { x: m.x, y: m.y, z: m.z }, ask2 = up => { this.ctl.computeColliderMovement(this.capsule, { x: tx + x * .002, y: up, z: tz + z * .002 }, R.QueryFilterFlags.EXCLUDE_DYNAMIC, undefined, c => !this.folk.has(c.handle)); m = this.ctl.computedMovement(); }; ask2(d.y);
+      // Floor and the corner of a wall together can lock the solver for good: a centimetre up, and it lets go. Without a gain it stays on the ground.
+      if (snap && (m.x * tx + m.z * tz) / t < t * .2) { const low = { x: m.x, y: m.y, z: m.z }; ask2(.01); if ((m.x * tx + m.z * tz) / t < t * .5) m = low; }
+      if (m.x * tx + m.z * tz < old.x * tx + old.z * tz) m = old; break;
     }
     // Caught on something that sticks out a little, a door frame or a corner: if there is room within a hand's width to one side, slip round it.
     if (snap && !met && ask > .01 && m.x * d.x + m.z * d.z < ask * ask * .25) {
