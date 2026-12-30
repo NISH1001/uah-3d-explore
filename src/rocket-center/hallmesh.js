@@ -55,7 +55,7 @@ export class Sheet {
 
 const vert = `attribute vec4 side,tint,make;attribute vec2 spot;uniform vec3 uFrom;uniform vec2 uAlong;varying vec3 vP,vN;varying vec3 vC;varying vec2 vU;flat varying vec4 vK;
 void main(){vec3 q=position-uFrom;vP=vec3(dot(q.xz,uAlong),q.y,dot(q.xz,vec2(-uAlong.y,uAlong.x)));vN=side.xyz;vC=tint.rgb;vU=spot;vK=make;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`;
-const frag = `uniform float uRoom;uniform vec3 uDay,uLamp;uniform sampler2D uSheet;uniform vec3 eye;varying vec3 vP,vN;varying vec3 vC;varying vec2 vU;flat varying vec4 vK;
+const frag = `uniform float uRoom;uniform vec3 uDay,uLamp,uSun,uSunC;uniform sampler2D uSheet;uniform vec3 eye;varying vec3 vP,vN;varying vec3 vC;varying vec2 vU;flat varying vec4 vK;
 const vec2 AX=vec2(${AXIS[0]},${AXIS[1]});const float LEN=${LEN.toFixed(1)},TN=2.,TS=29.4,TOP=19.;
 float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x),mix(h1(i+vec2(0.,1.)),h1(i+1.),f.x),f.y);}
@@ -114,6 +114,18 @@ vec3 seenFront(vec3 o,vec3 d,float w){
   if(o.x<-37.2&&o.z<48.&&o.z>34.6)return uLamp*.04;
   if(o.x<-.8&&o.x>-37.2&&o.z>38.2&&o.z<76.){if(d.y>0.){float t=(10.9-o.y)/max(d.y,1e-3),v=.15+w*t;vec2 q=o.xz+d.xz*t;if(q.x<-.8&&q.x>-37.2&&q.y>38.2&&q.y<76.){vec2 e=abs(fract(q/6.)-.5)*6.;return uLamp*(.3+.1*sin(q.y*5.46)*clamp(1.-w*4.,0.,1.)+1.5*(1.-smoothstep(.5-v,.6+v,e.x))*(1.-smoothstep(.3-v,.4+v,e.y)));}}return uLamp*mix(.16,.42,smoothstep(-.12-w,.12+w,d.y));}
   bool way=o.z>24.3;float t=((way?4.2:4.16)-o.y)/max(d.y,1e-3),v=.12+w*t;vec2 h=o.xz+d.xz*t,e=way?vec2(abs(fract((h.x+49.4)/4.-.5)-.5)*4.,abs(h.y-36.6)):abs(fract((h-vec2(-28.,5.6))/vec2(3.2,3.6))-.5)*vec2(3.2,3.6);return uLamp*(.1+(d.y>0.?(1.-smoothstep(.3-v,.4+v,e.x))*(1.-smoothstep(.3-v,.4+v,e.y))*.9:0.));}
+// ---- the lobby of the Davidson Center (src/rocket-center/lobbyplan.js): a round room above, windows along a bow below; the sun comes in only through the skylight
+const vec2 RO=vec2(152.41,36.55),BO=vec2(193.19,-6.72),WD=vec2(.844,-.536);
+vec3 inLobby(vec3 P,vec3 n,float up){
+  vec2 c=P.xz-RO,b=BO-P.xz;float r=length(c),l=length(b),sky=exp(-r*r/36.);b/=l;vec3 L;
+  if(P.y<-.6){float d=max(0.,l-47.6),f=1./(1.+d*d/34.);L=uDay*(f*(.17+.8*max(0.,dot(n.xz,b))+.42*max(0.,n.y)+.14*max(0.,-n.y))+sky*(.07+.34*max(0.,n.y)))+uLamp*(.26+.24*max(0.,n.y)+.08*up);}
+  else if(P.y>5.02&&r<3.1)L=uDay*(1.+.3*n.y);
+  else L=uDay*(.2+.5*max(0.,dot(n.xz,WD))+.16*max(0.,-n.y)+sky*.55*max(0.,n.y))*smoothstep(-20.,-6.,-r)+uLamp*(.3+.2*up);
+  if(uSun.y>.03){float t=(5.05-P.y)/uSun.y,u=(6.15-P.y)/uSun.y,e=.05+.006*u;vec2 q=c+uSun.xz*u;float m=1.-smoothstep(2.95-e,2.95+e,length(q));if(t>0.){vec2 p=c+uSun.xz*t;m*=(1.-smoothstep(2.95-e,2.95+e,length(p)))*smoothstep(.17-e,.17+e,abs(dot(p,vec2(.674,.738))))*smoothstep(.17-e,.17+e,abs(dot(p,vec2(-.738,.674))));}float a=abs(fract(atan(q.y,q.x)*1.9099)-.5)*length(q)*.52;m*=.55+.45*smoothstep(.03,.03+e,a);if(P.y<-.6&&r>9.3)m=0.;L+=uSunC*m*max(0.,dot(n,uSun));}
+  return L;}
+vec3 seenLobby(vec3 o,vec3 d,float w){
+  float A=dot(d.xz,d.xz)+1e-5;if(o.y<-.6){vec2 f=o.xz-BO;float B=dot(f,d.xz),D=B*B-A*(dot(f,f)-2294.);vec3 c=uLamp*.09;if(D>0.&&B<0.){float h=(-B-sqrt(D))/A,y=o.y+d.y*h,v=.04+w*h;c+=uDay*1.25*edge(y,-3.9,-1.65,v)+uLamp*vec3(.35,.02,.03)*edge(y,-1.6,-.9,v);}return c;}
+  vec2 f=o.xz-RO;float B=dot(f,d.xz),D=B*B-A*(dot(f,f)-87.4),h=(-B+sqrt(max(D,0.)))/A,y=o.y+d.y*h,v=.04+w*h;vec2 q=f+d.xz*h;return uLamp*.1+uDay*1.25*edge(y,.45,4.3,v)*smoothstep(.3,.36,dot(normalize(q),WD));}
 void main(){
   int kind=int(vK.x+.5);float gloss=vK.y/255.,metal=kind==6?0.:vK.z/255.,px=length(fwidth(vP));vec3 P=vP,I=normalize(P-eye),n=normalize(vN),gn=normalize(cross(dFdx(vP),dFdy(vP)));if(dot(gn,I)>0.)gn=-gn;if(dot(n,gn)<0.)n=-n;vec3 col=pow(vC,vec3(2.2));float alpha=1.;
   if(kind==15){vec4 t=texture2D(uSheet,vU);gl_FragColor=vec4(pow(mix(vC,t.rgb/max(t.a,.01),t.a),vec3(2.2))*uLamp*1.1,1.);}
@@ -141,15 +153,15 @@ void main(){
     n=normalize(n+.006*vec3(vn(P.xz*3.)-.5,0.,vn(P.xz*3.+9.)-.5));}
   vec3 L;float up=.5+.5*n.y;
   if(uRoom>.5)L=inFront(P,n,up);
-  else if(P.x>LEN+.2){L=uDay*(.34+.12*n.x)+uLamp*(.3+.25*up);}
+  else if(P.x>LEN+.2)L=inLobby(P,n,up);
   else{float w=north(P,n,112.1,140.1)+north(P,n,79.1,107.1),e=east(P,n);vec2 v=AX-P.yz;float d=length(v),R=body(P.x),o=R<.1?0.:clamp(R/max(d,.1),0.,1.),shut=1.-.62*o*o*max(0.,dot(n.yz,v/max(d,.1)));
     float open=.65+.35*smoothstep(35.,115.,P.x);float far=(1.-smoothstep(30.,85.,P.x))*(kind==5?.4:1.);L=uDay*(1.35*w+1.1*e+open*(.06+.09*(1.-up))*shut)+uLamp*((1.2+1.7*far)*lamps(P,n)+(.18+.1*(1.-up)+far*(.2+.12*(1.-up)))*shut);L*=1.22;{vec2 z=P.xz-vec2(8.2,22.2);if(P.y<4.6&&P.y>.27&&dot(z,z)<9.6)L+=uLamp*(.7+.9*max(0.,dot(n,normalize(vec3(-z.x,4.6-P.y,-z.y+.01))))+.3*max(0.,.6-P.y*.2));}if(P.y<4.)L*=.82+.18*smoothstep(0.,1.5,P.y+max(0.,n.y)*2.);}
-  float c=max(0.,-dot(n,I)),F=pow(1.-c,5.)*(kind==5||kind==14?.38+.3*vn(P.xz*vec2(.9,2.3)):1.),rough=1.-gloss;vec3 r=reflect(I,n),E=uRoom>.5?gloss>.15?seenFront(P+n*.02,r,kind==14?.05:.07+rough*.55):L*.25:gloss>.15&&P.x<LEN?seen(P+n*.02,r,kind==5?.13:kind==4?.8:.07+rough*.55):L*.25;
+  float c=max(0.,-dot(n,I)),F=pow(1.-c,5.)*(kind==5||kind==14?.38+.3*vn(P.xz*vec2(.9,2.3)):1.),rough=1.-gloss;vec3 r=reflect(I,n),E=uRoom>.5?gloss>.15?seenFront(P+n*.02,r,kind==14?.05:.07+rough*.55):L*.25:gloss>.15&&P.x>LEN+.2?seenLobby(P+n*.02,r,kind==14?.05:.07+rough*.55):gloss>.15?seen(P+n*.02,r,kind==5?.13:kind==4?.8:.07+rough*.55):L*.25;
   if(kind==8){gl_FragColor=vec4(E,.06+.5*F);}
   else{vec3 base=kind==5||kind==14?vec3(.1):mix(vec3(.04),col,metal);if(kind==4)E*=.45;gl_FragColor=vec4(col*L*(1.-metal*.72)+E*(base+(1.-base)*F*gloss)*mix(gloss,1.,metal),alpha);}
   }
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
-export function materials(sheet, [A_, U_, , F_] = [A, U, N, FLOOR], room = 0) { const uniforms = { uRoom: { value: room }, uFrom: { value: new THREE.Vector3(A_[0], F_, A_[1]) }, uAlong: { value: new THREE.Vector2(...U_) }, uDay: light.uDay, uLamp: light.uLamp, uSheet: { value: sheet }, eye: { value: new THREE.Vector3() } }, o = { uniforms, vertexShader: vert, fragmentShader: frag, side: THREE.DoubleSide, name: 'nocollide' };       // glass and all the rest share one program (Firefox stands still for each new one): so the solid kind mixes too, by one and nothing, and glass is drawn in one go
-  return { solid: new THREE.ShaderMaterial({ ...o, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor }), clear: new THREE.ShaderMaterial({ ...o, transparent: true, depthWrite: false, forceSinglePass: true }), eye: uniforms.eye.value }; }
+export function materials(sheet, [A_, U_, , F_] = [A, U, N, FLOOR], room = 0) { const uniforms = { uRoom: { value: room }, uFrom: { value: new THREE.Vector3(A_[0], F_, A_[1]) }, uAlong: { value: new THREE.Vector2(...U_) }, uDay: light.uDay, uLamp: light.uLamp, uSheet: { value: sheet }, eye: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3(0, -1, 0) }, uSunC: { value: new THREE.Color(0, 0, 0) } }, o = { uniforms, vertexShader: vert, fragmentShader: frag, side: THREE.DoubleSide, name: 'nocollide' };       // glass and all the rest share one program (Firefox stands still for each new one): so the solid kind mixes too, by one and nothing, and glass is drawn in one go
+  return { solid: new THREE.ShaderMaterial({ ...o, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor }), clear: new THREE.ShaderMaterial({ ...o, transparent: true, depthWrite: false, forceSinglePass: true }), eye: uniforms.eye.value, sun: uniforms.uSun.value, sunC: uniforms.uSunC.value }; }

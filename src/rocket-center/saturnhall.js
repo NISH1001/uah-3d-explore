@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { Shape, Sheet, materials, MATT, PAINT, METAL, DULL, RIB, PRINT, FOIL, GROUND, GLOW, CLEAR, VEIL } from './hallmesh.js';
 import { rocket, cradles, f1, h1 } from './hallrocket.js';
-import { back, BAYS, NORTH, PASS, PORTAL, LOBBY, STAIR, DOOR, LOW, FLOOR, LEN } from './davidson.js';
+import { back, BAYS, NORTH, PASS, PORTAL, FLOOR, LEN } from './davidson.js';
+import { lobbyRooms } from './lobbyrooms.js';
 
 // Everything inside the Davidson Center. This file is fetched when one comes near the hall, and the shapes are made then, a piece per picture, so that nothing stands still.
-// What stands where: the museum's plan, visitors' and Commons photographs up to September 2025. Places along the walls are true within some five metres; the lobby with its stairs is a guess.
+// What stands where: the museum's plan, visitors' and Commons photographs up to September 2025. Places along the walls are true within some five metres.
 const TAU = Math.PI * 2, BLACK = 0x121316, WALL = 0x1b1c1f, W = 0xe9e8e3, SILVER = 0xc9cccd, BLUE = 0x4d9adb, NAVY = 0x1c2a4a, RED = 0xb52a24, GOLD = 0xd9a23a, TN = 2, TS = 29.4;
 
 export async function build(rest, touch) {
-  const S = new Sheet(touch ? 1024 : 2048), solid = [], parts = [], block = (w, h, d, x, y, z, turn = 0) => solid.push({ w, h, d, x, y, z, turn }), add = (name, f) => { const M = new Shape(); f(M); parts.push([name, M]); };
+  const S = new Sheet(touch ? 1024 : 2048, 1.5), solid = [], parts = [], block = (w, h, d, x, y, z, turn = 0) => solid.push({ w, h, d, x, y, z, turn }), add = (name, f) => { const M = new Shape(); f(M); parts.push([name, M]); };
   const T = (t, h, c, f, w) => S.text(t, h, c, f, w), put = (M, slot, x, y, z, h, fx, fz, col, k) => M.board(x, y, z, h * slot.ratio, h, fx, fz, slot, col, k);
   // a picture for a panel: a coloured ground, a heading, grey lines for the small print, and a plain drawing
   const poster = (w, h, bg, head, draw, ink = '#f2f0ea') => S.put(w, h, (q, a, b) => { q.fillStyle = bg; q.fillRect(0, 0, a, b); draw?.(q, a, b); q.fillStyle = ink; let s = 34; q.font = `700 ${s}px Arial`; while (q.measureText(head).width > a - 24 && s > 9) q.font = `700 ${--s}px Arial`; q.textBaseline = 'top'; q.fillText(head, 12, 12); q.globalAlpha = .55; for (let i = 0; i < 5; i++) q.fillRect(12, b - 58 + i * 10, (a - 24) * (.9 - (i * 37 % 5) * .09), 3); q.globalAlpha = 1; });
@@ -88,15 +89,10 @@ export async function build(rest, touch) {
     for (const [x, z, a, b, n] of [[142.6, 19.6, -1, 0, 'F-1 engines'], [116.4, 8.9, 0, 1, 'First stage'], [70.6, 8.9, 0, 1, 'Second stage'], [60.6, 21.4, 0, -1, 'Third stage'], [41.2, 9.4, 0, 1, 'Instrument unit'], [21.6, 9.4, 0, 1, 'Spacecraft']]) label(M, x, z, -a, -b, poster(256, 150, '#1c2f55', n, tall));
   }); await rest();
 
-  // ---- lobby: stairs from the plaza up to the hall (a guess)
-  add('lobby', M => {
-    const P = LOBBY.map(([x, z]) => back(x, z)), h0 = LOW - FLOOR, top = 5.1, wall = 0xd9d7d0; for (let i = 0; i < LOBBY.length - 1; i++) { const [a, b] = P[i], [c, d] = P[i + 1], l = Math.hypot(c - a, d - b), n = [(d - b) / l * -.12, (c - a) / l * .12], q = (u, y) => [a + (c - a) * u + n[0], y, b + (d - b) * u + n[1]], F = (u0, u1, y0, y1, col = wall) => M.quad(q(u0, y1), q(u1, y1), q(u1, y0), q(u0, y0), col); if (i === 3) { const u = .5 - DOOR.w / 2 / l, v = .5 + DOOR.w / 2 / l; F(0, u, h0, top); F(v, 1, h0, top); F(u, v, h0 + DOOR.h, top); } else if (i < 3) { F(0, 1, h0, .3); F(0, 1, 4.1, top); F(0, .5 / l, .3, 4.1); F(1 - .5 / l, 1, .3, 4.1); } else F(0, 1, h0, top, i === 5 ? 0x2b5f9e : wall); }
-    const flat = (f, y, col) => { const poly = []; LOBBY.slice(0, 7).forEach((p, i, l) => { const q = l[(i + 1) % l.length], a = f(p[0]), b = f(q[0]); if (a >= 0) poly.push(p); if (a * b < 0) { const k = a / (a - b); poly.push([p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]); } }); const V = poly.map(([x, z]) => back(x, z)); for (let i = 1; i < V.length - 1; i++) { const n = M.n; for (const [s, t] of [V[0], V[i], V[i + 1]]) M.dot(s, y, t, 0, 1, 0, col, [0, 150, 0, 0]); M.I.push(n, n + 1, n + 2); } };
-    flat(() => 1, top - .02, 0x9aa0a6); flat(x => x - STAIR[0] + .05, h0 + .02, 0x77756f); flat(x => STAIR[1] - x, .02, 0x77756f); const n = 25, wd = (STAIR[0] - STAIR[1]) / n, span = x => { const Z = []; for (let i = 0; i < 7; i++) { const [a, b] = LOBBY[i], [c, d] = LOBBY[(i + 1) % 7]; if ((a - x) * (c - x) < 0) Z.push(b + (d - b) * (x - a) / (c - a)); } return [Math.min(...Z), Math.max(...Z)]; }; for (let i = 0; i < n; i++) { const x = STAIR[0] - (i + .5) * wd, [z0, z1] = span(x), y1 = h0 + (i + 1) * -h0 / n + .01, y0 = y1 + h0 / n, [s0, t0] = back(x + wd / 2, z0), [s1, t1] = back(x - wd / 2, z0), [s2, t2] = back(x - wd / 2, z1), [s3, t3] = back(x + wd / 2, z1); M.quad([s1, y1, t1], [s2, y1, t2], [s3, y1, t3], [s0, y1, t0], 0x8b8983, [0, 120, 0, 0]); M.quad([s0, y1, t0], [s3, y1, t3], [s3, y0, t3], [s0, y0, t0], 0x5e5d59); M.quad([s0, y1 + .002, t0], [s3, y1 + .002, t3], [s3, y1 - .05, t3], [s0, y1 - .05, t0], 0xc9a02f); }
-    const s = T('Saturn V Hall', 90, '#f4f2ea'), [x, z] = back(-1107, 1378.5); M.board(x, 3.5, z, .9 * s.ratio, .9, .89, .46, s, 0x2b5f9e); M.board(x - .03, 3.5, z, .9 * s.ratio, .9, -.89, -.46, [0, 0, 0, 0], 0x2b5f9e, MATT); for (const [u, v] of [[-1088, 1377], [-1092, 1382], [-1099, 1380], [-1109, 1382], [-1116, 1378]]) { const [p, q] = back(u, v); M.lathe([[top - .05, .001], [top - .05, .3, 0xfff2dc]], { seg: 16, k: GLOW, x: p, z: q }); }
-  }); await rest();
+  // ---- the lobby in front, on two floors: src/rocket-center/lobbyrooms.js
+  lobbyRooms({ add, T, put, S, solid, block, touch }); await rest();
   // the glare of the day in the windows, seen from inside
   const veil = new Shape(), v = (a, b, c, d) => veil.quad(a, b, c, d, 0xffffff, VEIL), z = TN - .2; for (const [a, b] of BAYS.slice(2)) v([b, 15.1, z], [a, 15.1, z], [a, 2.9, z], [b, 2.9, z]); { const x = LEN - .1, p = PORTAL, a = p.t - p.w / 2, b = p.t + p.w / 2; v([x, 15.1, 7.3], [x, 15.1, a], [x, 0, a], [x, 0, 7.3]); v([x, 15.1, a], [x, 15.1, b], [x, p.h, b], [x, p.h, a]); v([x, 15.1, b], [x, 15.1, 23.4], [x, 0, 23.4], [x, 0, b]); v([x, 15.1, 23.4], [x, 15.1, 25.1], [x, PASS.h, 25.1], [x, PASS.h, 23.4]); }
   const M = materials(S.texture()), all = new THREE.Group(); let dots = 0; for (const [name, s] of parts) { const m = s.mesh(M.solid); m.name = 'hall ' + name; dots += s.n; all.add(m); s.P = s.N = s.C = s.K = s.U = s.I = null; await rest(); } const glass = panes.mesh(M.clear), glare = veil.mesh(M.clear); glass.renderOrder = 4; glare.renderOrder = 3; all.add(glass, glare);
-  return { all, glare, solid, eye: M.eye, dots };
+  return { all, glare, solid, eye: M.eye, sun: M.sun, sunC: M.sunC, dots };
 }
