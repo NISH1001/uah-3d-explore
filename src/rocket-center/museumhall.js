@@ -4,7 +4,7 @@ import { O, U, N, FLOOR, RISE, UP, WING, LINK, TICKETS, HALL, TO_HALL, NORTH, RE
 import { RAISE, RAMP } from './museumrooms.js';
 import { spaces } from './museumspaces.js';
 import { Tunnel } from './tunnelroom.js';
-import { LitRoom } from './litroom.js';
+import { LitRoom, INK, BOARD } from './litroom.js';
 import { mars, MARS } from './marsroom.js';
 
 // Inside the front of the main building: the glass wing with the shop, the ticket hall and the Mars gallery; the rooms behind them are in src/rocket-center/museumspaces.js. Fetched when one comes near.
@@ -83,7 +83,7 @@ export async function build(rest, touch) {
   }); await rest();
 
   // ---- the Mars gallery: src/rocket-center/marsroom.js
-  lit(MARS, M => mars(M, { rail, block, S, moved, door: (M, x, y, z) => { const s = T('Dare to Explore', 56, '#f4f3ee'); M.board(x, y, z, .3 * s.ratio + .2, .4, 0, 1, [0, 0, 0, 0], 0x1d2f49, PAINT); M.board(x, y + .05, z + .015, .3 * s.ratio, .3, 0, 1, s, 0x1d2f49); } }), -RAISE); await rest();
+  lit(MARS, M => mars(M, { rail, block, S, moved, door: (M, x, y, z) => { const s = T('Dare to Explore', 56, '#f4f3ee'); M.board(x, y, z, .3 * s.ratio + .2, .4, 0, 1, [0, 0, 0, 0], 0x1d2f49, BOARD); M.board(x, y + .05, z + .015, .3 * s.ratio, .3, 0, 1, s, 0x1d2f49, INK); } }), -RAISE); await rest();
 
   // ---- the long low hall behind the shop: the way to the planetarium
   add('hall', M => {

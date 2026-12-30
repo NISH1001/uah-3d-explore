@@ -174,7 +174,8 @@ document.getElementById('version').textContent = `v${version}`;
 
 const $ = id => document.getElementById(id), canvas = $('view');
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) {      // no graphics chip, or the browser may not use it
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); renderer.debug.checkShaderErrors = !!import.meta.env.DEV !== /[?&]shaders/.test(location.search);      // asking a program for its errors makes the page wait up to 30 ms for it: only while developing. ?shaders turns it round
+ } catch (e) {      // no graphics chip, or the browser may not use it
   const m = document.createElement('p'); m.id = 'no3d'; m.setAttribute('role', 'alert'); m.textContent = 'Your browser can’t show 3D right now. Turn on “graphics acceleration” (or “hardware acceleration”) in its settings and restart it, or try another browser or device.'; $('loading').replaceChildren(m); throw e;
 }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -419,7 +420,7 @@ const workout = new Workout({ scene, player, acts, guide, life: ufclife, say: (s
 const yoga = fit.yoga = new Yoga({ scene, player, acts, physics, terrain, guide, life: ufclife, room: fit.cls, spots: [[669.4, -351.25, Math.PI / 2], [669.5, -349.95, Math.PI / 2], [669.3, -352.55, Math.PI / 2]], say: (s, n = 4) => drive.say(s, n) });
 fillBed(indoors); screens.errands = errands; const floors = new FloorPanel(indoors.lifts, player), satchel = new Satchel({ errands, player, scene, indoors }); const coffee = new Coffee({ indoors, player, scene, acts, say: t => drive.say(t, 4) }), towels = new Towels({ indoors, player, acts, coffee }), brews = senses.coffee = coffee, runs = breaks.runs = new CoffeeRuns({ errands, agents, coffee, player, indoors, scene }), hub = new Hub({ indoors, player, acts, company, people }), trash = new Trash({ indoors, player, acts, coffee, terrain, scene, agents, errands, runs, tools: TOOLS }), meetLights = new RoomLights({ indoors, player, acts }), study = new SharedOffice({ indoors, player, acts, company, people, unlock: freeMouse, back: relock }); const day = new OfficeDay({ errands, agents, indoors, satchel, runs, screens }); rounds.day = day; const canteen = new Canteen({ room: cafe.inner, scene, player, acts, company, coffee, say: t => drive.say(t, 4) });
 for (const o of scene.children) { let rig = false; if (!o.isMesh) o.traverse(q => { rig ||= q.isBone; }); if (rig || o.isInstancedMesh) still(o); } indoors.group.still_ = fitInside.all.still_ = cafe.inner.all.still_ = true; for (const o of indoors.group.children) o.flat = true;
-player.update(0, camera, 1); const look = firstLook(renderer, scene, camera); const clock = new THREE.Timer(); let slow = 0, quick = 0, ratio = Math.min(devicePixelRatio, 1.5); const best = ratio;
+player.update(0, camera, 1); const look = firstLook(renderer, scene, camera, () => afar.update(camera.position)); const clock = new THREE.Timer(); let slow = 0, quick = 0, ratio = Math.min(devicePixelRatio, 1.5); const best = ratio;
 renderer.setAnimationLoop(t => {
   clock.update(t); const d = Math.max(0, clock.getDelta());   // the first frame can carry a time from before the clock was made
   if (paused || !look()) return; tick(Math.min(d, .05)); if (!playing || d > .25) return;

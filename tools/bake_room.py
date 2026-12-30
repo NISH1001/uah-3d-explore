@@ -8,7 +8,7 @@ P, N, C, K, UV, L, I, R = rd('P', np.float64, 3), rd('N', np.float32, 4)[:, :3] 
 O, U, V, F = A['O'], A['U'], A['N'], A['FLOOR']; mid = np.array([O[0] + U[0] * A['mid'][0] + V[0] * A['mid'][2], F + A['mid'][1], O[1] + U[1] * A['mid'][0] + V[1] * A['mid'][2]])
 B = lambda p: np.stack([p[..., 0], -p[..., 2], p[..., 1]], -1)      # upright is z there
 spot = lambda q: B(np.array([O[0] + U[0] * q[0] + V[0] * q[2], F + q[1], O[1] + U[1] * q[0] + V[1] * q[2]]) - mid)
-kind = K[:, 0]; tone = (C / 255.) ** 2.2; tone[(kind == 1) | (kind == 4)] *= .62; tone[kind == 13] *= .92; glow = np.zeros_like(tone); s = kind == 6; glow[s] = tone[s] * (K[s, 2:3] / 60.); s = kind == 15; glow[s] = tone[s] * 1.1; tone = np.minimum(tone, .85)
+kind = K[:, 0]; tone = (C / 255.) ** 2.2; tone[(kind == 1) | (kind == 4)] *= .62; tone[kind == 13] *= .92; glow = np.zeros_like(tone); s = kind == 6; glow[s] = tone[s] * (K[s, 2:3] / 60.); s = kind == 15; glow[s] = tone[s] * 1.1; s = kind == 21; glow[s] = tone[s] * (K[s, 1:2] / 100.); tone = np.minimum(tone, .85)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; cy = sc.cycles
 try:
     pr = bpy.context.preferences.addons['cycles'].preferences; pr.compute_device_type = 'METAL'; pr.get_devices()
@@ -33,10 +33,12 @@ if A['picture']:
     picture = bpy.data.images.load(A['picture']); wall, S = A['wall'], A['SOIL']; s = kind == 12; pic[s, 1] *= wall; s = kind == 11; a = (P[s, 0] - O[0]) * U[0] + (P[s, 2] - O[1]) * U[1]; c = (P[s, 0] - O[0]) * V[0] + (P[s, 2] - O[1]) * V[1]; h = P[s, 1] - F; pic[s, 0] = (c - S[0] + h - .45) / S[1]; pic[s, 1] = wall + (1 - wall) * np.clip((a - S[2] + h - .45) / S[3], .002, .998)
 flat = L[I[:, 0], 0] >= 0; printed = np.isin(kind[I[:, 0]], [11, 12]) & (picture is not None); parts = [mesh('flat', I[flat & ~printed], L)]
 if (flat & printed).any(): parts.append(mesh('printed', I[flat & printed], L, pic, picture))
-if (~flat).any(): mesh('rest', I[~flat])
+ink = ~flat & (kind[I[:, 0]] == 3)      # letters on a thin plate of their own throw no shadow on what they stand on
+if (~flat & ~ink).any(): mesh('rest', I[~flat & ~ink])
+if ink.any(): o = mesh('ink', I[ink]); o.visible_shadow = o.visible_diffuse = o.visible_glossy = o.visible_transmission = False
 # lamps, and light that comes in by the doors
 from mathutils import Vector
-for p, to, watts, half, size in A['lamps']: l = bpy.data.lights.new('l', 'SPOT'); l.energy = watts; l.spot_size = np.radians(half * 2); l.spot_blend = .75; l.shadow_soft_size = size; l.color = (1, .91, .80); o = bpy.data.objects.new('l', l); a, b = Vector(spot(p)), Vector(spot(to)); a += (b - a).normalized() * .22; o.location = a; o.rotation_euler = (b - a).to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(o)
+for p, to, watts, half, size, *hue in A['lamps']: l = bpy.data.lights.new('l', 'SPOT'); l.energy = watts; l.spot_size = np.radians(half * 2); l.spot_blend = .75; l.shadow_soft_size = size; l.color = hue[0] if hue else (1, .91, .80); o = bpy.data.objects.new('l', l); a, b = Vector(spot(p)), Vector(spot(to)); a += (b - a).normalized() * .22; o.location = a; o.rotation_euler = (b - a).to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(o)
 for g in A['glow']: l = bpy.data.lights.new('g', 'AREA'); l.shape = 'RECTANGLE'; l.size, l.size_y = g['size']; l.energy = g['watts']; l.color = g['color']; o = bpy.data.objects.new('g', l); a, b = Vector(spot(g['at'])), Vector(spot(g['to'])); o.location = a; o.rotation_euler = (b - a).to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(o)
 # the room all round, from its middle
 def probe():
