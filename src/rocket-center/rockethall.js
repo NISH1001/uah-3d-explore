@@ -3,13 +3,15 @@ import { hour } from '../fitlight.js';
 import * as THREE from 'three';
 import { hole } from '../outlook.js';
 import * as F from './museum.js';
-import { RAISE, SOUTH, GATES, PORCH, park, askew } from './museumrooms.js';
+import { RAISE, GATES, PORCH, SOUTH, park, askew } from './museumrooms.js';
 import { inLower, inUpper, onTerrace, YARDDOOR, EAST_, DOWN, SUIT, stairY, WIN, EASTDOOR, C, RD, WA, WB, P0, P1, LOW, arc } from './lobbyplan.js';
 import { SuitPhoto } from './suitphoto.js';
 import { TimeDoors } from './timedoors.js';
+import { MuseumDoors } from './museumdoors.js';
 import { lead, low, COURT, PUBLIC } from './centerways.js';
 import { inFence } from './courtyard.js';
 import { parkWords } from './parkwords.js';
+import { BendMirror } from './bendmirror.js';
 import { at, back, davidsonY, inDavidson, inHall, inLobby, BAYS, NORTH, PASS, FLOOR, LEN, TURN, T0, T1, U, N } from './davidson.js';
 
 // The tour of the Rocket Center: stops with a short plaque each, and the insides of the Davidson Center and of the front of the main building, which src/rocket-center/saturnhall.js and src/rocket-center/museumhall.js bring when one comes near.
@@ -17,7 +19,7 @@ import { at, back, davidsonY, inDavidson, inHall, inLobby, BAYS, NORTH, PASS, FL
 const H = (name, s, t, ls, lt, y, text) => ({ name, p: at(s, t), to: at(ls, lt), y, text }), O = (name, x, z, tx, tz, y, text) => ({ name, p: [x, z], to: [tx, tz], y, text });
 const E = (name, a, b, la, lb, y, text) => ({ name, p: F.at(a, b), to: F.at(la, lb), y, text });
 export const STOPS = [
-  E('Main entrance', 21.8, 14.6, 6, 14.6, 11, ['The museum opened here in 1970. Walk through the shop and up the wide steps to the tickets. The way on is at the left of the counter: through the blue tunnel to the media zone, then Mars, the weather and the large hall in the middle.', 'From there the tour leaves by the south door for the Saturn V.']),
+  E('Main entrance', 21.8, 14.6, 6, 14.6, 11, ['The museum opened here in 1970. Walk through the shop and up the wide steps to the tickets. The way on is at the left of the counter: through the blue tunnel to the media zone, then Mars, the weather and the large hall in the middle.', 'From there the walkway beside it leads past the simulators to the glass doors of the Rocket Park, and to the Saturn V.']),
   E('Media zone, Space Craze', -41.4, 45, -46, 42.6, 10.4, ['Long before anyone flew there, space was in toys, books, comics and films. This room shows how people played with the idea at home.']),
   E('InSight', -46.85, 62.6, -50.75, 62.4, 10.4, ['A lander, not a rover: it stood still and listened. It set down in November 2018 and lowered the white dome to the ground, an instrument that felt more than 1,300 marsquakes.', 'Dust on its round solar wings ended the mission in December 2022. The machines in this gallery are full-size models.']),
   E('Ingenuity', -46.85, 60.0, -52.05, 59.9, 11.4, ['On 19 April 2021 this small helicopter made the first powered flight on another planet. It weighed 4 pounds; its rotors are 4 feet across, for the air there is only about one hundredth as dense as ours.', 'Five flights were planned. It made 72, the last in January 2024.']),
@@ -49,7 +51,7 @@ export const STOPS = [
   O('Shuttle Pathfinder', -836, 1398, -808, 1378, 9, ['Pathfinder was built in 1977 of steel and wood, as heavy and as large as an orbiter, to practise lifting and moving one.', 'It rests on a tank and two boosters. The whole stack was restored by 2024.']),
 ];
 export const HALL_PLACES = STOPS.map(s => [`Rocket Center tour: ${s.name}`, ...s.p, ...s.to]);
-export const PLACES_IN = [['Rocket Center tickets', ...F.at(-24, 10.6), ...F.at(-30, 10.6)], ['Rocket Center shop', ...F.at(12.4, 14.6), ...F.at(12.4, 8)], ...[['Mars gallery', -45.4, 57, -50, 57], ['middle hall, Dare to Explore', -4, 51.7, -20, 52], ['walkway beside the hall', 1.5, 40, 1.5, 60], ['media zone (Space Craze)', -40, 45, -47, 42], ['spacesuits', -34.6, 50.8, -36.7, 50.8], ['kids’ play area', 4.3, 50, 9, 50], ['weather exhibit', -36, 68, -44, 72.4], ['Spark!Lab', 6.6, 58.8, 10, 58.8], ['HyperShip', 2.4, 71, 6, 73], ['simulators', 2.4, 79.4, 9, 86], ['Planetarium lobby', 26.4, 44, 34, 46], ['Planetarium dome', 38.2, 46.6, 49, 46.6], ['Discovery Theater', -22, 33.6, -22, 25], ['south door to the park', -11.2, 76, -11.2, 84]].map(([n, a, b, c, d]) => [`Rocket Center ${n}`, ...F.at(a, b), ...F.at(c, d)])];
+export const PLACES_IN = [['Rocket Center tickets', ...F.at(-24, 10.6), ...F.at(-30, 10.6)], ['Rocket Center shop', ...F.at(12.4, 14.6), ...F.at(12.4, 8)], ...[['Mars gallery', -45.4, 57, -50, 57], ['middle hall, Dare to Explore', -6, 50, -20, 52], ['walkway beside the hall', 1.5, 40, 1.5, 60], ['media zone (Space Craze)', -40, 45, -47, 42], ['spacesuits', -34.6, 50.8, -36.7, 50.8], ['kids’ play area', 4.4, 39, 8, 39], ['weather exhibit', -36, 68, -44, 72.4], ['Spark!Lab', 5.4, 55.8, 10, 55.8], ['HyperShip', 2.4, 71, 6, 73], ['simulators', 2.4, 79.4, 9, 86], ['Planetarium lobby', 26.4, 44, 34, 46], ['Planetarium dome', 38.2, 46.6, 49, 46.6], ['Discovery Theater', -22, 33.6, -22, 25], ['south doors of the middle hall', -21.25, 72.6, -21.25, 82]].map(([n, a, b, c, d]) => [`Rocket Center ${n}`, ...F.at(a, b), ...F.at(c, d)])];
 PLACES_IN.push(['Davidson Center lobby', -1088, 1371.4, -1098, 1372.6], ['Davidson Center spacesuit', SUIT.at[0] - 1.9, SUIT.at[1] + .25, ...SUIT.at], ['Davidson Center terrace', -1130, 1360.4, -1091, 1342]);
 HALL_PLACES.push(...PLACES_IN);
 export const centerY = (x, z) => davidsonY(x, z) ?? F.museumY(x, z), inCenter = p => inDavidson(p) || F.inside(p);
@@ -62,7 +64,7 @@ const HOUSES = [{ has: (x, z) => inHall(x, z) || (onTerrace(x, z) || inLobby(x, 
   { has: below, in: p => inDavidson(p) && !inHall(p.x, p.z) && !upstairs(p) }, { has: F.inMuseum, in: F.inside }];
 let LINKS; const land = q => inFence(...q) ? COURT : PUBLIC, door = (from, a, b, o) => ({ from, to: land(b), a, b, ...o });
 const links = () => LINKS ||= [{ from: 0, to: 1, a: PASS_, b: DOWN.at(-1), via: DOWN.slice(0, -1) }, door(0, at(82.1, 4), at(82.1, -1.2), { timed: true }), door(1, YARDDOOR.in, YARDDOOR.out), door(1, EAST_.in, EAST_.out),
-  door(2, F.at(23, F.EAST.b), F.at(31.6, F.EAST.b)), door(2, F.at(F.NORTH.a, 1.8), F.at(F.NORTH.a, -5.6)), door(2, F.at(SOUTH.a, 77.4), F.at(SOUTH.a, 84)), ...GATES.map(([s, e]) => door(2, ...[-5, 1.6].map(t => F.at(...park((s + e) / 2, t))))), { from: COURT, to: PUBLIC, a: [-1125.4, 1338], b: [-1127.6, 1333.8], timed: true, both: true }];
+  door(2, F.at(23, F.EAST.b), F.at(31.6, F.EAST.b)), door(2, F.at(F.NORTH.a, 1.8), F.at(F.NORTH.a, -5.6)), door(2, F.at(-6.5, 74.7), F.at(-16.9, 107), { via: [F.at(-15.6, 74.7), F.at(-15.6, 81.4)] }), door(2, F.at(-21.25, 73.6), F.at(-21.25, 97)), ...GATES.map(([s, e]) => door(2, ...[-5, 1.6].map(t => F.at(...park((s + e) / 2, t))))), { from: COURT, to: PUBLIC, a: [-1125.4, 1338], b: [-1127.6, 1333.8], timed: true, both: true }];
 // Undefined if nothing of this lies between the two.
 export function hallPlan(guide, P, b) {
   const a = [P.x, P.z], ia = HOUSES.findIndex(h => h.in(P)), ib = HOUSES.findIndex(h => h.has(...b)), from = ia < 0 ? land(a) : ia, to = ib < 0 ? land(b) : ib; if (from === PUBLIC && to === PUBLIC) return undefined;
@@ -87,11 +89,11 @@ export function centerHouses(room, front) {
   out.next = lobby; out.same = way; way.next = hall; way.same = out; return [hall, lobby, frontHouse(front)];
 }
 
-// and the front of the main building: all the glass of the wing, and the three doors
+// and the front of the main building: all the glass of the wing, the doors, and the foot of the stair to the restrooms
 function frontHouse(room) {
   const V = (a, h, b) => { const [x, z] = F.at(a, b); return new THREE.Vector3(x, F.FLOOR + h, z); }, q = (a0, b0, a1, b1, h0, h1) => hole([V(a0, h0, b0), V(a1, h0, b1), V(a1, h1, b1), V(a0, h1, b0)]), { NORTH: n } = F;
-  return { own: [], holes: [q(-.2, 0, 13.4, 0, .7, 5.9), q(13.4, 0, 27.1, 0, .7, 5.9), q(26.9, -.2, 26.9, 8.2, .5, 5.9), q(26.9, 17.4, 26.9, 25.6, .5, 5.9), q(24.3, 8.2, 26.9, 8.2, -.7, 4.8), q(24.3, 17.4, 26.9, 17.4, -.7, 4.8), q(24.3, 8.2, 24.3, 17.4, -.7, 4.8), q(0, -.2, 0, 6.9, .7, 5.9), q(n.a - n.w / 2 - .2, 0, n.a + n.w / 2 + .2, 0, -.7, n.h), q(SOUTH.a - SOUTH.w / 2 - .2, SOUTH.b, SOUTH.a + SOUTH.w / 2 + .2, SOUTH.b, -.2, SOUTH.h + .1), q(...park(3.8, PORCH.t), ...park(16.6, PORCH.t), .2, 4.4)],
-    inside: p => { if (room.state !== 2 || !room.hall.all.visible || p.y < F.FLOOR - .7 || p.y > F.FLOOR + 11) return false; const [a, b] = F.back(p.x, p.z); return F.inMuseum(p.x, p.z) && a < (b < 25 ? 26 : 90) && b > .9 && b < 78.6 + (a > -9 ? 40 : 0) && (b > 24 || p.y < F.FLOOR + 4.4); },
+  return { own: [], holes: [q(-.2, 0, 13.4, 0, .7, 5.9), q(13.4, 0, 27.1, 0, .7, 5.9), q(26.9, -.2, 26.9, 8.2, .5, 5.9), q(26.9, 17.4, 26.9, 25.6, .5, 5.9), q(24.3, 8.2, 26.9, 8.2, -.7, 4.8), q(24.3, 17.4, 26.9, 17.4, -.7, 4.8), q(24.3, 8.2, 24.3, 17.4, -.7, 4.8), q(0, -.2, 0, 6.9, .7, 5.9), q(n.a - n.w / 2 - .2, 0, n.a + n.w / 2 + .2, 0, -.7, n.h), q(-9, 72.9, -9, 76.5, -3.1, -.2), ...SOUTH.glass.map(([a, c, b, h0, h1], i) => q(a, b + .1, c, b + .1, i ? h0 : -.3, h1)), q(...park(3.8, PORCH.t), ...park(16.6, PORCH.t), .2, 4.4), q(-.9, 86.4, 5.6, 98, .6, 3.2), q(5.6, 98, 10, 95.7, .6, 3.2)],
+    inside: p => { if (room.state !== 2 || !room.hall.all.visible || p.y > F.FLOOR + 11) return false; const [a, b] = F.back(p.x, p.z); if (p.y < F.FLOOR - (F.onStair(a, b) ? 3.2 : .7)) return false; return F.inMuseum(p.x, p.z) && a < (b < 25 ? 26 : 90) && b > .9 && b < 78.6 + (a > -9 ? 40 : 0) && (b > 24 || p.y < F.FLOOR + 4.4); },
     home: s => { const [a, b] = F.back(s.center.x, s.center.z), i = Math.max(-54.6 - a, 0, a - 90), j = Math.max(-1 - b, 0, b - 116), k = Math.max(F.FLOOR - 2 - s.center.y, 0, s.center.y - F.FLOOR - 13); return i * i + j * j + k * k <= s.radius * s.radius; } };
 }
 
@@ -109,7 +111,7 @@ class Inside {
   }
   due(e) { return this.gap(e) < this.reach[this.touch ? 1 : 0][0] && e.y <= 60 && !(this.wait > 0); }
   before(dt, time) {
-    const e = this.camera.position, d = this.gap(e), high = e.y > 60, [, see] = this.touch ? this.reach[1] : this.reach[0]; if (this.wait > 0) this.wait -= dt; if (!this.state && !this.later && this.due(e)) this.fetch(); if (this.state < 2) return;
+    const e = this.camera.position, d = this.gap(e), high = e.y > 60, [, see] = this.touch ? this.reach[1] : this.reach[0]; if (this.wait > 0) this.wait -= dt; if (!this.state && !this.later && this.due(this.goal || e)) this.fetch(); if (this.state < 2) return;
     const { all, glare } = this.hall, on = !high && !(this.zones && !this.fed) && d < (all.visible ? 1.06 : 1) * see, inside = on && this.inside(e); if (all.visible !== on) { all.visible = on; for (const m of this.pane.mesh) m.material = this.glass[on ? 1 : 0]; } for (const m of this.pane.shut || []) m.visible = !on; if (!on) return;
     for (const m of this.pane.mesh) m.visible = !inside; if (glare) glare.visible = inside; { const [s, t] = this.back(e.x, e.z); this.hall.eye.set(s, e.y - this.floor, t); } hour(time, this.renderer.toneMappingExposure); this.hall.step?.(this.renderer);
   }
@@ -119,15 +121,15 @@ export class RocketHall {
     Object.assign(this, o); this.rooms = [
       new Inside(o, { load: () => import('./saturnhall.js'), at, back, floor: FLOOR, turn: TURN, inside: inDavidson, clear: .5, reach: [[110, 62], [70, 40]], gap: p => { const [s, t] = back(p.x, p.z); return Math.hypot(Math.max(0, -s, s - LEN - 45), Math.max(0, T0 - t, t - T1)); } }),
       new Inside({ ...o, pane: o.front }, { load: () => import('./museumhall.js'), at: F.at, back: F.back, floor: F.FLOOR, turn: F.TURN, inside: F.inside, clear: .42, reach: [[80, 42], [55, 30]], gap: p => { const [a, b] = F.back(p.x, p.z); return Math.hypot(Math.max(0, -53 - a, a - (b < 30 ? 27 : 84)), Math.max(0, -b, b - 112)); } })];
-    this.acts.add(p => this.plaque(p)); this.acts.add(() => parkWords(this.player, n => STOPS.find(s => s.name === n).text, [this.tour()])); this.photo = new SuitPhoto(o); this.doors = new TimeDoors(o); { const T = o.player.terrain, old = T.block; T.block = (x, z) => old?.(x, z) || low(x, z); } this.acts.add(p => this.rooms[0].state === 2 ? this.photo.offer(p) : null); this.sun = o.scene.children.find(q => q.isDirectionalLight);
+    this.acts.add(p => this.plaque(p)); this.acts.add(() => parkWords(this.player, n => STOPS.find(s => s.name === n).text, [this.tour()])); this.photo = new SuitPhoto(o); this.doors = new TimeDoors(o); this.museumDoors = new MuseumDoors(o); { const T = o.player.terrain, old = T.block; T.block = (x, z) => old?.(x, z) || low(x, z); } this.acts.add(p => this.rooms[0].state === 2 ? this.photo.offer(p) : null); this.sun = o.scene.children.find(q => q.isDirectionalLight);
   }
   // The halls' programs: nobody pays for them who does not come. Within 600 m, or with the guide on its way here, a speck is made in each material, one after the other: the browser makes the
   // program beside the picture, it is only asked whether it is there, and then the speck is drawn once, one dot large, since the first drawing takes longest. The specks stay, and with them the programs.
   // The lakes leave the insides out: their mirror would need every program a second time.
-  early(warm) { this.warm = warm; this.steps = 0; for (const [i, r] of this.rooms.entries()) { r.hide = warm.hide; r.zones = i ? ['museum'] : ['floor', 'rocket', 'hall', 'lobby', 'glass']; r.made = 0; } }
+  early(warm) { this.warm = warm; this.museumDoors.gate = warm.gate; this.steps = 0; for (const [i, r] of this.rooms.entries()) { r.hide = warm.hide; r.zones = i ? ['museum'] : ['floor', 'rocket', 'hall', 'lobby', 'glass']; r.made = 0; } }
   async mesh() { this.kit = 0; try { this.kit = await import('./hallmesh.js'); } catch (e) { console.warn('The halls are not prepared', e); for (const r of this.rooms) r.made = r.zones.length; } }
   prepare() {
-    const W = this.warm, R = this.renderer, e = this.camera.position, G = this.guide.to, near = r => r.made < r.zones.length && (r.state > 0 || r.gap(e) < 600 || G && Number.isFinite(G.x) && r.gap(G) < 200); this.steps++; if (W.busy && !this.now && !this.rooms.some(r => r.gap(e) < 90)) return;      // the first view of the campus goes before
+    const W = this.warm, R = this.renderer, e = this.goal || this.camera.position, G = this.guide.to, near = r => r.made < r.zones.length && (r.state > 0 || r.gap(e) < 600 || G && Number.isFinite(G.x) && r.gap(G) < 200); this.steps++; if (W.busy && !this.now && !this.rooms.some(r => r.gap(e) < 90)) return;      // the first view of the campus goes before
     if (!this.now) { if (this.steps % 10) return; const r = this.rooms.filter(near).sort((a, b) => a.gap(e) - b.gap(e))[0]; if (!r) return; if (!this.kit) { if (this.kit === undefined) this.mesh(); return; }
       const M = this.stuff ??= this.kit.materials(null, undefined, 0, this.touch), s = new this.kit.Shape(); s.quad([0, 0, 0], [.01, 0, 0], [.01, 0, .01], [0, 0, .01], 0x808080, [0, 0, 0, 0]); const o = s.mesh(M.of(r.zones[r.made])); o.whole_ = true; o.updateMatrixWorld(); (this.specks ??= []).push(o); W.lamps ??= []; W.alone([o], false, c => R.compile(this.scene, c)); this.now = { o, r, n: 0, p: R.properties.get(o.material).currentProgram }; return; }
     const q = this.now; q.n++; if (!q.drawn) { if (W.light ? q.n < 14 : !q.p.isReady() && q.n < 900) return; if (!q.asked) { q.asked = true; q.p.getUniforms(); return; } q.drawn = true; this.dot(q.o); q.n = 0; return; }
@@ -142,10 +144,10 @@ export class RocketHall {
   }
   // of the long hall
   get state() { return this.rooms[0].state; } get hall() { return this.rooms[0].hall; }
-  before(dt, time) { if (this.warm) { this.prepare(); this.feed(); } this.doors.step(dt); this.photo.before();
+  before(dt, time) { const goal = this.goal = this.guide.grounds?.goal || null; for (const r of this.rooms) r.goal = goal; if (this.warm) { this.prepare(); this.feed(); } this.doors.step(dt); this.photo.before();
     this.greet(dt);
-    { const e = this.camera.position, [a, b] = this.rooms; a.later = b.state === 1 || !b.state && b.gap(e) < a.gap(e) && b.due(e); b.later = a.state === 1 || !a.state && a.gap(e) <= b.gap(e) && a.due(e); }      // one hall is built at a time, the nearer first
-    for (const r of this.rooms) r.before(dt, time); const h = this.rooms[0].hall; if (h?.all.visible && this.sun) { const v = h.sun.copy(this.sun.position).sub(this.sun.target.position).normalize(), x = v.x, z = v.z; v.set(x * U[0] + z * U[1], v.y, x * N[0] + z * N[1]); h.sunC.copy(this.sun.color).multiplyScalar(this.sun.intensity * .32 / this.renderer.toneMappingExposure); } }
+    { const e = goal || this.camera.position, [a, b] = this.rooms; a.later = b.state === 1 || !b.state && b.gap(e) < a.gap(e) && b.due(e); b.later = a.state === 1 || !a.state && a.gap(e) <= b.gap(e) && a.due(e); }      // one hall is built at a time, the nearer first
+    for (const r of this.rooms) r.before(dt, time); this.museumDoors.step(dt, !!this.rooms[1].hall?.all.visible); { const m = this.rooms[1].hall; if (m) (this.bend ||= new BendMirror(this)).before(m, dt); } const h = this.rooms[0].hall; if (h?.all.visible && this.sun) { const v = h.sun.copy(this.sun.position).sub(this.sun.target.position).normalize(), x = v.x, z = v.z; v.set(x * U[0] + z * U[1], v.y, x * N[0] + z * N[1]); h.sunC.copy(this.sun.color).multiplyScalar(this.sun.intensity * .32 / this.renderer.toneMappingExposure); } }
   // Whom the guide has led to a stop is turned towards what stands there, until they look round or take a step by themselves: only then does its plaque offer itself.
   greet(dt) {
     const G = this.guide, P = this.player, near = s => Math.hypot(s.p[0] - P.pos.x, s.p[1] - P.pos.z) < .8; if (G.to) { this.going = G.to; this.facing = null; return; }

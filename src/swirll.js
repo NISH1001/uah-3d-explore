@@ -9,12 +9,14 @@ import { touch } from './lite.js';
 export const SWIRLL = 416214493;
 const OUT = [[-234.62, -240.55], [-231.66, -241.92], [-226.95, -231.13], [-225.1, -231.56], [-223.22, -231.41], [-221.44, -230.75], [-219.88, -229.53], [-218.76, -227.89], [-218.2, -226.01], [-217.18, -226.03], [-217.21, -227.14], [-213.77, -227.23], [-213.8, -228.16], [-208.08, -228.31], [-207.88, -220.01], [-205.54, -220.07], [-204.93, -195.09], [-223.58, -194.64], [-223.56, -193.92], [-233.47, -193.67]];
 const B = 8.6, TOP = B + 9.1, DRUM = [-224.2, -225.5, 6.1], ROW = { x: -188.6, z: -228 }, bay = i => ROW.z + BAY * i, FIRST = 5, KERB = -186.05, PLAZA = [-203.6, -196.7, bay(FIRST) - 4, bay(FIRST) + 7.5];
+// Pale concrete from the hedge in the north round the corner to the entrance, and a strip along the wall beyond it: traced on the aerial. The building covers the inner edge.
+const YARD = [[-231.4, -241.6], [-225, -241.2], [-221, -240.2], [-220, -238.2], [-216.6, -237.6], [-216.2, -235], [-211, -234.7], [-210.4, -238.2], [-207.4, -239.6], [-204, -240.4], [-200.6, -243.2], [-197.9, -242.6], [-196.8, -218.1], [-206, -218.1], [-212, -222], [-226, -224], [-227.4, -231.6]], ALONG = [[-206, -218.6], [-203.4, -218.6], [-203.4, -199], [-205.6, -199]];
 const V = (x, y, z) => new THREE.Vector3(x, y, z), dice = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647, box = (a, b, c, d) => [[a, c], [b, c], [b, d], [a, d]];
 
 export function newSwirll(world) {
   const old = [[-180.5, -229.5], [-177.5, -221.5], [-172.5, -220.5], [-176.5, -215.5], [-203.5, -221.5], [-200.5, -224.5], [-202.5, -207.5]]; world.trees = world.trees.filter(([x, z]) => !old.some(([a, b]) => Math.hypot(x - a, z - b) < .9) && !(x > -231 && x < -207 && z > -246 && z < -232));
   world.litter = [...(world.litter || []), { pts: [[-183.4, -235], [-179.6, -235.4], [-176.4, -230], [-176, -220], [-178.6, -217], [-182.6, -217], [-183.6, -226]] }];
-  world.paved = [...(world.paved || []), { pts: box(...PLAZA) }];
+  world.paved = [...(world.paved || []), { pts: box(...PLAZA) }, { pts: YARD }, { pts: ALONG }]; world.litter.push({ pts: Array.from({ length: 24 }, (_, i) => { const a = i / 24 * 6.2832; return [-225.4 + Math.cos(a) * 1.7 + Math.sin(a) * .9, -237.8 + Math.sin(a) * 2.6]; }) });      // and a bed for the plants that stand in it
 }
 
 export function buildSwirll() {
