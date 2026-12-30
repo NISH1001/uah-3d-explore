@@ -6,7 +6,7 @@ import { roomAt, SOUTH, WELL, PORCH, park } from './museumrooms.js';
 export const UNITS = {
   shop: { load: () => import('./shoproom.js') }, tickets: { load: () => import('./ticketsroom.js'), has: ['planets'] }, way: { load: () => import('./wayroom.js') }, tunnel: { load: () => import('./tunnelroom.js'), has: ['west', 'bend'] },
   craze: { load: () => import('./crazeroom.js'), has: ['craze'] }, great: { load: () => import('./greathall.js'), has: ['great', 'walk', 'out', 'theater'] }, mars: { load: () => import('./marsroom.js'), has: ['mars'] }, weather: { load: () => import('./weatherroom.js'), has: ['weather'] },
-  lab: { load: () => import('./labroom.js'), has: ['spark', 'lab', 'hyper'] }, station: { load: () => import('./stationroom.js'), has: ['sims', 'orbit', 'tank', 'iss', 'camp'] }, planetarium: { load: () => import('./planetariumroom.js'), has: ['lobby', 'dome'] },
+  lab: { load: () => import('./labroom.js'), has: ['spark', 'lab', 'hyper'] }, station: { load: () => import('./stationroom.js'), has: ['sims', 'orbit'] }, planetarium: { load: () => import('./planetariumroom.js'), has: ['lobby', 'dome'] },
 };
 // doorways: two units and the place between them; with one unit it leads outside
 const DOORS = [['shop', 'tickets', LINK[0], 10.4], ['tickets', 'tunnel', -30.7, 23.75], ['tickets', 'way', -12.3, 24.1], ['way', 'great', -12.35, 34.7], ['way', 'planetarium', 22.15, 32.3], ['tunnel', 'craze', -37.3, 36.6], ['craze', 'great', -37.3, 44.5], ['great', 'mars', -37.3, 57.4], ['great', 'weather', -35.1, 65.8], ['great', 'lab', 3.7, 40.4], ['great', 'lab', 3.7, 50], ['great', 'lab', 3.7, 60.2], ['great', 'lab', 3.7, 72], ['great', 'station', 1.6, 77.1],
