@@ -4,6 +4,7 @@ import { O, U, FLOOR } from './museum.js';
 
 // Rooms of the museum whose light was worked out once in Blender (tools/bake_room.mjs). A room is a Shape as everywhere; what is flat and large has a place on a picture of the light,
 // every other corner has one dot on a second one, and what shines sees a small picture of the whole room. The pictures lie in public/data: <room>_light, _dots, _probe, and where something is printed _picture, with _picture_small for phones.
+// A room with windows has two lights, the lamps' and the sky's: in each of its pictures the sky's lies below the lamps', and the hour says how much of it is added.
 export const WIDTH = 1024, ROW = 512, TOP = 8, SHINE = 16;      // of the sheets; the brightest light they hold
 const DENSE = { 11: 44, 12: 24, 10: 26, 20: 26 };      // dots to a metre on some kinds of surface, 13 on others
 // What is as wide as its lettering must not have a place on the sheet, because the baker has no letters to measure: give it INK or BOARD.
@@ -19,10 +20,11 @@ export function places(s) {
 export const SOIL = [48.4, 17, -52.95, 5];
 
 const f = x => { const s = (+x).toFixed(4); return x < 0 ? `(${s})` : s; };
-const vert = `attribute vec4 side,tint,make;attribute vec2 spot,lit;uniform highp sampler2D uDots;uniform vec3 uFrom;uniform vec2 uAlong;varying vec3 vP,vN,vC,vB;varying vec2 vU,vL;flat varying vec4 vK;
-void main(){vec3 q=position-uFrom;vP=vec3(dot(q.xz,uAlong),q.y,dot(q.xz,vec2(-uAlong.y,uAlong.x)));vN=side.xyz;vC=tint.rgb;vU=spot;vL=lit;vK=make;vB=vec3(0.);if(lit.x>.9999){vec3 t=texelFetch(uDots,ivec2(gl_VertexID%${ROW},gl_VertexID/${ROW}),0).rgb;vB=t*t*${f(TOP)};}gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`;
-const seen = `// what is seen from o along d, blurred: followed to the wall of the room, and from its middle looked up in the round picture
-vec3 seen(vec3 o,vec3 d,float lod){vec3 k=1./(abs(d)+1e-4)*sign(d+1e-6),m=max((uMin-o)*k,(uMax-o)*k);vec3 q=normalize(o+d*max(0.,min(m.x,min(m.y,m.z)))-uMid);vec3 t=textureLod(uProbe,vec2(atan(q.x,q.z)*.1591549+.5,acos(clamp(q.y,-1.,1.))*.3183099),lod).rgb;return t*t*${f(SHINE)};}
+const vert = `attribute vec4 side,tint,make;attribute vec2 spot,lit;uniform highp sampler2D uDots;uniform vec3 uFrom,uSky;uniform float uRows;uniform vec2 uAlong;varying vec3 vP,vN,vC,vB;varying vec2 vU,vL;flat varying vec4 vK;
+void main(){vec3 q=position-uFrom;vP=vec3(dot(q.xz,uAlong),q.y,dot(q.xz,vec2(-uAlong.y,uAlong.x)));vN=side.xyz;vC=tint.rgb;vU=spot;vL=lit;vK=make;vB=vec3(0.);if(lit.x>.9999){vec3 t=texelFetch(uDots,ivec2(gl_VertexID%${ROW},gl_VertexID/${ROW}),0).rgb;if(uSky.r>0.){vec3 d=texelFetch(uDots,ivec2(gl_VertexID%${ROW},gl_VertexID/${ROW}+int(uRows+.5)),0).rgb;t=sqrt(t*t+d*d*uSky);}vB=t*t*${f(TOP)};}gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`;
+const seen = `uniform vec3 uSky;
+// what is seen from o along d, blurred: followed to the wall of the room, and from its middle looked up in the round picture
+vec3 seen(vec3 o,vec3 d,float lod){vec3 k=1./(abs(d)+1e-4)*sign(d+1e-6),m=max((uMin-o)*k,(uMax-o)*k);vec3 q=normalize(o+d*max(0.,min(m.x,min(m.y,m.z)))-uMid);vec2 h=vec2(atan(q.x,q.z)*.1591549+.5,acos(clamp(q.y,-1.,1.))*.3183099);if(uSky.r>0.){float e=min(.4,exp2(lod)/256.);h.y=clamp(h.y,e,1.-e)*.5;vec3 a=textureLod(uProbe,h,lod).rgb,b=textureLod(uProbe,h+vec2(0.,.5),lod).rgb;return (a*a+b*b*uSky)*${f(SHINE)};}vec3 t=textureLod(uProbe,h,lod).rgb;return t*t*${f(SHINE)};}
 `;
 const frag = `uniform vec3 uLamp,eye,uMin,uMax,uMid;uniform float uOn,uWall;uniform sampler2D uSheet,uLit,uProbe,uPic;varying vec3 vP,vN,vC,vB;varying vec2 vU,vL;flat varying vec4 vK;
 float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -38,7 +40,7 @@ ${seen}void main(){
     float q=max(0.,dot(R,normalize(vec3(uMid.x,4.6,uMid.z+1.5)-P)));s=hue*(pow(q,22.)*2.6+pow(q,4.)*.3)+vec3(.035,.04,.045);c=mix(hue*.15+.02,s*m,k)*mix(.25,1.,uOn);}
   else if(kind==6)c=col*vK.z/60.;
   else{
-    vec3 L=vL.x>.9999?vB:texture2D(uLit,vL).rgb;if(vL.x<=.9999)L=L*L*${f(TOP)};L=mix(vec3(.3,.26,.21),L,uOn);
+    vec3 L=vB;if(vL.x<=.9999){if(uSky.r>0.){vec3 a=texture2D(uLit,vL*vec2(1.,.5)).rgb,b=texture2D(uLit,vL*vec2(1.,.5)+vec2(0.,.5)).rgb;L=(a*a+b*b*uSky)*${f(TOP)};}else{L=texture2D(uLit,vL).rgb;L=L*L*${f(TOP)};}}L=mix(vec3(.3,.26,.21),L,uOn);
     if(kind==3){vec4 t=texture2D(uSheet,vU);col=mix(col,pow(t.rgb/max(t.a,.01),vec3(2.2)),t.a);}
     else if(kind==2){float x=vU.x*vK.w*4.,w=fwidth(x),k=clamp(1.4-w*2.5,0.,1.),a=x*6.2832;col*=1.+k*.3*cos(a);}
     else if(kind==10){      // looped threads in small waves; by patches of a few centimetres some of them pale, so that dashes stand in rows
@@ -54,8 +56,13 @@ ${seen}void main(){
       vec2 q=abs(gn.y)>.6?P.xz:vec2(P.x+P.z,P.y);float k=clamp(1.4-px*60.,0.,1.);col*=(.88+.2*fb(q*vec2(1.3,5.)))*mix(1.,.9+.2*vn(q*vec2(5.,150.)+3.*vn(q*2.)),k);}
     else if(kind==11){vec2 q=vec2((P.z-${f(SOIL[0])}+P.y-.45)/${f(SOIL[1])},(P.x+${f(-SOIL[2])}+P.y-.45)/${f(SOIL[3])});col=pow(texture2D(uPic,vec2(q.x,mix(uWall,1.,.002+.996*(1.-abs(fract(q.y*.5)*2.-1.))))).rgb,vec3(2.2));}
     else if(kind==12)col=pow(texture2D(uPic,vec2(vU.x,vU.y*(uWall-.002))).rgb,vec3(2.2));
-    else if(kind==13){      // poured between boards: their edges, pores, weather
-      bool under=abs(gn.y)>.6,xw=abs(gn.x)>.5;vec2 q=under?(uMax.x>uMin.x?P.zx:P.xz):vec2(xw?P.z:P.x,P.y);float b=q.y/.145,id=floor(b),k=clamp(1.3-px*20.,0.,1.),k2=clamp(1.3-px*90.,0.,1.),t=fract(b);col*=(.62+.62*fb(q*vec2(.9,1.6)+id*.13))*(1.+k*(.16*(h1(vec2(id,3.))-.5)-.3*smoothstep(.93,1.,t)))*(.93+.14*vn(q*vec2(3.,40.)));float o=h1(floor(q*70.));col*=1.-k2*.4*step(.965,o)*smoothstep(.5,.2,length(fract(q*70.)-.5));n=normalize(n+.05*k*(vec3(vn(q*9.),vn(q*9.+5.),vn(q*9.+9.))-.5));}
+    else if(kind==26){      // a deck of folded steel: broad ribs, narrow dark valleys
+      float q=P.z/.152,w=fwidth(q),k=clamp(1.5-w*2.2,0.,1.),g=abs(fract(q)-.5)*2.;col*=mix(.84,mix(1.02,.42,smoothstep(.66,.8,g)),k)*(.96+.08*vn(P.xz*vec2(.5,3.)));n=normalize(n+vec3(0.,0.,k*.5*smoothstep(.5,.66,g)*(1.-smoothstep(.72,.86,g))*sign(fract(q)-.5)));}
+    else if(kind==27){      // pebbles set in concrete
+      vec2 q=vec2(abs(gn.x)>.5?P.z:P.x,P.y)*42.,id=floor(q);float k=clamp(1.5-px*36.,0.,1.),d=9.,h=0.;for(int i=0;i<9;i++){vec2 c=id+vec2(float(i%3-1),float(i/3-1)),o=c+.5+.7*(vec2(h1(c),h1(c+9.))-.5);float e=length(q-o);if(e<d){d=e;h=h1(c+23.);}}col*=mix(.92,mix(.45,.6+.75*h,smoothstep(.62,.36,d)),k)*mix(vec3(1.),mix(vec3(.9,.95,1.05),vec3(1.12,1.,.84),fract(h*7.)),k);}
+    else if(kind==13){      // poured between boards: grey, light and dark clouds, small pits; of the boards only faint edges, and joints farther apart
+      bool under=abs(gn.y)>.6,xw=abs(gn.x)>.5;vec2 q=under?(uMax.x>uMin.x?P.zx:P.xz):vec2(xw?P.z:P.x,P.y);float b=q.y/.145,id=floor(b),k=clamp(1.3-px*20.,0.,1.),k2=clamp(1.3-px*90.,0.,1.),t=fract(b);col=mix(col,vec3(dot(col,vec3(.3,.55,.15)))*vec3(1.01,1.,.97),.7);
+      col*=(.74+.5*fb(q*.75+3.*vn(q*.4)))*(.94+.12*vn(q*5.))*(1.+k*(.05*(h1(vec2(id,3.))-.5)-.11*smoothstep(.95,1.,t)));vec2 g=q*46.,c=floor(g);float o=h1(c),z=.16+.3*h1(c+7.);col*=1.-k2*.45*step(.955,o)*smoothstep(z,z*.5,length(fract(g)-.5));n=normalize(n+.035*k*(vec3(vn(q*9.),vn(q*9.+5.),vn(q*9.+9.))-.5));}
     else if(kind==4){vec3 q=vec3(vn(P.xy*31.+P.z*17.),vn(P.yz*29.+P.x*13.),vn(P.zx*33.+P.y*19.))-.5;n=normalize(n+q*.9);col*=.8+.5*vn(P.xy*23.+P.z*31.);}
     else col*=.95+.1*fb(P.xz*2.3+P.y*3.1)-.05*metal*vn(P.xy*21.+P.z*13.);
     float cs=max(0.,-dot(n,I)),F=pow(1.-cs,5.),rough=1.-gloss;vec3 f0=mix(vec3(.04),min(col*1.25+.04,vec3(1.)),metal),G=f0+(1.-f0)*F*gloss*gloss;vec3 E=seen(P,reflect(I,n),1.+rough*4.6)*uOn;E*=min(1.,.25+1.6*dot(L,vec3(.33)));
@@ -74,16 +81,16 @@ ${seen}void main(){vec3 I=normalize(vP-eye),n=normalize(cross(dFdx(vP),dFdy(vP))
 const dot = () => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; return t; };
 export class LitRoom {
   // box: the room from corner to corner [a, height, b], mid: from where its round picture was taken; bright: how bright its lamps look; picture: which part of the picture's height is the wall's
-  constructor(shape, sheet, eye, { name, box, mid, bright = 1, wall = 1, picture = false, panes = [], extra = null }, touch) {
+  constructor(shape, sheet, eye, { name, box, mid, bright = 1, wall = 1, picture = false, panes = [], extra = null, day = null }, touch) {
     const s = shape, { L } = s.spots || places(s), g = new THREE.BufferGeometry(), A = (n, a, k, norm) => g.setAttribute(n, new THREE.BufferAttribute(a, k, norm)); Object.assign(this, { name, box, picture, touch, extra, dots: s.n }); g.setIndex(new THREE.BufferAttribute(s.n > 65535 ? new Uint32Array(s.I) : new Uint16Array(s.I), 1));
     A('position', new Float32Array(s.P), 3); A('side', new Int8Array(s.N), 4, true); A('tint', new Uint8Array(s.C), 4, true); A('make', new Uint8Array(s.K), 4); A('spot', new Uint16Array(s.U), 2, true); A('lit', Uint16Array.from(L, v => v < 0 ? 65535 : Math.min(65440, Math.round(v * 65535))), 2, true); g.computeBoundingSphere(); g.computeBoundingBox();
-    const V = l => new THREE.Vector3(...l), u = this.u = { uFrom: { value: new THREE.Vector3(O[0], FLOOR, O[1]) }, uAlong: { value: new THREE.Vector2(...U) }, uLamp: { value: new THREE.Color() }, eye: { value: eye }, uMin: { value: V(box[0]) }, uMax: { value: V(box[1]) }, uMid: { value: V(mid) }, uOn: { value: 0 }, uWall: { value: wall }, uSheet: { value: sheet }, uLit: { value: dot() }, uDots: { value: dot() }, uProbe: { value: dot() }, uPic: { value: dot() } };
+    const V = l => new THREE.Vector3(...l), u = this.u = { uFrom: { value: new THREE.Vector3(O[0], FLOOR, O[1]) }, uAlong: { value: new THREE.Vector2(...U) }, uLamp: { value: new THREE.Color() }, eye: { value: eye }, uMin: { value: V(box[0]) }, uMax: { value: V(box[1]) }, uMid: { value: V(mid) }, uOn: { value: 0 }, uWall: { value: wall }, uSheet: { value: sheet }, uLit: { value: dot() }, uDots: { value: dot() }, uProbe: { value: dot() }, uPic: { value: dot() }, uSky: { value: new THREE.Vector3() }, uRows: { value: Math.ceil(s.n / ROW) } }; this.day = day;
     this.bright = bright; this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, vertexShader: vert, fragmentShader: frag, side: THREE.DoubleSide, name: 'nocollide' })); this.mesh.name = 'museum ' + name;
     if (panes.length) { const q = new THREE.BufferGeometry(), I = panes.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map(k => i * 4 + k)); q.setAttribute('position', new THREE.BufferAttribute(new Float32Array(panes.flat(2)), 3)); q.setIndex(I); const m = new THREE.Mesh(q, new THREE.ShaderMaterial({ uniforms: u, vertexShader: glassVert, fragmentShader: glassFrag, side: THREE.DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true, name: 'nocollide' })); q.boundingSphere = g.boundingSphere; q.boundingBox = g.boundingBox; m.name = 'museum glass ' + name; this.mesh.add(m); }
   }
   // how far away it is, in metres; its pictures are fetched on coming nearer than thirty-four, one after the other so that no frame has to wait for all
   step(eye, renderer) {
-    this.u.uLamp.value.setScalar(light.uLamp.value.r * this.bright); if (this.asked) return; const [p, q] = this.box, d = Math.hypot(Math.max(0, p[0] - eye.x, eye.x - q[0]), Math.max(0, p[2] - eye.z, eye.z - q[2])); if (d > 34) return; this.asked = true;
+    this.u.uLamp.value.setScalar(light.uLamp.value.r * this.bright); if (this.day) { const d = light.uDay.value, k = 1 / (light.uLamp.value.r * this.bright); this.u.uSky.value.set(d.r * k, d.g * k, d.b * k); } if (this.asked) return; const [p, q] = this.box, d = Math.hypot(Math.max(0, p[0] - eye.x, eye.x - q[0]), Math.max(0, p[2] - eye.z, eye.z - q[2])); if (d > 34) return; this.asked = true;
     const get = async (part, { mips = false, near = false, round = false, srgb = false } = {}) => { const r = await fetch(`data/${this.name}_${part}.webp`); if (!r.ok) throw new Error(this.name + ' ' + part); const o = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }, blob = await r.blob(); const b = await createImageBitmap(blob, o);
       const t = new THREE.Texture(b); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = mips; t.magFilter = near ? THREE.NearestFilter : THREE.LinearFilter; t.minFilter = near ? THREE.NearestFilter : mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; if (round) t.wrapS = THREE.RepeatWrapping; if (srgb) t.anisotropy = this.touch ? 2 : 8; t.needsUpdate = true; await new Promise(requestAnimationFrame); renderer.initTexture(t); b.close(); return t; };
     (async () => { const u = this.u, set = (k, t) => { u[k].value.dispose(); u[k].value = t; }; const pic = this.picture ? await get(this.touch ? 'picture_small' : 'picture', { mips: true, srgb: true }) : null; const l = await get('light'), d_ = await get('dots', { near: true }), e = await get('probe', { mips: true, round: true }); if (pic) set('uPic', pic); set('uLit', l); set('uDots', d_); set('uProbe', e); u.uOn.value = 1; if (this.extra && !this.dressed) { await this.extra(this, get, seen); this.dressed = true; } })().catch(e => { console.warn('The light of a room did not load', e); setTimeout(() => { this.asked = false; }, 2e4); });

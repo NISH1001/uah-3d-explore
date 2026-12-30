@@ -1,21 +1,23 @@
 import * as THREE from 'three';
-import { Shape, Sheet, materials, MATT, PAINT, METAL, DULL, RIB, PRINT, FOIL, GLOW, CARPET, ROCKS, PANORAMA, CONCRETE, STONE, SCREEN } from './hallmesh.js';
-import { O, U, N, FLOOR, RISE, UP, WING, LINK, TICKETS, HALL, TO_HALL, NORTH, REC } from './museum.js';
-import { RAISE, RAMP } from './museumrooms.js';
+import { Shape, Sheet, materials, MATT, METAL } from './hallmesh.js';
+import { O, U, N, FLOOR, RISE } from './museum.js';
+import { RAISE } from './museumrooms.js';
 import { spaces } from './museumspaces.js';
 import { Tunnel } from './tunnelroom.js';
 import { tunnelShape } from './tunnelshape.js';
 import { LitRoom, places, INK, BOARD } from './litroom.js';
 import { mars, MARS } from './marsroom.js';
 import { tickets, TICKET_HALL } from './ticketsroom.js';
+import { shop, SHOP_ROOM } from './shoproom.js';
+import { way, WAY_ROOM } from './wayroom.js';
 
 // Inside the front of the main building: the glass wing with the shop, the ticket hall and the Mars gallery; the rooms behind them are in src/rocket-center/museumspaces.js. Fetched when one comes near.
 // The gallery "Discovering Mars: Robot Explorers" (built in src/rocket-center/marsroom.js): the picture wall, the red floor behind its rail, and full-size models of five machines, from left to right in their real order.
-// The machines have the sizes NASA gives. The gallery's room and the counter at the west end are as they were in November 2026. Guessed: the shop's shelves.
+// The machines have the sizes NASA gives. The gallery's room and the counter at the west end are as they were in November 2026.
 const TAU = Math.PI * 2, D90 = Math.PI / 2, BLACK = 0x15161a, BLUE_ = 0x1d2f49, W = 0xe9e8e3, SILVER = 0xc6cacc, GOLD = 0xc79a35, CON = 0x8f887a, GREY = 0x8b8e91, m4 = () => new THREE.Matrix4();
 
 export async function build(rest, touch) {
-  const S = new Sheet(touch ? 1024 : 2048, 1.5), solid = [], parts = [], block = (w, h, d, x, y, z, turn = 0) => solid.push({ w, h, d, x, y, z, turn }), add = (name, f, low = 0) => { const M = new Shape([O, U, N, FLOOR - low]), k = solid.length; f(M); if (low) for (const o of solid.slice(k)) o.y = (o.y || 0) - low; parts.push([name, M]); }, rooms = [], lit = (about, f, low = 0) => { add(about.name, f, low); rooms.push([about, parts.pop()[1]]); }, T = (...a) => S.text(...a), put = (M, slot, x, y, z, h, fx, fz, col, k) => M.board(x, y, z, h * slot.ratio, h, fx, fz, slot, col, k);
+  const S = new Sheet(touch ? 1024 : 2048, 1.625), solid = [], parts = [], block = (w, h, d, x, y, z, turn = 0) => solid.push({ w, h, d, x, y, z, turn }), add = (name, f, low = 0) => { const M = new Shape([O, U, N, FLOOR - low]), k = solid.length; f(M); if (low) for (const o of solid.slice(k)) o.y = (o.y || 0) - low; parts.push([name, M]); }, rooms = [], lit = (about, f, low = 0) => { add(about.name, f, low); rooms.push([about, parts.pop()[1]]); }, T = (...a) => S.text(...a), put = (M, slot, x, y, z, h, fx, fz, col, k) => M.board(x, y, z, h * slot.ratio, h, fx, fz, slot, col, k);
   const slab = (M, w, h, d, x, y, z, col, k, turn) => { M.box(w, h, d, x, y, z, col, k, turn); block(w, h, d, x, y, z, turn); };
   // draws what f draws, turned by t and moved to (x, z), with what one bumps into there
   const moved = (M, x, z, t, f) => { const n = solid.length, c = Math.cos(t), s = Math.sin(t); M.move(x, 0, z, t, f); for (const o of solid.slice(n)) { const u = o.x; o.x = u * c + o.z * s + x; o.z = o.z * c - u * s + z; if (!o.r) o.turn += t; } };
@@ -24,47 +26,8 @@ export async function build(rest, touch) {
   const floor = (M, [a0, a1, b0, b1], col, k, y = 0) => M.quad([a0, y, b0], [a1, y, b0], [a1, y, b1], [a0, y, b1], col, k), lid = (M, [a0, a1, b0, b1], y, col, k = MATT) => M.quad([a0, y, b1], [a1, y, b1], [a1, y, b0], [a0, y, b0], col, k);
   const rail = (M, L, h = 1) => { for (let i = 1; i < L.length; i++) { const [a, b] = [L[i - 1], L[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / 1.7)), q = f => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; M.tube([a[0], h, a[1]], [b[0], h, b[1]], .03, SILVER, METAL, 8); M.bar([a[0], .58, a[1]], [b[0], .58, b[1]], .03, .04, SILVER, METAL); M.bar([a[0], .13, a[1]], [b[0], .13, b[1]], .02, .2, 0x9ea3a6, METAL); for (let k = 0; k <= n; k++) { const [x, z] = q(k / n); M.box(.05, h, .06, x, 0, z, SILVER, METAL); } block(l, 1.25, .1, (a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2, -Math.atan2(b[1] - a[1], b[0] - a[0])); } };
 
-  // ---- the glass wing: nothing but the shop, and at its west end the wide steps up to the tickets.
-  // Under the roof it is open: a white ribbed deck on light trusses, dark blue girders, fat round ducts in blue and green. Shelves of pale wood on steel, towers of wire baskets by the glass, red walls for hanging things.
-  // From pictures: ceiling, ducts, posts, floor, the kinds of shelves, the baskets in the north, the red shelves in the south. Guessed: the exact row of the shelves, the till.
-  const H = 5.72, L_ = 4.04 + RISE; add('wing', M => {
-    const [a0, a1, b0, b1] = WING, w = 0xd9d6cd, NAVY = 0x23407e, DUCT = 0x1f5fb4, GREEN = 0x2f9a52, PALE = 0xcfa968; const parts = [[a0, REC.a, b0, b1], [REC.a, a1, b0, REC.b0], [REC.a, a1, REC.b1, b1]]; for (const p of parts) floor(M, p, 0xa39a86, STONE); for (const p of parts) lid(M, p, H, 0xe9e6dc, RIB(2));
-    const [l0, l1, m0, m1] = LINK, lh = L_, tread = (UP.a1 - UP.a0) / UP.n, top = UP.a1 - tread / 2 - tread * (UP.n - 1); floor(M, [l0, top, m0, m1], 0x9a958a, STONE, RISE); floor(M, [top, l1, m0, m1], 0x9a958a, STONE); lid(M, LINK, lh, 0xe6e6e2); for (let i = 0; i < UP.n; i++) { const x = UP.a1 - tread / 2 - i * tread, y = RISE * (i + 1) / UP.n - .002; M.box(tread, y, m1 - m0, x - tread / 2, 0, (m0 + m1) / 2, 0x9a958a, STONE); M.box(.05, .012, m1 - m0, x - .03, y - .004, (m0 + m1) / 2, 0x3a3d42, PAINT); } for (const e of [m0 + .09, m1 - .09]) M.tube([l1 - .1, .92, e], [UP.a0, .92 + RISE, e], .025, SILVER, METAL, 8);
-    // the deck: ribs, light trusses across, girders along
-    for (let x = a0 + .4; x < a1; x += touch ? .8 : .4) { const s = x > REC.a - .1 ? [[b0, REC.b0], [REC.b1, b1]] : [[b0, b1]]; for (const [p, q] of s) M.box(.07, .05, q - p, x, H - .06, (p + q) / 2, 0xd2cec2, PAINT); }
-    const web = (p, q, h, d, n, col, t) => { const f = (s, v) => [p[0] + (q[0] - p[0]) * s, v, p[1] + (q[1] - p[1]) * s]; for (const v of [h, h - d]) M.bar(f(0, v), f(1, v), t, t, col, PAINT); if (!touch || col === NAVY) for (let i = 0; i < n; i++) { M.bar(f(i / n, h), f((i + .5) / n, h - d), t * .55, t * .55, col, PAINT); M.bar(f((i + .5) / n, h - d), f((i + 1) / n, h), t * .55, t * .55, col, PAINT); } };
-    for (let x = 2.2; x < 24; x += 1.9) web([x, b0], [x, b1], H - .1, .34, 20, 0xe4e1d6, .045); for (const z of [4.6, 14.4, 20]) web([a0, z], [REC.a, z], H - .46, .62, 16, NAVY, .1);
-    { const duct = (p, q, r, col) => { M.tube(p, q, r, col, PAINT, 18); const l = Math.hypot(q[0] - p[0], q[2] - p[2]), n = Math.round(l / 1.6); for (let i = 0; i <= n; i++) { const f = i / n, x = p[0] + (q[0] - p[0]) * f, z = p[2] + (q[2] - p[2]) * f; M.at(new THREE.Matrix4().makeRotationY(Math.atan2(q[0] - p[0], q[2] - p[2])).multiply(m4().makeRotationX(D90)).setPosition(x, p[1], z), () => M.hoop(r + .005, .014, 0, col, PAINT, { seg: 14, n: 3 })); } }, y = H - 1.05; duct([1, y, 6.6], [23.2, y, 6.6], .36, DUCT); duct([1, y, 17.2], [23.2, y, 17.2], .36, GREEN); for (const x of [5, 12.2, 19.4]) { duct([x, y, 6.6], [x, y, 2.2], .2, DUCT); M.box(.5, .34, .5, x, y - .3, 2.1, DUCT, PAINT); duct([x, y, 17.2], [x, y, 21.6], .2, GREEN); M.box(.5, .34, .5, x, y - .3, 21.7, GREEN, PAINT); } for (const z of [6.6, 17.2]) M.ball(.36, 23.2, y, z, z < 9 ? DUCT : GREEN, PAINT, 16); }
-    // under the glass a low wall of pebbled concrete, and the walls at the back
-    for (const [p, q] of [[[a1, b0], [18, b0]], [[NORTH.a + 5.1, b0], [NORTH.a + 2.5, b0]], [[NORTH.a - 2.5, b0], [a0, b0]], [[a1, REC.b0], [a1, b0]], [[a1, b1], [a1, REC.b1]], [[a0, b0], [a0, 6.7]]]) { const s = p[0] === a1 && q[0] === a1 ? .62 : .84; M.quad([p[0], s, p[1]], [q[0], s, q[1]], [q[0], 0, q[1]], [p[0], 0, p[1]], 0xa08e6c, CONCRETE); } M.quad([a1, H, 24.2], [a1, H, 24.6], [a1, 0, 24.6], [a1, 0, 24.2], w);
-    // over the glass, where the roof's edge is
-    for (const [p, q] of [[[a1, b0 + .02], [a0, b0 + .02]], [[a1 - .02, REC.b0], [a1 - .02, b0]], [[a1 - .02, b1], [a1 - .02, REC.b1]]]) { M.quad([p[0], H, p[1]], [q[0], H, q[1]], [q[0], 4.72, q[1]], [p[0], 4.72, p[1]], 0xdedbd0, PAINT); }
-    for (let x = 1; x < a1; x += 5.05) M.box(.16, H, .16, x, 0, b0 + .1, SILVER, METAL); for (const z of [4.2, 21]) M.box(.16, H, .16, a1 - .1, 0, z, SILVER, METAL); for (const z of [REC.b0 - .12, REC.b1 + .12]) M.box(.18, H, .18, a1 - .12, 0, z, 0xb3202a, PAINT);
-    wall(M, [a0, 6.7], [a0, 24.2], H, w, MATT, [[LINK[2] - 6.7, LINK[3] - 6.7, 4.04 + RISE]]); wall(M, [a0, b1], [a1, b1], H, w); wall(M, [l0, m0], [l1, m0], lh, w); wall(M, [l1, m1], [l0, m1], lh, w); block(9, 3, .3, -4.6, 0, m0 - .1); block(9, 3, .3, -4.6, 0, m1 + .1);
-    // posts of raw concrete
-    for (const [x, z] of [[7, 14.4], [16.4, 14.4], [7, 20], [16.4, 4.6], [7, 4.6]]) slab(M, .42, H - .4, .42, x, 0, z, 0x9b8b70, CONCRETE);
-    for (let x = 3; x < 26; x += 3.8) for (const z of [2.9, 9, 11.9, 19.2, 22.4]) if (x < 23.4 || z < 8 || z > 17.6) M.box(1.25, .1, .62, x, H - .5, z, 0xfff6e0, GLOW); for (let x = -8; x < 0; x += 2.6) for (const z of [8.9, 11.9]) M.box(1.2, .03, .6, x, lh - .04, z, 0xfff6e8, GLOW);
-    // signs that hang from the ceiling, read from the door
-    const sign = (t, x, z, fx, fz, h = .5, col = 0x1d2f49) => { const s = T(t, 64, '#f4f3ee'); M.move(x, 0, z, Math.atan2(fx, fz), () => { const w = h * s.ratio + .3; M.box(w, h + .16, .08, 0, 2.95, 0, col, PAINT); M.board(0, 3.03, .045, h * s.ratio, h, 0, 1, s, col); M.board(0, 3.03, -.045, h * s.ratio, h, 0, -1, s, col); for (const e of [-1, 1]) M.tube([e * w * .4, 3.1, 0], [e * w * .4, H - .5, 0], .012, 0x55585c, METAL, 5); }); };
-    sign('Tickets', 1.7, 10.4, 1, 0, .5);
-    // ---- what is for sale. All of it made up for this place
-    const dye = [0xc8432f, 0x2c5f9b, 0xe0a63a, 0x3c7a55, 0xe9e8e3, 0x27324a, 0xd8752e, 0x7a3f7c]; let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647, K = 0x17181c;
-    const box_ = S.put(128, 170, (q, a, b) => { const g = q.createLinearGradient(0, 0, 0, b); g.addColorStop(0, '#0d1a3c'); g.addColorStop(1, '#1f5fae'); q.fillStyle = g; q.fillRect(0, 0, a, b); q.fillStyle = '#e9eef5'; q.beginPath(); q.moveTo(a * .5, 22); q.lineTo(a * .6, 60); q.lineTo(a * .6, 118); q.lineTo(a * .4, 118); q.lineTo(a * .4, 60); q.fill(); q.fillStyle = '#d8752e'; q.fillRect(a * .4, 70, a * .2, 30); q.fillStyle = '#e9eef5'; q.font = '700 15px Arial'; q.textAlign = 'center'; q.fillText('TO THE MOON', a / 2, b - 20); });
-    const plush = (x, y, z, h, t) => { M.move(x, y, z, t, () => M.lathe([[0, h * .16], [h * .3, h * .16, 0xdcdad2], [h * .36, h * .162, K], [h * .6, h * .15, 0xe9e8e3], [h * .64, h * .13, K], [h * .8, h * .1, 0xe9e8e3], [h, .004, 0xb9bdc0]], { seg: 7 })); };      // a soft rocket
-    const egg = (x, y, z, q, kind, t) => { const c = kind ? K : 0xc23030; M.lathe([[y, q * .5], [y + q * .5, q * .92, 0xe9e8e3], [y + q * 1.1, q, 0xe9e8e3], [y + q * 1.55, q * .84, 0xe9e8e3], [y + q * 1.95, q * .45, c], [y + q * 2.1, .003, c]], { seg: 9, smooth: true, x, z }); M.move(x, 0, z, t, () => { M.ball(q * .5, 0, y + q * 1.2, q * .62, kind ? 0xb5ae9c : 0x4fb3bd, MATT, 8); }); };      // round soft astronauts and rockets
-    // shelves of pale wood on a steel frame
-    const shelf = (x, z, t, l, back, kind) => { const n = Math.round(l / .34), rows = back === 2 ? [1] : [-1, 1]; M.move(x, 0, z, t, () => { M.box(l, .1, back === 2 ? .5 : 1, 0, 0, back === 2 ? .2 : 0, 0x3a3d42); if (back) M.box(l, back === 2 ? 2.3 : 1.55, .05, 0, .1, back === 2 ? -.02 : 0, 0xb3242c, PAINT); for (const e of [-1, 1]) for (const f of back === 2 ? [.42] : [-.46, .46]) M.box(.04, back === 2 ? 2.35 : 1.5, .04, e * (l / 2 - .02), .05, f, SILVER, METAL);
-      for (const y of back === 2 ? [.14, .62, 1.1, 1.58, 2.02] : [.14, .62, 1.1]) for (const e of rows) { M.box(l, .035, .44, 0, y, e * .24, PALE, PAINT); for (let i = 0; i < n; i++) { const u = -l / 2 + (i + .5) * l / n, v = y + .035, q = (kind + i * 7 + y * 10 | 0) % 6; if (touch && i % 2) continue; if (kind === 1 && y < 1.5) { M.box(.24, .34, .2, u, v, e * .3, 0x122a5a, PAINT); M.board(u, v, e * .402, .24, .34, 0, e, box_, 0x122a5a); } else if (kind === 2) { M.lathe([[v, .035], [v + .04, .035, 0x8f9397], [v + .05, .05, 0xe9e6da], [v + .16, .05, 0xe9e6da], [v + .16, .042, 0xe9e6da], [v + .06, .001, 0x3a332c]], { seg: 12, k: PAINT, x: u, z: e * .36 }); M.box(.03, .02, .002, u, v + .12, e * .412, 0xb0202a, PAINT); } else if (q < 2) M.box(.2, .1 + r() * .16, .22, u, v, e * .28, dye[r() * 8 | 0], MATT, r() * .2); else if (q < 4) for (let k = 0; k < 4; k++) M.box(.035, .24, .17, u - .09 + k * .05, v, e * .28, dye[(i + k * 3) % 8], PAINT); else plush(u, v, e * .3, .4, 0); } } }); block(l, back === 2 ? 2.3 : 1.5, back === 2 ? .5 : 1, x + (back === 2 ? Math.sin(t) * .2 : 0), 0, z + (back === 2 ? Math.cos(t) * .2 : 0), t); };
-    shelf(3.7, 3.4, 0, 3, 0, 1); shelf(20.2, 3.6, 0, 3, 0, 1); shelf(10.3, 6.6, 0, 3.2, 0, 3); shelf(3.7, 6.3, 0, 3, 0, 4); shelf(20.4, 6.8, 0, 2.6, 0, 0);
-    for (const x of [3.4, 11.2, 20.2]) { shelf(x, 16.8, 0, 3.4, 1, x > 10 && x < 13 ? 2 : 3); shelf(x, 20.2, 0, 3.4, 1, 4); } for (let i = 0; i < 6; i++) shelf(2.6 + i * 3.7, 23.62, Math.PI, 3.3, 2, i % 3);
-    // towers of three wire baskets on a black pole, full of soft things
-    const tower = (x, z, kind) => { M.lathe([[0, .3], [.03, .3, K], [.04, .03, K], [1.75, .03, K]], { seg: 14, k: PAINT, x, z }); for (const [y, q] of [[.3, .5], [.88, .46], [1.42, .4]]) { M.move(x, 0, z, 0, () => { M.hoop(q, .012, y + .28, K, PAINT, { seg: 24, n: 4 }); M.hoop(q * .86, .008, y + .12, K, PAINT, { seg: 20, n: 4 }); }); const n = touch ? 12 : 22; for (let i = 0; i < n; i++) { const a = i / n * TAU, c = Math.cos(a), g = Math.sin(a); M.bar([x + c * q, y + .28, z + g * q], [x + c * q * .72, y, z + g * q * .72], .007, .007, K, PAINT); } for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + y; egg(x + Math.cos(a) * q * .56, y + .05, z + Math.sin(a) * q * .56, .15, (kind + (i > 4)) % 2, D90 - a); } } solid.push({ r: .52, h: 1.8, x, z }); }; tower(8.2, 2.3, 1); tower(9.9, 2.5, 0); tower(6.6, 2, 0);
-    // a bin of soft rockets, racks of shirts, a cold case with drinks by the doors, the till
-    for (const [x, z] of [[9.2, 14.5], [24.9, 20.6]]) { M.lathe([[0, .34], [.55, .46, 0xb08a52], [.55, .4, 0x8d6c3c], [.3, .001, 0x8d6c3c]], { seg: 20, x, z }); for (let i = 0; i < 12; i++) { const a = i * 2.4, q = .1 + i % 3 * .09; plush(x + Math.cos(a) * q, .3, z + Math.sin(a) * q, .62, a); } solid.push({ r: .5, h: .9, x, z }); }
-    for (const [x, z] of [[14.4, 3.2], [15.9, 18.4]]) { M.tube([x, 0, z], [x, 1.5, z], .03, SILVER, METAL, 8); M.lathe([[0, .4], [.04, .4, 0x55585c], [.05, .001, 0x55585c]], { seg: 20, k: METAL, x, z }); M.move(x, 0, z, 0, () => M.hoop(.5, .015, 1.45, SILVER, METAL, { seg: 28, n: 5 })); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; M.move(x + Math.cos(a) * .5, .75, z + Math.sin(a) * .5, -a, () => M.box(.42, .68, .06, 0, 0, 0, [0x1d2f49, 0x8f9397, 0x15161a, 0xe9e8e3, 0xb3242c][(i >> 2) % 5])); } solid.push({ r: .75, h: 1.5, x, z }); }
-    { const x = 25.4, z = 7.55; slab(M, .8, 1.95, .7, x, 0, z, 0x191b20, PAINT); M.board(x, .2, z - .36, .68, 1.6, 0, -1, [0, 0, 0, 0], 0x8fc0ea, SCREEN); for (let v = 0; v < 4; v++) for (let i = 0; i < 5; i++) M.box(.08, .22, .02, x - .26 + i * .13, .28 + v * .38, z - .39, dye[(i + v * 2) % 8], PAINT); }
-    slab(M, 3.6, 1.02, .8, 15.6, 0, 7.4, 0x27324a, PAINT); M.box(3.7, .05, .9, 15.6, 1.02, 7.4, 0xd9d6cd, PAINT); for (const x of [14.6, 16.4]) { M.box(.36, .3, .06, x, 1.07, 7.4, 0x1a1b1e, PAINT, Math.PI + .3); }
-  }, RISE); await rest();
+  // ---- the glass wing: the shop, and at its west end the wide steps up to the tickets: src/rocket-center/shoproom.js
+  lit(SHOP_ROOM, M => shop(M, { wall, slab, moved, solid, T, S }), RISE); await rest();
 
   // ---- the ticket hall: src/rocket-center/ticketsroom.js
   lit(TICKET_HALL, M => tickets(M, { wall, slab, moved, solid, T, S })); await rest();
@@ -72,19 +35,8 @@ export async function build(rest, touch) {
   // ---- the Mars gallery: src/rocket-center/marsroom.js
   lit(MARS, M => mars(M, { rail, block, S, moved, door: (M, x, y, z) => { const s = T('Dare to Explore', 56, '#f4f3ee'); M.board(x, y, z, .3 * s.ratio + .2, .4, 0, 1, [0, 0, 0, 0], 0x1d2f49, BOARD); M.board(x, y + .05, z + .015, .3 * s.ratio, .3, 0, 1, s, 0x1d2f49, INK); } }), -RAISE); await rest();
 
-  // ---- the long low hall behind the shop: the way to the planetarium
-  add('hall', M => {
-    const [a0, a1, b0, b1] = HALL, h = 4.12, w = 0xb9b2a4; floor(M, HALL, 0x9a958a, STONE); lid(M, HALL, h, CON, CONCRETE);
-    wall(M, [a1, b0], [a0, b0], h, w, MATT, [[a1 - TO_HALL.a - TO_HALL.w / 2, a1 - TO_HALL.a + TO_HALL.w / 2, TO_HALL.h]]); wall(M, [a0, b0], [a0, b1], h, w); wall(M, [a1, b1], [a1, b0], h, w, MATT, [[b1 - 34.2, b1 - 30.4, 2.9]]); wall(M, [a0, b1], [a1, b1], h, w, MATT, [[-14.2 - a0, -10.5 - a0, 2.8 + RAISE]]);
-    for (let z = b0 + .9; z < b1; z += 1.5) M.box(a1 - a0, .3, .16, (a0 + a1) / 2, h - .3, z, 0x9b9484, CONCRETE); for (let x = a0 + 2; x < a1; x += 3.4) for (const z of [27.4, 31.8]) M.box(1.2, .03, .5, x, h - .34, z, 0xfff6e8, GLOW);
-    for (const [t, x, z, fx, fz] of [['Planetarium', a1 - .06, 32.3, -1, 0], ['Restrooms', 15.4, b1 - .06, 0, -1], ['Family restroom', -5.5, b0 + .06, 0, 1], ['Dare to Explore', -12.35, b1 - .06, 0, -1], ['Tickets', TO_HALL.a, b0 + .06, 0, 1]]) put(M, T(t, 60, '#f4f3ee'), x, x === -12.35 ? 3.36 : 3.05, z, .36, fx, fz, BLUE_); for (const x of [2.6, 7.4]) slab(M, 2.4, .44, .55, x, 0, 33.8, 0x5a4634, PAINT);
-    // doors to the washrooms, shut: two for families beside the shop, two at the far end by the lift
-    const door = (x, z, f, col = 0x6e5138) => { M.box(1.1, 2.2, .06, x, 0, z + f * .05, 0x4c4a46, PAINT); M.box(.96, 2.1, .04, x, 0, z + f * .09, col, PAINT); M.box(.12, .3, .03, x + .36, .95, z + f * .125, SILVER, METAL); }; for (const x of [-6.6, -4.4]) door(x, b0, 1); for (const x of [13.6, 17.2]) door(x, b1, -1); M.box(1.7, 2.3, .06, 19.9, 0, b1 - .05, 0x55585c, METAL); for (const e of [-.4, .4]) M.box(.78, 2.15, .04, 19.9 + e, 0, b1 - .09, 0xb9bdbf, METAL); put(M, T('Lift', 60, '#f4f3ee'), 19.9, 2.5, b1 - .06, .22, 0, -1, BLUE_);
-    // up to the great hall: steps beside the theatre (drawn with the hall), the ramp along the wall
-    { const { a0: p, a1: q, b0: z, top: t } = RAMP, k = RAISE; M.quad([t, k, z], [p, k, z], [p, 0, z], [t, 0, z], 0x8b867c, CONCRETE); M.quad([p, k, z], [q, .002, z], [q, 0, z], [p, 0, z], 0x8b867c, CONCRETE); M.quad([t, k, 33.3], [t, k, z], [t, 0, z], [t, 0, 33.3], 0x8b867c, CONCRETE);
-      for (const v of [.9, .5]) { M.tube([t, k + v, z + .05], [p, k + v, z + .05], .025, SILVER, METAL, 8); M.tube([p, k + v, z + .05], [q, v, z + .05], .025, SILVER, METAL, 8); M.tube([t, k + v, z + .05], [t, k + v, 34.3], .025, SILVER, METAL, 8); M.tube([p, k + v, b1 - .08], [q, v, b1 - .08], .02, SILVER, METAL, 6); } for (let i = 0; i <= 7; i++) { const x = t + (q - t) * i / 7, y = k * Math.min(1, (q - x) / (q - p)); M.tube([x, y, z + .05], [x, y + .9, z + .05], .025, SILVER, METAL, 8); } M.tube([t, k, 34.3], [t, k + .9, 34.3], .025, SILVER, METAL, 8);
-      block(q - t, 1.35, .08, (q + t) / 2, 0, z + .04); block(.08, 1.35, 1.35, t, 0, 33.63); }
-  }); await rest();
+  // ---- the long low hall behind the shop, the way to the planetarium: src/rocket-center/wayroom.js
+  lit(WAY_ROOM, M => way(M, { wall, block, T })); await rest();
 
   // ---- all the rooms behind: src/rocket-center/museumspaces.js
   await spaces({ add, lit, wall, rail, slab, block, solid, put, T, S, touch, rest }); await rest();
