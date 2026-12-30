@@ -3,7 +3,7 @@ import { AXIS, MATT, PAINT, METAL, DULL, RIB, PRINT, TUBES } from './hallmesh.js
 
 // The Saturn V in the Davidson Center: the dynamic test vehicle SA-500D, tail to the east, nose to the west, its stages drawn apart. Lengths and diameters as built;
 // where each stage lies along the hall from the museum's own plan, within about two metres.
-const D90 = Math.PI / 2, TAU = Math.PI * 2, W = 0xe9e8e3, B = 0x15161a, ZINC = 0xbdb978, GOLD = 0xe4b75c, STEEL = 0xa9a49c, BLUE = 0x62a9db, RED = '#8e1f22';
+const D90 = Math.PI / 2, TAU = Math.PI * 2, W = 0xe9e8e3, B = 0x15161a, ZINC = 0xbdb978, GOLD = 0xe4b75c, STEEL = 0xa9a49c, BLUE = 0x3a8fcb, RED = '#8e1f22';
 const X = new THREE.Vector3(0, 1, 0), Y = new THREE.Vector3(-1, 0, 0), Z = new THREE.Vector3(0, 0, 1), frame = s => new THREE.Matrix4().makeBasis(X, Y, Z).setPosition(s, ...AXIS), flip = (x, y, z, turn = 0) => new THREE.Matrix4().makeRotationX(Math.PI).setPosition(x, y, z).multiply(new THREE.Matrix4().makeRotationY(turn));
 const dice = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
@@ -33,7 +33,7 @@ export function j2(M, seed = 3) {
 }
 
 export function rocket(M, S) {
-  const usa = S.stack('USA', RED, 110), us = S.stack('UNITED STATES', RED, 64), mark = S.put(70, 70, q => { q.strokeStyle = '#e8e6e0'; q.lineWidth = 4; q.translate(35, 35); q.save(); q.rotate(Math.PI / 4); q.strokeRect(-21, -21, 42, 42); q.restore(); q.fillStyle = '#e8e6e0'; q.font = '700 34px Arial'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('C', 0, 2); }), quart = (a, b, n = 4, o = 0) => f => Math.floor((f + o) * n) % 2 ? a : b, R = 5.03, seg = 72;
+  const usa = S.stack('USA', RED, 110), us = S.stack('UNITED STATES', RED, 64), mark = S.put(70, 70, q => { q.strokeStyle = '#e8e6e0'; q.lineWidth = 4; q.translate(35, 35); q.save(); q.rotate(Math.PI / 4); q.strokeRect(-21, -21, 42, 42); q.restore(); q.fillStyle = '#e8e6e0'; q.font = '700 34px Arial'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('B', 0, 2); }), quart = (a, b, n = 4, o = 0) => f => Math.floor((f + o) * n) % 2 ? a : b, R = 5.03, seg = 72;
   // ---- first stage; y = 0 is the plate the engines sit on
   M.at(frame(132.9), () => {
     M.lathe([[.3, .001], [.3, 4.1, ZINC], [.12, 4.12, 0x74702c], [.12, 4.2, 0x74702c]], { seg, k: MATT }); M.lathe([[-.02, 4.16], [-.02, R, 0xcda65a]], { seg, k: MATT }); M.lathe([[-.02, R], [.5, R, 0xb7b9ba]], { seg, k: METAL });
@@ -79,8 +79,10 @@ export function rocket(M, S) {
 
 // The blue steel the two large stages rest on, and the cables of the rest. `solid` collects what one cannot walk through.
 export function cradles(M, solid) {
-  const post = (s, t, h = 3.1) => { M.lathe([[0, .48], [.05, .48, BLUE], [.06, .3, BLUE], [h, .3, BLUE]], { seg: 20, k: PAINT, x: s, z: t }); solid.push({ r: .32, h, x: s, z: t }); }, T = AXIS[1];
-  const stand = (s, n, d, r = 5.03) => { const L = Array.from({ length: n }, (_, i) => s - i * d), H = AXIS[0]; for (const e of [-1, 1]) { for (const x of L) post(x, T + e * 5.15, 3.2); M.box(d * (n - 1) + 1.3, .55, .5, s - d * (n - 1) / 2, 3.2, T + e * 5.15, BLUE, PAINT); const x0 = L[0] + .3, x1 = L.at(-1) - .3; for (const x of n > 1 ? [x0, x1] : [x0]) M.bar([x, 3.75, T + e * 5.15], [(x0 + x1) / 2, H + .2, T + e * (r + .18)], .34, .3, BLUE); M.box(.8, 1.1, .3, (x0 + x1) / 2, H - .3, T + e * (r + .16), BLUE, PAINT); M.bar([x0 * .55 + x1 * .45, 5.6, T + e * 5.2], [x0 * .45 + x1 * .55, 5.6, T + e * 5.2], .16, .16, BLUE); } for (const x of [L[0], L.at(-1)]) { M.bar([x, 3.5, T - 5.1], [x, 2.62, T - 3.5], .36, .5, BLUE); M.bar([x, 2.62, T - 3.5], [x, 2.62, T + 3.5], .36, .5, BLUE); M.bar([x, 2.62, T + 3.5], [x, 3.5, T + 5.1], .36, .5, BLUE); M.box(.6, .5, 1.1, x, 2.78, T, BLUE, PAINT); } };
-  stand(130.6, 4, 1.85); stand(97.6, 2, 2.1); stand(86.6, 2, 2.1); stand(71, 2, 2.1);
+  // measured at the engines: posts 4.23 high and 2.44 apart, 4.94 beside the middle; the brace has its tip at the engine plate, a short leg to the first post and a long one back to the last
+  const T = AXIS[1], H = AXIS[0], UP = 4.23, OUT = 4.94, post = (s, t) => { M.lathe([[0, .42], [.04, .42, BLUE], [.05, .24, BLUE], [UP, .24, BLUE]], { seg: 20, k: PAINT, x: s, z: t }); solid.push({ r: .27, h: UP, x: s, z: t }); };
+  const stand = (s, n, d, tip, box) => { const a = s, b = s - d * (n - 1), m = (a + b) / 2, r = 5.03; for (const e of [-1, 1]) { for (let i = 0; i < n; i++) post(s - i * d, T + e * OUT); M.box(d * (n - 1) + 1.3, .6, .5, m, UP, T + e * OUT, BLUE, PAINT); for (const x of [a - .1, b + .9 - (n < 3 ? .8 : 0)]) M.bar([x, UP + .55, T + e * 5.1], [tip, H - .5, T + e * (r + .22)], .32, .28, BLUE); M.box(.75, .95, .3, tip, H - 1.3, T + e * (r + .2), BLUE, PAINT); const f = .42, p = x => x + (tip - x) * f, y = UP + .55 + (H - .5 - UP - .55) * f, z = T + e * (5.1 + .12 * f); M.bar([p(a - .1), y, z], [p(b + .9 - (n < 3 ? .8 : 0)), y, z], .16, .16, BLUE); }
+    for (const x of [a, b]) { M.bar([x, 4.2, T - 4.9], [x, 3.02, T - 3.5], .36, .56, BLUE); M.bar([x, 3.02, T - 3.5], [x, 3.02, T + 3.5], .36, .56, BLUE); M.bar([x, 3.02, T + 3.5], [x, 4.2, T + 4.9], .36, .56, BLUE); const h = x === a && box ? .5 : .2; M.box(.6, h, 1.1, x, 3.3, T, BLUE, PAINT); } };
+  stand(134.06, 4, 2.44, 132.7, true); for (const s of [97.6, 86.6, 71]) stand(s, 2, 2.1, s - 1.05);
   const hang = (s, r, w = .8) => { for (const e of [-1, 1]) { M.tube([s, AXIS[0] + r * .8, T + e * r * .62], [s + e * .2, 18.6, T + e * (r * .62 + w)], .018, 0x8f9296, METAL, 5); M.box(.1, .22, .1, s, AXIS[0] + r * .8 - .05, T + e * r * .62, 0xc23a2c, PAINT); } }; for (const [s, r] of [[55.6, 3.3], [44.4, 3.3], [40.55, 3.3], [36.6, 3.2], [30, 2.1], [24.8, 1.98], [17.6, .6], [13, .36]]) hang(s, r);
 }

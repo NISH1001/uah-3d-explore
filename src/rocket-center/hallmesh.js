@@ -4,7 +4,7 @@ import { A, U, N, FLOOR, LEN } from './davidson.js';
 
 // Shapes and light for the insides of the Rocket Center: the Davidson Center (room 0) and the front of the main building (room 1). Everything in there is drawn with one program: what a surface is made of comes with its corners.
 // Places are in the hall's own measure: x along it from the west, y over its floor, z across it from the north, all in metres.
-export const AXIS = [8.08, 15.7];      // the middle of the lying rocket: height, place across
+export const AXIS = [8.5, 15.7];      // the middle of the lying rocket: height (measured, within .1), place across
 // what it is made of: kind, gloss, metal or glow, ribs (times four, once round or along the whole length)
 export const MATT = [0, 25, 0, 0], PAINT = [0, 130, 0, 0], METAL = [1, 150, 255, 0], DULL = [1, 60, 150, 0], RIB = n => [2, 90, 0, n], PRINT = [3, 60, 0, 0], FOIL = [4, 160, 255, 0], GROUND = [5, 220, 0, 0], GLOW = [6, 0, 255, 0], TUBES = n => [7, 110, 170, n], CLEAR = [8, 255, 0, 0], VEIL = [9, 0, 0, 0], CARPET = [10, 0, 0, 0], ROCKS = [11, 70, 0, 0], PANORAMA = [12, 20, 0, 0], CONCRETE = [13, 20, 0, 0], PANELS = [13, 20, 0, 1], STONE = [14, 215, 0, 0], SCREEN = [15, 0, 0, 0];
 const TAU = Math.PI * 2, V = a => new THREE.Vector3(...a);
@@ -144,7 +144,7 @@ void main(){
   else if(kind==13){float y=abs(gn.y)>.6?P.x*.35:P.y,f=clamp(1.2-px*18.,0.,1.),b=floor(y/.14);col*=(.58+.62*fb(vec2(P.x*.9+P.z*.35,P.y*1.3+P.z*.8)))*(1.+f*(.12*(h1(vec2(b,3.))-.5)-.16*smoothstep(.9,1.,fract(y/.14))))*(.92+.16*vn(vec2(P.x*9.+P.z*7.,P.y*9.+P.z*3.)));}
   else if(kind==14){float m=vn(P.xz*.6)*.5+vn(P.xz*2.3)*.5,f=clamp(1.-px*22.,0.,1.);col*=.82+.22*m+f*.5*(h1(floor(P.xz*52.))-.5);vec2 j=abs(fract(P.xz/3.2)-.5)*3.2;col*=1.-.35*smoothstep(1.592-px,1.598,max(j.x,j.y))*min(1.,.012/px);}
   else if(kind==5){
-    float m=vn(P.xz*.45)*.5+vn(P.xz*1.7)*.3+vn(P.xz*7.)*.2;col=vec3(.235,.235,.226)*(.72+.56*m);vec2 j=abs(fract(P.xz/vec2(7.4,6.6))-.5)*vec2(7.4,6.6);float l=max(smoothstep(3.7-.02-px,3.7-.004,j.x),smoothstep(3.3-.02-px,3.3-.004,j.y));col*=1.-.55*l*min(1.,.03/px);
+    float m=vn(P.xz*.45)*.5+vn(P.xz*1.7)*.3+vn(P.xz*7.)*.2;col=vec3(.15,.148,.14)*(.72+.56*m);vec2 j=abs(fract(P.xz/vec2(7.4,6.6))-.5)*vec2(7.4,6.6);float l=max(smoothstep(3.7-.02-px,3.7-.004,j.x),smoothstep(3.3-.02-px,3.3-.004,j.y));col*=1.-.55*l*min(1.,.03/px);
     vec3 blue=vec3(.035,.24,.56);float r=length(P.xz-vec2(126.,15.7)),q=px+.01,lane=abs(P.z-15.7-1.6*sin(P.x*.045)),bow=length(P.xz-vec2(155.,4.));
     float b=max((1.-smoothstep(1.25-q,1.25+q,lane))*step(P.x,122.)*step(24.,P.x),max(edge(r,3.3,5.1,q),edge(bow,25.4,28.2,q)*step(P.x,143.)));col=mix(col,blue*(.85+.3*m),b*.93);
     float y=(1.-smoothstep(.16-q,.16+q,abs(P.z-15.7-1.6*sin(P.x*.045)-.2)))*step(P.x,121.)*step(24.,P.x)*step(.45,fract(P.x/2.6));col=mix(col,vec3(.8,.58,.04),y);

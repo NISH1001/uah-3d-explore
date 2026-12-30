@@ -36,5 +36,5 @@ const PLAZA = [[-1131, 1351.5], [-1124, 1345], [-1112, 1340], [-1074, 1340], [-1
 export function lobbyGround(x, z, h, cell) {
   const near = l => [[0, 0], [cell, 0], [-cell, 0], [0, cell], [0, -cell], [cell, cell], [-cell, -cell], [cell, -cell], [-cell, cell]].some(([a, b]) => within(l, x + a, z + b)); if (within(TER, x, z) && x > -1138 || within(ROOF, x, z) || near(LF)) return Math.min(h, LOW - .08); return within(PLAZA, x, z) ? Math.min(h, 5.05) : h;
 }
-// no grass below the lower floor, and pavement from the door to the red plaza
-export const LOBBY_PAVED = [LF, [[-1104.2, 1370.2], [-1099.6, 1370.6], [-1098.4, 1360.4], [-1103.6, 1359.8]]];
+// no grass below the lower floor and the long hall, and pavement from the door to the red plaza
+export const LOBBY_PAVED = [LF, [[-1264.5, 1419.3], [-1136.3, 1352.3], [-1123.5, 1376.6], [-1251.8, 1443.7]], [[-1104.2, 1370.2], [-1099.6, 1370.6], [-1098.4, 1360.4], [-1103.6, 1359.8]]];
