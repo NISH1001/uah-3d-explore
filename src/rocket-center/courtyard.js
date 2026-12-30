@@ -5,6 +5,7 @@ import { letgo } from '../letgo.js';
 import { Piece } from './shapes.js';
 import { layTile } from './tile.js';
 import { paintMat, merge } from './rocketshape.js';
+import { contact, paving } from './moonrocket.js';
 
 // The courtyard round the standing Saturn V, and the fence round the whole grounds: one gets in through the museum or the Davidson Center only.
 // The courtyard, its three red arms in grey paving, the walls, tables and the fence in front from a 2026 aerial picture, the heights from the 2024 lidar, the long fence in the south and east from OpenStreetMap.
@@ -49,12 +50,14 @@ export function f1() {
 
 const court = {};
 export function buildCourt(terrain, L, say) {
-  const S = (color, o) => new THREE.MeshStandardMaterial({ color, roughness: .92, side: THREE.DoubleSide, ...o }), M = { pale: S(0xbdb6a8), red: S(0x93433c), iron: S(0x141517, { roughness: .55, name: 'nocollide' }), kerb: S(0xb7b0a1), top: S(0xd7d3cc), stone: S(0xa99c86) }, K = new Kit(M), y = (x, z) => terrain.heightAt(x, z), veil = sheet(), groups = [];
+  const S = (color, o) => new THREE.MeshStandardMaterial({ color, roughness: .92, side: THREE.DoubleSide, ...o }), M = { pale: paving(0xc4bcad), red: paving(0x93463d), iron: S(0x141517, { roughness: .55, name: 'nocollide' }), kerb: S(0xb7b0a1), top: S(0xd7d3cc), stone: S(0xa99c86) }, K = new Kit(M), y = (x, z) => terrain.heightAt(x, z), veil = sheet(), groups = [];
   K.slab(M.pale, PLAZA, FLOOR); for (const l of ARMS) K.slab(M.red, l, FLOOR + .014);
   for (const l of [WALL, EAST]) for (let i = 1; i < l.length; i++) { const [a, b] = l[i - 1], [c, d] = l[i], n = Math.hypot(c - a, d - b), t = Math.atan2(c - a, d - b), ox = (d - b) / n * -.3, oz = (c - a) / n * .3; K.box(M.stone, (a + c) / 2 - ox, 4.7, (b + d) / 2 + oz, .42, .92, n + .16, t); K.box(M.top, (a + c) / 2 - ox, 5.62, (b + d) / 2 + oz, .52, .07, n + .2, t); }
   for (const [x, z] of TABLES) { K.tube(M.kerb, x, FLOOR, z, .16, .1, .72, 10); K.tube(M.top, x, FLOOR + .72, z, .6, .6, .06, 20); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .5; K.tube(M.kerb, x + Math.cos(a) * 1, FLOOR, z + Math.sin(a) * 1, .2, .2, .45, 10); } }
   // the F-1 at the north edge, and the panel beside it
-  { const g = f1().geo(-1095.2, FLOOR + .01, 1320.2, .6), m = new THREE.Mesh(g, paintMat({ roughness: .62, metalness: .25 })); m.castShadow = m.receiveShadow = true; const at = [-1093.2, 1323]; K.tube(M.kerb, at[0], FLOOR, at[1], .3, .3, .05, 16); K.tube(M.kerb, at[0], FLOOR, at[1], .06, .06, .95, 8); K.box(M.iron, at[0], FLOOR + .92, at[1], 1.05, .62, .05, .3); say('F-1 engine', .9, .17, [at[0] + .012, FLOOR + 1.4, at[1] + .034], [.296, .955], '#eef0f2'); say('Saturn V, first stage', .86, .1, [at[0] + .012, FLOOR + 1.2, at[1] + .034], [.296, .955], '#c9d3df'); const solid = K.build(); solid.add(m); groups.push([solid, -1095, 1340, 700]); }
+  { const g = f1().geo(-1095.2, FLOOR + .01, 1320.2, .6), m = new THREE.Mesh(g, paintMat({ roughness: .62, metalness: .25 })); m.castShadow = m.receiveShadow = true; const at = [-1093.2, 1323]; K.tube(M.kerb, at[0], FLOOR, at[1], .3, .3, .05, 16); K.tube(M.kerb, at[0], FLOOR, at[1], .06, .06, .95, 8); K.box(M.iron, at[0], FLOOR + .92, at[1], 1.05, .62, .05, .3); say('F-1 engine', .9, .17, [at[0] + .012, FLOOR + 1.4, at[1] + .034], [.296, .955], '#eef0f2'); say('Saturn V, first stage', .86, .1, [at[0] + .012, FLOOR + 1.2, at[1] + .034], [.296, .955], '#c9d3df'); const solid = K.build(); solid.add(m);
+    // soft dark where things meet the paving: under the rocket and its piers, the tables, the engine, along the walls
+    { const l = [[-1091, 1342, 12.5, 12.5, 0, .5]], up = [], E = Math.PI / 2; for (let k = 0; k < 4; k++) l.push([-1091 + Math.cos(k * E) * 5.8, 1342 + Math.sin(k * E) * 5.8, 3.3, 2.9, -k * E, .75]); for (const [x, z] of TABLES) { up.push([x, z, .95, .95, 0, .55]); for (let i = 0; i < 4; i++) { const a = i * E + .5; up.push([x + Math.cos(a), z + Math.sin(a), .42, .42, 0, .6]); } } up.push([-1095.2, 1320.2, 2.7, 2.7, 0, .7]); for (const w of [WALL, EAST]) for (let i = 1; i < w.length; i++) { const [a, b] = w[i - 1], [c, d] = w[i], n = Math.hypot(c - a, d - b); up.push([(a + c) / 2, (b + d) / 2, .95, n * .72, Math.atan2(c - a, d - b), .5]); } solid.add(contact(up, FLOOR + .02), contact(l, FLOOR + .106)); } groups.push([solid, -1095, 1340, 700]); }
   // the fence in pieces of about eighty metres, each drawn when one is near enough
   const parts = new Map(), part = x => { const k = Math.floor(x / 90); if (!parts.has(k)) parts.set(k, { V: new Kit(M), P: new Kit(M), X: new Kit(L), x: 0, z: 0, n: 0 }); return parts.get(k); };
   const panel = (V, a, b, ya, yb, n, h = TALL) => V.quad(veil, [[a[0], ya, a[1]], [b[0], yb, b[1]], [b[0], yb + h, b[1]], [a[0], ya + h, a[1]]], [[0, 0], [n / .9, 0], [n / .9, 1], [0, 1]]);
