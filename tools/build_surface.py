@@ -6,6 +6,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import gaussian_filter, map_coordinates, binary_opening, binary_closing
 import math
+from surface_spots import clean
 R = Path(__file__).resolve().parent.parent / 'public/data'
 w = json.loads((R / 'world.json').read_text()); g = w['grid']; o = w['origin']
 # The server squares its pixels by widening the requested box, so recover the true north and south edges.
@@ -26,5 +27,5 @@ m = Image.fromarray((paved*255).astype('uint8')); d = ImageDraw.Draw(m)
 for k in ('water', 'buildings'):
     for e in w[k]: d.polygon([((q[0]-g['x0'])/gw*N, (q[1]-g['z0'])/gd*N) for q in e['pts']], fill=0, outline=0, width=10)
 d.rectangle([(-84-g['x0'])/gw*N, (-192-g['z0'])/gd*N, (-66.5-g['x0'])/gw*N, (-182-g['z0'])/gd*N], fill=0)   # planted recess at the NSSTC back entrance
-r = np.uint8(gaussian_filter(np.asarray(m).astype('f4'), 1.2)); Image.fromarray(np.stack([r, r*0, r*0], -1)).save(R / 'surface.png')
+r = np.uint8(gaussian_filter(np.asarray(m).astype('f4'), 1.2)); Image.fromarray(clean(np.stack([r, r*0, r*0], -1), w)).save(R / 'surface.png', optimize=True)
 print('paved share', round(float((r > 0).mean()), 3))
