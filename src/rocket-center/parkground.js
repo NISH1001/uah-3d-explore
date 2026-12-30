@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { FLAT } from './rocketpark.js';
 import { layTile } from './tile.js';
-import { openUnder } from './restrooms.js';
+import { openUnder, at4 } from './restrooms.js';
+import { openCourt } from './courtyard.js';
 
 // The ground of the military side of the park, one height for every metre, from the 2024 lidar (public domain): the yard round the ride tower lies two metres lower than the grass south of it,
 // and the big crater is a round hole with a walk that climbs along its edge. The four metre grid of the west cannot show such banks, so this piece lies in it like a tile.
@@ -22,10 +23,13 @@ function paint(q) {
 const inside = (l, x, z) => { let c = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) { const [a, b] = l[i], [d, e] = l[j]; if (b > z !== e > z && x < (d - a) * (z - b) / (e - b) + a) c = !c; } return c; };
 const READ_AS_TREES = [[-1032.5, 1436.5], [-1044.5, 1398.5], [-1043.5, 1447.5], [-1082.5, 1408.5], [-1097.5, 1449.5], [-1080.5, 1424.5], [-1075.5, 1469.5], [-1095.5, 1468.5], [-1094.5, 1422.5], [-1073.5, 1413.5], [-1066.5, 1412.5], [-964.5, 1422.5], [-961.5, 1431.5]];      // what the scan took for trees: missiles, a sail's mast, a hut
 
+// solid things that are no buildings on the map: whoever is set down there lands beside them
+const block = (id, l, base, top) => ({ id, pts: [...l, l[0]], base, top, h: top - base }), round = (x, z, r) => Array.from({ length: 8 }, (_, i) => [x + Math.cos(i * Math.PI / 4) * r, z + Math.sin(i * Math.PI / 4) * r]);
+export const BLOCKS = [block(-7101, at4(-39.9, -28.7, 90.3, 105.4), 7, 11), block(-7102, at4(-39.4, -29.1, 80, 89), 6.3, 9), block(-7103, round(-1022.3, 1430.2, 2.4), 7, 13), block(-7104, round(-1095.2, 1320.2, 1.6), 5, 10.8)];
 export async function openTile(o, heights) {
   await layTile(o, heights, { ...TILE, h: HEIGHTS, paint, shape(x, z, y, old) {
     const d = Math.hypot(x - TOWER.x, z - TOWER.z); if (d < 4.5) y = 8.1; else if (d < 6) y = 8.1 + (y - 8.1) * (d - 4.5) / 1.5; if (Math.hypot(x - CRATER.x, z - CRATER.z) < 13.4) y = 6.98; if (Math.hypot(x - SMALL.x, z - SMALL.z) < 6) y = 8.22; return x > -1007 && inside(FLAT, x, z) ? Math.min(y, 7.41, old) : y; } });
-  await openUnder(o, heights); o.trees = o.trees.filter(t => !READ_AS_TREES.some(([x, z]) => Math.hypot(t[0] - x, t[1] - z) < 1.2) && !(t[0] > -1100 && t[0] < -1034 && t[1] > 1398 && t[1] < 1456));
+  await openUnder(o, heights); await openCourt(o, heights); o.trees = o.trees.filter(t => !READ_AS_TREES.some(([x, z]) => Math.hypot(t[0] - x, t[1] - z) < 1.2) && !(t[0] > -1100 && t[0] < -1034 && t[1] > 1398 && t[1] < 1456));
 }
 
 // Moon ground in both craters: a skin of grey dust over the tile, with small craters in it that one can walk over.
