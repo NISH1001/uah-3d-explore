@@ -11,7 +11,8 @@ import { weather, WEATHER } from './weatherroom.js';
 const TAU = Math.PI * 2, D90 = Math.PI / 2, WHITE = 0xe9e8e3, DARK = 0x15161a, SILVER = 0xc6cacc, BLUE = 0x1d2f49, ORANGE = 0xb9622a, CON = 0x8f887a;
 const LEADS = { great: 'Dare to Explore', out: 'To the park and the Saturn V', iss: 'Space Station', orbit: 'Science on Orbit', tank: 'Astronaut Trainer', camp: 'Mission Center', lobby: 'Planetarium', dome: 'Planetarium', weather: 'How We Know the Weather', mars: 'Discovering Mars' };
 const NONE = { quad() {} }, OWN = ['west', 'bend', 'mars', 'craze', 'weather'];      // walls one bumps into, drawn elsewhere: these rooms have light of their own
-export function spaces({ add, lit, wall, rail, slab, block, solid, put, T, S, touch }) {
+// one room after the other: rest() lets a frame pass, so that the picture does not stand still meanwhile
+export async function spaces({ add, lit, wall, rail, slab, block, solid, put, T, S, touch, rest }) {
   const flat = (M, l, h, col, k = MATT, up = 1) => { const c = l.map(q => new THREE.Vector2(...q)), b = M.n; for (const [x, z] of l) M.dot(x, typeof h === 'function' ? h(x, z) : h, z, 0, up, 0, col, k); for (const f of THREE.ShapeUtils.triangulateShape(c, [])) M.I.push(b + f[0], b + f[1], b + f[2]); }, seg = touch ? 14 : 24;
   // what f draws, y higher, and what one bumps into there
   const lift = (M, y, f) => { const n = solid.length; M.move(0, y, 0, 0, f); for (const o of solid.slice(n)) o.y = (o.y || 0) + y; };
@@ -35,9 +36,10 @@ export function spaces({ add, lit, wall, rail, slab, block, solid, put, T, S, to
     // lamps
     for (const r of ROOMS) if (!['dome', 'mars', 'craze', 'west', 'bend', 'planets', 'weather', 'lab'].includes(r.id)) { const A = r.poly.map(q => q[0]), B = r.poly.map(q => q[1]), g = r.h > 6 ? 6 : 3.6; for (let a = Math.min(...A) + 1.6; a < Math.max(...A); a += g) for (let b = Math.min(...B) + 1.6; b < Math.max(...B); b += g) if ((r.id !== 'great' || b > 38.8) && roomAt(a, b) === r && roomAt(a + .7, b + .4) === r && roomAt(a - .7, b - .4) === r) M.box(1.1, .03, .5, a, r.h - .06 + (LOW.includes(r.id) ? 0 : RAISE), b, r.h > 6 ? 0xfff0d8 : 0xfff6e8, GLOW); }
   });
+  await rest();
   // ---- the great hall
-  add('dare', M => dare(M, { rail, slab, block, solid, put, T, S, touch, label }), -RAISE);
-  lit(CRAZE, M => craze(M, { shell, T, S, slab, block }), -RAISE); lit(SUITS, M => suits(M, { S, block }), -RAISE); lit(WEATHER, M => weather(M, { shell, T, S, slab, block }), -RAISE);
+  add('dare', M => dare(M, { rail, slab, block, solid, put, T, S, touch, label }), -RAISE); await rest();
+  lit(CRAZE, M => craze(M, { shell, T, S, slab, block }), -RAISE); await rest(); lit(SUITS, M => suits(M, { S, block }), -RAISE); await rest(); lit(WEATHER, M => weather(M, { shell, T, S, slab, block }), -RAISE); await rest();
   // ---- the rooms round it
   add('round', M => {
     // The tunnel that climbs from the tickets and the vault with the portholes are in src/rocket-center/tunnelroom.js.
@@ -72,6 +74,7 @@ export function spaces({ add, lit, wall, rail, slab, block, solid, put, T, S, to
     // the ride in a box
     { const x = 6.9, z = 61.8; slab(M, 6, 3.2, 4, x, .5, z, 0x2f3f63, PAINT); block(6, .5, 4, x, 0, z); for (const [u, v] of [[-2, -1.4], [2, -1.4], [2, 1.4], [-2, 1.4]]) M.tube([x + u, 0, z + v], [x + u * .8, .55, z + v], .12, 0x8f9397, METAL); put(M, T('HYPERSHIP', 70, '#f0a24c'), x - 3.03, 2.2, z, .6, -1, 0, 0x2f3f63); }
   }, -RAISE);
+  await rest();
   // ---- towards the station
   add('ways', M => {
     // simulators: three rings in one another, two cabins on arms, seats with goggles
@@ -88,6 +91,7 @@ export function spaces({ add, lit, wall, rail, slab, block, solid, put, T, S, to
     // the camp's floor: rows of desks before screens, a cockpit
     for (const q of [4.6, 7.4]) for (const p of [35, 41]) { b(4.6, .8, .9, p, 0, q, 0x3a4a63, PAINT); at(p, q, () => { for (let i = 0; i < 3; i++) M.box(.7, .45, .05, -1.5 + i * 1.5, .85, 0, 0x9fc4e8, GLOW); }); } b(12, 3, .2, 38, 1, 1.2, 0x12405f, PAINT); b(6, 3.4, 4, 56, 0, 5, WHITE, PAINT); at(59.02, 5, () => { M.box(.05, .8, 2.6, 0, 2.1, 0, 0x101113, PAINT); });
   }, -RAISE);
+  await rest();
   add('stars', M => {
     // the small theatre: a screen in the north, rows of seats
 lift(M, RAISE, () => { M.board(-15.2, .9, 29.2, 5.6, 2.7, -1, 0, [0, 0, 0, 0], 0x6f8fa8, PAINT); for (let i = 0; i < 5; i++) slab(M, .5, .45, 3.7, -26.4 + i * 1.6, 0, 30.4, 0x7a2f2a, PAINT); });
