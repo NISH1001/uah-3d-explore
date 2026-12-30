@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { PAINT, METAL, PRINT, GLOW, SCREEN, CONCRETE, MATT } from './hallmesh.js';
 import { INK, BOARD } from './litroom.js';
 import { WING, LINK, RISE, REC, NORTH, UP } from './museum.js';
+import { unit } from './museumkit.js';
 
 // The shop in the glass wing, and at its west end the wide steps up to the tickets. Its light was worked out in two parts (tools/bake_room.mjs): the lamps, and the sky through the glass, which follows the hour.
 // Under the roof it is open: a white ribbed deck on light trusses, dark blue girders, fat round ducts in blue and green. Shelves of pale wood on steel, towers of wire baskets by the glass, red shelves along the south wall.
@@ -93,3 +94,4 @@ export function shop(M, { wall, slab, moved, solid, T, S }) {
     for (const x of [14.6, 16.4]) M.move(x, 1.07, z0, .3, () => { M.box(.24, .015, .2, 0, 0, 0, K, PAINT); M.box(.04, .16, .03, 0, .01, .02, 0x3a3d42, METAL); M.at(m4().makeRotationX(.2).setPosition(0, .13, 0), () => { M.box(.38, .26, .025, 0, 0, 0, K, PAINT); M.quad([.175, .245, -.0135], [-.175, .245, -.0135], [-.175, .015, -.0135], [.175, .015, -.0135], 0x9fc4e8, SCREEN, [0, 0, 0, 0]); }); M.box(.085, .03, .17, .36, 0, .2, 0x26282c, PAINT); });
     for (let i = 0; i < 3; i++) { M.box(.22, .09, .16, 15.2 + i * .27, 1.07, z0 + .28, dye[[2, 1, 6][i]], PAINT); for (let j = 0; j < 5; j++) M.box(.03, .07, .12, 15.12 + i * .27 + j * .04, 1.1, z0 + .28, dye[(i * 3 + j) % 8], PAINT); } say('PLEASE PAY HERE', x0, .5, z0 + .403, .16, 0, 1, 0x27324a); say('PLEASE PAY HERE', x0, .5, z0 - .403, .16, 0, -1, 0x27324a); }
 }
+export const build = unit(async K => K.lit(SHOP_ROOM, M => shop(M, K), RISE), [1024, .75]);

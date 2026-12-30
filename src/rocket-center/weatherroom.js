@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { PAINT, METAL, DULL, PRINT, GLOW, SCREEN, CONCRETE, MATT } from './hallmesh.js';
+import { PAINT, METAL, PRINT, GLOW, SCREEN, CONCRETE, MATT } from './hallmesh.js';
 import { INK } from './litroom.js';
 import { RAISE } from './museumrooms.js';
+import { unit } from './museumkit.js';
 
 // The climate hall "How We Know the Weather": a wall of storms behind concrete posts, over it a band of small hanging discs that glitter, a wall with an evening sky under a long row of screens, six-sided tiles, a radar dome cut open, and desks of birch.
 // The pictures are made up (tools/draw_weather_picture.py). The light was worked out once (tools/bake_room.mjs, src/rocket-center/litroom.js), so nothing here may depend on the device. What hangs on the other walls is a guess.
@@ -61,3 +62,4 @@ export function weather(M, { shell, T, S, slab, block }) {
   M.lathe([[0, .3], [.1, .32, 0xd4d2d6], [.5, .42, WHITE], [.8, .78, WHITE], [.87, .8, WHITE], [.85, .74, WHITE], [.6, .42, 0xcfe0ea], [.58, .001, 0xcfe0ea]], { seg: 40, k: PAINT, x: -38.7, z: 72.5, smooth: true }); block(1.45, .9, 1.45, -38.7, 0, 72.5); for (let i = 0; i < 15; i++) { const a = i * 2.4, q = .13 * Math.sqrt(i) * .95, r = .22 - i * .007; M.ball(r, -38.7 + Math.cos(a) * q, .76 - q * .1 + i % 3 * .03, 72.5 + Math.sin(a) * q, 0xf1f3f7, MATT, 14); }
   { const Y = 0xd0a02c; for (const [w, d, bx, bz] of [[.16, 2.5, -47.4, 67.3], [.9, .16, -50.4, 68.5]]) slab(M, w, 2.5, d, bx, 0, bz, Y, PAINT); M.box(3.5, .16, 2.6, -49.1, 2.5, 67.3, Y, PAINT); M.box(3.5, .42, .06, -49.1, 2.5, 68.62, Y, PAINT); say('STORM SHELTER', -49.1, 2.58, 68.656, .26, 0, 1, Y, '#1a1b1e', 70); for (let i = 0; i < 13; i++) M.quad([-47.315, .35, 66.2 + i * .19], [-47.315, .35, 66.3 + i * .19], [-47.315, .2, 66.2 + i * .19], [-47.315, .2, 66.1 + i * .19], 0x1a1b1e, PAINT); M.box(2.9, .08, .4, -49.3, .45, 66.35, 0x8a8478, PAINT); block(2.9, .5, .4, -49.3, 0, 66.35); M.box(3.2, .05, .1, -49.1, 2.42, 67.3, 0xfff2d8, [6, 0, 50, 0]); }
 }
+export const build = unit(async K => { K.plain(['weather']); K.lit(WEATHER, M => weather(M, K), -RAISE); }, [1024, 1.25]);

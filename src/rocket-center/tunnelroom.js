@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { light } from '../fitlight.js';
+import { O, N, FLOOR } from './museum.js';
+import { unit } from './museumkit.js';
 import { tunnelShape, CHART, SIZE, X0, R, UP, Z0, Z1, A0, A1, B0, BM, BR, BUP, BH, DOOR, LEN, BLEN, RISE } from './tunnelshape.js';
 
 // The tunnel from the tickets to the portholes, as it looks: its light was worked out once in Blender (tools/bake_tunnel.mjs) and lies on a picture. What shines in floor and metal is followed to the wall it comes from and read there from a second, small picture.
@@ -89,7 +91,12 @@ export class Tunnel {
     const u = this.u = { uLit: { value: blank() }, uSeen: { value: blank() }, uPrint: { value: print }, uLamp: { value: new THREE.Color() }, uOn: { value: 0 }, eye: { value: eye } }, o = { uniforms: u, vertexShader: vert, fragmentShader: frag(touch), side: THREE.DoubleSide, name: 'nocollide' }, mat = new THREE.ShaderMaterial({ ...o, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, forceSinglePass: true });      // the clear discs come last in the one mesh
     this.mesh = new THREE.Mesh(g, mat); this.mesh.name = 'museum tunnel'; this.mesh.renderOrder = -1; g.computeBoundingSphere(); g.computeBoundingBox();
   }
-  // its pictures are fetched on coming nearer
-  step(d, renderer) { this.u.uLamp.value.setScalar(light.uLamp.value.r); if (this.asked || d > 34) return; this.asked = true; const get = async (name, mips) => { const r = await fetch(`data/${name}.webp`); if (!r.ok) throw new Error(name); const t = new THREE.Texture(await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = mips; t.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; renderer.initTexture(t); t.image.close?.(); return t; };
-    Promise.all([get(this.touch ? 'tunnel_light_small' : 'tunnel_light', true), get('tunnel_seen', true)]).then(([a, b]) => { const u = this.u; u.uLit.value.dispose(); u.uSeen.value.dispose(); u.uLit.value = a; u.uSeen.value = b; u.uOn.value = 1; }).catch(e => { console.warn('The light of the tunnel did not load', e); setTimeout(() => { this.asked = false; }, 2e4); }); }
+  // its pictures are fetched when it is asked for the first time
+  step(renderer) { this.u.uLamp.value.setScalar(light.uLamp.value.r); if (this.asked) return; this.asked = true; const get = async (name, mips) => { const r = await fetch(`data/${name}.webp`); if (!r.ok) throw new Error(name); const t = new THREE.Texture(await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = mips; t.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; renderer.initTexture(t); t.image.close?.(); return t; };
+    Promise.all([get(this.touch ? 'tunnel_light_small' : 'tunnel_light', true), get('tunnel_seen', true)]).then(([a, b]) => { const u = this.u; if (this.gone) { a.dispose(); b.dispose(); return; } u.uLit.value.dispose(); u.uSeen.value.dispose(); u.uLit.value = a; u.uSeen.value = b; u.uOn.value = 1; }).catch(e => { console.warn('The light of the tunnel did not load', e); setTimeout(() => { this.asked = false; }, 2e4); }); }
+  free() { this.gone = this.asked = true; for (const k of ['uLit', 'uSeen', 'uPrint']) this.u[k].value.dispose(); }
 }
+export const build = unit(async (K, rest) => {
+  K.plain(['west', 'bend']); const s = tunnelShape({ low: K.touch }); await rest(); const t = new Tunnel(K.touch, K.eye, s); t.mesh.position.set(O[0], FLOOR, O[1]); t.mesh.rotation.y = Math.atan2(N[0], N[1]);
+  K.show(t.mesh, R => t.step(R), () => t.free());
+}, [16, 1]);
