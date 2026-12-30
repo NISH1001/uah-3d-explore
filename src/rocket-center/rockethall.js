@@ -64,9 +64,9 @@ let LINKS; const land = q => inFence(...q) ? COURT : PUBLIC, door = (from, a, b,
 const links = () => LINKS ||= [{ from: 0, to: 1, a: PASS_, b: DOWN.at(-1), via: DOWN.slice(0, -1) }, door(0, at(82.1, 4), at(82.1, -1.2), { timed: true }), door(1, YARDDOOR.in, YARDDOOR.out), door(1, EAST_.in, EAST_.out),
   door(2, F.at(23, F.EAST.b), F.at(31.6, F.EAST.b)), door(2, F.at(F.NORTH.a, 1.8), F.at(F.NORTH.a, -5.6)), door(2, F.at(SOUTH.a, 77.4), F.at(SOUTH.a, 84)), ...GATES.map(([s, e]) => door(2, ...[-5, 1.6].map(t => F.at(...park((s + e) / 2, t))))), { from: COURT, to: PUBLIC, a: [-1125.4, 1338], b: [-1127.6, 1333.8], timed: true, both: true }];
 // Undefined if nothing of this lies between the two.
-export function hallPlan(guide, P, b) {
+export function* hallPlan(guide, P, b) {
   const a = [P.x, P.z], ia = HOUSES.findIndex(h => h.in(P)), ib = HOUSES.findIndex(h => h.has(...b)), from = ia < 0 ? land(a) : ia, to = ib < 0 ? land(b) : ib; if (from === PUBLIC && to === PUBLIC) return undefined;
-  return lead(links(), from, to, a, b, (area, u, v) => typeof area === 'number' ? guide.round({ x: u[0], z: u[1] }, { x: v[0], z: v[1], tight: true }, 30000) : area === COURT || Math.hypot(u[0] - v[0], u[1] - v[1]) < 90 ? guide.round({ x: u[0], z: u[1] }, { x: v[0], z: v[1] }, 90000) || guide.outdoors(u, v) : guide.outdoors(u, v));      // the paths of the campus know nothing of the fence
+  return yield* lead(links(), from, to, a, b, function* (area, u, v) { return typeof area === 'number' ? yield* guide.round_({ x: u[0], z: u[1] }, { x: v[0], z: v[1], tight: true }, 30000) : area === COURT || Math.hypot(u[0] - v[0], u[1] - v[1]) < 90 ? (yield* guide.round_({ x: u[0], z: u[1] }, { x: v[0], z: v[1] }, 90000)) || (yield* guide.outdoors_(u, v)) : yield* guide.outdoors_(u, v); });      // the paths of the campus know nothing of the fence
 }
 
 // For src/outlook.js: the openings of the hall. Its two western windows are behind black curtains; from inside, the campus is drawn only where one of these shows it.

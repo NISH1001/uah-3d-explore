@@ -11,11 +11,11 @@ export function chain(links, from, to, a, b, shut) {
   while (open.length) { open.sort((u, v) => u.L - v.L); const e = open.shift(); if (end && e.L >= end.L) break; const k = N.indexOf(e.n); if (best.has(k)) continue; best.set(k, e); if (e.n.dst === to) { const L = e.L + d(e.n.q, b); if (!end || L < end.L) end = { L, was: e }; } for (const m of N) if (m.src === e.n.dst && m.i !== e.n.i && !best.has(N.indexOf(m))) open.push({ n: m, L: e.L + d(e.n.q, m.p) + m.len, was: e }); }
   if (!end) return null; const out = []; for (let e = end.was; e; e = e.was) out.unshift(e.n); return out;
 }
-// leg(area, a, b): the points from a to b within one area, or null
-export function lead(links, from, to, a, b, leg) {
+// *leg(area, a, b): the points from a to b within one area, or null
+export function* lead(links, from, to, a, b, leg) {
   const shut = new Set(), done = new Map(); for (let k = 0; k < 7; k++) {
     const C = chain(links, from, to, a, b, shut); if (!C) return null; const out = []; let at = a, area = from, bad = false, last = -1;
-    for (const n of [...C, null]) { const goal = n ? n.p : b, key = [area, ...at, ...goal].join(), w = done.has(key) ? done.get(key) : leg(area, at, goal); done.set(key, w); if (!w) { shut.add(n ? n.i : last); bad = true; break; } out.push(...w); if (n) { const v = n.way ? n.l.via || [] : [...(n.l.via || [])].reverse(); for (const [x, z] of [...v, n.q]) out.push({ x, z, tight: true }); at = n.q; area = n.dst; last = n.i; } }
+    for (const n of [...C, null]) { const goal = n ? n.p : b, key = [area, ...at, ...goal].join(), w = done.has(key) ? done.get(key) : yield* leg(area, at, goal); done.set(key, w); if (!w) { shut.add(n ? n.i : last); bad = true; break; } out.push(...w); if (n) { const v = n.way ? n.l.via || [] : [...(n.l.via || [])].reverse(); for (const [x, z] of [...v, n.q]) out.push({ x, z, tight: true }); at = n.q; area = n.dst; last = n.i; } }
     if (!bad) return out; if (shut.has(-1)) return null;
   } return null;
 }
