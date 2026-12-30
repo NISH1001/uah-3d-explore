@@ -116,6 +116,7 @@ class Visitor extends Passer {
   stranger(rel) { if (this.rest > 0 || Math.abs(rel) > 1.4 || this.mate) return; this.rest = rnd(35, 80); const K = KINDS_[this.type], r = Math.random(); this.peek = rnd(.8, 1.8); if (r < .4) { const L = K.near && r < .28 ? K.near : r < .15 ? ['Hi!', 'Hello.', 'Hi there.'] : K.say; this.say(pick(L), 2.8); } }
   show(on) { super.show(on); if (!on) this.g.visible = false; }
   tick(dt, player, time) {
+    if (this.gone) return;      // the body is taken out of the physics: asking for it would stop the physics for good
     { const { folk } = this.M.physics, h = this.body.collider(0).handle, P = player.pos; if (this.pass > 0) { if ((this.pass -= dt) <= 0) folk.set(h, this); } else if (Math.abs(P.y - this.pos.y) < 1.5 && dist(P, this.pos) < .66) { if ((this.near_ = (this.near_ || 0) + dt) > .6) { this.near_ = 0; this.pass = 2.5; folk.set(h, THROUGH); } } else this.near_ = 0; }      // pressed against: after a moment they let one through, so that nobody is shut in
     if (this.revoice && !this.talking) this.voice(); if (this.kid) this.phase += this.v * dt * 1.5; const seen = this.M.shown(this); super.tick(dt, player, time); if (this.indoors) this.mesh.castShadow = false; if (!seen) { this.g.visible = false; if (this.bubble) this.bubble.visible = false; return; }
     if (this.spot_) this.spot_.visible = this.sat < .3 && this.M.eye.distanceTo(this.pos) < 35;
@@ -152,7 +153,7 @@ class Party {
 }
 
 // Only the areas that have been walked through and checked; the ticket side and the park follow
-const OPEN = ['hall'];
+const OPEN = ['hall', 'front', 'park'];
 export class Visitors {
   constructor({ people, scene, physics, player, touch, rocketHall, grounds }) {
     Object.assign(this, { people, scene, physics, player, touch, rocketHall, grounds, terrain: people.terrain, traffic: people.traffic, taken: new Set(), eye: new THREE.Vector3(), dir: new THREE.Vector3(), now: [], on_: [], count: 0, warm: false, made: [], freed: 0, n: 0 });
@@ -192,7 +193,7 @@ export class Visitors {
   }
   // Away for good: the figure, its clothes, bones and body in the world. What it shares with others, points and bones’ weights, stays on the chip.
   leave(a, P) {
-    for (const p of P.who) { if (this.people.talk?.p === p) this.people.stop('Bye!'); for (const s of [p.spot, P.places.get(p)]) if (s) this.taken.delete(s); this.scene.remove(p.g); if (p.bubble) { p.bubble.material.map.dispose(); p.bubble.material.dispose(); } this.physics.folk.delete(p.body.collider(0).handle); this.physics.world.removeRigidBody(p.body); p.on = false; p.hidden = true;
+    for (const p of P.who) { if (this.people.talk?.p === p) this.people.stop('Bye!'); for (const s of [p.spot, P.places.get(p)]) if (s) this.taken.delete(s); this.scene.remove(p.g); if (p.bubble) { p.bubble.material.map.dispose(); p.bubble.material.dispose(); } this.physics.folk.delete(p.body.collider(0).handle); this.physics.world.removeRigidBody(p.body); p.gone = true; p.on = false; p.hidden = true;
       const m = p.mesh; m.skeleton.dispose(); /* the empty lists: or they would be read back from the chip first, see src/spare.js */ for (const k of ['color', 'aPat']) m.geometry.attributes[k].array = new Float32Array(0);
       for (const g of [m.geometry, ...p.twins]) { for (const k of Object.keys(g.attributes)) if (g !== m.geometry || k !== 'color' && k !== 'aPat') g.deleteAttribute(k); if (g === m.geometry) g.setIndex(null); g.morphAttributes = {}; g.dispose(); } const i = a.who.indexOf(p); if (i >= 0) a.who.splice(i, 1); this.freed++; }
     for (const q of P.places.values()) this.taken.delete(q); a.parties.splice(a.parties.indexOf(P), 1);

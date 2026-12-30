@@ -33,9 +33,10 @@ export class Grounds {
   get ready() { return this.state === 2; }
   covers(x, z, r = NEAR) { return Math.hypot(x - AT[0], z - AT[1]) < r; }
   // Is this a place that is not there yet? Then `f` is called as soon as it is. Only the last one who asks is remembered.
-  wait(x, z, f) { this.then = null; if (this.state >= 2 || !this.covers(x, z)) return false; this.then = f; this.fast = true; this.say?.('Opening the Rocket Center …'); this.start(); return true; }
+  // `goal`: where they will arrive, so that the rooms there are fetched meanwhile.
+  wait(x, z, f) { this.then = this.goal = null; if (this.state >= 2 || !this.covers(x, z)) return false; this.then = f; this.goal = new THREE.Vector3(x, 0, z); this.fast = true; this.say?.('Opening the Rocket Center …'); this.start(); return true; }
   update(p, h) { if (this.state === 0) { if (this.covers(p.x, p.z)) this.start(); } else if (this.state === 2) for (const q of this.parts) q.step(h.step, h.player, h.driving); }
-  start() { if (this.state === 0) this.done = this.make().catch(e => { console.error('The Rocket Center could not be built', e); this.state = 3; const f = this.then; this.then = null; f?.(); }); return this.done; }
+  start() { if (this.state === 0) this.done = this.make().catch(e => { console.error('The Rocket Center could not be built', e); this.state = 3; const f = this.then; this.then = this.goal = null; f?.(); }); return this.done; }
   async make() {
     this.state = 1; const { terrain, town, physics, touch } = this, W = town.userData, next = () => new Promise(requestAnimationFrame), rest = rests(4), hurry = rests(14), breathe = () => (this.fast ? hurry : rest)();
     const work = buildRocketCenter(terrain, W.west, touch); const T = this.took = [], time = f => { const t = performance.now(), r = f(); T.push(+(performance.now() - t).toFixed(1)); return r; }; let r = time(() => work.next()); while (!r.done) { await next(); r = time(() => work.next()); }
@@ -47,6 +48,6 @@ export class Grounds {
     // Seen one group after the other, so that the chip never gets all their shapes in one picture; the plain ones stand until the last is there.
     for (const e of groups) { W.add(...e); still(e[0]); await next(); }
     this.parts = [new CourtGate(this.scene, physics.world), new ParkRides(this.scene)]; [this.courtGate, this.parkRides] = this.parts; this.far.removeFromParent(); this.far.geometry.dispose(); this.afar.age = 1e9; await next(); this.warm?.scan();
-    this.state = 2; const f = this.then; this.then = null; f?.();
+    this.state = 2; const f = this.then; this.then = this.goal = null; f?.();
   }
 }
