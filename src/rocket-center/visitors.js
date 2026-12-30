@@ -6,7 +6,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { Passer, Passers } from '../passers.js';
 import { contact } from './moonrocket.js';
 import { inDavidson } from './davidson.js';
-import { back, inside, inMuseum } from './museum.js';
+import { back, inside } from './museum.js';
 import { states, unitAt } from './museumstate.js';
 import { NETS } from './visitornets.js';
 import { KINDS_, EXHIBITS, PARTIES, CHATS } from './visitorkinds.js';
@@ -55,6 +55,8 @@ function unbadge(g, src) {
 }
 // Where the feet meet the floor: the soft dark spot of the rockets outside, one shape for all
 const spots = () => spots.made ||= contact([[0, 0, .5, .46, 0, .34], [0, -.03, .26, .27, 0, .42]], .012);
+// the rooms of the main building that belong to an area
+const UNITS = { front: ['shop', 'tickets', 'tunnel', 'craze', 'mars', 'weather'], great: ['great', 'lab', 'station'] };
 const AT = {};
 class Visitor extends Passer {
   get kid() { return this.type === 'child'; }
@@ -131,10 +133,13 @@ class Party {
   // A free exhibit with room for all; the nearer ones and those the leader likes first.
   choose(first) {
     const { M } = this, net = M.net(this.area), size = this.spec.with.length, K = KINDS_[this.spec.with[0]], kid = this.spec.with.includes('child') ? KINDS_.child.likes : {}, free = s => s.queue ? this.queued ? 0 : s.slots.length - 1 - s.slots.findLastIndex(q => M.taken.has(q)) : s.slots.filter(q => !M.taken.has(q)).length, L = net.stops.filter(s => s !== this.stop && !this.last.includes(s) && free(s) >= size && (first || net.way(this.stop.node, s.node)));
-    return weighed(L, s => (1 + (K.likes[s.tag] || 0) + (kid[s.tag] || 0)) * (s.weight || 1) * (first ? this.near(s) : 1 / (1 + (net.way(this.stop.node, s.node).d / 22) ** 1.5)));
+    return weighed(L, s => (1 + (K.likes[s.tag] || 0) + (kid[s.tag] || 0)) * (s.weight || 1) * (first ? this.near(s) : (.35 + 1 / (1 + (Math.hypot(s.slots[0].x - M.player.pos.x, s.slots[0].z - M.player.pos.z) / 40) ** 2)) / (1 + (net.way(this.stop.node, s.node).d / 22) ** 1.5)));
   }
   // when an area fills, most of its people are in sight of whoever comes, but nobody right before their eyes
-  near(s) { const P = this.M.player.pos, [x, z] = [s.slots[0].x, s.slots[0].z], d = Math.hypot(x - P.x, z - P.z); return d < 7 ? .05 : 1 / (1 + (d / 30) ** 2); }
+  near(s) {
+    const { M } = this, P = M.player.pos, x = s.slots[0].x - P.x, z = s.slots[0].z - P.z, d = Math.hypot(x, z), v = 1 / (1 + (d / 30) ** 2); if (!this.area.settled) return d < 7 ? .05 : v;
+    return d < 18 ? 0 : v * ((x * M.dir.x + z * M.dir.z) / d < .3 ? 6 : .3);      // later ones come from where one does not look
+  }
   next() { const s = this.choose(false); if (!s) { this.stay = 6; return false; } this.last = [this.stop, ...this.last].slice(0, 3); this.settle(s); this.n++; return true; }
   settle(s) {
     const { M } = this, K = KINDS_[this.spec.with[0]]; for (const q of this.places.values()) M.taken.delete(q); this.stop = s; this.stay = rnd(...K.stay) * (this.spec.with.includes('child') ? .8 : 1); this.places.clear(); const free = s.slots.filter(q => !M.taken.has(q)), a = pick(free); if (s.queue) { this.queued = true; free.splice(0, 1e3, ...s.slots.slice(s.slots.findLastIndex(q => M.taken.has(q)) + 1)); } else free.sort((p, q) => dist(p, a) - dist(q, a)); const seats = s.seats.filter(q => !M.taken.has(q));
@@ -157,6 +162,12 @@ export class Visitors {
   invite(a, room) {
     a.plan ||= []; const K = a.name, two = this.touch ? .5 : 1; for (const s of a.who.length || a.plan.length ? [] : a.net.staff || []) if (room > 0) { a.plan.push({ spec: { with: [s.kind] }, post: s.at ? s : null }); room--; }
     while (room > 0) { const spec = weighed(PARTIES.filter(p => p.with.length <= room), p => (p[K] || 0) * (p.with.length > 2 ? two : 1) * (a.plan.some(q => q.spec === p) || a.parties.some(q => q.spec === p) ? .12 : 1)); if (!spec) break; a.plan.push({ spec }); room -= spec.with.length; }
+  }
+  // The areas are long: whoever walks on finds people there too. The party furthest away goes, and another comes nearer by.
+  follow(a, P) {
+    const less = this.wanted() - a.who.length; if (less > 0) { this.invite(a, less); return; }
+    if (a.who.filter(p => dist(p.pos, P) < 55).length >= Math.min(5, a.who.length * .5)) return; let best = null, m = 85; for (const q of a.parties) if (!q.post && q.ready) { const d = Math.min(...q.who.map(p => dist(p.pos, P))); if (d > m) { m = d; best = q; } }
+    if (best) { const n = best.who.length; this.leave(a, best); this.invite(a, n); this.list(); }
   }
   // One person: a figure of the campus in clothes of their kind, smaller for a child. Never more than one in a picture.
   make(a) {
@@ -181,17 +192,19 @@ export class Visitors {
       for (const g of [m.geometry, ...p.twins]) { for (const k of Object.keys(g.attributes)) if (g !== m.geometry || k !== 'color' && k !== 'aPat') g.deleteAttribute(k); if (g === m.geometry) g.setIndex(null); g.morphAttributes = {}; g.dispose(); } const i = a.who.indexOf(p); if (i >= 0) a.who.splice(i, 1); this.freed++; }
     for (const q of P.places.values()) this.taken.delete(q); a.parties.splice(a.parties.indexOf(P), 1);
   }
-  letgo(a) { a.plan = null; while (a.parties.length) this.leave(a, a.parties.at(-1)); }
+  letgo(a) { a.plan = null; a.settled = false; a.look = 9; while (a.parties.length) this.leave(a, a.parties.at(-1)); }
   list() { this.on_ = this.areas.flatMap(a => a.awake ? a.who : []); if (this.people.list) this.people.all = [...this.people.list, ...this.people.passing?.on || []]; }
 
   // ---- which areas are awake
   wants(a, P) {
     if (!this.count) return false; const [hall, front] = this.rocketHall.rooms, e = this.eye;
     if (a.name === 'hall') return hall.state === 2 && (inDavidson(P) || !inside(P) && hall.hall.all.visible && hall.gap(e) < 40);
-    if (a.name === 'front') return front.state === 2 && (inside(P) || !inDavidson(P) && front.hall.all.visible && front.gap(e) < 40); if (inside(P)) return false; return this.grounds.ready && (!inDavidson(P) || P.y < 7.8) && Math.hypot(P.x + 960, P.z - 1395) < 260;
+if (UNITS[a.name]) return front.state === 2 && (inside(P) || !inDavidson(P) && front.hall.all.visible && front.gap(e) < 40) && UNITS[a.name].some(u => this.drawn()[u] === 3);
+    if (inside(P)) return false; return this.grounds.ready && (!inDavidson(P) || P.y < 7.8) && Math.hypot(P.x + 960, P.z - 1395) < 260;
   }
   // Is this one drawn? In the main building only with the rooms that are.
-  shown(p) { if (p.area.name === 'hall') return this.rocketHall.rooms[0].hall?.all.visible; if (p.area.name !== 'front') return true; if (!this.rocketHall.rooms[1].hall?.all.visible) return false; if (this.n_at !== this.n) { this.n_at = this.n; const [a, b] = back(this.eye.x, this.eye.z); this.units = states(a, b, !!this.touch); } const [a, b] = back(p.pos.x, p.pos.z); const u = unitAt(a, b); return !u || this.units[u] === 3; }
+drawn() { if (this.n_at !== this.n) { this.n_at = this.n; const [a, b] = back(this.eye.x, this.eye.z); this.units = states(a, b, !!this.touch); } return this.units; }
+  shown(p) { if (p.area.name === 'hall') return this.rocketHall.rooms[0].hall?.all.visible; if (!UNITS[p.area.name]) return true; if (!this.rocketHall.rooms[1].hall?.all.visible) return false; const u = unitAt(...back(p.pos.x, p.pos.z)); return !u || this.drawn()[u] === 3; }
   // The floor under somebody: the first solid thing below the chest, for floors lie over each other here.
   ground(x, z) {
     const p = this.cur, r = this.ray ||= new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }); r.origin.x = x; r.origin.y = p.pos.y + .9; r.origin.z = z; const h = this.physics.world.castRay(r, 3, true, RAPIER.QueryFilterFlags.ONLY_FIXED | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS); return h ? r.origin.y - h.timeOfImpact + .01 : p.pos.y;
@@ -213,7 +226,8 @@ export class Visitors {
   update(dt, player, camera, time) {
     this.n++; this.player = player; this.eye.copy(camera.position); camera.getWorldDirection(this.dir); const P = player.pos;
     for (const a of this.areas) {
-      const on = this.wants(a, P); if (on !== a.awake) { a.awake = on; a.away = 0; for (const p of a.who) p.show(on); if (on && !a.plan) this.invite(a, this.wanted() - a.who.length); this.list(); } if (!on) { if ((a.plan || a.who.length) && (a.away += dt) > AWAY) { this.letgo(a); this.list(); } continue; }
+      const on = this.wants(a, P); if (on !== a.awake) { a.awake = on; a.away = 0; a.look = 9; for (const p of a.who) p.show(on); if (on && !a.plan) this.invite(a, this.wanted() - a.who.length); this.list(); } if (!on) { if ((a.plan || a.who.length) && (a.away += dt) > AWAY) { this.letgo(a); this.list(); } continue; }
+      if (!a.plan?.length && (a.look = (a.look ?? 9) - dt) < 0) { a.look = 7; a.settled = true; this.follow(a, P); }
       if (a.plan?.length && this.n % 3 === 0 && !this.built) { this.built = true; this.make(a); }
     } this.built = false;
     this.on_.forEach((p, i) => { p.owed = (p.owed || 0) + dt; if ((!this.shown(p) || this.eye.distanceTo(p.pos) > 120) && (this.n + i) % 5 || p.away && p.owed + dt < .052) return; this.cur = p; p.tick(Math.min(p.owed, .25), player, time); p.owed = 0; }); this.chats(dt);
