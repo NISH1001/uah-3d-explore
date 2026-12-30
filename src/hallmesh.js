@@ -93,7 +93,7 @@ void main(){
   vec3 L;float up=.5+.5*n.y;
   if(P.x>LEN+.2){L=uDay*(.34+.12*n.x)+uLamp*(.3+.25*up);}
   else{float w=north(P,n,112.1,140.1)+north(P,n,79.1,107.1),e=east(P,n);vec2 v=AX-P.yz;float d=length(v),R=body(P.x),o=R<.1?0.:clamp(R/max(d,.1),0.,1.),shut=1.-.62*o*o*max(0.,dot(n.yz,v/max(d,.1)));
-    float open=.65+.35*smoothstep(35.,115.,P.x);L=uDay*(1.35*w+1.1*e+open*(.06+.09*(1.-up))*shut)+uLamp*(1.2*lamps(P,n)+(.18+.1*(1.-up))*shut);L*=1.22;{vec2 z=P.xz-vec2(8.2,22.2);if(P.y<4.6&&P.y>.27&&dot(z,z)<9.6)L+=uLamp*(.7+.9*max(0.,dot(n,normalize(vec3(-z.x,4.6-P.y,-z.y+.01))))+.3*max(0.,.6-P.y*.2));}if(P.y<4.)L*=.82+.18*smoothstep(0.,1.5,P.y+max(0.,n.y)*2.);}
+    float open=.65+.35*smoothstep(35.,115.,P.x);float far=(1.-smoothstep(30.,85.,P.x))*(kind==5?.4:1.);L=uDay*(1.35*w+1.1*e+open*(.06+.09*(1.-up))*shut)+uLamp*((1.2+1.7*far)*lamps(P,n)+(.18+.1*(1.-up)+far*(.2+.12*(1.-up)))*shut);L*=1.22;{vec2 z=P.xz-vec2(8.2,22.2);if(P.y<4.6&&P.y>.27&&dot(z,z)<9.6)L+=uLamp*(.7+.9*max(0.,dot(n,normalize(vec3(-z.x,4.6-P.y,-z.y+.01))))+.3*max(0.,.6-P.y*.2));}if(P.y<4.)L*=.82+.18*smoothstep(0.,1.5,P.y+max(0.,n.y)*2.);}
   float c=max(0.,-dot(n,I)),F=pow(1.-c,5.)*(kind==5?.38+.3*vn(P.xz*vec2(.9,2.3)):1.),rough=1.-gloss;vec3 r=reflect(I,n),E=gloss>.15&&P.x<LEN?seen(P+n*.02,r,kind==5?.13:kind==4?.8:.07+rough*.55):L*.25;
   if(kind==8){gl_FragColor=vec4(E,.06+.5*F);}
   else{vec3 base=kind==5?vec3(.1):mix(vec3(.04),col,metal);if(kind==4)E*=.45;gl_FragColor=vec4(col*L*(1.-metal*.72)+E*(base+(1.-base)*F*gloss)*mix(gloss,1.,metal),alpha);}
