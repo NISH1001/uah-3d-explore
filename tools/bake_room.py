@@ -16,7 +16,7 @@ try:
     cy.device = 'GPU'
 except Exception as e: print('no graphics card', e)
 sc.render.threads_mode = 'FIXED'; sc.render.threads = 4; cy.samples = int(rays); cy.max_bounces = 8; cy.diffuse_bounces = 7; cy.sample_clamp_indirect = 6; cy.use_adaptive_sampling = False; cy.use_denoising = False
-sc.world = bpy.data.worlds.new('w'); sc.world.use_nodes = True; b = sc.world.node_tree.nodes['Background']; b.inputs[0].default_value = (1, .95, .89, 1); b.inputs[1].default_value = A['air']
+sc.world = bpy.data.worlds.new('w'); sc.world.use_nodes = True; air = sc.world.node_tree.nodes['Background']; air.inputs[0].default_value = (1, .95, .89, 1); air.inputs[1].default_value = A['air']
 def material(name, picture=None):
     m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); M = t.nodes.new; o, d, g, s = M('ShaderNodeOutputMaterial'), M('ShaderNodeBsdfDiffuse'), M('ShaderNodeEmission'), M('ShaderNodeAddShader'); e = M('ShaderNodeAttribute'); e.attribute_name = 'glow'; J = t.links.new
     if picture: a = M('ShaderNodeTexImage'); a.image = picture; u = M('ShaderNodeUVMap'); u.uv_map = 'pic'; J(u.outputs[0], a.inputs[0])
@@ -48,12 +48,9 @@ def probe():
     sc.view_settings.view_transform = 'Raw'; sc.render.image_settings.file_format = 'OPEN_EXR'; tmp = src + '/probe.exr'; sc.render.filepath = tmp; bpy.ops.render.render(write_still=True); i = bpy.data.images.load(tmp); a = np.empty(1024 * 512 * 4, np.float32); i.pixels.foreach_get(a); a = a.reshape(512, 1024, 4)[::-1, :, :3]; cy.samples = keep; cy.use_denoising = False
     w, h = 256, 128; u, v = np.meshgrid((np.arange(w * 4) + .5) / w / 4, (np.arange(h * 4) + .5) / h / 4); t, f = (u - .5) * 2 * np.pi, v * np.pi; d = np.stack([np.sin(t) * np.sin(f), np.cos(f), np.cos(t) * np.sin(f)], -1)      # in the building's measure: a, up, b
     x, y, z = d[..., 0] * U[0] + d[..., 2] * V[0], -(d[..., 0] * U[1] + d[..., 2] * V[1]), d[..., 1]; p, q = np.arctan2(x, y) / (2 * np.pi) + .5, np.arccos(np.clip(z, -1, 1)) / np.pi; a = a[np.minimum(511, (q * 512).astype(int)), np.minimum(1023, (p * 1024).astype(int))]; return np.minimum(a, 60).reshape(h, 4, w, 4, 3).mean((1, 3))
-round_ = probe()
 def bake(o, w, h, uv='light', margin=2):
     t0 = time.time(); img = bpy.data.images.new('b', w, h, float_buffer=True, is_data=True); bpy.ops.object.select_all(action='DESELECT'); bpy.context.view_layer.objects.active = o; o.select_set(True); o.data.uv_layers.active = o.data.uv_layers[uv]; t = o.data.materials[0].node_tree; n = t.nodes.new('ShaderNodeTexImage'); n.image = img; t.nodes.active = n
     bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, margin=margin, margin_type='EXTEND', use_clear=True); a = np.empty(w * h * 4, np.float32); img.pixels.foreach_get(a); print('BAKE', o.name, round(time.time() - t0, 1), 's'); return a.reshape(h, w, 4)[::-1, :, :3].copy()
-light = np.zeros((H, W, 3), np.float32)
-for o in parts: a = bake(o, W, H); light = np.where(a.sum(-1, keepdims=True) > 0, a, light)
 # the grain of chance is smoothed away on every flat part, but not over an edge in the light
 def smooth(v, axis, far, soft):
     num = np.zeros_like(v); den = np.zeros(v.shape[:2]); g = v.mean(-1)
@@ -62,7 +59,11 @@ def smooth(v, axis, far, soft):
         if d: w[tuple(cut)] = 0
         num += np.roll(v, d, axis) * w[..., None]; den += w
     return num / den[..., None]
-for _, w, h, x, y in R.astype(int): q = np.s_[y:y + h, x:x + w]; v = light[q]; f = 3 if min(w, h) > 8 else 1; v = smooth(smooth(v, 0, f, .22), 1, f, .22); light[q] = v; light[y - 2:y + h + 2, x - 2:x + w + 2] = np.pad(v, ((2, 2), (2, 2), (0, 0)), 'edge')
+def sheet():
+    light = np.zeros((H, W, 3), np.float32)
+    for o in parts: a = bake(o, W, H); light = np.where(a.sum(-1, keepdims=True) > 0, a, light)
+    for _, w, h, x, y in R.astype(int): q = np.s_[y:y + h, x:x + w]; v = light[q]; f = 3 if min(w, h) > 8 else 1; v = smooth(smooth(v, 0, f, .22), 1, f, .22); light[q] = v; light[y - 2:y + h + 2, x - 2:x + w + 2] = np.pad(v, ((2, 2), (2, 2), (0, 0)), 'edge')
+    return light
 # a tiny sail for every corner of the rest, a little towards the middle of its faces and off the surface; nothing else sees the sails
 own = np.unique(I[~flat]); mean = np.zeros_like(P); num = np.zeros(len(P)); tri = I[~flat]
 for j in range(3): np.add.at(mean, tri[:, j], P[tri].mean(1)); np.add.at(num, tri[:, j], 1)
@@ -70,7 +71,19 @@ size = lambda: np.linalg.norm(P[tri].max(1) - P[tri].min(1), axis=1); n_ = B(N[o
 rows = (len(P) + ROW - 1) // ROW; v = np.stack([q + a * z * 2, q - a * z + b * z * 1.8, q - a * z - b * z * 1.8], 1).reshape(-1, 3); m = bpy.data.meshes.new('sails'); m.from_pydata(v.tolist(), [], np.arange(len(v)).reshape(-1, 3).tolist()); u = m.uv_layers.new(name='light'); x, y = own % ROW + .5, own // ROW + .5; u.data.foreach_set('uv', np.stack([np.stack([x + .9, y], 1), np.stack([x - .45, y + .8], 1), np.stack([x - .45, y - .8], 1)], 1).reshape(-1, 2).astype(np.float32).ravel() / np.tile([ROW, rows], len(v)).astype(np.float32) * np.tile([1, -1], len(v)) + np.tile([0, 1], len(v)))
 c = m.attributes.new('tone', 'FLOAT_COLOR', 'POINT'); c.data.foreach_set('color', np.full(len(v) * 4, .5, np.float32)); o = bpy.data.objects.new('sails', m); m.materials.append(material('sails')); sc.collection.objects.link(o)
 for k in ('camera', 'diffuse', 'glossy', 'transmission', 'volume_scatter', 'shadow'): setattr(o, 'visible_' + k, False)
-dots = bake(o, ROW, rows, margin=0); print('DOTS', len(own), 'lit', int((dots.sum(-1) > 0).sum()), 'normals', np.isnan(n_).sum(), 'places', np.isnan(q).sum(), q.min(0).round(1), q.max(0).round(1))
+sails, all_ = o, [(probe(), sheet(), bake(o, ROW, rows, margin=0))]
+# the sky by itself, where a room has windows: the lamps go out, ground and roof outside are put there; its three pictures come below those of the lamps
+if A.get('day'):
+    D = A['day']
+    for o in list(sc.objects):
+        if o.type == 'LIGHT': o.hide_render = True
+        elif o.type == 'MESH' and 'glow' in o.data.attributes: a = o.data.attributes['glow'].data; a.foreach_set('color', np.zeros(len(a) * 4, np.float32))
+    air.inputs[0].default_value = (*D['color'], 1); air.inputs[1].default_value = D['sky']
+    def slab(name, c, tone): m = bpy.data.meshes.new(name); m.from_pydata([spot(q).tolist() for q in c], [], [(0, 1, 2, 3)]); a = m.attributes.new('tone', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.full(16, tone, np.float32)); m.materials.append(material(name)); sc.collection.objects.link(bpy.data.objects.new(name, m))
+    (x0, y0, z0), (x1, _, z1) = A['box']; slab('ground', [[x0 - 80, y0 - .15, z0 - 80], [x1 + 80, y0 - .15, z0 - 80], [x1 + 80, y0 - .15, z1 + 80], [x0 - 80, y0 - .15, z1 + 80]], D['ground'])
+    for i, ((x0, y, z0), (x1, _, z1)) in enumerate([D['roof']] if D.get('roof') else []): slab('roof', [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], .4)
+    all_.append((probe(), sheet(), bake(sails, ROW, rows, margin=0)))
+round_, light, dots = (np.concatenate(l) for l in zip(*all_)); print('DOTS', len(own), 'lit', int((dots.sum(-1) > 0).sum()), 'normals', np.isnan(n_).sum(), 'places', np.isnan(q).sum(), q.min(0).round(1), q.max(0).round(1))
 def save(name, a, top, **k):
     h, w = a.shape[:2]; v = np.sqrt(np.clip(a / top, 0, 1)); i = bpy.data.images.new(name, w, h, is_data=True); i.pixels.foreach_set(np.concatenate([v, np.ones((h, w, 1))], 2)[::-1].astype(np.float32).ravel()); i.file_format = 'WEBP'; i.filepath_raw = os.path.join(out, A['name'] + '_' + name + '.webp'); i.save(**k); print('SAVED', name, w, h, os.path.getsize(i.filepath_raw) // 1024, 'kB', 'light 5/50/95/max', np.percentile(a.mean(-1), [5, 50, 95, 100]).round(3).tolist())
 save('light', light, A['TOP'], quality=96); save('dots', dots, A['TOP'], quality=100); save('probe', round_, A['SHINE'], quality=92)
