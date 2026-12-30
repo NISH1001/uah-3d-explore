@@ -53,6 +53,6 @@ export const unit = (make, sheet) => async (rest, touch) => {
   const K = kit(touch, sheet), all = new THREE.Group(), eye = new THREE.Vector3(), steps = [], frees = []; K.eye = eye; K.show = (o, step, free) => { all.add(o); if (step) steps.push(step); if (free) frees.push(free); }; await make(K, rest); await rest();
   const drawn = K.rooms.length || K.parts.some(p => p[1].n), M = drawn ? materials(K.S.texture(), [O, U, N, FLOOR], 1) : null; if (M) { M.uniforms.eye.value = eye; frees.push(() => M.uniforms.uSheet.value.dispose()); } let dots = 0;
   for (const [name, s] of K.parts) if (s.n) { const m = s.mesh(M.solid); m.name = 'museum ' + name; dots += s.n; all.add(m); s.P = s.N = s.C = s.K = s.U = s.I = null; await rest(); }
-  for (const [about, s] of K.rooms) { s.spots = places(s); await rest(); const r = new LitRoom(s, M.uniforms.uSheet.value, eye, about, touch); s.spots = null; dots += r.dots; K.show(r.mesh, R => r.step(R), () => r.free()); await rest(); }
+  for (const [about, s] of K.rooms) { s.spots = places(s); await rest(); const r = new LitRoom(s, M.uniforms.uSheet.value, eye, about, touch); s.spots = null; dots += r.dots; const near = about.near && new THREE.Box3(...about.box.map(q => new THREE.Vector3(...q))); K.show(r.mesh, R => { if (near) r.mesh.visible = near.distanceToPoint(eye) < about.near; r.step(R); }, () => r.free()); await rest(); }
   return { all, solid: [], eye, dots, step: R => { for (const f of steps) f(R); }, free: () => { for (const f of frees) f(); steps.length = 0; }, made: K };
 };
