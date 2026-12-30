@@ -73,16 +73,17 @@ def stage():
         a = TAU*i/4+.12; K.pipe([(86.9, 3.0*math.cos(a), 3.0*math.sin(a)), (87.9, 3.1*math.cos(a+.05), 3.1*math.sin(a+.05)), (88.2, 2.9*math.cos(a+.2), 2.9*math.sin(a+.2)), (87.9, 2.7*math.cos(a+.34), 2.7*math.sin(a+.34)), (87.0, 2.75*math.cos(a+.4), 2.75*math.sin(a+.4))], .035, 0xeceae4, PAINT, 8)
         for e in (-.25, .25): b = TAU*i/4+TAU/8+e; K.rod((86.9, 2.95*math.cos(b), 2.95*math.sin(b)), (87.75, 2.95*math.cos(b+e*.3), 2.95*math.sin(b+e*.3)), .03, 0xb5342a, PAINT, 7)
     # ---- the front: a yellow cone of plates with standing seams, tongues round its foot, rods to a wheel of pierced plate with a star in its eye
-    F = 69.5; GO = 0xf8d488; cone = lambda r: F-.12-(4.86-r)*.80
-    K.lathe([(F+.12, R), (F+.12, R+.10, GOLD), (F-.14, R+.10, GOLD), (F-.14, 4.88, GOLD), (cone(4.86), 4.86, GO)]+[(cone(r), r, GO) for r in (4.3, 3.6, 2.9, 2.2, 1.7)][:], 128, mat=PAINT)
+    first = len(K.f); F = 69.5; GO = 0xffda84; cone = lambda r: F-.12-(4.86-r)*.80
+    K.lathe([(F+.12, R), (F+.12, R+.10, SUN), (F-.14, R+.10, SUN), (F-.14, 4.88, SUN), (cone(4.86), 4.86, GO)]+[(cone(r), r, GO) for r in (4.3, 3.6, 2.9, 2.2, 1.7)][:], 128, mat=PAINT)
     for i in range(24):
-        K.at(roll(TAU*(i+.5)/24), lambda: (K.beam((cone(4.62)-.05, 4.62, 0), (cone(1.9)-.05, 1.9, 0), .05, .11, 0xf2cd80, up=(1, 0, 0), step=1.4, cut=1), K.rod((cone(2.75)-.08, 2.75, 0), (66.62, 2.06, 0), .022, 0xf0cc80, PAINT, 6), K.box((cone(2.75)-.05, 2.75, 0), .1, .16, .08, GOLD, step=9, cut=1)))
-    for i in range(96): K.at(roll(TAU*i/96), lambda: K.beam((F-.20, 4.93, 0), (cone(4.62)-.04, 4.64, 0), .16, .03, 0xfbdc98 if i % 2 else 0xe8bd62, up=(1, 0, 0), step=9, cut=1))
-    K.lathe([(66.72, 2.10), (66.72, 2.18, GOLD), (66.36, 2.18, GOLD), (66.36, 2.10, GOLD), (66.50, 2.08, GO), (66.50, 1.02, GO), (66.36, 1.0, GOLD), (66.36, .92, GOLD), (66.72, .92, GOLD), (66.72, 1.0, GOLD), (66.58, 1.04, 0xb98a30), (66.58, 2.08, 0xb98a30), (66.72, 2.10, GOLD)][::-1], 72, mat=PAINT)
+        K.at(roll(TAU*(i+.5)/24), lambda: (K.beam((cone(4.62)-.05, 4.62, 0), (cone(1.9)-.05, 1.9, 0), .05, .11, 0xffd57c, up=(1, 0, 0), step=1.4, cut=1), K.rod((cone(2.75)-.08, 2.75, 0), (66.62, 2.06, 0), .022, 0xffd57c, PAINT, 6), K.box((cone(2.75)-.05, 2.75, 0), .1, .16, .08, SUN, step=9, cut=1)))
+    for i in range(96): K.at(roll(TAU*i/96), lambda: K.beam((F-.20, 4.93, 0), (cone(4.62)-.04, 4.64, 0), .16, .03, 0xffe09a if i % 2 else 0xf6c866, up=(1, 0, 0), step=9, cut=1))
+    K.lathe([(66.72, 2.10), (66.72, 2.18, SUN), (66.36, 2.18, SUN), (66.36, 2.10, SUN), (66.50, 2.08, GO), (66.50, 1.02, GO), (66.36, 1.0, SUN), (66.36, .92, SUN), (66.72, .92, SUN), (66.72, 1.0, SUN), (66.58, 1.04, 0xe0ae4c), (66.58, 2.08, 0xe0ae4c), (66.72, 2.10, SUN)][::-1], 72, mat=PAINT)
     for r in np.linspace(1.12, 2.0, 8):      # the holes
         for i in range(60): a = TAU*(i+.5*(round(r*8) % 2))/60; K.at(roll(a), lambda: K.beam((66.492, r-.030, 0), (66.492, r+.030, 0), .042, .006, 0x2a2210, MATT, up=(1, 0, 0), step=9, cut=1))
-    for i in range(5): K.at(roll(TAU*i/5+.3), lambda: (K.beam((66.50, 1.0, 0), (66.42, .1, 0), .17, .12, GOLD, up=(1, 0, 0), step=.4), K.plate([(66.52, .95, -.26), (66.52, .95, .26), (66.46, .25, 0)], .03, (1, 0, 0), GO)))
-    K.lathe([(66.6, .001), (66.6, .26, GOLD), (66.3, .26, GOLD), (66.28, .1, GOLD), (66.02, .1, 0xf0dcae), (66.0, .001, 0xf0dcae)][::-1], 24, mat=PAINT); K.at(shift(66.0, 0, 0), lambda: K.pipe([(-.02, .16*math.cos(a), .16*math.sin(a)) for a in np.linspace(0, TAU, 17)], .035, 0xf0dcae, PAINT, 7, soft=0, caps=False))
+    for i in range(5): K.at(roll(TAU*i/5+.3), lambda: (K.beam((66.50, 1.0, 0), (66.42, .1, 0), .17, .12, SUN, up=(1, 0, 0), step=.4), K.plate([(66.52, .95, -.26), (66.52, .95, .26), (66.46, .25, 0)], .03, (1, 0, 0), GO)))
+    K.lathe([(66.6, .001), (66.6, .26, SUN), (66.3, .26, SUN), (66.28, .1, SUN), (66.02, .1, 0xf0dcae), (66.0, .001, 0xf0dcae)][::-1], 24, mat=PAINT); K.at(shift(66.0, 0, 0), lambda: K.pipe([(-.02, .16*math.cos(a), .16*math.sin(a)) for a in np.linspace(0, TAU, 17)], .035, 0xf0dcae, PAINT, 7, soft=0, caps=False))
+    K.mats.append(CLEAN); old = K.mats.index(PAINT); K.m[first:] = [len(K.mats)-1 if m == old else m for m in K.m[first:]]      # clean paint, without the wear of the white skin
     K.lathe([(67.6, 1.7), (67.6, .001, 0x2b2c20)], 32, mat=MATT)
     return K
 
@@ -102,10 +103,16 @@ def cradle(P1, x0):
     for i in range(29): a = math.radians(94+i*172/28); K.at(shift(x0, *AX)@roll(a), lambda: K.box((0, 5.30, 0), .46, .22, .03, BLUE, step=9, cut=1))
     return K
 
+CLEAN, SUN = '0,120,0,0', 0xffd272
+def bright(o, low):      # light goes to and fro between yellow faces: their soft shadow is never black
+    me = o.data; n = len(me.loops); c = np.zeros(n*4); me.color_attributes['Color'].data.foreach_get('color', c); c = c.reshape(-1, 4); k = next(i for i, m in enumerate(me.materials) if m.name.split('.')[0] == CLEAN)
+    for p in me.polygons:
+        if p.material_index == k: q = list(p.loop_indices); c[q, 3] = low+(1-low)*c[q, 3]
+    me.color_attributes['Color'].data.foreach_set('color', c.ravel())
 def both():
     K = stage(); C = shift(0, *AX); K.v = [tuple(C[:3, :3]@np.array(p)+C[:3, 3]) for p in K.v]; return K.make('second'), cradle(86.6, 87.55).make('support2'), cradle(71, 69.95).make('support3')
 if __name__ == '__main__':
     fresh(); E3 = [engine(i).make(f'j2_{i}') for i in range(3)]; A, B, C = both(); hung = []
     for y, z, a in J2: c = bpy.data.objects.new('copy', E3[1].data); c.location = (HINGE, y, z); c.rotation_euler = (a+TAU*3/8, 0, 0); bpy.context.collection.objects.link(c); hung.append(c)
     for o in E3: soft(o, .9, SPP)
-    soft(A, 2.4, SPP, hung+[B, C]); soft(B, 2.2, SPP, [A]); soft(C, 2.2, SPP, [A]); save(E3+[A, B, C], 'saturn_second'); print('done')
+    soft(A, 2.4, SPP, hung+[B, C]); bright(A, .5); soft(B, 2.2, SPP, [A]); soft(C, 2.2, SPP, [A]); save(E3+[A, B, C], 'saturn_second'); print('done')
