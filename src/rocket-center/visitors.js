@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Passer, Passers } from '../passers.js';
-import { sit } from '../sit.js';
+import { contact } from './moonrocket.js';
 import { inDavidson } from './davidson.js';
 import { back, inside, inMuseum } from './museum.js';
 import { states, unitAt } from './museumstate.js';
@@ -40,9 +40,21 @@ function voice(kind, tag) {
     else if (kind === 'parent') own.push(['What did they ask you just now?', { say: `“${E.ask}”`, ask: [['What did you say?', `“${E.tell}” I was quite proud.`], ['Good question.', 'They all are. All forty.']] }]); else if (kind === 'tourist') own.push(['What are you taking a picture of?', { say: `Of ${E.is}. I had to read that twice.`, ask: [['What does the sign say?', E.fact], ['Nice.', 'I will send it to everybody.']] }]);
     else if (kind === 'trainee') own.push(['Do you know what this is?', { say: `Easy. ${cap(E.is)}!`, ask: [['Correct.', 'Yes! Point for my team.'], ['And what about it?', E.fact]] }]); else if (!K.stands) own.push([`What do you think of ${E.is}?`, { say: E.like, ask: [['What is it, exactly?', E.fact], ['I agree.', 'Right? Right!']] }]);
   }
-  return { is: K.is, hi: K.hi, topics: [...own, ...K.topics], story: K.story, own: own[0]?.[0] };
+  return { is: K.is, hi: K.hi.map(l => l.replace(/^(Hi|Hello|Hey|Good day|Hi there|Hello there)[.!] /, '')), topics: [...own, ...K.topics], story: K.story, own: own[0]?.[0] };
 }
 
+// The badge on a ribbon that two of the figures wear belongs to the campus: their triangles without it, one list for all who borrow the figure.
+const plainIx = new WeakMap(), BLUE = new THREE.Color(0x1f56a8), CARD = new THREE.Color(0xf4f2ec);
+function unbadge(g, src) {
+  let ix = plainIx.get(src); if (ix === undefined) {
+    const C = src.attributes.color, P = src.attributes.position, I = src.index, n = P.count, near = (i, c, e) => Math.abs(C.getX(i) - c.r) + Math.abs(C.getY(i) - c.g) + Math.abs(C.getZ(i) - c.b) < e, out = new Uint8Array(n); src.computeBoundingBox?.(); const b = src.boundingBox, H = b.max.y - b.min.y; let blue = 0;
+    for (let i = 0; i < n; i++) if (near(i, BLUE, .03)) { out[i] = 1; blue++; } if (blue) for (let i = 0; i < n; i++) { const h = (P.getY(i) - b.min.y) / H; if (near(i, CARD, .02) && h > .6 && h < .75) out[i] = 1; }
+    const L = []; if (blue) for (let t = 0; t < I.count; t += 3) if (!out[I.getX(t)] || !out[I.getX(t + 1)] || !out[I.getX(t + 2)]) L.push(I.getX(t), I.getX(t + 1), I.getX(t + 2)); plainIx.set(src, ix = blue ? new THREE.BufferAttribute(n > 65535 ? new Uint32Array(L) : new Uint16Array(L), 1) : null); if (blue) (unbadge.log ||= []).push([src.name, blue, (I.count - L.length) / 3]);
+  }
+  if (ix) g.setIndex(ix);
+}
+// Where the feet meet the floor: the soft dark spot of the rockets outside, one shape for all
+const spots = () => spots.made ||= contact([[0, 0, .5, .46, 0, .34], [0, -.03, .26, .27, 0, .42]], .012);
 const AT = {};
 class Visitor extends Passer {
   get kid() { return this.type === 'child'; }
@@ -50,24 +62,37 @@ class Visitor extends Passer {
   *live() {
     yield; const P = this.party, K = KINDS_[this.type]; while (!P.ready) yield; if (K.stands) return yield* this.post(); let n = P.n, spot = P.of(this); this.arrive_(P.stop, spot);
     for (;;) {
-      if (P.lead === this) { let left = P.stay * (P.n ? 1 : rnd(.3, 1)), late = 0; yield* this.be(spot, dt => { left -= dt; if (P.who.some(q => !q.here)) late += dt; return left < 0 && (late > 25 || P.who.every(q => q.here)) && !P.who.some(q => q.talking) && P.next(); }); } else yield* this.be(spot, () => P.n !== n);
+      if (P.stop.queue && this.stop === P.stop) { yield* this.line(P, n); spot = this.spot; } else if (P.lead === this) { let left = P.stay * (P.n ? 1 : rnd(.3, 1)), late = 0; yield* this.be(spot, dt => { left -= dt; if (P.who.some(q => !q.here)) late += dt; return left < 0 && (late > 25 || P.who.every(q => q.here)) && !P.who.some(q => q.talking) && P.next(); }); } else yield* this.be(spot, () => P.n !== n);
       n = P.n; this.here = false; const lag = this.kid ? 0 : P.lead === this ? rnd(.4, 1) : rnd(.8, 1.8); for (let t = lag; t > 0;) { const dt = yield; t -= dt; this.still(this.h, dt); }
-      const old = this.stop, dest = P.stop, to = P.of(this), way = this.M.net(this.area).way(old.node, dest.node); const a = this.M.net(this.area).nodes[old.node], end = to.along ? to : { x: to.x, z: to.z }; this.walking = true; yield* this.travel([{ x: a.x, z: a.z, w: .5 }, ...way, { x: end.x, z: end.z, w: .5 }]); this.walking = false; spot = to; this.arrive_(dest, spot);
+      const old = this.stop, dest = P.stop, to = P.of(this), way = this.M.net(this.area).way(old.node, dest.node); const a = this.M.net(this.area).nodes[old.node], end = to.along ? to : { x: to.x, z: to.z }; const V = ([x, z]) => ({ x, z, w: .5 }), i = old.queue ? old.slots.indexOf(spot) : 0, out = old.queue ? [...old.slots.slice(0, i).reverse().map(s => ({ ...s, w: .5 })), ...old.out.map(V)] : [], into = dest.queue ? [...dest.into.map(V), ...dest.slots.slice(dest.slots.indexOf(to) + 1).reverse().map(s => ({ ...s, w: .5 }))] : [];
+      this.walking = true; yield* this.travel([...out, { x: a.x, z: a.z, w: .5 }, ...way, ...into, { x: end.x, z: end.z, w: .5 }]); this.walking = false; spot = to; this.arrive_(dest, spot);
     }
+  }
+  // In a line before a counter: one place further whenever the one in front is free; the first is served, and then the whole party goes.
+  *line(P, n) {
+    const S = this.stop, { taken } = this.M; let i = S.slots.indexOf(this.spot), served = rnd(9, 17), t = 0; this.act = { k: 'line' };
+    for (;;) {
+      const dt = yield; if (P.n !== n) break; const f = S.slots[i - 1]; if (f && !taken.has(f)) { if ((t += dt) < .5) { this.still(this.h, dt); continue; } t = 0; taken.add(f); taken.delete(this.spot); this.spot = f; P.places.set(this, f); i--; yield* this.walk([{ x: f.x, z: f.z, w: .5 }]); continue; }
+      const c = i ? S.slots[i - 1] : { x: S.look[0], z: S.look[1] }; this.still(face(this.pos.x, this.pos.z, c.x, c.z), dt); if (i || P.lead !== this) continue; const who = this.area.who.find(p => p.party.post && p.party.post === this.area.net.staff[S.staff]); if (who) who.guest = this; served -= dt; if (served < 0 && !this.talking && P.next()) { if (who) { who.guest = null; who.say(pick(['Enjoy your visit!', 'Have fun!', 'Next, please!']), 2.6); } break; }
+    }
+    this.act = null;
   }
   arrive_(stop, spot) { this.stop = stop; this.here = true; this.spot = spot; if (this.talking) { this.revoice = true; return; } this.voice(); }
   voice() { this.revoice = false; const old = this.talkAs; this.talkAs = voice(this.type, this.stop?.tag); if (old?.own) this.asked?.delete(old.own); }
   // Along the way. A child is quicker than the others: too far ahead it stops and waits, or runs back to them and on again.
   *travel(pts) {
-    const P = this.party, L = P.lead; let g = this.walk(pts), wait = rnd(4, 6.5); for (;;) {
-      const dt = yield; if (g.next(dt).done) return; if (!this.kid || L === this || !L.walking || dist(this.pos, L.pos) < wait) continue; wait = rnd(4, 6.5);
+    const P = this.party, L = P.lead; let g = this.walk(pts), wait = rnd(4, 6.5), at = { x: this.pos.x, z: this.pos.z }, idle = 0, calm = 0; for (;;) {
+      const dt = yield; calm -= dt; if (g.next(dt).done) return; if (dist(this.pos, at) > .6) { at = { x: this.pos.x, z: this.pos.z }; idle = 0; } else if ((idle += dt) > 5) { idle = 0; const rest = this.pts.slice(this.k + 2); if (!rest.length) return; g = this.walk(rest); continue; }      // no way on for a while: the next corner
+      if (!this.kid || calm > 0 || L === this || !L.walking || dist(this.pos, L.pos) < wait) continue; wait = rnd(4, 6.5); calm = rnd(12, 18);
       const mine = this.pts.slice(), k = this.k; let j = k; while (j > 0 && dist(mine[j], L.pos) > dist(mine[j - 1], L.pos)) j--;
       if (Math.random() < .45 && j < k) { yield* this.walk(mine.slice(j, k + 1).reverse()); g = this.walk(mine.slice(j + 1)); if (Math.random() < .5) this.mutter(); continue; }
-      for (let t = rnd(5, 9); t > 0 && dist(this.pos, L.pos) > 2.4 && L.walking;) { const d = yield; t -= d; this.do = 'hop'; this.still(face(this.pos.x, this.pos.z, L.pos.x, L.pos.z), d); } this.do = null;
+      for (let t = rnd(5, 9); t > 0 && dist(this.pos, L.pos) > 2.4 && L.walking;) { const d = yield; t -= d; this.do = 'hop'; this.still(face(this.pos.x, this.pos.z, L.pos.x, L.pos.z), d); } this.do = null; idle = 0;
     }
   }
   *walk(pts) { yield* this.along(pts, TIGHT); }
-  *along(pts, o) { this.pts = [{ x: this.pos.x, z: this.pos.z }, ...pts]; this.k = 0; yield* super.along(pts, o); }
+  *along(all, o) {
+    const end = all.at(-1), pts = []; let q = this.pos; for (const n of all) if (n === end || dist(n, q) > .95 && dist(n, end) > .95) pts.push(q = n);      // a corner right beside one would only be circled
+    this.pts = [{ x: this.pos.x, z: this.pos.z }, ...pts]; this.k = 0; yield* super.along(pts, o); }
   // At an exhibit, until `done(dt)` says so: looking, and what one’s kind does there.
   *be(s, done) {
     if (s.along) { let over = false; const g = this.sitOn(s, 1e9); while (!over) { const dt = yield; over = done(dt); g.next(dt); if (this.act?.k === 'look') this.act.k = 'sit'; } while (this.sat > 0) { const dt = yield; this.sat = Math.max(0, this.sat - dt * 1.1); s.along(this.sat, AT); this.pos.x = AT.x; this.pos.z = AT.z; this.v = 0; } this.seat_ = null; this.act = null; return; }
@@ -88,6 +113,7 @@ class Visitor extends Passer {
   show(on) { super.show(on); if (!on) this.g.visible = false; }
   tick(dt, player, time) {
     if (this.revoice && !this.talking) this.voice(); if (this.kid) this.phase += this.v * dt * 1.5; const seen = this.M.shown(this); super.tick(dt, player, time); if (this.indoors) this.mesh.castShadow = false; if (!seen) { this.g.visible = false; if (this.bubble) this.bubble.visible = false; return; }
+    if (this.spot_) this.spot_.visible = this.sat < .3 && this.M.eye.distanceTo(this.pos) < 35;
     if (this.bubble) this.bubble.position.y = 1.95 * this.size + (this.kid ? .08 : 0) - this.sat * .42;
   }
   pose(time) {
@@ -104,12 +130,14 @@ class Party {
   of(p) { return this.places.get(p); }
   // A free exhibit with room for all; the nearer ones and those the leader likes first.
   choose(first) {
-    const { M } = this, net = M.net(this.area), size = this.spec.with.length, K = KINDS_[this.spec.with[0]], kid = this.spec.with.includes('child') ? KINDS_.child.likes : {}, L = net.stops.filter(s => !s.queue && !s.post && s !== this.stop && !this.last.includes(s) && s.slots.filter(q => !M.taken.has(q)).length >= size && (first || net.way(this.stop.node, s.node)));
-    return weighed(L, s => (1 + (K.likes[s.tag] || 0) + (kid[s.tag] || 0)) * (s.weight || 1) * (first ? 1 : 1 / (1 + (net.way(this.stop.node, s.node).d / 22) ** 1.5)));
+    const { M } = this, net = M.net(this.area), size = this.spec.with.length, K = KINDS_[this.spec.with[0]], kid = this.spec.with.includes('child') ? KINDS_.child.likes : {}, free = s => s.queue ? this.queued ? 0 : s.slots.length - 1 - s.slots.findLastIndex(q => M.taken.has(q)) : s.slots.filter(q => !M.taken.has(q)).length, L = net.stops.filter(s => s !== this.stop && !this.last.includes(s) && free(s) >= size && (first || net.way(this.stop.node, s.node)));
+    return weighed(L, s => (1 + (K.likes[s.tag] || 0) + (kid[s.tag] || 0)) * (s.weight || 1) * (first ? this.near(s) : 1 / (1 + (net.way(this.stop.node, s.node).d / 22) ** 1.5)));
   }
+  // when an area fills, most of its people are in sight of whoever comes, but nobody right before their eyes
+  near(s) { const P = this.M.player.pos, [x, z] = [s.slots[0].x, s.slots[0].z], d = Math.hypot(x - P.x, z - P.z); return d < 7 ? .05 : 1 / (1 + (d / 30) ** 2); }
   next() { const s = this.choose(false); if (!s) { this.stay = 6; return false; } this.last = [this.stop, ...this.last].slice(0, 3); this.settle(s); this.n++; return true; }
   settle(s) {
-    const { M } = this, K = KINDS_[this.spec.with[0]]; for (const q of this.places.values()) M.taken.delete(q); this.stop = s; this.stay = rnd(...K.stay) * (this.spec.with.includes('child') ? .8 : 1); this.places.clear(); const free = s.slots.filter(q => !M.taken.has(q)), a = pick(free); free.sort((p, q) => dist(p, a) - dist(q, a)); const seats = s.seats.filter(q => !M.taken.has(q));
+    const { M } = this, K = KINDS_[this.spec.with[0]]; for (const q of this.places.values()) M.taken.delete(q); this.stop = s; this.stay = rnd(...K.stay) * (this.spec.with.includes('child') ? .8 : 1); this.places.clear(); const free = s.slots.filter(q => !M.taken.has(q)), a = pick(free); if (s.queue) { this.queued = true; free.splice(0, 1e3, ...s.slots.slice(s.slots.findLastIndex(q => M.taken.has(q)) + 1)); } else free.sort((p, q) => dist(p, a) - dist(q, a)); const seats = s.seats.filter(q => !M.taken.has(q));
     this.spec.with.forEach((t, i) => { const sits = seats.length && Math.random() < (KINDS_[t].sits || 0), q = sits ? seats.shift() : free.shift(); M.taken.add(q); this.slot(i, q); });
   }
   slot(i, q) { this.later ||= []; this.later[i] = q; if (this.who[i]) this.places.set(this.who[i], q); }
@@ -128,24 +156,29 @@ export class Visitors {
   // Who comes this time.
   invite(a, room) {
     a.plan ||= []; const K = a.name, two = this.touch ? .5 : 1; for (const s of a.who.length || a.plan.length ? [] : a.net.staff || []) if (room > 0) { a.plan.push({ spec: { with: [s.kind] }, post: s.at ? s : null }); room--; }
-    while (room > 0) { const spec = weighed(PARTIES.filter(p => p.with.length <= room), p => (p[K] || 0) * (p.with.length > 2 ? two : 1) * (a.plan.some(q => q.spec === p) || a.parties.some(q => q.spec === p) ? .25 : 1)); if (!spec) break; a.plan.push({ spec }); room -= spec.with.length; }
+    while (room > 0) { const spec = weighed(PARTIES.filter(p => p.with.length <= room), p => (p[K] || 0) * (p.with.length > 2 ? two : 1) * (a.plan.some(q => q.spec === p) || a.parties.some(q => q.spec === p) ? .12 : 1)); if (!spec) break; a.plan.push({ spec }); room -= spec.with.length; }
   }
   // One person: a figure of the campus in clothes of their kind, smaller for a child. Never more than one in a picture.
   make(a) {
     const t0 = performance.now(), q = a.plan[0]; let P = q.party; if (!P) { P = q.party = new Party(this, a, q.spec); P.post = q.post; if (!q.post) { const s = P.choose(true); if (!s) { a.plan.shift(); return; } P.stop = s; P.settle(s); } a.parties.push(P); }
     const i = P.who.length, type = q.spec.with[i], K = KINDS_[type], used = new Set(a.who.map(p => p.figure)), F = K.figures.filter(f => this.people.models[f] && !used.has(f)), kind = pick(F.length ? F : K.figures), size = type === 'child' ? rnd(.68, .8) : K.size ? K.size * rnd(.97, 1.03) : rnd(.96, 1.04), root = this.dress(kind, K); root.scale.multiplyScalar(size);
     const p = new Visitor(this, root, { type, kind, figure: kind, area: a, party: P, size, indoors: a.name !== 'park', talkAs: voice(type, P.stop?.tag), stop: P.stop }); if (type === 'child') { const h = p.rig.bones.head; h?.o.scale.setScalar(1.3); p.gait = rnd(...K.pace); } else p.gait = rnd(...K.pace);
+    unbadge(p.mesh.geometry, this.source(kind)); { const o = spots(), q = p.spot_ = new THREE.Mesh(o.geometry, o.material); q.renderOrder = 1; q.scale.setScalar(size); q.name = 'nocollide'; p.g.add(q); }
+    { const own = p.mesh.geometry; p.twins = new Set(); p.mesh.onBeforeRender = (a, b, c, g) => { if (g !== own) p.twins.add(g); }; }      // the lighter copies of src/plainer.js, to let them go too
     { const c = p.body.collider(0); c.setHalfHeight(.55 * size - (1 - size) * .27); c.setRadius(size < .9 ? .22 : .27); c.setTranslationWrtParent({ x: 0, y: .85 * size, z: 0 }); }
     P.who.push(p); a.who.push(p); const s = P.post ? { x: P.post.at[0], z: P.post.at[1], h: P.post.at[2] } : P.later[i]; P.places.set(p, s); p.spot = s; this.cur = p; p.pos.y = P.post?.y ?? P.stop.y ?? 9.3; const x = s.x, z = s.z; p.pos.set(x, p.pos.y, z); p.pos.y = this.ground(x, z); p.h = P.post ? s.h : face(x, z, P.stop.look[0], P.stop.look[1]); p.fresh = true; p.lane = i ? (i % 2 ? .42 : -.42) : 0; p.hide(false); p.show(a.awake);
     if (P.who.length === q.spec.with.length) { P.ready = true; a.plan.shift(); } this.made.push(+(performance.now() - t0).toFixed(1)); this.list();
   }
+  source(kind) { let g; this.people.models[kind].traverse(m => { if (m.isSkinnedMesh) g ||= m.geometry; }); return g; }
   dress(kind, K) {
-    const { people } = this, no = this.n_ = (this.n_ ?? Math.floor(Math.random() * 40)) + 1; if (!K.top) return people.figure(kind, no); const { root } = people.extra(no, kind, { ...LOOK(), top: K.top[no % K.top.length], ...(K.leg && { leg: pick(K.leg) }), ...(K.hair && { hair: GREY }) }); return root;
+    const { people } = this, no = this.n_ = (this.n_ ?? Math.floor(Math.random() * 40)) + 1; const own = K.top || TOP, top = own[no * (K.top ? 1 : 5) % own.length], weave = K.top ? 1 : pick(WEAVE[kind] || [1]);
+    return people.extra(no, kind, { ...LOOK(), top, ...(K.leg && { leg: pick(K.leg) }), ...(K.hair && { hair: GREY }) }, weave, new THREE.Color(top).getHSL({}).l > .45 ? pick([0x22304d, 0x6b2430, 0x2d2d30]) : 0xf1ede2).root;
   }
   // Away for good: the figure, its clothes, bones and body in the world. What it shares with others, points and bones’ weights, stays on the chip.
   leave(a, P) {
     for (const p of P.who) { if (this.people.talk?.p === p) this.people.stop('Bye!'); for (const s of [p.spot, P.places.get(p)]) if (s) this.taken.delete(s); this.scene.remove(p.g); if (p.bubble) { p.bubble.material.map.dispose(); p.bubble.material.dispose(); } this.physics.folk.delete(p.body.collider(0).handle); this.physics.world.removeRigidBody(p.body); p.on = false; p.hidden = true;
-      const m = p.mesh, g = m.geometry; m.skeleton.dispose(); /* the empty lists: or they would be read back from the chip first, see src/spare.js */ for (const k of ['color', 'aPat']) g.attributes[k].array = new Float32Array(0); for (const k of Object.keys(g.attributes)) if (k !== 'color' && k !== 'aPat') g.deleteAttribute(k); g.setIndex(null); g.morphAttributes = {}; g.dispose(); const i = a.who.indexOf(p); if (i >= 0) a.who.splice(i, 1); this.freed++; }
+      const m = p.mesh; m.skeleton.dispose(); /* the empty lists: or they would be read back from the chip first, see src/spare.js */ for (const k of ['color', 'aPat']) m.geometry.attributes[k].array = new Float32Array(0);
+      for (const g of [m.geometry, ...p.twins]) { for (const k of Object.keys(g.attributes)) if (g !== m.geometry || k !== 'color' && k !== 'aPat') g.deleteAttribute(k); if (g === m.geometry) g.setIndex(null); g.morphAttributes = {}; g.dispose(); } const i = a.who.indexOf(p); if (i >= 0) a.who.splice(i, 1); this.freed++; }
     for (const q of P.places.values()) this.taken.delete(q); a.parties.splice(a.parties.indexOf(P), 1);
   }
   letgo(a) { a.plan = null; while (a.parties.length) this.leave(a, a.parties.at(-1)); }
@@ -186,5 +219,6 @@ export class Visitors {
     this.on_.forEach((p, i) => { p.owed = (p.owed || 0) + dt; if ((!this.shown(p) || this.eye.distanceTo(p.pos) > 120) && (this.n + i) % 5 || p.away && p.owed + dt < .052) return; this.cur = p; p.tick(Math.min(p.owed, .25), player, time); p.owed = 0; }); this.chats(dt);
   }
 }
-const SKIN = [0xf0c9ab, 0xe3b28f, 0xd39f78, 0xb98361, 0x94603f, 0x6d452e, 0x4f3324], HAIR = [0x15110f, 0x2c1d14, 0x4a3222, 0x7a5532, 0xb08a52, 0x6e2f1c], LEG = [0x2b3d57, 0x1e2633, 0x4a5f7d, 0x8b7a5e, 0x23252a, 0x6c7075], SHOE = [0xf2f0ea, 0x1b1c1f, 0x8e9298, 0x2f4f7d];
+const SKIN = [0xe2ad88, 0xd9a27c, 0xc98f68, 0xb07a57, 0x94603f, 0x6d452e, 0x4f3324], TOP = [0x3f6f9f, 0x7a3b45, 0x4f7a5c, 0xc58b3f, 0x5b5f8f, 0x9aa7b0, 0x2f4a5f, 0xb5604a, 0x6f8f8f, 0x8a6f9f], WEAVE = { m_shirt: [2, 5, 1], f_shirt: [4, 5, 1], m_sweater: [3, 1, 1], m_tee: [3, 1], f_tee: [3, 1], f_dress: [4, 1, 3], m_polo: [3, 1, 1], f_polo: [3, 1, 1] }, HAIR = [0x15110f, 0x2c1d14, 0x4a3222, 0x7a5532, 0xb08a52, 0x6e2f1c], LEG = [0x2b3d57, 0x1e2633, 0x4a5f7d, 0x8b7a5e, 0x23252a, 0x6c7075], SHOE = [0xf2f0ea, 0x1b1c1f, 0x8e9298, 0x2f4f7d];
 const LOOK = () => { const skin = pick(SKIN); return { leg: pick(LEG), skin, hair: pick(skin < 0x950000 ? HAIR.slice(0, 2) : HAIR), shoe: pick(SHOE) }; };
+export { Visitor, Party, Net };
