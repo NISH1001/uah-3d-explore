@@ -15,6 +15,7 @@ import { still } from './still.js';
 import { Warm } from './warm.js';
 import { spare } from './spare.js';
 import { SheetRest } from './rocket-center/sheetrest.js';
+import { VisitorGate } from './rocket-center/visitorgate.js';
 import { Alternate } from './alternate.js';
 import { cells, tiles, strips, FarWoods } from './cells.js';
 import { Sky } from 'three/addons/objects/Sky.js';
@@ -196,10 +197,10 @@ const hemi = new THREE.HemisphereLight(0xbfd8f2, 0x5a5a3a, .5); scene.add(sun, s
 const sky = new Sky(), OUT = 'gl_FragColor = vec4( texColor, 1.0 );'; if (!sky.material.fragmentShader.includes(OUT)) console.error('Sky shader changed: the brightness cap is missing');
 sky.material.fragmentShader = sky.material.fragmentShader.replace(OUT, 'gl_FragColor = vec4( min( texColor, vec3( 16000.0 ) ), 1.0 );'); sky.scale.setScalar(3500); scene.add(sky);
 const pmrem = new THREE.PMREMGenerator(renderer), skyScene = new THREE.Scene(); let env;
-const TIMES = [
+const TIMES = [      // each a step darker than the one before, in the shade as well
   { name: 'Morning', el: 34, az: 118, c: 0xfff1dc, i: 5.1, amb: [.50, .64, .82], fog: 0xa9c0d2, env: .37, tur: 2.2, ray: 1.1, exp: .5 },
-  { name: 'Golden hour', el: 9, az: 252, c: 0xffb469, i: 3.0, amb: [.50, .47, .52], fog: 0xcdb193, env: .347, tur: 5, ray: 2.2, exp: .62 },
-  { name: 'Dusk', el: 2.2, az: 262, c: 0xff7d45, i: .9, amb: [.24, .26, .40], fog: 0x66677f, env: 1.5, hemi: 1.1, tur: 6, ray: 3, exp: 1.35 },
+  { name: 'Golden hour', el: 9, az: 252, c: 0xffb469, i: 3.0, amb: [.50, .47, .52], fog: 0xcdb193, env: .8, tur: 5, ray: 2.2, exp: .8 },
+  { name: 'Dusk', el: 2.2, az: 262, c: 0xff7d45, i: .9, amb: [.24, .26, .40], fog: 0x66677f, env: 1.5, hemi: 1.1, tur: 6, ray: 3, exp: .95 },
 ];
 let time = 0, lit = null;
 function setTime(n) {
@@ -316,6 +317,10 @@ const signsAt = Z => { const k = Z.toFixed(1); if (signed.has(k)) return signed.
 const mc = $('map').getContext('2d');
 let names = false; try { names = localStorage.getItem('names') === '1'; } catch {} const nameBox = $('names'); nameBox.checked = names; nameBox.onchange = () => { names = nameBox.checked; try { localStorage.setItem('names', names ? 1 : 0); } catch {} canvas.focus(); };   // off to begin with, so you find people by exploring
 mapView.bind($('map'), toMap, drawMap);
+// How far it is to the nearest wall of an outline; nothing inside it.
+function wallAt(l, x, z) {
+  let m = 1e9, inn = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) { const [a, b] = l[j], u = l[i][0] - a, v = l[i][1] - b, t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v || 1))); m = Math.min(m, Math.hypot(a + u * t - x, b + v * t - z)); if (b > z !== l[i][1] > z && x < a + u * (z - b) / v) inn = !inn; } return inn ? 0 : m;
+}
 function drawMap() {
   const big = $('map').classList.contains('big'), S = $('map').width = $('map').height = big ? 1080 : 360, [x, y] = toMap(player.pos.x, player.pos.z), edge = v => Math.max(S / 2, Math.min(1080 - S / 2, v)), mx = edge(x), my = edge(y);      // near the rim the small map stays on the sheet and the arrow moves
   if (big) { mapView.keep(); mc.fillStyle = '#4b5a35'; mc.fillRect(0, 0, S, S); mc.setTransform(mapView.z, 0, 0, mapView.z, 540 - mapView.x * mapView.z, 540 - mapView.y * mapView.z); } else mc.translate(S / 2 - mx, S / 2 - my); const Z = big ? mapView.z : 1; mc.drawImage(base, 0, 0, 1080, 1080);
@@ -323,7 +328,7 @@ function drawMap() {
   mc.font = `700 ${(big ? 17 : 24) / Z}px system-ui`; mc.textAlign = 'left'; mc.textBaseline = 'middle'; mc.lineJoin = 'round'; const put = []; if (names) for (const p of errands.everyone) if (p.name && p.on && (!p.hidden || p.inn || p.aboard || p.car)) { const [a, b] = toMap(p.pos.x, p.pos.z); let t = b; while (put.some(q => Math.abs(q[0] - a) < 90 / Z && Math.abs(q[1] - t) < 19 / Z)) t += 19 / Z; put.push([a, t]); mc.lineWidth = 4 / Z; mc.strokeStyle = '#000c'; mc.fillStyle = '#7fd4ff'; mc.beginPath(); mc.arc(a, b, (big ? 5 : 7) / Z, 0, 7); mc.stroke(); mc.fill(); mc.strokeText(p.name, a + 11 / Z, t); mc.fillText(p.name, a + 11 / Z, t); }   // where the regulars are
   fsd.sketch(mc, toMap, big); mc.translate(x, y); mc.scale(1 / Z, 1 / Z); mc.rotate(-(drive.on ? drive.h : player.yaw));
   mc.fillStyle = '#ffd23e'; mc.strokeStyle = '#000'; mc.lineWidth = 2; mc.beginPath(); mc.moveTo(0, -15); mc.lineTo(10, 11); mc.lineTo(0, 5); mc.lineTo(-10, 11); mc.closePath(); mc.fill(); mc.stroke();
-  let best = '', d = 60; const mark = [['UAH main entrance', 24, -92, 32], ['Holmes Avenue', 149, -360, 26]].find(([, x, z, r]) => Math.hypot(x - player.pos.x, z - player.pos.z) < r); if (mark) best = mark[0]; else for (const b of [...world.buildings, ...world.water]) if (b.name) for (const [px, pz] of b.pts) { const e = Math.hypot(px - player.pos.x, pz - player.pos.z); if (e < d) { d = e; best = label(b); } } $('place').textContent = best;
+  let best = '', d = 60; const mark = [['UAH main entrance', 24, -92, 32], ['Holmes Avenue', 149, -360, 26]].find(([, x, z, r]) => Math.hypot(x - player.pos.x, z - player.pos.z) < r); if (mark) best = mark[0]; else for (const b of [...world.buildings, ...world.water]) if (b.name) { const e = wallAt(b.pts, player.pos.x, player.pos.z); if (e < d) { d = e; best = label(b); } } $('place').textContent = best;
 }
 
 // Esc releases the mouse, and browsers often swallow that key press, so losing the mouse pauses as well.
@@ -417,7 +422,7 @@ function tick(dt) {
 }
 const taking = new Alternate(), warm = new Warm({ renderer, scene, camera, mirror: duck, hide, gate: dress, light: touch || !renderer.extensions.has('KHR_parallel_shader_compile') });
 const fit = new FitRoom({ inner: fitInside, shell: fitShell, scene, renderer, camera, player, people, acts, hemi, sun, sky, physics, touch, life: ufclife }), cafe = new CafeRoom({ ...around.userData.cafe, scene, renderer, camera, player, people, touch }), rocketHall = new RocketHall({ ...PANES, scene, renderer, camera, player, physics, touch, acts, guide }), outlook = new Outlook({ renderer, scene, own: [cafe.inner.all, fitInside.all], camera, sun, touch, houses: [nsstcHouse(indoors), gymHouse(fitShell), ...centerHouses(rocketHall, rocketHall.rooms[1])], inside: e => inCafe(e) && back(e.x, e.z)[1] > 190 }); rocketHall.early(warm); useWarm(warm); grounds = guide.grounds = new Grounds({ terrain, town, physics, scene, touch, warm, afar, say: t => guide.say(t) }); if (store.last?.you && grounds.covers(store.last.you.x, store.last.you.z)) { grounds.fast = true; await grounds.start(); }
-const sheetRest = new SheetRest(rocketHall, renderer, camera);
+const sheetRest = new SheetRest(rocketHall, renderer, camera), visitors = new VisitorGate({ people, scene, physics, player, touch, rocketHall, grounds });
 const unseen = new Unseen({ camera, lakes, sun: U.sun.value, all: () => [people.all, office.list] });
 const hidden = new Hidden({ renderer, scene, camera, not: lakes.map(l => l.mesh) });
 const unlock = new Unlock({ doors: LANDING_DOORS, light: { dir: U.sun.value, sun, hemi }, nessa, scene, physics, terrain, grass, player, acts, fade: f => drive.fade(f), say: (s, n = 4) => drive.say(s, n), free: freeMouse, back: relock }); { const space = aware.space.bind(aware); aware.space = P => unlock.inside && P === player.pos ? { id: 'out ', in: false, up: 0, name: 'on campus' } : space(P); }      // nobody is told about the room: not the people here, not a chat service
@@ -435,4 +440,4 @@ renderer.setAnimationLoop(t => {
 built(touch || renderer.extensions.has('KHR_parallel_shader_compile') ? null : t => { if (!playing) renderer.initTexture(t); return !playing; });
 // Been here before?
 const last = new LastVisit({ player, terrain, brains, chat, landing, begin, where: () => aware.space(player.pos)?.name || '', quiet: () => unlock.open, busy: () => player.car ? 'lift' : player.wheel || player.seat || drive.on || player.mode !== 'walk' ? 'riding' : '', clock: { get: () => [time, Math.round(U.uTime.value)], set: ([k, t]) => { if (TIMES[k]) setTime(k); if (Number.isFinite(t)) U.uTime.value = Math.max(0, t); } } });
-if (import.meta.env.DEV) window.game = { dress, rocketHall, afar, sheetRest, grounds, get parkRides() { return grounds.parkRides; }, get courtGate() { return grounds.courtGate; }, hidden, unseen, gone, spared, warm, taking, squirrels, unlock, cafe, outlook, canteen, workout, yoga, fit, last, store, brains, begin, ufclife, garagecars, day, meetLights, satchel, study, board, floors, trash, coffee, towels, runs, hub, senses, idle, tickets, chatter, backlot, birds, cycles, rides, own, breaks, rounds, speech, menu, mind, keys, fsd, picnic, desk, screens, company, acts, drive, charger, phone, agents, listen, aware, ties, errands, chat, guide, touch, office, nessa, fountains, near, commuter, indoors, truck, yardGate, crosswalk, traffic, people, crowd, travel, startAt, turtles, physics, tick, ballAt, player, camera, spawn, setTime, lakes, world, terrain, renderer, scene, throwStone, look(px, py, pz, tx, ty, tz) { free = true; camera.position.set(px, py, pz); camera.up.set(0, 1, 0); camera.lookAt(tx, ty, tz); }, walk() { free = false; } };
+if (import.meta.env.DEV) window.game = { visitors, dress, rocketHall, afar, sheetRest, grounds, get parkRides() { return grounds.parkRides; }, get courtGate() { return grounds.courtGate; }, hidden, unseen, gone, spared, warm, taking, squirrels, unlock, cafe, outlook, canteen, workout, yoga, fit, last, store, brains, begin, ufclife, garagecars, day, meetLights, satchel, study, board, floors, trash, coffee, towels, runs, hub, senses, idle, tickets, chatter, backlot, birds, cycles, rides, own, breaks, rounds, speech, menu, mind, keys, fsd, picnic, desk, screens, company, acts, drive, charger, phone, agents, listen, aware, ties, errands, chat, guide, touch, office, nessa, fountains, near, commuter, indoors, truck, yardGate, crosswalk, traffic, people, crowd, travel, startAt, turtles, physics, tick, ballAt, player, camera, spawn, setTime, lakes, world, terrain, renderer, scene, throwStone, look(px, py, pz, tx, ty, tz) { free = true; camera.position.set(px, py, pz); camera.up.set(0, 1, 0); camera.lookAt(tx, ty, tz); }, walk() { free = false; } };
