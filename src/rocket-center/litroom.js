@@ -6,10 +6,12 @@ import { O, U, FLOOR } from './museum.js';
 // every other corner has one dot on a second one, and what shines sees a small picture of the whole room. The pictures lie in public/data: <room>_light, _dots, _probe, and where something is printed _picture, with _picture_small for phones.
 export const WIDTH = 1024, ROW = 512, TOP = 8, SHINE = 16;      // of the sheets; the brightest light they hold
 const DENSE = { 11: 44, 12: 24, 10: 26, 20: 26 };      // dots to a metre on some kinds of surface, 13 on others
+// What is as wide as its lettering must not have a place on the sheet, because the baker has no letters to measure: give it INK or BOARD.
+export const INK = [3, 60, 0, 1], BOARD = [0, 130, 0, 1];
 // where the light of each corner lies: [u, v] on the sheet, or -1 for those with a dot of their own. The baker and the game both ask here, so both agree.
 export function places(s) {
   const L = new Float32Array(s.n * 2).fill(-1), l = [], P = s.P, d = (a, b) => Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]);
-  for (let t = 0; t + 5 < s.I.length; t += 3) { const i = s.I[t]; if (s.I[t + 1] !== i + 2 || s.I[t + 2] !== i + 1 || s.I[t + 3] !== i || s.I[t + 4] !== i + 3 || s.I[t + 5] !== i + 2) continue; const k = s.K[i * 4], w = Math.max(d(i, i + 1), d(i + 3, i + 2)), h = Math.max(d(i, i + 3), d(i + 1, i + 2)), m = DENSE[k] || 13; if (k === 6 || k === 15 || w * h < .3 || Math.min(w, h) < .14) continue; l.push([i, Math.min(1000, Math.max(5, Math.ceil(w * m))), Math.min(1000, Math.max(5, Math.ceil(h * m)))]); t += 3; }
+  for (let t = 0; t + 5 < s.I.length; t += 3) { const i = s.I[t]; if (s.I[t + 1] !== i + 2 || s.I[t + 2] !== i + 1 || s.I[t + 3] !== i || s.I[t + 4] !== i + 3 || s.I[t + 5] !== i + 2) continue; const k = s.K[i * 4], w = Math.max(d(i, i + 1), d(i + 3, i + 2)), h = Math.max(d(i, i + 3), d(i + 1, i + 2)), m = DENSE[k] || 13; if (k === 6 || k === 15 || (k === 0 || k === 3) && s.K[i * 4 + 3] === 1 || w * h < .3 || Math.min(w, h) < .14) continue; l.push([i, Math.min(1000, Math.max(5, Math.ceil(w * m))), Math.min(1000, Math.max(5, Math.ceil(h * m)))]); t += 3; }
   l.sort((a, b) => b[2] - a[2] || b[1] - a[1] || a[0] - b[0]); let x = 0, y = 0, row = 0; for (const r of l) { if (x + r[1] + 4 > WIDTH) { x = 0; y += row; row = 0; } r.push(x + 2, y + 2); x += r[1] + 4; row = Math.max(row, r[2] + 4); }
   const H = Math.ceil((y + row) / 4) * 4 || 4; for (const [i, w, h, X, Y] of l) [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([u, v], j) => { L[(i + j) * 2] = (X + .5 + u * (w - 1)) / WIDTH; L[(i + j) * 2 + 1] = (Y + .5 + v * (h - 1)) / H; }); return { L, H, charts: l };
 }
