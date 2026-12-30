@@ -22,10 +22,11 @@ export class TimeDoors {
   }
   set(d, v) { d.open = v; for (const l of d.leaves) { const a = l.t0 + l.D * .97 * ease(v); l.o.rotation.y = a; l.body.setNextKinematicRotation({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) }); } }
   gap(l, v, x, z) { const a = l.t0 + l.D * .97 * ease(v), c = Math.cos(a), s = -Math.sin(a), t = Math.min(l.l, Math.max(0, (x - l.h[0]) * c + (z - l.h[1]) * s)); return Math.hypot(l.h[0] + c * t - x, l.h[1] + s * t - z); }
-  step(dt) {
+  // ready: the hall is drawn. Until then its glass doors stay shut for whoever comes from outside
+  step(dt, ready = true) {
     const P = this.player.cur; for (const d of this.doors) {
       const x = P.x - d.mid[0], z = P.z - d.mid[1], r = Math.hypot(x, z); d.g.visible = r < 220; const near = r < NEAR && Math.abs(P.y - d.base) < 2, within = x * d.out[0] + z * d.out[1] < 0; d.held = near && (d.held || within);      // from inside it opens, and it stays open until whoever opened it has gone
-      const want = courtOpen() || d.held ? 1 : 0; if (want === d.open) continue; const v = r > 120 ? want : d.open + Math.max(-dt * .8, Math.min(dt * 1.2, want - d.open)); if (r < 120 && (!want && r < d.w + .8 || d.leaves.some(l => { const q = this.gap(l, v, P.x, P.z); return q < .6 && q < this.gap(l, d.open, P.x, P.z); }))) continue; this.set(d, v);
+      const want = courtOpen() && (ready || !d.glass) || d.held ? 1 : 0; if (want === d.open) continue; const v = r > 120 ? want : d.open + Math.max(-dt * .8, Math.min(dt * 1.2, want - d.open)); if (r < 120 && (!want && r < d.w + .8 || d.leaves.some(l => { const q = this.gap(l, v, P.x, P.z); return q < .6 && q < this.gap(l, d.open, P.x, P.z); }))) continue; this.set(d, v);
     }
   }
 }
