@@ -316,6 +316,10 @@ const signsAt = Z => { const k = Z.toFixed(1); if (signed.has(k)) return signed.
 const mc = $('map').getContext('2d');
 let names = false; try { names = localStorage.getItem('names') === '1'; } catch {} const nameBox = $('names'); nameBox.checked = names; nameBox.onchange = () => { names = nameBox.checked; try { localStorage.setItem('names', names ? 1 : 0); } catch {} canvas.focus(); };   // off to begin with, so you find people by exploring
 mapView.bind($('map'), toMap, drawMap);
+// How far it is to the nearest wall of an outline; nothing inside it.
+function wallAt(l, x, z) {
+  let m = 1e9, inn = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) { const [a, b] = l[j], u = l[i][0] - a, v = l[i][1] - b, t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v || 1))); m = Math.min(m, Math.hypot(a + u * t - x, b + v * t - z)); if (b > z !== l[i][1] > z && x < a + u * (z - b) / v) inn = !inn; } return inn ? 0 : m;
+}
 function drawMap() {
   const big = $('map').classList.contains('big'), S = $('map').width = $('map').height = big ? 1080 : 360, [x, y] = toMap(player.pos.x, player.pos.z), edge = v => Math.max(S / 2, Math.min(1080 - S / 2, v)), mx = edge(x), my = edge(y);      // near the rim the small map stays on the sheet and the arrow moves
   if (big) { mapView.keep(); mc.fillStyle = '#4b5a35'; mc.fillRect(0, 0, S, S); mc.setTransform(mapView.z, 0, 0, mapView.z, 540 - mapView.x * mapView.z, 540 - mapView.y * mapView.z); } else mc.translate(S / 2 - mx, S / 2 - my); const Z = big ? mapView.z : 1; mc.drawImage(base, 0, 0, 1080, 1080);
@@ -323,7 +327,7 @@ function drawMap() {
   mc.font = `700 ${(big ? 17 : 24) / Z}px system-ui`; mc.textAlign = 'left'; mc.textBaseline = 'middle'; mc.lineJoin = 'round'; const put = []; if (names) for (const p of errands.everyone) if (p.name && p.on && (!p.hidden || p.inn || p.aboard || p.car)) { const [a, b] = toMap(p.pos.x, p.pos.z); let t = b; while (put.some(q => Math.abs(q[0] - a) < 90 / Z && Math.abs(q[1] - t) < 19 / Z)) t += 19 / Z; put.push([a, t]); mc.lineWidth = 4 / Z; mc.strokeStyle = '#000c'; mc.fillStyle = '#7fd4ff'; mc.beginPath(); mc.arc(a, b, (big ? 5 : 7) / Z, 0, 7); mc.stroke(); mc.fill(); mc.strokeText(p.name, a + 11 / Z, t); mc.fillText(p.name, a + 11 / Z, t); }   // where the regulars are
   fsd.sketch(mc, toMap, big); mc.translate(x, y); mc.scale(1 / Z, 1 / Z); mc.rotate(-(drive.on ? drive.h : player.yaw));
   mc.fillStyle = '#ffd23e'; mc.strokeStyle = '#000'; mc.lineWidth = 2; mc.beginPath(); mc.moveTo(0, -15); mc.lineTo(10, 11); mc.lineTo(0, 5); mc.lineTo(-10, 11); mc.closePath(); mc.fill(); mc.stroke();
-  let best = '', d = 60; const mark = [['UAH main entrance', 24, -92, 32], ['Holmes Avenue', 149, -360, 26]].find(([, x, z, r]) => Math.hypot(x - player.pos.x, z - player.pos.z) < r); if (mark) best = mark[0]; else for (const b of [...world.buildings, ...world.water]) if (b.name) for (const [px, pz] of b.pts) { const e = Math.hypot(px - player.pos.x, pz - player.pos.z); if (e < d) { d = e; best = label(b); } } $('place').textContent = best;
+  let best = '', d = 60; const mark = [['UAH main entrance', 24, -92, 32], ['Holmes Avenue', 149, -360, 26]].find(([, x, z, r]) => Math.hypot(x - player.pos.x, z - player.pos.z) < r); if (mark) best = mark[0]; else for (const b of [...world.buildings, ...world.water]) if (b.name) { const e = wallAt(b.pts, player.pos.x, player.pos.z); if (e < d) { d = e; best = label(b); } } $('place').textContent = best;
 }
 
 // Esc releases the mouse, and browsers often swallow that key press, so losing the mouse pauses as well.
