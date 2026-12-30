@@ -126,7 +126,7 @@ export class RocketHall {
   // The halls' programs: nobody pays for them who does not come. Within 600 m, or with the guide on its way here, a speck is made in each material, one after the other: the browser makes the
   // program beside the picture, it is only asked whether it is there, and then the speck is drawn once, one dot large, since the first drawing takes longest. The specks stay, and with them the programs.
   // The lakes leave the insides out: their mirror would need every program a second time.
-  early(warm) { this.warm = warm; this.steps = 0; for (const [i, r] of this.rooms.entries()) { r.hide = warm.hide; r.zones = i ? ['museum'] : ['floor', 'rocket', 'hall', 'lobby', 'glass']; r.made = 0; } }
+  early(warm) { this.warm = warm; this.museumDoors.gate = warm.gate; this.steps = 0; for (const [i, r] of this.rooms.entries()) { r.hide = warm.hide; r.zones = i ? ['museum'] : ['floor', 'rocket', 'hall', 'lobby', 'glass']; r.made = 0; } }
   async mesh() { this.kit = 0; try { this.kit = await import('./hallmesh.js'); } catch (e) { console.warn('The halls are not prepared', e); for (const r of this.rooms) r.made = r.zones.length; } }
   prepare() {
     const W = this.warm, R = this.renderer, e = this.goal || this.camera.position, G = this.guide.to, near = r => r.made < r.zones.length && (r.state > 0 || r.gap(e) < 600 || G && Number.isFinite(G.x) && r.gap(G) < 200); this.steps++; if (W.busy && !this.now && !this.rooms.some(r => r.gap(e) < 90)) return;      // the first view of the campus goes before

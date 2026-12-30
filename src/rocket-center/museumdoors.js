@@ -10,7 +10,7 @@ const line = (p, q, y, h) => ({ p, q, y, h }), eastern = e => line(at(REC.a - .0
 const WAYS = [eastern(EAST), eastern(EAST2), line(at(NORTH.a - NORTH.w / 2, .06), at(NORTH.a + NORTH.w / 2, .06), SHOP, NORTH.h), ...GATES.map(([a, b]) => line(at(...park(a, PORCH.t + .1)), at(...park(b, PORCH.t + .1)), FLOOR + RAISE, 2.2)), line(at(SOUTH.a0, 76), at(SOUTH.a1, 76), FLOOR, SOUTH.h)];
 export class MuseumDoors {
   constructor({ scene, physics, front, camera, player, guide }) {
-    Object.assign(this, { camera, player, guide, held: false, here: 0 });
+    Object.assign(this, { camera, player, guide, held: false, here: 0, gate: null });
     const steel = new THREE.MeshStandardMaterial({ color: 0x3a3e43, roughness: .5, metalness: .4, name: 'nocollide' }); this.open = 0; this.g = new THREE.Group(); this.g.name = 'museum doors'; scene.add(this.g);
     this.leaves = WAYS.flatMap(({ p, q, y, h }) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]), u = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], turn = Math.atan2(-u[1], u[0]), w = l / 2; return [-1, 1].map(e => {
       const o = new THREE.Group(), bar = (x, v, sx, sy, sz) => new THREE.BoxGeometry(sx, sy, sz).translate(x, v, 0); o.add(new THREE.Mesh(bar(0, 0, w - .06, h - .1, .03), front.mat), new THREE.Mesh(mergeGeometries([...[-1, 1].flatMap(s => [bar(s * (w / 2 - .035), 0, .07, h, .06), bar(0, s * (h / 2 - .04), w, .08, .06)]), bar(-e * (w / 2 - .14), -.1, .04, .5, .12)]), steel));
@@ -18,10 +18,10 @@ export class MuseumDoors {
     this.put();
   }
   put() { const f = this.open, k = f * f * (3 - 2 * f); for (const { o, c, u, e, w } of this.leaves) o.position.set(c[0] + u[0] * e * w * k, c[1], c[2] + u[1] * e * w * k); }
-  // The front of the building is drawn from the fifth picture after an arrival on: before that the leaves would stand alone in the meadow.
+  // After an arrival the front of the building comes a few pictures late. Until nothing large is missing any more the leaves would stand alone in the meadow.
   // ready: the rooms are drawn. Whoever is inside all the same (led there, or the rooms do not load) can always leave: then the leaves open too, until that one is well outside
   step(dt, ready) {
-    const P = this.player.pos, near = Math.min(...this.leaves.map(l => Math.hypot(l.c[0] - P.x, l.c[2] - P.z))); this.held = inMuseum(P.x, P.z) ? this.held || near > 1.6 : this.held && near < 3; const to = ready || this.held ? 1 : 0, e = this.camera.position; this.here = this.guide.grounds?.ready && Math.hypot(e.x - WAYS[2].p[0], e.z - WAYS[2].p[1]) < 260 ? this.here + 1 : 0; this.g.visible = this.open < 1 && this.here > 4; if (to === this.open) return; if (!to) this.open = 0; else this.open = Math.min(1, this.open + dt * 1.8);
+    const P = this.player.pos, near = Math.min(...this.leaves.map(l => Math.hypot(l.c[0] - P.x, l.c[2] - P.z))); this.held = inMuseum(P.x, P.z) ? this.held || near > 1.6 : this.held && near < 3; const to = ready || this.held ? 1 : 0, e = this.camera.position; this.here = this.guide.grounds?.ready && Math.hypot(e.x - WAYS[2].p[0], e.z - WAYS[2].p[1]) < 260 ? this.here + (this.here < 2 || !this.gate?.hole ? 1 : .02) : 0; this.g.visible = this.open < 1 && this.here > 2; if (to === this.open) return; if (!to) this.open = 0; else this.open = Math.min(1, this.open + dt * 1.8);
     for (const l of this.leaves) l.shape.setEnabled(this.open < .75); this.put();
   }
 }
