@@ -14,9 +14,13 @@ export function letgo(t, least = 200000) {      // least: how many dots make it 
 export function built() { open = true; ready.forEach(empty); ready = []; }
 
 // A sign, a plaque, a slide: painted when it is first seen, not before, and let go again at once. Most of them nobody ever walks up to.
+const unseen = new Map(); let turn = 0;
 export function later(w, h, draw) {
-  let c = null; const t = new THREE.CanvasTexture(null); Object.defineProperty(t.source, 'data', { configurable: true, set() {}, get() { if (!c) { c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), c.width, c.height); } return c; } });
-  t.onUpdate = () => { if (!c) return; gone.pictures++; gone.mb += w * h * 4 / 1e6; c.width = c.height = 1; c = null; }; return t;
+  let c = null; const t = new THREE.CanvasTexture(null); t.source.wide = w * h; Object.defineProperty(t.source, 'data', { configurable: true, set() {}, get() { if (!c) { c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), c.width, c.height); } return c; } });
+  t.onUpdate = () => { if (!c) return; gone.pictures++; gone.mb += w * h * 4 / 1e6; c.width = c.height = 1; c = null; unseen.delete(t); }; return t;
 }
+// Shop signs are large and seen from afar, and around a corner there can be a dozen at once, which holds up the picture. So those are marked with this, and called in every frame, this gets one ready now and then, the largest first.
+export const soon = t => { unseen.set(t, t.source.wide); return t; };
+export function ahead(renderer, every) { if (!unseen.size || ++turn % every) return; let t, most = 0; for (const [q, n] of unseen) if (n > most) { t = q; most = n; } unseen.delete(t); renderer.initTexture(t); }
 // Which way the chip keeps a picture. Ground maps only say road, pavement or bare: five bits each do, half the room.
 export const small = (t, kind = 'RGB565') => { t.internalFormat = kind; t.format = kind === 'R8' ? THREE.RedFormat : THREE.RGBFormat; return t; };

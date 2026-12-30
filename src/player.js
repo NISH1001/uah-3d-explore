@@ -69,16 +69,16 @@ export class Player {
     const wheels = this.bike || this.skate, paved = wheels && this.terrain.paved(c.x, c.z);
     if (this.skate) {
       // Hold W: a few strokes, then the speed stays. Let go and it rolls out, S puts a foot down. Grass is slower, not a wall; a slope only pulls a little.
-      let u = this.speed; const top = (this.kick ? i.fast ? 6.9 : 5 : i.fast ? 8 : 5) * (paved ? 1 : .6), go = i.f > .2, brake = i.f < -.2; this.pushT = Math.max(0, (this.pushT || 0) - h); this.foot = brake && u > .1; if (Math.abs(this.steer) > .5) this.pushT = 0;
+      let u = this.speed; const top = (this.kick ? i.fast ? 6.9 : 5 : i.fast ? 13 : 8) * (paved ? 1 : .6), go = i.f > .2, brake = i.f < -.2; this.pushT = Math.max(0, (this.pushT || 0) - h); this.foot = brake && u > .1; if (Math.abs(this.steer) > .5) this.pushT = 0;
       if (this.grounded) {
-        if (go) { if (u < top) u = Math.min(top, u + (i.fast ? 4 : 3) * (this.pushT > .3 ? 1.3 : .7) * h); else u = Math.max(top, u - 1.5 * h); this.idle = (this.idle || 0) + h; if (this.pushT === 0 && !this.kick && Math.abs(this.steer) < .5 && (u < top - .3 || this.idle > 2.8)) { this.pushT = .9; this.idle = 0; } }
+        if (go) { if (u < top) u = Math.min(top, u + (this.kick ? i.fast ? 4 : 3 : i.fast ? 7 : 5) * (this.pushT > .3 ? 1.3 : .7) * h); else u = Math.max(top, u - 1.5 * h); this.idle = (this.idle || 0) + h; if (this.pushT === 0 && !this.kick && Math.abs(this.steer) < .5 && (u < top - .3 || this.idle > 2.8)) { this.pushT = .9; this.idle = 0; } }
         else if (brake) u = u > 0 ? Math.max(0, u - 5.5 * h) : this.rest ? Math.max(-1, u - 2 * h) : 0;
         else u -= Math.sign(u) * Math.min(Math.abs(u), ((paved ? .4 : 1.1) + .02 * u * u) * h);
-        if (Math.abs(u) > .3 && !brake) { const w = u - 9.81 * Math.sin(this.tilt || 0) * (go ? .2 : .6) * h; u = go ? Math.max(w, Math.min(u, top * .6)) : w; } u = Math.min(u, 9.5); if (!brake) this.rest = Math.abs(u) < .1; else if (u > 0) this.rest = false; }      // a new press of S at a standstill rolls back
+        if (Math.abs(u) > .3 && !brake) { const w = u - 9.81 * Math.sin(this.tilt || 0) * (go ? .2 : .6) * h; u = go ? Math.max(w, Math.min(u, top * .6)) : w; } u = Math.min(u, this.kick ? 9.5 : 15); if (!brake) this.rest = Math.abs(u) < .1; else if (u > 0) this.rest = false; }      // a new press of S at a standstill rolls back
       this.speed = u; v.x = -Math.sin(this.heading) * u; v.z = -Math.cos(this.heading) * u;
     } else if (this.bike) {
-      let u = this.speed; const power = i.fast ? 6.2 : 2.3;
-      if (i.f > 0) u += Math.min(2.6, power / Math.max(Math.abs(u), .5)) * h; else if (i.f < 0) u = u > .2 ? Math.max(0, u - 6.5 * h) : Math.max(-1.2, u - 2 * h);
+      let u = this.speed; const power = i.fast ? 21 : 8.5;
+      if (i.f > 0) u += Math.min(4.2, power / Math.max(Math.abs(u), .5)) * h; else if (i.f < 0) u = u > .2 ? Math.max(0, u - 6.5 * h) : Math.max(-1.2, u - 2 * h);
       u -= 9.81 * Math.sin(this.tilt || 0) * h * (Math.abs(u) > .05 || i.f ? 1 : 0); u -= (Math.sign(u) * (paved ? .06 : .2) + .0038 * u * Math.abs(u)) * h; u *= 1 - Math.min(1, sub * 6 * h); if (!i.f && Math.abs(u) < .06) u = 0;
       this.speed = u; v.x = -Math.sin(this.heading) * u; v.z = -Math.cos(this.heading) * u;
     } else {

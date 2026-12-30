@@ -5,8 +5,11 @@ import { Deck, Q, T } from './bridge.js';
 import noise from './noise.glsl.js';
 import { garage } from './garage.js';
 
-// Of a picture that only says what lies where, just the red and the green are read: half the memory.
-export function redGreen(d) { const o = new Uint8Array(d.length / 2); for (let i = 0, k = 0; i < d.length; i += 4) { o[k++] = d[i]; o[k++] = d[i + 1]; } return o; }
+// Of a picture that only says what lies where, two bits a dot are kept: 1 is black top (red), 2 a path (green), 3 both. `least`: how strong the colour has to be.
+export class Marks {
+  constructor(d, least = 120) { const n = d.length / 4, b = this.b = new Uint8Array(Math.ceil(n / 4)); for (let i = 0, k = 0; i < n; i++, k += 4) b[i >> 2] |= ((d[k] > least ? 1 : 0) | (d[k + 1] > least ? 2 : 0)) << (i & 3) * 2; }
+  at(i) { return this.b[i >> 2] >> (i & 3) * 2 & 3; }
+}
 export class Terrain {
   constructor(world, heights, aerial, surface) {
     this.g = world.grid; this.h = heights; this.deck = new Deck(world.bridge);
@@ -22,7 +25,7 @@ export class Terrain {
     geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeVertexNormals();
     const mask = paintMask(world, this, surface);
     this.mask = mask.image; this.drawn = mask;
-    const sc = document.createElement('canvas'); sc.width = sc.height = 1024; const sq = sc.getContext('2d', { willReadFrequently: true }); sq.drawImage(mask.image, 0, 0, 1024, 1024); this.surf = redGreen(sq.getImageData(0, 0, 1024, 1024).data);
+    const sc = document.createElement('canvas'); sc.width = sc.height = 1024; const sq = sc.getContext('2d', { willReadFrequently: true }); sq.drawImage(mask.image, 0, 0, 1024, 1024); this.read(sq);
     const mat = new THREE.MeshStandardMaterial({ roughness: 1 });
     mat.onBeforeCompile = s => {
       s.uniforms.uMask = { value: mask }; s.uniforms.uAerial = { value: aerial };
@@ -48,6 +51,8 @@ c=mix(c,vec3(.72),smoothstep(.4,.6,m.b)*smoothstep(.3,.6,max(m.r,m.g))*(.75+.25*
     if (world.look) { const plain = mat.onBeforeCompile; mat.onBeforeCompile = s => { plain(s); world.look(s); }; mat.customProgramCacheKey = () => 'worn'; }
     this.mesh = new THREE.Mesh(geo, mat); this.mesh.receiveShadow = true;
   }
+  // What lies where, from a small copy of the picture. `edge` counts fainter colour too; only the kerbs in the east ask for it, and main.js drops it when all is built.
+  read(q) { const d = q.getImageData(0, 0, 1024, 1024).data; this.surf = new Marks(d); this.edge = new Marks(d, 90); }
   // More ground beside this one, each part with a picture and a grid of its own (ufcmap.js): this one, and every place on it, stays as it is.
   join(parts) {
     this.more = parts; const G = this.g, x1 = Math.max(G.x0 + this.w, ...parts.map(p => p.g.x0 + p.w)), z1 = Math.max(G.z0 + this.d, ...parts.map(p => p.g.z0 + p.d)), x0 = Math.min(G.x0, ...parts.map(p => p.g.x0)), z0 = Math.min(G.z0, ...parts.map(p => p.g.z0)); this.all = { x0, z0, w: x1 - x0, d: z1 - z0 };
@@ -59,8 +64,8 @@ c=mix(c,vec3(.72),smoothstep(.4,.6,m.b)*smoothstep(.3,.6,max(m.r,m.g))*(.75+.25*
   // The part a spot is on.
   part(x, z) { return this.more && !this.on(x, z) && this.more.find(p => p.on(x, z)) || this; }
   // Black top, not a footpath and not grass.
-  tar(x, z) { const p = this.part(x, z), i = Math.floor((x - p.g.x0) / p.w * 1024), j = Math.floor((z - p.g.z0) / p.d * 1024); return i >= 0 && j >= 0 && i < 1024 && j < 1024 && p.surf[(j * 1024 + i) * 2] > 120; }
-  paved(x, z) { const q = this.part(x, z); if (q !== this) return q.paved(x, z); const i = Math.floor((x - this.g.x0) / this.w * 1024), j = Math.floor((z - this.g.z0) / this.d * 1024), k = (j * 1024 + i) * 2; return i >= 0 && j >= 0 && i < 1024 && j < 1024 && Math.max(this.surf[k], this.surf[k + 1]) > 120; }
+  tar(x, z) { const p = this.part(x, z), i = Math.floor((x - p.g.x0) / p.w * 1024), j = Math.floor((z - p.g.z0) / p.d * 1024); return i >= 0 && j >= 0 && i < 1024 && j < 1024 && (p.surf.at(j * 1024 + i) & 1) === 1; }
+  paved(x, z) { const q = this.part(x, z); if (q !== this) return q.paved(x, z); const i = Math.floor((x - this.g.x0) / this.w * 1024), j = Math.floor((z - this.g.z0) / this.d * 1024), k = j * 1024 + i; return i >= 0 && j >= 0 && i < 1024 && j < 1024 && this.surf.at(k) > 0; }
   // the ground, or the pad or bank that lies on it
   landAt(x, z) { return this.padAt?.(x, z) ?? this.heightAt(x, z); }
   // the bridge deck when standing on it (or arriving from above), otherwise the ground

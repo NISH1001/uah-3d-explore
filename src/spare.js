@@ -11,9 +11,9 @@ export function spare(renderer) {
   gl.deleteBuffer = function (b) { if (b) copies.get(b)?.(); return drop.call(this, b); };      // whoever still has the shape may want to draw it again
   renderer.domElement.addEventListener('webglcontextrestored', () => location.reload());      // the chip has forgotten everything, and this page no longer has it all
 
-  THREE.BufferAttribute.prototype.onUploadCallback = function () {
+  THREE.BufferAttribute.prototype.onUploadCallback = THREE.InterleavedBuffer.prototype.onUploadCallback = function () {
     if (done.has(this)) { if (Object.hasOwn(this, 'array') && Object.getOwnPropertyDescriptor(this, 'array').get) { const a = this.array; Object.defineProperty(this, 'array', { value: a, writable: true, configurable: true, enumerable: true }); } return; }
-    done.add(this); const a = this.array; if (!state.on || a.byteLength < SMALL || this.isInstancedBufferAttribute || this.usage !== THREE.StaticDrawUsage) return;
+    done.add(this); const a = this.array; if (!state.on || a.byteLength < SMALL || this.isInstancedBufferAttribute || this.isInstancedInterleavedBuffer || this.usage !== THREE.StaticDrawUsage) return;
     const buffer = gl.getParameter(target === gl.ELEMENT_ARRAY_BUFFER ? gl.ELEMENT_ARRAY_BUFFER_BINDING : gl.ARRAY_BUFFER_BINDING); if (!buffer) return;
     const Kind = a.constructor, n = a.length, ref = new WeakRef(a); let kept = null; state.freed += a.byteLength;
     Object.defineProperty(this, 'array', { configurable: true, enumerable: true, set(v) { Object.defineProperty(this, 'array', { value: v, writable: true, configurable: true, enumerable: true }); }, get() {
