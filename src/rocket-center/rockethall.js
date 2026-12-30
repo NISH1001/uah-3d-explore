@@ -7,7 +7,8 @@ import { RAISE, SOUTH, GATES, PORCH, park, askew } from './museumrooms.js';
 import { inLower, inUpper, onTerrace, YARDDOOR, EAST_, DOWN, SUIT, stairY, WIN, EASTDOOR, C, RD, WA, WB, P0, P1, LOW, arc } from './lobbyplan.js';
 import { SuitPhoto } from './suitphoto.js';
 import { TimeDoors } from './timedoors.js';
-import { lead, inFence, COURT, PUBLIC } from './centerways.js';
+import { lead, low, COURT, PUBLIC } from './centerways.js';
+import { inFence } from './courtyard.js';
 import { at, back, davidsonY, inDavidson, inHall, inLobby, BAYS, NORTH, PASS, FLOOR, LEN, TURN, T0, T1, U, N } from './davidson.js';
 
 // The tour of the Rocket Center: stops with a short plaque each, and the insides of the Davidson Center and of the front of the main building, which src/rocket-center/saturnhall.js and src/rocket-center/museumhall.js bring when one comes near.
@@ -115,7 +116,7 @@ export class RocketHall {
     Object.assign(this, o); this.rooms = [
       new Inside(o, { load: () => import('./saturnhall.js'), at, back, floor: FLOOR, turn: TURN, inside: inDavidson, clear: .5, reach: [[110, 62], [70, 40]], gap: p => { const [s, t] = back(p.x, p.z); return Math.hypot(Math.max(0, -s, s - LEN - 45), Math.max(0, T0 - t, t - T1)); } }),
       new Inside({ ...o, pane: o.front }, { load: () => import('./museumhall.js'), at: F.at, back: F.back, floor: F.FLOOR, turn: F.TURN, inside: F.inside, clear: .42, reach: [[80, 42], [55, 30]], gap: p => { const [a, b] = F.back(p.x, p.z); return Math.hypot(Math.max(0, -53 - a, a - (b < 30 ? 27 : 84)), Math.max(0, -b, b - 112)); } })];
-    this.acts.add(p => this.plaque(p)); this.photo = new SuitPhoto(o); this.doors = new TimeDoors(o); this.acts.add(p => this.rooms[0].state === 2 ? this.photo.offer(p) : null); this.sun = o.scene.children.find(q => q.isDirectionalLight);
+    this.acts.add(p => this.plaque(p)); this.photo = new SuitPhoto(o); this.doors = new TimeDoors(o); { const T = o.player.terrain, old = T.block; T.block = (x, z) => old?.(x, z) || low(x, z); } this.acts.add(p => this.rooms[0].state === 2 ? this.photo.offer(p) : null); this.sun = o.scene.children.find(q => q.isDirectionalLight);
   }
   // of the long hall
   get state() { return this.rooms[0].state; } get hall() { return this.rooms[0].hall; }
