@@ -15,10 +15,10 @@ export const SOUTH = { a: -11.2, b: 79.5, w: 3, h: 2.5 };
 const rim = (n, w) => { const l = []; for (let i = 0; i <= n; i++) { const t = Math.PI + w + (2 * Math.PI - 2 * w) * i / n; l.push([DOME.a + Math.cos(t) * DOME.r, DOME.b + Math.sin(t) * DOME.r]); } return l; };
 // id, name on the wall, corners, height inside, wall colour, floor colour
 export const ROOMS = [
-  { id: 'west', name: '', poly: box(-32.6, -29.3, 23.9, 34.5), h: 4, wall: 0x8f887a, floor: 0x8f8d88 },
-  { id: 'theater', name: 'Discovery Theater', poly: box(-28.9, -15.1, 23.9, 34.5), h: 5.6, wall: 0x2b3140, floor: 0x3a3f4a },
-  { id: 'bend', name: '', poly: box(-37.1, -29.2, 34.9, 38.1), h: 3.5, wall: 0x2c6f9c, floor: 0x8f8d88 },
-  { id: 'great', name: 'Dare to Explore: Frontiers of Space', poly: [[-28.8, 34.9], [-.8, 34.9], [-.8, 72.4], [-14.4, 72.4], [-14.4, 75.9], [-33, 75.9], [-33, 65.6], [-37.1, 65.6], [-37.1, 38.5], [-28.8, 38.5]], h: 11.2, wall: 0xa9a499, floor: 0x8b877e },
+  { id: 'west', name: '', poly: box(-32.6, -28.85, 23.9, 34.5), h: 4.2, wall: 0xaebdc4, floor: 0x8f8d88 },
+  { id: 'theater', name: 'Discovery Theater', poly: box(-28.5, -15.1, 23.9, 34.5), h: 5.6, wall: 0x2b3140, floor: 0x3a3f4a },
+  { id: 'bend', name: '', poly: box(-37.1, -28.9, 34.9, 38.1), h: 3.5, wall: 0x2c6f9c, floor: 0x8f8d88 },
+  { id: 'great', name: 'Dare to Explore: Frontiers of Space', poly: [[-28.5, 34.9], [-.8, 34.9], [-.8, 72.4], [-14.4, 72.4], [-14.4, 75.9], [-33, 75.9], [-33, 65.6], [-37.1, 65.6], [-37.1, 38.5], [-28.5, 38.5]], h: 11.2, wall: 0xa9a499, floor: 0x8b877e },
   { id: 'out', name: '', poly: box(-14.1, -.9, 73, 79.2), h: 4.2, wall: 0x4a525c, floor: 0x77736b },
   { id: 'craze', name: 'Space Craze', poly: box(-51.3, -37.5, 34.9, 47.8), h: 5.6, wall: 0x0c0e14, floor: 0x70604f },
   { id: 'mars', name: 'Discovering Mars', poly: box(-53, -37.5, 48.3, 65.4), h: 4.12, wall: 0x2b2826, floor: 0x5b5349 },
@@ -35,7 +35,7 @@ export const ROOMS = [
 ];
 // openings, each a line across the way: the walls on both sides of it give way
 export const GAPS = [
-  { p: [-32.5, 23.75], q: [-29.4, 23.75], h: 3.3, bare: true }, { p: [-32.3, 34.7], q: [-29.6, 34.7], h: 2.6 }, { p: [-37.3, 35.5], q: [-37.3, 37.8], h: 2.5 },      // the tunnel, then right into Space Craze
+  { p: [-32.56, 23.75], q: [-28.89, 23.75], h: 3.72, bare: true }, { p: [-32, 34.7], q: [-29.4, 34.7], h: 2.6 }, { p: [-37.3, 35.5], q: [-37.3, 37.8], h: 2.5 },      // the tunnel, then right into Space Craze
   { p: [-37.3, 42.8], q: [-37.3, 46.2], h: 2.8 }, { p: [-37.3, 56], q: [-37.3, 58.8], h: 2.9 }, { p: [-36.6, 65.8], q: [-33.6, 65.8], h: 2.9 },      // out of it to the raised way along the great hall; Mars has this one door; the way ends at the weather
   { p: [-24.2, 34.7], q: [-21.8, 34.7], h: 2.4 },
   { p: [-.6, 38.4], q: [-.6, 42.6], h: 2.8 }, { p: [-.6, 49.6], q: [-.6, 62.6], h: 3.4 }, { p: [-.6, 67], q: [-.6, 72], h: 3.4 }, { p: [1.6, 66.1], q: [6, 66.1], h: 3 },
@@ -44,15 +44,15 @@ export const GAPS = [
   { p: [22.15, 30.4], q: [22.15, 34.2], h: 2.9 }, { p: [36.6, 44.8], q: [36.6, 48.4], h: 2.7 },
 ];
 // the parts of the floor: [corners, height at (a, b)]
-export const FLOORS = [...ROOMS.filter(r => r.id !== 'great' && r.id !== 'out').map(r => [r.poly, roomY]), ...[[73, 73.2], [73.2, 78.6], [78.6, 79.2]].map(([b, c]) => [box(-14.1, -.9, b, c), roomY]), ...[box(-37.1, PIT[0], 38.5, 65.6), box(-28.8, -.8, 34.9, PIT[2]), box(PIT[1], -.8, PIT[2], 72.4), box(NOOK[1], PIT[1], PIT[3], 72.4)].map(l => [l, () => RAISE]), ...[PIT, NOOK].map(r => [box(...r), () => 0]), ...GAPS.map(({ p, q }) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), x = (q[1] - p[1]) / L * .5, y = (p[0] - q[0]) / L * .5; return [[[p[0] - x, p[1] - y], [q[0] - x, q[1] - y], [q[0] + x, q[1] + y], [p[0] + x, p[1] + y]], roomY]; })];
+export const FLOORS = [...ROOMS.filter(r => r.id !== 'great' && r.id !== 'out').map(r => [r.poly, roomY]), ...[[73, 73.2], [73.2, 78.6], [78.6, 79.2]].map(([b, c]) => [box(-14.1, -.9, b, c), roomY]), ...[box(-37.1, PIT[0], 38.5, 65.6), box(-28.5, -.8, 34.9, PIT[2]), box(PIT[1], -.8, PIT[2], 72.4), box(NOOK[1], PIT[1], PIT[3], 72.4)].map(l => [l, () => RAISE]), ...[PIT, NOOK].map(r => [box(...r), () => 0]), ...GAPS.map(({ p, q }) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), x = (q[1] - p[1]) / L * .5, y = (p[0] - q[0]) / L * .5; return [[[p[0] - x, p[1] - y], [q[0] - x, q[1] - y], [q[0] + x, q[1] + y], [p[0] + x, p[1] + y]], roomY]; })];
 // where a room is higher than the low roof, that roof has a hole
-export const HIGH = [[[-37, 38.6], [-.9, 38.6], [-.9, 72.3], [-14.5, 72.3], [-14.5, 75.8], [-32.9, 75.8], [-32.9, 65.5], [-37, 65.5]], box(-51.2, -37.6, 35, 47.7), box(-52.9, -37.6, 48.4, 65.3), box(-28.8, -15.2, 24, 34.4), slant(.5, 66.6, .5, 27.4), Array.from({ length: 28 }, (_, i) => [DOME.a + Math.cos(i / 28 * 2 * Math.PI) * 11.3, DOME.b + Math.sin(i / 28 * 2 * Math.PI) * 11.3])];
+export const HIGH = [[[-37, 38.6], [-.9, 38.6], [-.9, 72.3], [-14.5, 72.3], [-14.5, 75.8], [-32.9, 75.8], [-32.9, 65.5], [-37, 65.5]], box(-51.2, -37.6, 35, 47.7), box(-52.9, -37.6, 48.4, 65.3), box(-28.4, -15.2, 24, 34.4), slant(.5, 66.6, .5, 27.4), Array.from({ length: 28 }, (_, i) => [DOME.a + Math.cos(i / 28 * 2 * Math.PI) * 11.3, DOME.b + Math.sin(i / 28 * 2 * Math.PI) * 11.3])];
 const within = (l, a, b) => { let c = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) { const [x, y] = l[i], [u, v] = l[j]; if (y > b !== v > b && a < (u - x) * (b - y) / (v - y) + x) c = !c; } return c; };
 const across = ({ p, q }, a, b, e = .55) => { const x = q[0] - p[0], y = q[1] - p[1], L = Math.hypot(x, y), s = ((a - p[0]) * x + (b - p[1]) * y) / L, t = ((a - p[0]) * y - (b - p[1]) * x) / L; return s > 0 && s < L && Math.abs(t) < e; }, on = ([a0, a1, b0, b1], a, b) => a > a0 && a < a1 && b > b0 && b < b1;
 export const roomAt = (a, b) => ROOMS.find(r => within(r.poly, a, b));
 export const inRooms = (a, b) => a > -54 && a < 90 && b > 23.4 && b < 116 && (!!roomAt(a, b) || GAPS.some(g => across(g, a, b)) || Math.abs(a - SOUTH.a) < SOUTH.w / 2 && b > 79 && b < 79.9);
 // height of the floor over that of the ticket room
 export function roomY(a, b) {
-  if (a > 11.5 && b < 60 || b < 23.6 || b < 34.8 && a > -14.7) return 0; if (a < -29.2 && b < 34.8) return RAISE * Math.min(1, (b - 23.6) / 11.1); if (a > -14.4 && a < -.85 && b > 72.7) return RAISE * (1 - Math.min(1, Math.max(0, (b - 73.2) / 5.4)));
+  if (a > 11.5 && b < 60 || b < 23.6 || b < 34.8 && a > -14.7) return 0; if (a < -28.7 && b < 34.8) return RAISE * Math.min(1, (b - 23.6) / 11.1); if (a > -14.4 && a < -.85 && b > 72.7) return RAISE * (1 - Math.min(1, Math.max(0, (b - 73.2) / 5.4)));
   for (const { r, down } of STEPS) if (on(r, a, b)) { const f = (a - r[0]) / (r[1] - r[0]); return RAISE * (down > 0 ? 1 - f : f); } return on(PIT, a, b) || on(NOOK, a, b) ? 0 : RAISE;
 }

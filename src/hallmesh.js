@@ -90,8 +90,8 @@ vec3 mars(float s,float y,float px){
   return c;}
 vec3 inFront(vec3 P,vec3 n,float up){
   bool red=P.x<-37.2&&P.z>48.2&&P.z<65.6;if(red){P=vec3(P.z-48.,P.y-.45,-18.55-P.x);n=vec3(n.z,n.y,-n.x);}      // the gallery of Mars, written down in the measure of its picture
-  bool blue=!red&&P.x<-29.1&&P.x>-37.2&&P.z<38.3&&(P.z>23.8||P.z>23.3&&P.x>-32.8&&length(vec2(P.x+30.95,max(0.,P.y-1.72)))<1.72);
-  vec3 L;if(blue){float y=P.y-.45*clamp((P.z-23.6)/11.1,0.,1.),g=0.;for(int i=0;i<4;i++){vec3 d=vec3(-29.6,clamp(P.y,.3,3.2),24.4+float(i)*2.7)-P;g+=1./(1.+2.2*dot(d,d))*(.35+.65*max(0.,dot(n,normalize(d))));}L=uLamp*(vec3(.1,.34,.52)*(.42+.35*up+.1*n.x)+vec3(.12,.75,1.)*g*1.5+vec3(.1,.35,.5)*.6*smoothstep(36.,37.9,P.z));}
+  bool blue=!red&&P.x<-28.6&&P.x>-37.2&&P.z<38.3&&(P.z>23.8||P.z>23.3&&length(vec2(P.x+30.72,max(0.,P.y-1.85)))<1.97);
+  vec3 L;if(blue){float y=P.y-.45*clamp((P.z-23.6)/11.1,0.,1.),g=0.;for(int i=0;i<3;i++){vec3 d=vec3(-29.1,clamp(P.y,.3,3.4),25.6+float(i)*3.)-P;g+=1./(1.+2.2*dot(d,d))*(.35+.65*max(0.,dot(n,normalize(d))));}L=uLamp*(vec3(.17,.36,.47)*(.5+.35*up+.1*n.x)+vec3(.12,.75,1.)*g*1.5+vec3(.1,.35,.5)*.6*smoothstep(36.,37.9,P.z));}
   else if(!red&&P.x<-37.2&&P.z>34.6&&P.z<48.){float e=min(min(P.z-34.9,47.8-P.z),min(P.x+51.3,P.x>-44.7?abs(P.z-40.2)+.2:9.)),y=P.y-.45,in_=(1.-smoothstep(.44,.5,e))*step(.72,y)*step(y,2.36);L=uLamp*vec3(1.,.92,.8)*(in_*1.15+(1.-in_)*(.1+.55*max(0.,n.y)*step(y,1.2)+.3*exp(-e*.7)*step(y,2.6))*(y>2.5?.35:1.));return L;}
   else if(!red&&P.z>24.3){L=uLamp*(.74+.5*max(0.,n.y)+.2*abs(n.x)+.1*n.z);}
   else if(red){
@@ -110,7 +110,7 @@ vec3 seenFront(vec3 o,vec3 d,float w){
   bool red=o.x<-37.2&&o.z>48.2&&o.z<65.6;if(red){o=vec3(o.z-48.,o.y-.45,-18.55-o.x);d=vec3(d.z,d.y,-d.x);}
   if(red){float t=(34.3-o.z)/max(d.z,1e-3);vec3 q=o+d*t;float v=w*t+.1;return uLamp*(d.z>0.?vec3(.75,.38,.15)*edge(q.x,.4,17.4,v)*edge(q.y,.9,3.05,v)*.8:vec3(.02))+uLamp*.035;}
   if(o.x>0.&&o.z<24.5){vec3 c=uLamp*.1;if(d.z<0.){float t=-o.z/d.z;vec3 q=o+d*t;float v=w*t+.05;c+=uDay*1.5*edge(q.x,0.,26.9,v)*edge(q.y,.85,5.7,v);}if(d.x>0.){float t=(26.9-o.x)/d.x;vec3 q=o+d*t;float v=w*t+.05;c+=uDay*1.4*edge(q.z,0.,25.,v)*edge(q.y,.85,5.7,v);}if(d.y>0.){float t=(4.3-o.y)/d.y;vec2 e=abs(fract((o.xz+d.xz*t-vec2(1.3,1.25))/vec2(3.4,3.5))-.5)*vec2(3.4,3.5);float v=.15+w*t;c+=uLamp*1.6*(1.-smoothstep(.6-v,.6+v,e.x))*(1.-smoothstep(.3-v,.3+v,e.y));}return c;}
-  if(o.x<-29.1&&o.x>-37.2&&o.z>23.8&&o.z<38.3){float t=(o.x+29.5)/min(d.x,-1e-3);t=(-29.7-o.x)/max(d.x,1e-3);float z=o.z+d.z*t,y=o.y+d.y*t,v=.05+w*t;vec3 c=uLamp*vec3(.03,.1,.15);if(d.x>0.)for(int i=0;i<4;i++)c+=uLamp*vec3(.1,.8,1.)*1.5*edge(z,24.32+float(i)*2.7,24.48+float(i)*2.7,v)*step(y,3.4);return c;}
+  if(o.x<-28.6&&o.x>-37.2&&o.z>23.8&&o.z<38.3){float t=(-29.1-o.x)/max(d.x,1e-3);float z=o.z+d.z*t,y=o.y+d.y*t,v=.05+w*t;vec3 c=uLamp*vec3(.03,.1,.15);if(d.x>0.)for(int i=0;i<3;i++)c+=uLamp*vec3(.1,.8,1.)*1.5*edge(z,25.52+float(i)*3.,25.68+float(i)*3.,v)*step(y,3.4);return c;}
   if(o.x<-37.2&&o.z<48.&&o.z>34.6)return uLamp*.04;
   bool way=o.z>24.3;float t=((way?4.2:4.16)-o.y)/max(d.y,1e-3),v=.12+w*t;vec2 h=o.xz+d.xz*t,e=way?vec2(abs(fract((h.x+49.4)/4.-.5)-.5)*4.,abs(h.y-36.6)):abs(fract((h-vec2(-28.,5.6))/vec2(3.2,3.6))-.5)*vec2(3.2,3.6);return uLamp*(.1+(d.y>0.?(1.-smoothstep(.3-v,.4+v,e.x))*(1.-smoothstep(.3-v,.4+v,e.y))*.9:0.));}
 void main(){
