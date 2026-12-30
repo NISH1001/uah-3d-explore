@@ -62,7 +62,7 @@ const HOUSES = [{ has: (x, z) => inHall(x, z) || (onTerrace(x, z) || inLobby(x, 
   { has: below, in: p => inDavidson(p) && !inHall(p.x, p.z) && !upstairs(p) }, { has: F.inMuseum, in: F.inside }];
 let LINKS; const land = q => inFence(...q) ? COURT : PUBLIC, door = (from, a, b, o) => ({ from, to: land(b), a, b, ...o });
 const links = () => LINKS ||= [{ from: 0, to: 1, a: PASS_, b: DOWN.at(-1), via: DOWN.slice(0, -1) }, door(0, at(82.1, 4), at(82.1, -1.2), { timed: true }), door(1, YARDDOOR.in, YARDDOOR.out), door(1, EAST_.in, EAST_.out),
-  door(2, F.at(23, F.EAST.b), F.at(31.6, F.EAST.b)), door(2, F.at(F.NORTH.a, 1.8), F.at(F.NORTH.a, -5.6)), door(2, F.at(-6.5, 74.7), F.at(-16.9, 107), { via: [F.at(-15.6, 74.7), F.at(-15.6, 81.4)] }), ...GATES.map(([s, e]) => door(2, ...[-5, 1.6].map(t => F.at(...park((s + e) / 2, t))))), { from: COURT, to: PUBLIC, a: [-1125.4, 1338], b: [-1127.6, 1333.8], timed: true, both: true }];
+  door(2, F.at(23, F.EAST.b), F.at(31.6, F.EAST.b)), door(2, F.at(F.NORTH.a, 1.8), F.at(F.NORTH.a, -5.6)), door(2, F.at(-21.25, 73.6), F.at(-21.7, 107), { via: [F.at(-21.25, 78)] }), door(2, F.at(-6.5, 74.7), F.at(-16.9, 107), { via: [F.at(-15.6, 74.7), F.at(-15.6, 81.4)] }), ...GATES.map(([s, e]) => door(2, ...[-5, 1.6].map(t => F.at(...park((s + e) / 2, t))))), { from: COURT, to: PUBLIC, a: [-1125.4, 1338], b: [-1127.6, 1333.8], timed: true, both: true }];
 // Undefined if nothing of this lies between the two.
 export function hallPlan(guide, P, b) {
   const a = [P.x, P.z], ia = HOUSES.findIndex(h => h.in(P)), ib = HOUSES.findIndex(h => h.has(...b)), from = ia < 0 ? land(a) : ia, to = ib < 0 ? land(b) : ib; if (from === PUBLIC && to === PUBLIC) return undefined;
