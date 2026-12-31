@@ -20,13 +20,14 @@ export function places(s) {
 export const SOIL = [48.4, 17, -52.95, 5];
 
 const f = x => { const s = (+x).toFixed(4); return x < 0 ? `(${s})` : s; };
-const vert = `attribute vec4 side,tint,make;attribute vec2 spot,lit;uniform highp sampler2D uDots;uniform vec3 uFrom,uSky;uniform float uRows;uniform vec2 uAlong;varying vec3 vP,vN,vC,vB;varying vec2 vU,vL;flat varying vec4 vK;
+// The light is read at the middle of what a pixel covers (centroid): at the edges of a surface it would else be read beyond its end, which shows as dark dashes that shimmer when one walks.
+const vert = `attribute vec4 side,tint,make;attribute vec2 spot,lit;uniform highp sampler2D uDots;uniform vec3 uFrom,uSky;uniform float uRows;uniform vec2 uAlong;varying vec3 vP,vN,vC;centroid varying vec3 vB;varying vec2 vU;centroid varying vec2 vL;flat varying vec4 vK;
 void main(){vec3 q=position-uFrom;vP=vec3(dot(q.xz,uAlong),q.y,dot(q.xz,vec2(-uAlong.y,uAlong.x)));vN=side.xyz;vC=tint.rgb;vU=spot;vL=lit;vK=make;vB=vec3(0.);if(lit.x>.9999){vec3 t=texelFetch(uDots,ivec2(gl_VertexID%${ROW},gl_VertexID/${ROW}),0).rgb;if(uSky.r>0.){vec3 d=texelFetch(uDots,ivec2(gl_VertexID%${ROW},gl_VertexID/${ROW}+int(uRows+.5)),0).rgb;t=sqrt(t*t+d*d*uSky);}vB=t*t*${f(TOP)};}gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`;
 const seen = `uniform vec3 uSky;
 // what is seen from o along d, blurred: followed to the wall of the room, and from its middle looked up in the round picture
 vec3 seen(vec3 o,vec3 d,float lod){vec3 k=1./(abs(d)+1e-4)*sign(d+1e-6),m=max((uMin-o)*k,(uMax-o)*k);vec3 q=normalize(o+d*max(0.,min(m.x,min(m.y,m.z)))-uMid);vec2 h=vec2(atan(q.x,q.z)*.1591549+.5,acos(clamp(q.y,-1.,1.))*.3183099);if(uSky.r>0.){float e=min(.4,exp2(lod)/256.);h.y=clamp(h.y,e,1.-e)*.5;vec3 a=textureLod(uProbe,h,lod).rgb,b=textureLod(uProbe,h+vec2(0.,.5),lod).rgb;return (a*a+b*b*uSky)*${f(SHINE)};}vec3 t=textureLod(uProbe,h,lod).rgb;return t*t*${f(SHINE)};}
 `;
-const frag = `uniform vec3 uLamp,eye,uMin,uMax,uMid;uniform float uOn,uWall;uniform sampler2D uSheet,uLit,uProbe,uPic;varying vec3 vP,vN,vC,vB;varying vec2 vU,vL;flat varying vec4 vK;
+const frag = `uniform vec3 uLamp,eye,uMin,uMax,uMid;uniform float uOn,uWall;uniform sampler2D uSheet,uLit,uProbe,uPic;varying vec3 vP,vN,vC;centroid varying vec3 vB;varying vec2 vU;centroid varying vec2 vL;flat varying vec4 vK;
 float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),g=fract(p);g=g*g*(3.-2.*g);return mix(mix(h1(i),h1(i+vec2(1.,0.)),g.x),mix(h1(i+vec2(0.,1.)),h1(i+1.),g.x),g.y);}
 // the same without a repeat, for fine grain: h1 comes round again after 50 cells, which shows on a floor
