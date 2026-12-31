@@ -57,6 +57,7 @@ const NEON_ABC = { b: [[[[0, 1], [0, 0], [.28, 0], [.4, .2], [.32, .46], [0, .4]
 // the pig from its tail (x 0) to its snout (x 1), clockwise from the rump
 const PIG = [[.05, .56], [.06, .76], [.12, .9], [.24, .97], [.42, .99], [.58, .96], [.6, 1.05], [.66, 1.07], [.7, .97], [.8, .9], [.88, .78], [.96, .74], [1, .62], [.97, .53], [.92, .52], [.955, .44], [.92, .37], [.84, .34], [.79, .27], [.8, .16], [.84, .06], [.8, .0], [.75, .05], [.71, 0], [.66, .03], [.66, .15], [.63, .26], [.5, .21], [.36, .22], [.31, .17], [.32, .05], [.27, 0], [.23, .05], [.18, 0], [.14, .04], [.15, .16], [.12, .28], [.07, .42]];
 
+export const MIDDLE = [-2031, -1626], SIGHT = 430;
 export function build(K, terrain) {
   const M = new Mould(), r = lots(1000), glow = [], G = (x, z) => terrain.heightAt(x, z), pick = l => l[r() * l.length | 0], paper = { pos: [], nor: [], uv: [], col: [] }, V3 = new THREE.Vector3(), C3 = new THREE.Color(), dim = (hex, k) => new THREE.Color(hex).multiplyScalar(k).getHex();
   const lamp = (x, y, z, w, hex) => LAMPS.add(x, y, z, w, hex), shine = (x, y, z, big, k, hex) => { const p = V3.set(x, y, z); if (M.move) p.applyMatrix4(M.move); glow.push([p.x, p.y, p.z, big, k, hex]); };
@@ -228,7 +229,7 @@ export function build(K, terrain) {
   const g = M.build(); g.position.set(...O); g.updateMatrixWorld(true); for (const p of M.hard) K.T.hard.push(p.x + O[0], p.y + O[1], p.z + O[2]);
   { const o = new THREE.BufferGeometry(); for (const [k, v, n] of [['position', paper.pos, 3], ['normal', paper.nor, 3], ['uv', paper.uv, 2], ['color', paper.col, 3]]) o.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); const m = new THREE.Mesh(o, new THREE.MeshStandardMaterial({ map: sheet(), vertexColors: true, transparent: true, alphaTest: .08, roughness: .72, side: THREE.DoubleSide, name: 'nocollide' })); m.castShadow = m.receiveShadow = true; g.add(m); }
   const halo = halos(glow); g.add(halo); let folk = null;
-  g.userData.at = [-2031, -1626]; g.userData.far = 430; g.userData.people = p => { folk = guests(p, terrain); g.add(folk); };
+   g.userData.people = p => { folk = guests(p, terrain); g.add(folk); };
   g.userData.show = (P, e, high) => { halo.userData.show(high); folk?.userData.show(P); };
   return g;
 }

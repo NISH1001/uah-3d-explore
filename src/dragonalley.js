@@ -133,6 +133,6 @@ export function buildDragon(K, terrain) {
   // ================= together
   const g = M.build(); g.position.set(A[0], BASE, A[1]); g.rotation.y = Math.PI; g.updateMatrixWorld(true); { const v = new THREE.Vector3(); for (const p of M.hard) { v.copy(p).applyMatrix4(g.matrixWorld); K.T.hard.push(v.x, v.y, v.z); } }
   const out = halos(glow), inn = halos(shine, NEON); g.add(out, inn); const inner = g.children.filter(m => m.userData.indoors);
-  g.userData.show = (P, e, high) => { const d = Math.hypot(P.x - A[0] + 9, P.z - A[1] - 8); g.visible = d < 420; if (!g.visible) return; const near = d < 80; for (const m of inner) m.visible = near; out.userData.show(high); inn.userData.show(high); inn.visible = near; };
+  g.userData.show = (P, e, high) => { const d = Math.hypot(P.x - A[0] + 9, P.z - A[1] - 8); g.visible = d < 420; if (!g.visible) return; const near = d < 80; for (const m of inner) { m.visible = near; m.userData.see = 80; } out.userData.show(high); inn.userData.show(high); inn.visible = near; };
   return g;
 }

@@ -63,6 +63,7 @@ function chair(M, x, y, z, t) {
     for (const [Y, Z] of [[.42, -.275], [.78, -.41]]) b(.56, .06, .024, 0, Y, Z, -.35); M.block(-.36, .36, 0, .5, -.35, .38); });
 }
 
+export const MIDDLE = [-2170, -1580], SIGHT = 700;
 export function build(K, terrain) {
   const G = (x, z) => terrain.heightAt(x, z), M = new Mould(), r = lots(99), g = new THREE.Group(), out = new THREE.Group(); bridge(out, K, G);
   // bark round a tree or before the wall, laid over the slope
@@ -74,7 +75,7 @@ export function build(K, terrain) {
   for (const [x, z] of YOUNG) { const X = x - O[0], Z = z - O[1], y = G(x, z), h = 5 + r() * 1.2; M.rod('felt', 0x6e6358, [[X, y - .1, Z], [X + .04, y + h * .4, Z], [X, y + h, Z]], .045, 7); bark(x, z, .9, .9, 0, 12);
     for (let i = 0; i < 26; i++) { const a = i * 2.4, t = .28 + .62 * i / 26, l = h * .3 * (1.15 - t) + .25, b = [X + Math.cos(a) * l, y + h * t + l * 1.15, Z + Math.sin(a) * l]; M.rod('felt', 0x6e6358, [[X, y + h * t, Z], b], .011, 4); M.bush(r, b[0], b[1] - .4, b[2], .34, .7, GOLD, 'leaf', 5, .13); } }
   for (const c of CHAIRS) chair(M, c[0], G(c[0], c[1]) - .01, c[1], c[2]);
-  const m = M.build(); m.position.set(O[0], 0, O[1]); m.updateMatrixWorld(true); { const v = new THREE.Vector3(); for (const p of M.hard) { v.copy(p).applyMatrix4(m.matrixWorld); K.T.hard.push(v.x, v.y, v.z); } } g.add(out, m); g.userData.at = [-2170, -1580]; g.userData.far = 700; return g;
+  const m = M.build(); m.position.set(O[0], 0, O[1]); m.updateMatrixWorld(true); { const v = new THREE.Vector3(); for (const p of M.hard) { v.copy(p).applyMatrix4(m.matrixWorld); K.T.hard.push(v.x, v.y, v.z); } } g.add(out, m);  return g;
 }
 
 // For the player: a red chair near by to sit in. Seats as picnic.js has them.

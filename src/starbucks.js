@@ -143,6 +143,6 @@ export function buildStarbucks(K, terrain) {
   for (const x of [2.4, 5.2, 8, 10.8, 13]) lamp(x, 2.75, 4, 3.2); lamp(4.6, 4.4, 9, 4.5); lamp(12.8, 2.7, -4, 2.4); lamp(12.8, 2.7, -11, 2.4); lamp(-1.4, 2.6, -8.5, 3); lamp(13.5, 5.2, -2.3, 2); lamp(6.5, 1.2, 8.6, 1.8); lamp(12.8, 2.6, 2, 2);
   const inner = g.children.filter(m => m.userData.indoors), signs = g.children.filter(m => m.userData.sign), white = stuff('gloss');
   // e: how far the camera's eye is opened (main.js TIMES): .5 in the morning, 1.35 at dusk
-  g.userData.show = (P, e, high) => { const d = Math.hypot(P.x - A[0], P.z - A[1]); g.visible = d < 420; if (!g.visible) return; const near = d < 75; for (const m of inner) m.visible = near; const k = dusk(e); halo.userData.show(high); for (const m of signs) m.material.emissiveIntensity = k * .8; };
+  g.userData.show = (P, e, high) => { const d = Math.hypot(P.x - A[0], P.z - A[1]); g.visible = d < 420; if (!g.visible) return; const near = d < 75; for (const m of inner) { m.visible = near; m.userData.see = 75; } const k = dusk(e); halo.userData.show(high); for (const m of signs) m.material.emissiveIntensity = k * .8; };
   void white; return g;
 }

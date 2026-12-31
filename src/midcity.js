@@ -9,20 +9,19 @@ import { lots } from './town.js';
 import { worn } from './worn.js';
 import { Kit } from './midcitykit.js';
 import { buildShops, DOORS } from './midcityshops.js';
-import { buildStarbucks, STARBUCKS_DOOR, mine } from './starbucks.js';
-import { buildDragon, DRAGON_DOOR } from './dragonalley.js';
+import { STARBUCKS_DOOR, mine } from './starbucks.js';
+import { DRAGON_DOOR } from './dragonalley.js';
 import { OPEN, LAMPS, NEON, dusk } from './realstuff.js';
 import { buildBlocks, BLOCK_PLACES } from './midcitybuildings.js';
-import { buildBakery, BAKERY_DOOR, bakeryTree } from './touslesjours.js';
-import { buildJoes, joesTree, JOES_DOOR } from './traderjoes.js';
-import { buildTesla } from './tesla.js';
+import { BAKERY_DOOR, bakeryTree } from './touslesjours.js';
+import { joesTree, JOES_DOOR } from './traderjoes.js';
 import { sheet, drop, rimOf } from './tidyland.js';
 import { landOf, record } from './midcityland.js';
 import { lotTree } from './midcitylots.js';
 import { golfTree } from './golffield.js';
 import { courtTree } from './fitcourt.js';
 import { openRoadside, buildRoadside, roadsideTree, roadsidePlaces, moreIslands } from './roadside.js';
-import { buildParts, partTree } from './midcityparts.js';
+import { partTree } from './midcityparts.js';
 import { SPOTS } from './traffic.js';
 import { openStreets, paintGround, walksBeside, EDGES, joinDecks, buildStreets, keepRows } from './midcitystreets.js';
 import { JEFF_DOOR } from './roomjeff.js';
@@ -93,7 +92,7 @@ function around(terrain, grounds) {
 // the grounds of the Rocket Center are (rocket-center/grounds.js): whoever stays on the campus does not wait for them. The ground, the places on the map and the parked cars are there from the start.
 export class Midcity {
   constructor({ terrain, world, data: d, U, touch, grass, physics, scene, say }) {
-    Object.assign(this, { terrain, world, d, U, touch, physics, scene, say, state: 0, then: null, goal: null, fast: false }); this.near = touch ? 500 : 800; const g = this.g = new THREE.Group(); g.name = 'MidCity'; scene.add(g);
+    Object.assign(this, { terrain, world, d, U, touch, physics, scene, say, state: 0, then: null, goal: null, fast: false, list: [] }); this.near = touch ? 500 : 800; const g = this.g = new THREE.Group(); g.name = 'MidCity'; scene.add(g);
     for (const [name, x, z] of [['MidCity District', -2050, -1640], ['Topgolf', -2280, -1637], ['The Orion', -2235, -1205]]) world.buildings.push({ name, pts: [[x, z], [x + .1, z], [x, z + .1], [x, z]] });      // only for the names on the map
     this.K = new Kit(touch); buildShops(this.K, d.floors); buildBlocks(this.K, d.floors, d.shells, (x, z) => terrain.heightAt(x, z));      /* quick, and golf.js asks for the deck of Topgolf */ Object.assign(DOORS, { "Trader Joe's": JOES_DOOR, 'Tous Les Jours': BAKERY_DOOR, Starbucks: STARBUCKS_DOOR, 'Dragon Alley': DRAGON_DOOR, 'Tesla Supercharger': [-2037.5, -1751, -2043, -1748], 'The Indie': INDIE_DOOR, 'Jeff & Blues': JEFF_DOOR });
     MIDCITY_PLACES.push(...Object.entries(DOORS).map(([n, p]) => [n, ...p]), ...roadsidePlaces()); keepRows(terrain);
@@ -107,27 +106,30 @@ export class Midcity {
   update(p) { if (this.state === 0 && this.covers(p.x, p.z)) this.start(); else if (this.state === 1 && !this.fast) this.fast = this.covers(p.x, p.z, 250); }
   start() { if (this.state === 0) this.done = this.make().catch(e => { console.error('MidCity could not be built', e); this.state = 3; const f = this.then; this.then = this.goal = null; f?.(); }); return this.done; }
   async make() {
-    this.state = 1; const { terrain, touch, physics } = this, rest = rests(4), hurry = rests(14), breathe = () => (this.fast ? hurry : rest)(), T = this.took = [], time = (n, f) => { const t = performance.now(), r = f(); T.push([n, +(performance.now() - t).toFixed(1)]); return r; };
-    let buildRooms; for (let n = 0; !buildRooms; n++) try { ({ buildRooms } = await import('./midcityrooms.js')); } catch (e) { if (n > 4) throw e; await new Promise(f => setTimeout(f, 1000 * 2 ** n)); } /* the insides of the shops are two thirds of a megabyte of code that only this needs: fetched now, not with the game, and asked for again if the connection drops for a moment */ const work = this.build(buildRooms); let r = time('first', () => work.next()); while (!r.done) { const n = r.value; await breathe(); r = time(n, () => work.next()); } const { pieces, solid, show, houses, people } = r.value; await breathe();
+    this.state = 1; const { terrain, touch, physics } = this, rest = rests(4), hurry = rests(30), breathe = () => (this.fast ? hurry : rest)(), T = this.took = [], time = (n, f) => { const t = performance.now(), r = f(); T.push([n, +(performance.now() - t).toFixed(1)]); return r; };
+    let M; for (let n = 0; !M; n++) try { M = await import('./midcityrooms.js'); } catch (e) { if (n > 4) throw e; await new Promise(f => setTimeout(f, 1000 * 2 ** n)); } /* the insides of the shops are two thirds of a megabyte of code that only this needs: fetched now, not with the game, and asked for again if the connection drops for a moment */
+    this.frame = M.nextFrame; this.places = M.places({ F: this.d.floors, terrain, touch, doors: DOORS, on: { add: g => { this.g.add(g); this.list.push(g); if (this.crowd) g.userData.people?.(this.crowd); this.opened?.(g); }, take: g => { this.list = this.list.filter(q => q !== g); } } }); this.enter(); const work = this.build(); let r = time('first', () => work.next()); while (!r.done) { const n = r.value; await breathe(); r = time(n, () => work.next()); } const { pieces, solid, show } = r.value; await breathe();
     solid.updateMatrixWorld(true); const L = []; solid.traverse(o => { if (o.isMesh) L.push(o); }); for (const o of L) { time('firm', () => physics.firm(o)); await breathe(); } physics.standing += solidStanding(physics, RAPIER, []); await breathe();
     for (const g of pieces) { time('ready ' + g.name, () => { if (!touch) cells(24000, g); level(g); sets(g); g.updateMatrixWorld(true); slim(() => false, g); }); await breathe(); }      // what everything goes through at the start of the game as well (main.js)
     this.show = show; for (const g of pieces) { this.g.add(g); g.updateMatrixWorld(true); still(g); await new Promise(requestAnimationFrame); }      // one after the other, so that the chip never gets all their shapes in one picture
-    this.people = people; this.crowd && people(this.crowd); this.state = 2; this.K = this.d = null; this.houses = houses; this.opened?.(houses); const f = this.then; this.then = this.goal = null; f?.();
+    this.state = 2; this.K = this.d = null; const f = this.then; this.then = this.goal = null; f?.();
   }
-  meet(crowd) { this.crowd = crowd; if (this.ready) this.people(crowd); }
+  meet(crowd) { this.crowd = crowd; for (const g of this.list) g.userData.people?.(crowd); }
+  // Every shop and every block is a region of its own (midcityrooms.js), once the regions are there and it is known what stands here.
+  set areas(a) { this.areas_ = a; this.enter(); }
+  enter() { if (!this.areas_ || !this.places) return; const l = this.places; this.places = null; for (const p of l) this.areas_.add(p); }
 
   // Step by step; what each `yield` gives is the name of the step that comes next.
-  *build(buildRooms) {
+  *build() {
     const { terrain, world, d, U, touch, K, grounds } = this, named = (g, n) => { g.name ||= n; return g; };
-    const coffee = named(buildStarbucks(K, terrain), 'Starbucks'); yield 'dragon'; const dragon = named(buildDragon(K, terrain), 'Dragon Alley'); yield 'tesla'; const tesla = named(buildTesla(K, terrain), 'Chargers'); yield 'bakery'; const bakery = named(buildBakery(K, terrain), 'Bakery'); yield 'joes'; const joes = named(buildJoes(K, terrain), "Trader Joe's"); yield 'roadside';
-    const roadside = named(yield* buildRoadside(K, terrain), 'Roadside'); yield 'parts'; const parts = yield* buildParts(K, terrain); yield 'rooms'; const rooms = yield* buildRooms(K, d.floors, terrain); yield 'streets';
+    const roadside = named(yield* buildRoadside(K, terrain), 'Roadside'); yield 'streets';
     const S = yield* buildStreets(K, terrain, world, d); yield 'kit'; const B = yield* K.build(), solid = new THREE.Group(); solid.add(...B.solid, S.solid); yield 'around'; const land = around(terrain, grounds); yield 'wood'; const wood = treeBlocks(d.wood.filter(t => !bakeryTree(t) && !joesTree(t)), terrain, U, touch); yield 'edge'; const edge = treeBlocks(land.userData.trees, { heightAt: land.userData.y }, U, touch, [180, 180]);
     const R = touch ? [420, 220, 60] : [1100, 520, 130], far = (o, P) => { const s = o.geometry.boundingSphere || (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere); return Math.hypot(s.center.x + o.position.x - P.x, s.center.z + o.position.z - P.z) - s.radius; }, out = this.g; let last = null;
     const show = P => {
-      out.visible = P.x < EDGE + R[0] && P.z < -1130 + R[0]; if (!out.visible) return; const e = OPEN.eye, h = innerHeight; S.tick(performance.now() / 1000); LAMPS.dark.value = dusk(e); LAMPS.look(P); NEON.look(P); roadside.userData.show(P); tesla.userData.show(P); for (const g of [parts, rooms, coffee, dragon, bakery, joes]) g.userData.show(P, e, h);
+      out.visible = P.x < EDGE + R[0] && P.z < -1130 + R[0]; if (!out.visible) return; const e = OPEN.eye, h = innerHeight; S.tick(performance.now() / 1000); LAMPS.dark.value = dusk(e); LAMPS.look(P); NEON.look(P); roadside.userData.show(P); this.frame(); for (const g of this.list) g.userData.show?.(P, e, h);
       if (last && Math.hypot(P.x - last.x, P.z - last.z) < 5) return; last = { x: P.x, z: P.z };
       for (const m of B.far) m.visible = far(m, P) < R[0]; for (const m of B.near) m.visible = far(m, P) < R[2]; for (const m of B.signs) m.visible = Math.hypot(m.position.x - P.x, m.position.z - P.z) < (m.geometry.parameters.width > 3 ? R[1] : R[2]); for (const b of wood.children) b.visible = Math.hypot(b.position.x - P.x, b.position.z - P.z) < R[1]; const town = P.x < WEST + R[1]; for (const m of B.always) m.visible = town; };
-    return { solid, show, houses: rooms.userData.houses, people: p => { for (const g of [bakery, joes, parts, rooms]) g.userData.people(p); }, pieces: [named(land, 'Land around'), named(B.g, 'Shells'), named(S.g, 'Streets'), named(wood, 'Trees'), named(edge, 'Trees around'), coffee, dragon, tesla, bakery, joes, roadside, ...parts.userData.list, ...rooms.userData.list] };
+    return { solid, show, pieces: [named(land, 'Land around'), named(B.g, 'Shells'), named(S.g, 'Streets'), named(wood, 'Trees'), named(edge, 'Trees around'), roadside] };
   }
 }
 

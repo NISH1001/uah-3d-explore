@@ -88,6 +88,7 @@ function sheet() {
   const t = letgo(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return SHEET = t;
 }
 
+export const MIDDLE = [-2020, -1635], SIGHT = 480;
 export function build(K, terrain) {
   const A = new Mould(), B = new Mould(), r = lots(1022), glow = [], G = (x, z) => terrain.heightAt(x, z); let M = A; const map = sheet(), look = { signs: { pos: [], uv: [], col: [] }, walls: { pos: [], uv: [], col: [] } };
   // a frame of its own on a wall: x along it, y up from the floor, z out of it
@@ -238,5 +239,5 @@ export function build(K, terrain) {
   // ================= together
   const g = new THREE.Group(); g.add(A.build(), B.build()); g.position.set(OX, 0, OZ); for (const W of [A, B]) for (const p of W.hard) K.T.hard.push(p.x + OX, p.y, p.z + OZ);
   const mats = {}; for (const k in look) { const { pos, uv, col } = look[k], o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); o.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); o.computeVertexNormals(); const m = new THREE.Mesh(o, mats[k] = new THREE.MeshStandardMaterial({ map, vertexColors: true, alphaTest: .4, roughness: k === 'signs' ? .55 : .95, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0, name: 'nocollide' })); m.receiveShadow = true; g.add(m); }
-  const halo = halos(glow); g.add(halo); g.userData.at = [-2020, -1635]; g.userData.far = 480; g.userData.show = (P, e, high) => { const d = dusk(e); mats.signs.emissiveIntensity = d * .85; mats.walls.emissiveIntensity = d * .1; halo.userData.show(high); }; return g;
+  const halo = halos(glow); g.add(halo);  g.userData.show = (P, e, high) => { const d = dusk(e); mats.signs.emissiveIntensity = d * .85; mats.walls.emissiveIntensity = d * .1; halo.userData.show(high); }; return g;
 }

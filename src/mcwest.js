@@ -67,6 +67,7 @@ function sheet() {
   const t = letgo(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
+export const MIDDLE = [-2085, -1645], SIGHT = 1000;
 export function build(K, terrain) {
   const M = new Mould(), T = new Mould(), r = lots(2071), y = (x, z) => terrain.heightAt(x, z), glow = [], bush = (...a) => M.bush(r, ...a), at = (d, x, z, f) => M.at(x, 0, z, FACE[d], f);
   // T holds what has a material of its own: 'sheet', the painted sheet, 'veil', fine mesh, and 'tint', the shade of the glass as one sees it from the street
@@ -213,5 +214,5 @@ export function build(K, terrain) {
   const g = M.build(); g.position.set(OX, 0, OZ); g.updateMatrixWorld(true); for (const p of M.hard) K.T.hard.push(p.x + OX, p.y, p.z + OZ);
   const more = (name, mat) => { const s = T.sets.get(name), o = new THREE.BufferGeometry(); for (const [k, v, n] of [['position', s.pos, 3], ['normal', s.nor, 3], ['uv', s.uv, 2]]) o.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); const m = new THREE.Mesh(o, mat); m.receiveShadow = true; g.add(m); return m; };
   const map = sheet(), ink = new THREE.MeshStandardMaterial({ map, roughness: .7, alphaTest: .35, emissive: W, emissiveMap: map, emissiveIntensity: 0, name: 'nocollide' }); more('sheet', ink); more('veil', new THREE.MeshStandardMaterial({ color: 0x6c7674, roughness: .6, transparent: true, opacity: .7, depthWrite: false, side: THREE.DoubleSide, name: 'nocollide' })).renderOrder = 2; more('tint', new THREE.MeshStandardMaterial({ color: 0x1c2a2a, roughness: .08, metalness: .1, transparent: true, opacity: .42, depthWrite: false, name: 'nocollide' })).renderOrder = 3; const out = halos(glow); g.add(out);
-  g.userData.at = [-2085, -1645]; g.userData.far = 1000; g.userData.show = (P, e, high) => { ink.emissiveIntensity = dusk(e) * .3; out.userData.show(high); }; return g;
+   g.userData.show = (P, e, high) => { ink.emissiveIntensity = dusk(e) * .3; out.userData.show(high); }; return g;
 }

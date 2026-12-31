@@ -80,6 +80,7 @@ function sheet() {
   into('site', (w, h) => { q.fillStyle = '#2c4460'; q.fillRect(0, 0, w, h); q.fillStyle = '#a8493c'; q.fillRect(0, 0, w, h * .2); q.fillStyle = '#c9b08c'; for (let i = 0; i < 4; i++) q.fillRect(w * (.12 + i * .2), h * (.4 + (i % 2) * .08), w * .16, h * .5); q.fillStyle = '#f2efe6'; font(26); q.fillText('COMING SOON', w / 2, h * .1); }); return c;
 }
 
+export const MIDDLE = [-2045, -1460], SIGHT = 1150;
 export function build(K, terrain) {
   const M = new Mould(), S = new Mould(), r = lots(902), G = (x, z) => terrain.heightAt(x, z), out = new THREE.Group(), near = new THREE.Group(), glow = [], v = new THREE.Vector3(), signs = { pos: [], nor: [], uv: [] };
   for (const m of [M, S]) { const q = m.quad; m.quad = (n, hex, P, uv) => { if (n === 'brick') { const d = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), u = d(P[0], P[1]), w = d(P[0], P[3]); uv = (uv || [[0, 0], [u, 0], [u, w], [0, w]]).map(e => [e[0] * 1.45, e[1] * 1.45]); } q.call(m, n, hex, P, uv); }; }      // the bricks here are small
@@ -293,6 +294,6 @@ export function build(K, terrain) {
 
   // ================= together
   for (const [m, to] of [[M, out], [S, near]]) { to.add(m.build()); for (const p of m.hard) K.T.hard.push(p.x, p.y, p.z); } let sm; { const o = new THREE.BufferGeometry(), t = letgo(new THREE.CanvasTexture(sheet())); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; for (const [k, l, n] of [['position', signs.pos, 3], ['normal', signs.nor, 3], ['uv', signs.uv, 2]]) o.setAttribute(k, new THREE.Float32BufferAttribute(l, n)); sm = new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: .1, roughness: .6, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .05, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, name: 'nocollide' }); const m = new THREE.Mesh(o, sm); m.renderOrder = 3; out.add(m); }
-  const shineAll = halos(glow); near.add(shineAll); out.add(near); out.userData.at = [-2045, -1460]; out.userData.far = 1150;
+  const shineAll = halos(glow); near.add(shineAll); out.add(near); 
   out.userData.show = (P, e, high) => { const x = Math.max(-2157 - P.x, 0, P.x + 1918), z = Math.max(-1566 - P.z, 0, P.z + 1326); near.visible = Math.hypot(x, z) < 190; sm.emissiveIntensity = .05 + LAMPS.dark.value * .85; if (near.visible) shineAll.userData.show(high); }; return out;
 }
