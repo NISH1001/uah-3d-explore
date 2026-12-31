@@ -13,7 +13,6 @@ import { buildStarbucks, STARBUCKS_DOOR, mine } from './starbucks.js';
 import { buildDragon, DRAGON_DOOR } from './dragonalley.js';
 import { OPEN, LAMPS, NEON, dusk } from './realstuff.js';
 import { buildBlocks, BLOCK_PLACES } from './midcitybuildings.js';
-import { buildRooms } from './midcityrooms.js';
 import { buildBakery, BAKERY_DOOR, bakeryTree } from './touslesjours.js';
 import { buildJoes, joesTree, JOES_DOOR } from './traderjoes.js';
 import { buildTesla } from './tesla.js';
@@ -108,7 +107,7 @@ export class Midcity {
   start() { if (this.state === 0) this.done = this.make().catch(e => { console.error('MidCity could not be built', e); this.state = 3; const f = this.then; this.then = this.goal = null; f?.(); }); return this.done; }
   async make() {
     this.state = 1; const { terrain, touch, physics } = this, rest = rests(4), hurry = rests(14), breathe = () => (this.fast ? hurry : rest)(), T = this.took = [], time = (n, f) => { const t = performance.now(), r = f(); T.push([n, +(performance.now() - t).toFixed(1)]); return r; };
-    const work = this.build(); let r = time('first', () => work.next()); while (!r.done) { const n = r.value; await breathe(); r = time(n, () => work.next()); } const { pieces, solid, show, houses, people } = r.value; await breathe();
+    const { buildRooms } = await import('./midcityrooms.js'); /* the insides of the shops are two thirds of a megabyte of code that only this needs: fetched now, not with the game */ const work = this.build(buildRooms); let r = time('first', () => work.next()); while (!r.done) { const n = r.value; await breathe(); r = time(n, () => work.next()); } const { pieces, solid, show, houses, people } = r.value; await breathe();
     solid.updateMatrixWorld(true); const L = []; solid.traverse(o => { if (o.isMesh) L.push(o); }); for (const o of L) { time('firm', () => physics.firm(o)); await breathe(); } physics.standing += solidStanding(physics, RAPIER, []); await breathe();
     for (const g of pieces) { time('ready ' + g.name, () => { if (!touch) cells(24000, g); level(g); sets(g); g.updateMatrixWorld(true); slim(() => false, g); }); await breathe(); }      // what everything goes through at the start of the game as well (main.js)
     this.show = show; for (const g of pieces) { this.g.add(g); g.updateMatrixWorld(true); still(g); await new Promise(requestAnimationFrame); }      // one after the other, so that the chip never gets all their shapes in one picture
@@ -117,7 +116,7 @@ export class Midcity {
   meet(crowd) { this.crowd = crowd; if (this.ready) this.people(crowd); }
 
   // Step by step; what each `yield` gives is the name of the step that comes next.
-  *build() {
+  *build(buildRooms) {
     const { terrain, world, d, U, touch, K, grounds } = this, named = (g, n) => { g.name ||= n; return g; };
     const coffee = named(buildStarbucks(K, terrain), 'Starbucks'); yield 'dragon'; const dragon = named(buildDragon(K, terrain), 'Dragon Alley'); yield 'tesla'; const tesla = named(buildTesla(K, terrain), 'Chargers'); yield 'bakery'; const bakery = named(buildBakery(K, terrain), 'Bakery'); yield 'joes'; const joes = named(buildJoes(K, terrain), "Trader Joe's"); yield 'roadside';
     const roadside = named(yield* buildRoadside(K, terrain), 'Roadside'); yield 'parts'; const parts = yield* buildParts(K, terrain); yield 'rooms'; const rooms = yield* buildRooms(K, d.floors, terrain); yield 'streets';
