@@ -2,7 +2,7 @@ import { CONCRETE } from './hallmesh.js';
 import { GAPS, ROOMS, RAISE, roomAt, roomY } from './museumrooms.js';
 
 // The linings of the openings between the rooms that have light of their own: each belongs to one room, the great hall where it touches it, and is lit with that room.
-const OF = GAPS.map(g => { const [p, q] = [g.p, g.q], L = Math.hypot(q[0] - p[0], q[1] - p[1]), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], n = [(q[1] - p[1]) / L, (p[0] - q[0]) / L], l = []; for (const d of [.5, 1]) for (const e of [1, -1]) l.push(roomAt(m[0] + n[0] * d * e, m[1] + n[1] * d * e)?.id); return l.includes('great') ? 'great' : l.includes('walk') ? 'walk' : ['out', 'dome', 'spark', 'lab', 'hyper', 'theater', 'flags', 'dining', 'orbit', 'sims', 'lobby'].find(r => l.includes(r)); });
+const OF = GAPS.map(g => { const [p, q] = [g.p, g.q], L = Math.hypot(q[0] - p[0], q[1] - p[1]), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], n = [(q[1] - p[1]) / L, (p[0] - q[0]) / L], l = []; for (const d of [.5, 1]) for (const e of [1, -1]) l.push(roomAt(m[0] + n[0] * d * e, m[1] + n[1] * d * e)?.id); return l.includes('great') ? 'great' : l.includes('walk') ? 'walk' : ['out', 'dome', 'spark', 'lab', 'hyper', 'theater', 'exit', 'flags', 'dining', 'orbit', 'sims', 'lobby'].find(r => l.includes(r)); });
 // low: how much lower the room's own floor lies than y = 0 in its unit
 export function linings(M, id, y0 = 0, col = 0xa9a49a, k = CONCRETE) {
   GAPS.forEach((g, i) => { if (OF[i] !== id || g.bare) return; const [p, q] = [g.p, g.q], L = Math.hypot(q[0] - p[0], q[1] - p[1]), x = (q[1] - p[1]) / L * .34, y = (p[0] - q[0]) / L * .34, h = roomY((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) - y0, t = h + g.h, u = [(q[0] - p[0]) / L, (q[1] - p[1]) / L];
