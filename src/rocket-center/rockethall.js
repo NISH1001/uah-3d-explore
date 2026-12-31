@@ -135,7 +135,7 @@ class Inside {
 export class RocketHall {
   constructor(o) {      // scene, renderer, camera, player, physics, pane, front, touch, acts, guide
     Object.assign(this, o); this.rooms = [
-      new Inside(o, { name: 'Saturn hall', MB: [110, 45], load: () => import('./saturnhall.js'), at, back, floor: FLOOR, turn: TURN, inside: inDavidson, clear: .5, see: [62, 40], gap: p => { const [s, t] = back(p.x, p.z); return Math.hypot(Math.max(0, -s, s - LEN - 45), Math.max(0, T0 - t, t - T1)); } }),
+      new Inside(o, { name: 'Saturn hall', MB: [86, 41], load: () => import('./saturnhall.js'), at, back, floor: FLOOR, turn: TURN, inside: inDavidson, clear: .5, see: [62, 40], gap: p => { const [s, t] = back(p.x, p.z); return Math.hypot(Math.max(0, -s, s - LEN - 45), Math.max(0, T0 - t, t - T1)); } }),
       new Inside({ ...o, pane: o.front }, { name: 'museum', MB: [1, 1], load: () => import('./museumhall.js'), at: F.at, back: F.back, floor: F.FLOOR, turn: F.TURN, inside: F.inside, clear: .42, see: [42, 30], gap: p => { const [a, b] = F.back(p.x, p.z); return Math.hypot(Math.max(0, -53 - a, a - (b < 30 ? 27 : 84)), Math.max(0, -b, b - 112)); } })]; for (const r of this.rooms) r.hub = this;
     // of the museum each unit comes and goes by itself
     { const M = this.rooms[1], less = !!o.touch, at_ = p => needs(...M.back(p.x, p.z), less); for (const n of Object.keys(UNITS)) { let hall = null; o.regions.add({ name: 'museum: ' + n, within: 'museum', wants: p => p.y > 60 ? { need: 0, seen: false, far: Infinity } : at_(p)[n], size: () => MB[n][+less], ready: () => lit(hall?.units[n]), busy: () => !!hall?.all.visible && !!hall.units[n]?.all.visible,
