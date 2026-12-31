@@ -72,13 +72,13 @@ const away = (h, e) => { const s = h.n.dot(b.subVectors(e, h.c[0])); return Math
 
 export class Outlook {
   // o: renderer, camera, sun, touch, inside(eye) for the café, houses: the others; `into`: the house whose rooms are also looked into from outside
-  constructor(o) { Object.assign(this, o); this.into = o.houses?.[0]; this.houses = [{ holes: HOLES, inside: o.inside, home, dark: true, own: o.own }, ...o.houses || []]; this.n = 0; this.was = false; this.off = false; this.peek = null; this.asked = new Asked(o.renderer); this.list = []; this.loose = []; this.age = 0; this.seat = Array(16).fill(0); for (const h of this.houses) for (const g of h.own || []) g.traverse(q => { q.indoor_ = true; }); }
+  constructor(o) { Object.assign(this, o); this.into = o.houses?.[0]; this.houses = [{ holes: HOLES, inside: o.inside, home, dark: true, own: o.own }, ...o.houses || []]; this.n = 0; this.was = false; this.off = false; this.peek = null; this.asked = new Asked(o.renderer); this.list = []; this.loose = []; this.left = []; this.age = this.turn = 0; this.seat = Array(16).fill(0); for (const h of this.houses) for (const g of h.own || []) g.traverse(q => { q.indoor_ = true; }); }
   // Does an opening show this, seen from outside?
   shows(s) { return !this.peek || through(s); }
   // Just before the picture is drawn, and just after.
   before() {
     const { camera, renderer, touch } = this, S = renderer.shadowMap; on = this.peek = null; shut = false; this.list = []; e.copy(camera.position); const H = this.off ? null : this.houses.find(h => h.inside(e)), I = H || (this.off || this.into?.near(e) ? null : this.into); if (!H?.dark) this.was = false; if (!I) return;
-    view.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); open.length = 0; for (const h of I.holes) if (h.wall ? ahead(h) : plain.call(view, h.s)) open.push(h);
+    view.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); open.length = 0; looks(camera); for (const h of I.holes) if ((h.wall ? ahead(h) : plain.call(view, h.s)) && !(H && away(h, e))) open.push(h);
     const E = camera.matrixWorldInverse.elements, moved = this.seat.some((v, i) => Math.abs(v - E[i]) > (i > 11 ? .01 : .0005)); if (moved) this.seat = [...E];
     if (H) { this.list = open.slice(); const seen = this.asked.sift(this.list, e, moved); open.length = 0; open.push(...seen); shut = !open.length; } for (const h of open) { aim(h, e); if (h.next) { h.beyond = h.next.holes.filter(q => q !== h.same && plain.call(view, q.s)); for (const q of h.beyond) aim(q, e); } }
     if (shut) { if (!(this.age++ % 240)) { this.loose = []; this.scene.traverse(o => { if (o.isInstancedMesh && !o.frustumCulled && !o.indoor_) this.loose.push([o, 0]); }); } for (const q of this.loose) { q[1] = q[0].layers.mask; q[0].layers.mask = 0; } }      // things without a place of their own, such as the traffic
