@@ -1,5 +1,5 @@
 // The climbing walls of High Point as something one can climb: their faceted faces, the kinds of hold, how a body hangs on four holds, how far it reaches, and what all of this costs the forearms. Nothing here draws or
-// knows the browser, so tools/check_climb.mjs can climb every route by itself and prove that it goes. Metres; x, y, z are the axes of the room (roomkit.js), s runs along the foot of a wall, y up.
+// knows the browser, so tools/check_climb.mjs can climb every route by itself and prove that it goes. Metres; x, y, z are the axes of the room (roomkit.js), s runs along the foot of a wall, to the right as one faces it, y up.
 // Lengths of arms and legs are those of the player's figure. Guessed: how much each kind of grip costs; the order (jug, pinch, sloper, pocket, crimp) is what climbers say, and slopers get worse the more a wall leans.
 const { hypot, max, min, abs, sqrt, sin, cos, atan2, exp, PI } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
@@ -30,7 +30,7 @@ export const KIND = { jug: { w: .088, h: .058, d: .078, cost: .40, lean: 0, say:
 export function hold(wall, [s, y, kind, size = 1, roll = 0], i = 0) { const o = wall.at(s, y, { p: [0, 0, 0], N: [0, 0, 0], n: [0, 0, 0] }), K0 = KIND[kind], big = (wall.fat || 1) ** (kind === 'chip' || kind === 'crimp' ? .6 : 1), K = { ...K0, w: K0.w * big, h: K0.h * big, d: K0.d * big, big }, N = o.N, up = [-N[0] * N[1], 1 - N[1] * N[1], -N[2] * N[1]], l = hypot(...up); up[0] /= l; up[1] /= l; up[2] /= l; return Object.assign(o, { i, s, y: o.p[1], kind, K, size, roll, up, r: [N[2] * up[1] - N[1] * up[2] || 0, N[0] * up[2] - N[2] * up[0], N[1] * up[0] - N[0] * up[1]], lean: max(0, Math.asin(clamp(-N[1], -1, 1))), hold: true }); }
 
 // ---------------- the body: two points, the middle of the hips and of the shoulders, that settle between the holds; the rest hangs on them
-export const BODY = { back: .311, sho: .173, pel: .076, arm: .4955, leg: .789, legMin: .30 };
+export const BODY = { back: .311, sho: .173, pel: .076, arm: .4955, leg: .789, legMin: .325 };
 const SO = o => o.p ? o : 0, Q = { p: [0, 0, 0], N: [0, 0, 0], n: [0, 0, 0] }, W3 = [0, 0, 0];
 // The wrist when the fingers lie on a hold, and the ankle when the toes stand on it. side: -1 left, 1 right. two: both hands share it.
 export function wrist(h, side, out, two) { const K = h.K, z = h.size, a = K.h * z * .72 - .115, b = K.d * z * .55 + .035, c = side * (two ? min(.075, .03 + K.w * z * .5) : h.kind === 'pinch' ? .03 : 0); for (let i = 0; i < 3; i++) out[i] = h.p[i] + h.up[i] * a + h.N[i] * b + h.r[i] * c; return out; }
@@ -44,8 +44,8 @@ export function settle(wall, c, B, high = 0) {
   for (let i = 0; i < 4; i++) if (c[i]) { const t = T[i]; if (i < 2) { hx += t[0]; hy += t[1]; hz += t[2]; nh++; } else { fx += t[0]; fy += t[1]; fz += t[2]; nf++; } } if (nh) { hx /= nh; hy /= nh; hz /= nh; } if (nf) { fx /= nf; fy /= nf; fz /= nf; }
   // to begin with: hips between hands and feet, sideways more over the feet; shoulders one arm under the hands
   const wf = nf ? .55 : 0; x = nh ? hx * (1 - wf) + fx * wf : fx; z = nh ? hz * (1 - wf) + fz * wf : fz; const y = nh ? hy - .40 + high * .3 : fy + 1.0; C[0] = nh ? hx * .65 + x * .35 : x; C[2] = nh ? hz * .65 + z * .35 : z; C[1] = y; H[0] = x; H[2] = z; H[1] = y - BODY.back; const s = wall.find(x, y - .1, z); wall.at(s, max(.1, y - .1), Q); B.s = s; const n = B.n, r = B.r; n[0] = Q.n[0]; n[2] = Q.n[2]; r[0] = n[2]; r[2] = -n[0]; B.lean = max(0, Math.asin(clamp(-Q.N[1], -1, 1))); let err = 0;
-  for (let it = 0; it < 16; it++) {
-    const last = it > 12, k = .7; err = 0; let ux = C[0] - H[0], uy = C[1] - H[1], uz = C[2] - H[2], m = sqrt(ux * ux + uy * uy + uz * uz) || 1, side = clamp((ux * r[0] + uz * r[2]) / m, -.75, .75), rx = r[0] * sqrt(1 - side * side), ry = -side, rz = r[2] * sqrt(1 - side * side);
+  for (let it = 0; it < 26; it++) {
+    const last = it > 22, k = .7; err = 0; let ux = C[0] - H[0], uy = C[1] - H[1], uz = C[2] - H[2], m = sqrt(ux * ux + uy * uy + uz * uz) || 1, side = clamp((ux * r[0] + uz * r[2]) / m, -.75, .75), rx = r[0] * sqrt(1 - side * side), ry = -side, rz = r[2] * sqrt(1 - side * side);
     for (let i = 0; i < 2; i++) if (c[i]) { const e = i ? 1 : -1, w = BODY.sho * e; err = max(err, pull(C, C[0] + rx * w, C[1] + ry * w, C[2] + rz * w, T[i], .12, BODY.arm, k)); }
     // nobody pulls the shoulders far above the hand that holds: a little over a jug, hardly over an edge
     for (let i = 0; i < 2; i++) if (c[i]) { const top = T[i][1] + (c[i].kind === 'jug' || c[i].kind === 'big' ? .24 : .12), e = C[1] - top; if (e > 0) { C[1] -= e * k; err = max(err, e); } }
@@ -58,15 +58,17 @@ export function settle(wall, c, B, high = 0) {
   }
   B.err = nh ? err : 9; return B;
 }
-export const FITS = .03, LUNGE = .36;
+export const FITS = .03, LUNGE = .36, HIGH = .24;
 
 // ---------------- reaching. Fills R: how 0 no, 1 in reach, 2 only with a lunge; far: metres that are missing; feet: which of them stay on; c: the holds after it
-export const newReach = () => ({ how: 0, far: 0, c: [null, null, null, null], limb: 0 });
+export const newReach = () => ({ how: 0, why: '', far: 0, c: [null, null, null, null], limb: 0 });
 const B1 = newBody(), TRY = [[1, 1], [1, 0], [0, 1], [0, 0]], C1 = [null, null, null, null];
 export function reach(wall, c, limb, h, R) {
-  R.how = 0; R.limb = limb; R.far = 9; const D = R.c; for (let i = 0; i < 4; i++) D[i] = c[i]; if (!h || c[limb] === h) return R;
+  R.how = 0; R.why = ''; R.limb = limb; R.far = 9; const D = R.c; for (let i = 0; i < 4; i++) D[i] = c[i]; if (!h || c[limb] === h) return R;
   if (limb > 1) {      // a foot: it must fit under the hands that hold, and nobody stands on a hold in their own hands
-    if (h === c[0] || h === c[1] || !(c[0] || c[1])) return R; const o = c[5 - limb]; if (h === o && h.K.w * h.size < .06) return R; D[limb] = h; settle(wall, D, B1); R.far = B1.err; if (B1.err < FITS && h.p[1] < B1.H[1] + .12) { const cross = ((h.p[0] - B1.H[0]) * B1.r[0] + (h.p[2] - B1.H[2]) * B1.r[2]) * (limb === 2 ? -1 : 1); if (cross > -.3) R.how = 1; } return R;
+    if (h === c[0] || h === c[1] || !(c[0] || c[1])) return R; const o = c[5 - limb]; if (h === o && h.K.w * h.size < .06) return R; D[limb] = h; settle(wall, D, B1); R.far = B1.err; const e = limb === 2 ? -1 : 1, x = ((h.p[0] - B1.H[0]) * B1.r[0] + (h.p[2] - B1.H[2]) * B1.r[2]) * e, up = B1.H[1] - h.p[1], apart = o ? ((h.p[0] - o.p[0]) * B1.r[0] + (h.p[2] - o.p[2]) * B1.r[2]) * e : 1;
+    // Normally no higher than the middle of the thigh. A high step wants the hips beside it and a hand that holds well; a foot as high as the hips goes nowhere. And the feet do not cross.
+    if (up < HIGH) { const well = i => c[i] && c[i].K.cost * (1 + c[i].K.lean * c[i].lean) / clamp(c[i].size, .6, 1.5) < 1.1; if (up < .14 || x < .10 || !(well(0) || well(1))) { R.why = 'high'; return R; } } if (apart < -.14 || x < -.24) { R.why = 'cross'; return R; } if (B1.err < FITS) R.how = 1; else R.why = up < .5 && B1.err < .2 && B1.H[1] < h.p[1] + .4 ? 'high' : ''; return R;
   }
   const o = c[1 - limb]; if (!o || h.kind === 'chip' || h === c[2] || h === c[3] || h === o && (h.kind === 'pocket' || h.K.w * h.size < .05)) return R; const had = !!(c[2] || c[3]); let best = 9;
   for (const [l, r] of TRY) { if (l && !c[2] || r && !c[3]) continue; if (!l && !r && had) continue; D[limb] = h; D[2] = l ? c[2] : null; D[3] = r ? c[3] : null; settle(wall, D, B1, 1); if (B1.err < FITS) { R.how = 1; R.far = B1.err; return R; } best = min(best, B1.err); if (!had) break; }
@@ -97,7 +99,7 @@ const R2 = newReach();
 export function hand(wall, c, h, out) { out.how = 0; out.far = 9; let best = 1e9; settle(wall, c, B2); const r = B2.r; for (let l = 0; l < 2; l++) { reach(wall, c, l, h, R2); if (!R2.how) { if (!out.how && R2.far < out.far) { out.far = R2.far; out.limb = l; } continue; } const o = c[1 - l], cross = ((h.p[0] - o.p[0]) * r[0] + (h.p[2] - o.p[2]) * r[2]) * (l ? -1 : 1), v = (R2.how - 1) * 2 + max(0, cross + .05) * 1.6 + (c[l] && c[l].p[1] > o.p[1] + .02 ? .35 : 0) + (o === h ? -.6 : 0); if (v < best) { best = v; out.how = R2.how; out.limb = l; out.far = R2.far; for (let i = 0; i < 4; i++) out.c[i] = R2.c[i]; } } return out; }
 // ---------------- choosing freely. From one hold to the next with an arrow key: x, y: the way on the wall as one looks at it. The nearest one that lies in that quarter, and only if there is none a little beside it; hands: footholds are left out; H: the hips, nothing further than 2 m from them.
 export function step(holds, t, x, y, hands, H) {
-  if (!t) return null; for (const wide of [.7, .34]) { let b = null, m = 2.6; for (const h of holds) { if (h === t || hands && h.kind === 'chip') continue; const a = t.s - h.s, c = h.p[1] - t.p[1], d = hypot(a, c); if (d >= m || a * x + c * y < wide * d || H && hypot(h.p[0] - H[0], h.p[1] - H[1], h.p[2] - H[2]) > 2) continue; m = d; b = h; } if (b) return b; } return null;
+  if (!t) return null; for (const wide of [.7, .34]) { let b = null, m = 2.6; for (const h of holds) { if (h === t || hands && h.kind === 'chip') continue; const a = h.s - t.s, c = h.p[1] - t.p[1], d = hypot(a, c); if (d >= m || a * x + c * y < wide * d || H && hypot(h.p[0] - H[0], h.p[1] - H[1], h.p[2] - H[2]) > 2) continue; m = d; b = h; } if (b) return b; } return null;
 }
 // What somebody does who knows nothing of a route: the lower hand to the nearest higher hold in reach, else the other one; the feet follow when they are far down or no hand goes further. Then both hands on one hold, a foot to a better place, a jump last.
 // Fills out: how (0: no idea), limb, hold, c.
