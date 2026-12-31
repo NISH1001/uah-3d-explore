@@ -103,12 +103,14 @@ class Inside {
   constructor(o, spec) { Object.assign(this, o, spec); const far = this.pane.mat, near = far.clone(); Object.assign(near, { transparent: true, opacity: spec.clear, depthWrite: false }); this.glass = [far, near]; this.state = 0; }
   async fetch() {
     this.state = 1; try {
-      const { build } = await this.load(), rest = () => new Promise(r => { const c = new MessageChannel(); requestAnimationFrame(() => { c.port1.onmessage = r; c.port2.postMessage(0); }); }); const hall = this.hall = await build(rest, this.touch); this.cols = [];      // for src/rocket-center/hallrest.js
+      const { build } = await this.load(), rest = () => new Promise(r => { const c = new MessageChannel(); requestAnimationFrame(() => { c.port1.onmessage = r; c.port2.postMessage(0); }); }); const hall = this.hall = await build(rest, this.touch, this.back(...(e => [e.x, e.z])(this.goal || this.camera.position))); this.cols = [];      // for src/rocket-center/hallrest.js
       const R = RAPIER, w = this.physics.world, half = this.turn / 2, q = a => ({ x: 0, y: Math.sin(half + a / 2), z: 0, w: Math.cos(half + a / 2) }); for (const b of hall.solid) { const top = b.h + (Math.abs((b.y || 0) - RAISE) < .03 ? 0 : b.y || 0); if (top > .3 && top < .62) b.h += .62 - top;      // a bench: high enough for the way-finding, which feels at half a metre, to go round it
         const [x, z] = this.at(b.x, b.z), y = this.floor + (b.y || 0) + b.h / 2; this.cols.push(w.createCollider((b.r ? R.ColliderDesc.cylinder(b.h / 2, b.r) : R.ColliderDesc.cuboid(b.w / 2, b.h / 2, b.d / 2).setRotation(q(b.turn))).setTranslation(x, y, z).setFriction(.8))); }
       w.updateSceneQueries?.(); this.guide.cells = null; hall.all.visible = false; hall.all.still_ = true; hall.all.traverse(o => { o.indoor_ = o.whole_ = true; }); this.scene.add(hall.all); this.hide?.push(hall.all); this.state = 2;
     } catch (e) { console.warn('The hall did not load', e); this.state = 0; this.wait = 20; }
   }
+  // Is what one sees on arriving there made?
+  ready(x, z) { return !!this.fed && (!this.hall.ready || this.hall.ready(...this.back(x, z))); }
   due(e) { return this.gap(e) < this.reach[this.touch ? 1 : 0][0] && e.y <= 60 && !(this.wait > 0); }
   before(dt, time) {
     const e = this.camera.position, d = this.gap(e), high = e.y > 60, [, see] = this.touch ? this.reach[1] : this.reach[0]; if (this.wait > 0) this.wait -= dt; if (!this.state && !this.later && this.due(this.goal || e)) this.fetch(); if (this.state < 2) return;
@@ -139,7 +141,7 @@ export class RocketHall {
   dot(o) { const W = this.warm, R = this.renderer, cut = R.getScissorTest(), box = R.getScissor(new THREE.Vector4()); R.setScissor(0, 0, 1, 1); R.setScissorTest(true); try { W.alone([o], false, c => R.render(this.scene, c)); } finally { R.setScissor(box); R.setScissorTest(cut); } }
   // A hall that has just been loaded gives its shapes to the graphics chip one in each picture, not all in the one in which it appears.
   feed() {
-    const r = this.rooms.find(r => r.state === 2 && r.made === r.zones.length && !r.fed); if (!r) return; if (!r.food) { const G = new Set(); r.food = []; r.hall.all.traverse(o => { if (o.isMesh && !G.has(o.geometry)) { G.add(o.geometry); r.food.push(o); } }); return; }
+    const r = this.rooms.find(r => r.state === 2 && r.made === r.zones.length && !r.fed); if (!r) { const o = this.rooms[1].fed && this.rooms[1].hall?.food(); if (o) this.dot(o); return; } if (!r.food) { const G = new Set(); r.food = []; r.hall.all.traverse(o => { if (o.isMesh && !G.has(o.geometry)) { G.add(o.geometry); r.food.push(o); } }); return; }
     if (r.food.length) this.dot(r.food.pop()); else { r.fed = true; r.food = null; }
   }
   // of the long hall

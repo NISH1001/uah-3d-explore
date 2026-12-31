@@ -1,0 +1,14 @@
+// Every number by which regions come and go (src/regions.js). Two values: computer, phone; three: also a strong computer. Metres, seconds, MB, milliseconds.
+export const RULES = {
+  budget: [800, 300, 1200],       // pictures and shapes together, everything counted
+  fixed: [900, 350, 900],         // of that the campus, which is always there (measured in v0.13.2); goes down with every part of it that becomes a region
+  least: [350, 150, 600],         // so much the regions may always have, however much is fixed: else the campus alone, over the budget as it is, would push out every region at once
+  outside: { load: [250, 250], unload: [400, 400] },      // pieces of the map
+  inside: { load: [110, 70], unload: [260, 220] },        // the insides of buildings: only seen from close by, so whoever drives past on the road does not fetch them. At least 150 m between the two
+  away: 60,        // so long nobody has needed it before it goes
+  spare: 12,       // over the budget: so long at least, or a step to and fro at a border would fetch it anew each time
+  every: .25,      // so often it is asked who needs what
+  slice: 4,        // building work in one picture
+  patience: 15,    // so long a jump waits for the region it leads to
+  again: 20,       // until another try when something could not be fetched
+};

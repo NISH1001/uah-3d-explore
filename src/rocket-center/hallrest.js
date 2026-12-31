@@ -11,17 +11,22 @@ export class HallRest {
       || this.people.all.some(p => p.pos && r.inside(p.pos)) || r.inside(this.nessa.pos) || this.physics.items.some(i => r.inside(i.mesh.position));
   }
   step(dt) {
+    // of the museum single rooms go (museumhall.js)
+    const m = this.rocketHall.rooms[1]; if (m.fed) { const e = [this.guide.grounds?.goal, this.camera.position].find(p => p && m.gap(p) < 260), u = e && m.hall.tend(dt, ...m.back(e.x, e.z)); if (u) this.drop(u.all, [u]); }
     if ((this.t += dt) < .25) return; const gone = this.t; this.t = 0;
     for (const r of this.rocketHall.rooms) { if (r.state !== 2 || this.needed(r)) r.away = 0; else if ((r.away = (r.away || 0) + gone) > WAIT) { this.free(r); return; } }      // one in a picture
   }
   free(r) {
     const { all, units } = r.hall, life = this.visitors.life, first = r === this.rocketHall.rooms[0];
     if (life) { for (const a of life.areas) if (a.name !== 'park' && (a.name === 'hall') === first) life.letgo(a); life.list(); }
-    this.warm.forget(all); this.afar.forget(all); all.removeFromParent(); const H = r.hide, i = H ? H.indexOf(all) : -1; if (i >= 0) H.splice(i, 1);
-    for (const u of Object.values(units || {})) u.free();
+    r.hall.gone = true; this.drop(all, Object.values(units || {})); const H = r.hide, i = H ? H.indexOf(all) : -1; if (i >= 0) H.splice(i, 1);
+    for (const c of r.cols) this.physics.world.removeCollider(c, false); r.cols = null;
+    r.hall = null; r.fed = false; r.state = 0; r.away = 0; this.guide.cells = null; this.freed++;
+  }
+  // A group and what it is made of, off the chip and out of every list.
+  drop(all, units) {
+    const B = this.rocketHall.bend?.u; this.warm.forget(all); this.afar.forget(all); all.removeFromParent(); for (const u of units) u.free();
     // Lists emptied first: else they would be read back from the chip (spare.js).
-    all.traverse(o => { const g = o.geometry; if (!g) return; for (const a of [...Object.values(g.attributes), g.index]) if (a) a.array = none; g.dispose(); for (const u of Object.values(o.material.uniforms || {})) if (u.value?.isTexture) u.value.dispose(); });
-    for (const c of r.cols) this.physics.world.removeCollider(c, false); r.cols = null; if (this.rocketHall.bend) this.rocketHall.bend.u.uProbe.value = null;
-    r.hall = null; r.fed = false; r.state = 0; r.away = 0; r.left = true; this.guide.cells = null; this.freed++;
+    all.traverse(o => { const g = o.geometry; if (!g) return; for (const a of [...Object.values(g.attributes), g.index]) if (a) a.array = none; g.dispose(); for (const u of Object.values(o.material.uniforms || {})) if (u.value?.isTexture) { if (B && B.uProbe.value === u.value) B.uProbe.value = null; u.value.dispose(); } });
   }
 }
