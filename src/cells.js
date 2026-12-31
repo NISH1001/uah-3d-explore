@@ -2,7 +2,6 @@
 // place, each part is left out when it is out of sight. What is seen stays the same.
 import * as THREE from 'three';
 import { pass } from './herd.js';
-import { drop } from './regions.js';
 
 // Splits a list of places ([x, z] each) into neighbourhoods of at most `most`; returns lists of numbers.
 export function areas(at, most, ids = at.map((_, i) => i)) {
@@ -59,7 +58,7 @@ export class FarWoods {
     if (all.sets.size) this.all.push(all); for (const S of all.sets.values()) { S.meshes = [false, true].map(mirror => { const m = new THREE.InstancedMesh(S.of.geometry, S.of.material, S.n); if (S.of.instanceColor) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(S.n * 3), 3); m.receiveShadow = S.of.receiveShadow; m.onBeforeRender = S.of.onBeforeRender; m.name = S.of.name; m.count = 0; m.visible = false; m.cell = true; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1); m.has = [];
       m.intersectsFrustum = F => { if (mirror !== pass.mirror) return false; let k = 0, j = 0, any = m.fresh; const H = m.has; for (const e of S.list) if (e.on && F.intersectsSphere(e.b)) { if (any || H[j] !== e) { any = true; H[j] = e; m.instanceMatrix.array.set(e.M, k * 16); if (e.C) m.instanceColor.array.set(e.C, k * 3); } j++; k += e.n; } if (any) { m.fresh = false; for (const [a, s] of [[m.instanceMatrix, 16], [m.instanceColor, 3]]) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, k * s); a.needsUpdate = true; } } m.count = k; return k > 0; }; scene.add(m); return m; }); }
   }
-  forget(root) { this.all = this.all.filter(a => { if (a.root !== root) return true; for (const S of a.sets.values()) for (const m of S.meshes) drop(m); }); }
+  forget(root) { this.all = this.all.filter(a => { if (a.root !== root) return true; for (const S of a.sets.values()) for (const m of S.meshes) { m.removeFromParent(); m.dispose(); } }); }      // the shape is that of the wood itself, and goes with it or stays (src/areas.js)
   update(eye) { for (const a of this.all) this.look(a, eye); }
   look(a, eye) {
     for (const q of a.lods) { const d = q.at.distanceTo(eye); q.on = d >= q.distance && d < q.out && q.vis.every(o => o.visible); }
