@@ -8,7 +8,7 @@ src, out, rays = sys.argv[sys.argv.index('--') + 1:][:3]; A = json.load(open(src
 rd = lambda k, t, w: np.fromfile(f'{src}/{k}.bin', t).reshape(-1, w)
 P, N, C, K, I = rd('P', np.float32, 3).astype(float), rd('N', np.int8, 3) / 127., rd('C', np.uint8, 3), rd('K', np.uint8, 4), rd('I', np.uint32, 3).astype(np.int64); B = lambda p: np.stack([p[..., 0], -p[..., 2], p[..., 1]], -1)
 kind = K[:, 0]; tone = (C / 255.) ** 2.2; glow = np.zeros_like(tone)
-s = kind == 6; glow[s] = np.minimum(tone[s] * (K[s, 2:3] / 60.), 12); s = kind == 15; glow[s] = tone[s] * 1.1; tone[kind == 4] *= .62; s = (kind >= 16) & (kind <= 19); tone[s] *= .8; tone[kind == 20] = .3; s = (kind == 20) & (P[:, 1] > 2); glow[s] = (1.0, .9, .76); tone = np.minimum(tone, .85)
+s = kind == 6; glow[s] = np.minimum(tone[s] * (K[s, 2:3] / 60.), 12); s = kind == 15; glow[s] = tone[s] * 1.1; tone[kind == 4] *= .62; s = (kind >= 16) & (kind <= 19); tone[s] *= .8; tone[kind == 20] = .3; s = (kind == 20) & (P[:, 1] > 2); glow[s] = (3, 2.7, 2.25); tone = np.minimum(tone, .85)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; cy = sc.cycles
 try:
     pr = bpy.context.preferences.addons['cycles'].preferences; pr.compute_device_type = 'METAL'; pr.get_devices()
@@ -41,9 +41,9 @@ spot = lambda q: Vector((q[0], -q[2], q[1]))
 def lamp(p, to, watts, half, size, hue): l = bpy.data.lights.new('l', 'SPOT'); l.energy = watts; l.spot_size = np.radians(half * 2); l.spot_blend = .8; l.shadow_soft_size = size; l.color = hue; o = bpy.data.objects.new('l', l); a, b = spot(p), spot(to); o.location = a; o.rotation_euler = (b - a).to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(o)
 Q = A['CANS']
 for i in range(Q['n']):
-    for t in Q['t']: s = Q['from'] + Q['step'] * i + .35; lamp((s, Q['h'] - .15, t), (s, 0, t), 1300, 62, .2, (1, .88, .72))      # a hand beside the girder
+    for t in Q['t']: s = Q['from'] + Q['step'] * i + .35; lamp((s, Q['h'] - .15, t), (s, 0, t), 900, 62, .2, (1, .88, .72))      # a hand beside the girder
 for t, hue in ((10.5, (.1, 1, .25)), (12.2, (1, .08, .06)), (13.8, (.1, 1, .25)), (15.4, (1, .08, .06)), (17, (.1, 1, .25))): lamp((2.4, 9.3, t), (9, 0, t), 260, 30, .1, hue)
-for x, y, z, w in ((152.4, 4.9, 29, 200), (156, 4.9, 41, 200), (147, 4.9, 38, 200), (148, 4.9, 31, 200), (158, 4.9, 35, 200), *((x, -.75, z, 90) for x, z in ((147, 22), (150, 27), (154, 30), (159, 33), (164, 36), (169, 39.5), (175, 41.5), (181, 41.5)))): lamp((x, y, z), (x, y - 4, z), w, 80, .3, (1, .92, .82))      # lobby: rough
+for x, y, z, w in ((152.4, 4.9, 29, 330), (156, 4.9, 41, 330), (147, 4.9, 38, 330), (148, 4.9, 31, 330), (158, 4.9, 35, 330), *((x, -1, z, 150) for x, z in ((147, 22), (150, 27), (154, 30), (159, 33), (164, 36), (169, 39.5), (175, 41.5), (181, 41.5)))): lamp((x, y, z), (x, y - 4, z), w, 80, .3, (1, .92, .82))      # lobby: rough
 say('shapes', len(P), len(I))
 def bake(o, w, h, margin=0, more=1):
     keep = cy.samples; cy.samples = keep * more; cy.use_denoising = more > 1
@@ -72,7 +72,7 @@ R = A['ROUND']; w, tall = R['w'], R['tall']; EYES = [(s, R['h'], R['t']) for s i
 def around(q):
     eye.location = spot(q); sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = w * 2, tall * 2, 100; keep = cy.samples; cy.samples = min(160, max(48, int(rays))); cy.use_denoising = True; sc.view_settings.view_transform = 'Raw'; sc.render.image_settings.file_format = 'OPEN_EXR'; tmp = src + '/round.exr'; sc.render.filepath = tmp; bpy.ops.render.render(write_still=True)
     i = bpy.data.images.load(tmp); a = np.empty(w * tall * 16, np.float32); i.pixels.foreach_get(a); bpy.data.images.remove(i); cy.samples = keep; cy.use_denoising = False; return np.minimum(a.reshape(tall * 2, w * 2, 4)[::-1, :, :3], 40).reshape(tall, 2, w, 2, 3).mean((1, 3))
-def all_(): r = [around(q) for q in EYES]; say('seen all round'); return bake(hall, W, H, 1, 4), bake(sails, SW, SH).reshape(-1, 3)[:m].reshape(-1, 6, 3), r
+def all_(): r = [around(q) for q in EYES]; say('seen all round'); return bake(hall, W, H, 1, 2), bake(sails, SW, SH).reshape(-1, 3)[:m].reshape(-1, 6, 3), r
 lamps = all_()
 for o in list(sc.objects):
     if o.type == 'LIGHT': o.hide_render = True
@@ -102,7 +102,7 @@ def shrink(v, shape):      # to fewer blocks, by reading between the old ones
     return v
 at = 0
 for room, (p, bad, shape) in air.items():
-    l, d = (q[1][at:at + len(p)].reshape(*shape, 6, 3) for q in (lamps, day)); at += len(p); bad = bad.reshape(shape); l, d = (near(soft(q, bad), bad, 40) for q in (l, d)); print(room, 'day 5/50/95/99.9', np.percentile(d.mean(-1), [5, 50, 95, 99.9]).round(3).tolist(), 'lamps', np.percentile(l.mean(-1), [5, 50, 95, 99.9]).round(3).tolist())
+    l, d = (q[1][at:at + len(p)].reshape(*shape, 6, 3) for q in (lamps, day)); at += len(p); bad = bad.reshape(shape); bad = bad | (l.mean((-1, -2)) + d.mean((-1, -2)) < .0015); l, d = (near(soft(q, bad), bad, 40) for q in (l, d)); print(room, 'day 5/50/95/99.9', np.percentile(d.mean(-1), [5, 50, 95, 99.9]).round(3).tolist(), 'lamps', np.percentile(l.mean(-1), [5, 50, 95, 99.9]).round(3).tolist())
     def atlas(l, d):
         ny, nz, nx = l.shape[:3]; g = l.max(-1); hue = l.sum(3) / np.maximum(l.sum(3).max(-1, keepdims=True), 1e-6); D, G = np.sqrt(d.mean(-1) / TOP['day']), np.sqrt(g / TOP['lamp']); one = lambda v: v.reshape(ny * nz, nx); half = lambda v, a, c: np.concatenate([one(v[..., a]), one(v[..., a + 1]), one(v[..., a + 2]), one(c)], 1); return np.concatenate([half(D, 0, hue[..., 0]), half(D, 3, hue[..., 1]), half(G, 0, hue[..., 2]), half(G, 3, np.ones((ny, nz, nx)))])
     save(room + '_air', atlas(l, d), 88); nx, ny, nz = A['AIR'][room]['small']; save(room + '_air_small', atlas(*(shrink(q, (ny, nz, nx)) for q in (l, d))), 86)
