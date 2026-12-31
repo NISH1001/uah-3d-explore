@@ -54,6 +54,8 @@ export class Sheet {
     // what is free is kept as the largest rectangles there are; they may overlap, which leaves far less waste than cutting the sheet up
     for (const r of F) { const [p, t, A, B] = r; if (X >= p + A || X + w4 <= p || Y >= t + B || Y + h4 <= t) { G.push(r); continue; } if (X > p) G.push([p, t, X - p, B]); if (X + w4 < p + A) G.push([X + w4, t, p + A - X - w4, B]); if (Y > t) G.push([p, t, A, Y - t]); if (Y + h4 < t + B) G.push([p, Y + h4, A, t + B - Y - h4]); }
     this.free = G.filter((r, i) => r[2] > 8 && r[3] > 8 && !G.some((o, j) => j !== i && o[0] <= r[0] && o[1] <= r[1] && o[0] + o[2] >= r[0] + r[2] && o[1] + o[3] >= r[1] + r[3] && (j < i || o[2] > r[2] || o[3] > r[3]))); const { q, S, H: V } = this, x = X + 2, y = Y + 2; q.save(); q.beginPath(); q.rect(x, y, W, H); q.clip(); q.translate(x, y); q.scale(k, k); draw(q, w, h); q.restore(); return [(x + .5) / S, (y + .5) / V, (x + W - .5) / S, (y + H - .5) / V]; }
+  // the same picture with fewer dots, f times as many each way
+  less(f, w, h, draw) { return this.put(Math.round(w * f), Math.round(h * f), q => { q.scale(f, f); draw(q, w, h); }); }
   text(t, h, color, font = '700', w) { const { q } = this; q.font = `${font} ${h * .8}px Arial`; const L = t.split('\n'), W = w || Math.ceil(Math.max(...L.map(l => q.measureText(l).width)) + h * .3); return Object.assign(this.put(W, h * L.length, (q, a) => { q.font = `${font} ${h * .8}px Arial`; q.fillStyle = color; q.textAlign = 'center'; q.textBaseline = 'middle'; L.forEach((l, i) => q.fillText(l, a / 2, h * (i + .54))); }), { ratio: W / (h * L.length) }); }
   stack(t, color, s = 56) { return this.put(s, s * t.length, (q, a) => { q.font = `700 ${s * .98}px Arial`; q.fillStyle = color; q.textAlign = 'center'; q.textBaseline = 'middle'; [...t].forEach((c, i) => q.fillText(c, a / 2, s * (i + .55))); }); }
   texture() { const t = new THREE.CanvasTexture(this.c); t.flipY = false; t.premultiplyAlpha = true; t.anisotropy = 4; t.colorSpace = THREE.NoColorSpace; return t; }
@@ -297,7 +299,7 @@ void main(){
 #elif LOB_
   L=inLobby(P,n,up);
 #elif HALL
-  {float w=north(P,n,112.1,140.1)+north(P,n,79.1,107.1)+north(P,n,46.1,74.1),e=east(P,n);vec2 v=AX-P.yz;vec2 hu=hull(P.x,1.6);float d=length(v),o=hu.y*clamp(hu.x/max(d,.1),0.,1.),shut=1.-.62*o*o*max(0.,dot(n.yz,v/max(d,.1)));
+  {float w=north(P,n,112.1,140.1)+north(P,n,79.1,107.1)+north(P,n,46.1,74.1)+.4*north(P,n,14.,33.),e=east(P,n);vec2 v=AX-P.yz;vec2 hu=hull(P.x,1.6);float d=length(v),o=hu.y*clamp(hu.x/max(d,.1),0.,1.),shut=1.-.62*o*o*max(0.,dot(n.yz,v/max(d,.1)));
     float open=.65+.35*smoothstep(12.,90.,P.x);float far=(1.-smoothstep(12.,55.,P.x))*(K5?.8:1.);L=uDay*((1.35*w+1.1*e)*near.r+open*(.035+.055*(1.-up))*shut*near.b)+uLamp*((1.05+1.1*far)*lamps(P,n)*near.g+(.085+.05*(1.-up)+far*(.07+.05*(1.-up)))*shut*near.b);L*=1.22;if(K3&&P.y<4.8)L+=uLamp*.26;if(K5)L*=mix(.62,1.,gBare);if(P.y>12.2&&P.y<16.4&&abs(n.x)>.8){float x=(fract((P.x-4.)/8.)-.5)*8.,g=0.;for(int i=0;i<2;i++){vec3 d=vec3(-x,16.1-P.y,(i==0?5.:26.5)-P.z);float r=length(d);g+=max(0.,dot(n,d/r)+.15)/(1.+r*r*.16);}L+=uLamp*vec3(1.1,.95,.72)*1.5*g*(.45+1.1*vn(vec2(P.z*11.,P.y*.5+P.x)));}{vec2 z=P.xz-vec2(${CASE.x.toFixed(2)},${CASE.z.toFixed(2)});if(P.y<4.6&&P.y>.27&&dot(z,z)<8.4)L+=uLamp*(.7+.9*max(0.,dot(n,normalize(vec3(-z.x,4.6-P.y,-z.y+.01))))+.3*max(0.,.6-P.y*.2));}if(P.y<4.)L*=.82+.18*smoothstep(0.,1.5,P.y+max(0.,n.y)*2.);}
 #endif
 #if H4&&HALL
@@ -323,7 +325,7 @@ void main(){
   E*=mix(.25,1.,open_)*mix(1.,near.b,.6);
   if(false);
 #if H8
-  else if(K8){gl_FragColor=vec4(E,.06+.5*F);}
+  else if(K8){gl_FragColor=vec4(mix(E,vec3(.006)+uDay*.015,vK.w),.06+.5*F+.5*vK.w);}      // vK.w: thin black cloth
 #endif
   else{vec3 base=K5||K14?vec3(K5&&!(MUS==1)?(HALL==1?.36:.17)*wear:.1):mix(vec3(.04),col,metal);if(K4)E*=.8;gl_FragColor=vec4(col*L*(1.-metal*.72)+E*(base+(1.-base)*F*gloss)*mix(gloss,1.,metal),alpha);}
   }
@@ -332,7 +334,7 @@ void main(){
 }`;
 // Each room has a program of its own out of this text, with only the kinds that occur there: the first drawing with a program stops the picture, and the longer, the larger it is.
 // Whoever adds a kind says here where it is used. Museum: src/rocket-center/museumhall.js.
-const ZONES = { hall: [0, 1, 2, 3, 4, 6, 7], floor: [5], rocket: [0, 1, 2, 3, 16, 17, 18, 19], lobby: [0, 1, 2, 3, 6, 10, 14, 15], glass: [8, 9, 20], museum: [0, 1, 2, 3, 4, 6, 10, 11, 12, 13, 14, 15] };
+const ZONES = { hall: [0, 1, 2, 3, 4, 6, 7, 15], floor: [5], rocket: [0, 1, 2, 3, 16, 17, 18, 19], lobby: [0, 1, 2, 3, 6, 10, 14, 15], glass: [8, 9, 20], museum: [0, 1, 2, 3, 4, 6, 10, 11, 12, 13, 14, 15] };
 const frag = (zone, lite) => { const Z = ZONES[zone], yes = b => b ? 1 : 0; return Array.from({ length: 21 }, (_, k) => `#define H${k} ${yes(Z.includes(k))}\n#define K${k} ${!Z.includes(k) ? 'false' : Z.length > 1 ? `(kind==${k})` : 'true'}\n`).join('')
   + `#define FINE ${yes(zone === 'floor' && !lite)}\n#define MUS ${yes(zone === 'museum')}\n#define LOB_ ${yes(zone === 'lobby')}\n#define HALL ${yes(['hall', 'floor', 'rocket'].includes(zone))}\n#define LOB ${zone === 'lobby' ? 'true' : zone === 'glass' ? '(P.x>LEN+.2)' : 'false'}\n` + body_; };
 // one material for each zone, made when it is asked for; `of(zone)`
