@@ -46,7 +46,7 @@ ${q}void main(){
       col*=(.74+.5*fb(q*.75+3.*vn(q*.4)))*(.94+.12*vn(q*5.))*(1.+k*(.05*(h1(vec2(id,3.))-.5)-.11*smoothstep(.95,1.,t)));vec2 g=q*46.,c=floor(g);float o=h1(c),z=.16+.3*h1(c+7.);col*=1.-k2*.45*step(.955,o)*smoothstep(z,z*.5,length(fract(g)-.5));n=normalize(n+.035*k*(vec3(vn(q*9.),vn(q*9.+5.),vn(q*9.+9.))-.5));}
     else if(kind==4){vec3 q=vec3(vn(P.xy*31.+P.z*17.),vn(P.yz*29.+P.x*13.),vn(P.zx*33.+P.y*19.))-.5;n=normalize(n+q*.9);col*=.8+.5*vn(P.xy*23.+P.z*31.);}
     else col*=.95+.1*fb(P.xz*2.3+P.y*3.1)-.05*metal*vn(P.xy*21.+P.z*13.);
-    float cs=max(0.,-dot(n,I)),F=pow(1.-cs,5.),rough=1.-gloss;vec3 f0=mix(vec3(.04),min(col*1.25+.04,vec3(1.)),metal),G=f0+(1.-f0)*F*gloss*gloss;vec3 E=seen(P,reflect(I,n),1.+rough*4.6)*uOn;if(kind==25&&uWax>0.&&n.y>.8){vec3 R=reflect(I,n);R.xz+=.01*(vec2(vn(P.xz*2.3),vn(P.zx*2.3+4.))-.5);E=(E+pillars(P,R)*uOn)*uWax;G=vec3(.05+.95*pow(1.-cs,3.6))*(.8+.2*gloss);}else E*=min(1.,.25+1.6*dot(L,vec3(.33)));
+    float cs=max(0.,-dot(n,I)),F=pow(1.-cs,5.),rough=1.-gloss;vec3 f0=mix(vec3(.04),min(col*1.25+.04,vec3(1.)),metal),G=f0+(1.-f0)*F*gloss*gloss;bool wax=kind==25&&uWax>0.&&n.y>.8;vec3 E=seen(P,reflect(I,n),wax?4.4:1.+rough*4.6)*uOn;if(wax){vec3 R=reflect(I,n);R.xz+=.01*(vec2(vn(P.xz*2.3),vn(P.zx*2.3+4.))-.5);E=(E+pillars(P,R)*uOn)*uWax;G=vec3(.05+.95*pow(1.-cs,3.6))*(.8+.2*gloss);}else E*=min(1.,.25+1.6*dot(L,vec3(.33)));
     c=col*L*(1.-metal*.75)+E*G*(kind==10||kind==20?.1:kind==11?.25:1.);}
   gl_FragColor=vec4(c*uLamp,1.);
   #include <tonemapping_fragment>
