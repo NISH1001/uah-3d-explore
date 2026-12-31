@@ -139,5 +139,5 @@ Map © OpenStreetMap contributors (ODbL). Terrain and aerial imagery: USGS, USDA
 
 ## Acknowledgements
 
-- To my friends, who motivated me to keep working on this lol, and who tolerated the flood of screenshots during development.
+- To my friends, who motivated me to keep working on this, and who tolerated the flood of screenshots during development.
 - To Nessa, my cat, who supervised the whole development from the couch and my lap.
