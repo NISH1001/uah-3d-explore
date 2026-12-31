@@ -50,7 +50,7 @@ export function flags(M, { block, moved, T, S }) {
     // the glass outside carries the wall there
     for (const q of [7.28, 19.68]) M.box(.3, 5.4, .1, P0 - .1, 0, q, WALL, MATT);
   });
-  // the plate before the doors to the park, seen as soon as one turns in from the walkway
-  { const s = PARK, [x, z] = park(10.2, -3.7), [u, v] = park(10.2, -4.7), l = Math.hypot(u - x, v - z), n = [(u - x) / l, (v - z) / l], t = Math.atan2(n[0], n[1]); M.move(x, 0, z, t, () => { M.box(3.6, .62, .05, 0, 3.02, 0, 0x1d2f49, PAINT); for (const e of [-1, 1]) M.tube([e * 1.5, 3.64, 0], [e * 1.5, H, 0], .01, ALU, METAL, 6); }); M.board(x + n[0] * .037, 3.11, z + n[1] * .037, .44 * s.ratio, .44, n[0], n[1], s, 0x1d2f49, INK); }
+  // the plate before the doors to the park, seen as soon as one turns in from the walkway; under the edge of the flags, which would hide it
+  { const s = PARK, [x, z] = park(10.2, -3.7), [u, v] = park(10.2, -4.7), l = Math.hypot(u - x, v - z), n = [(u - x) / l, (v - z) / l], t = Math.atan2(n[0], n[1]); M.move(x, 0, z, t, () => { M.box(3.6, .62, .05, 0, 2.42, 0, 0x1d2f49, PAINT); for (const e of [-1, 1]) M.tube([e * 1.5, 3.04, 0], [e * 1.5, H, 0], .01, ALU, METAL, 6); }); M.board(x + n[0] * .037, 2.51, z + n[1] * .037, .44 * s.ratio, .44, n[0], n[1], s, 0x1d2f49, INK); }
 }
 export const build = unit(async K => { K.plain(['flags']); K.lit(FLAGS, M => flags(M, K), -RAISE); }, [1024, .5]);
