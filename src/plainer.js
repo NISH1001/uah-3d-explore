@@ -45,12 +45,12 @@ function fans(g, nx, es) {
 }
 // Far off even the edges need not be fine: squares of 32, 16, 8, 4 or 2 cells become two triangles wherever that is no more than `e` metres off, which is also the widest gap beside them.
 function plain(ix, y, nx, e) {
-  const have = new Set(), out = []; for (let i = 0; i < ix.length;) { const k = ix[i]; if (i + 5 < ix.length && ix[i + 1] === k + nx && ix[i + 2] === k + 1 && ix[i + 3] === k + 1 && ix[i + 4] === k + nx && ix[i + 5] === k + nx + 1) { have.add(k); i += 6; } else { out.push(ix[i], ix[i + 1], ix[i + 2]); i += 3; } }
+  const have = new Uint8Array(ix.reduce((m, i) => i > m ? i : m, 0) + 1), out = []; let left = []; for (let i = 0; i < ix.length;) { const k = ix[i]; if (i + 5 < ix.length && ix[i + 1] === k + nx && ix[i + 2] === k + 1 && ix[i + 3] === k + 1 && ix[i + 4] === k + nx && ix[i + 5] === k + nx + 1) { if (!have[k]) { have[k] = 1; left.push(k); } i += 6; } else { out.push(ix[i], ix[i + 1], ix[i + 2]); i += 3; } }
   const fits = (k, n) => {
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (!have.has(k + j * nx + i)) return false; const a = y(k), b = y(k + n), c = y(k + n * nx), d = y(k + n * nx + n);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (!have[k + j * nx + i]) return false; const a = y(k), b = y(k + n), c = y(k + n * nx), d = y(k + n * nx + n);
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const s = i / n, t = j / n; if (Math.abs(y(k + j * nx + i) - (s + t <= 1 ? a + (b - a) * s + (c - a) * t : d + (c - d) * (1 - s) + (b - d) * (1 - t))) > e) return false; } return true;
   };
-  for (let n = 32; n; n >>= 1) for (const k of [...have]) if (n === 1 || !(k % nx % n) && !(Math.floor(k / nx) % n) && fits(k, n)) { if (n > 1) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) have.delete(k + j * nx + i); const q = k + n * nx; out.push(k, q, k + n, k + n, q, q + n); }
+  for (let n = 32; n; n >>= 1) { for (const k of left) if (n === 1 || !(k % nx % n) && !(Math.floor(k / nx) % n) && fits(k, n)) { if (n > 1) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) have[k + j * nx + i] = 0; const q = k + n * nx; out.push(k, q, k + n, k + n, q, q + n); } left = left.filter(k => have[k]); }
   return out;
 }
 export function ground(mesh) {
