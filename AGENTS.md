@@ -17,6 +17,14 @@ Never put real room numbers on the public site or in the public repo. Showing th
 - No other kinds of branches. `<slug>` is short, lowercase and joined with hyphens, such as `feature/car-radio`, `bugfix/balcony-door` or `hotfix/black-screen`.
 - The repo is public, and so is every pushed branch: branch names, commits and pull requests follow the same privacy rules as the code. Run the privacy checks before the first push of a branch.
 
+## Version numbers
+
+- **A new area on the map raises the middle number**, and the last one starts again at 0: `0.13.2` becomes `0.14.0`.
+- **Everything else raises only the last number**: fixes, patches, faster loading, improvements to a place that is there already. `0.13.1` becomes `0.13.2`.
+- A release with both counts as a new area.
+- Changes only to documents, such as `README.md` or this file, need no new version.
+- The first number stays 0 until the owner says otherwise.
+
 ## Publishing
 
 - Merging a pull request into `main` publishes the site: `.github/workflows/site.yml` builds it, puts it on `gh-pages` and tags the version. Don't publish by hand, and never force-push `gh-pages`.
