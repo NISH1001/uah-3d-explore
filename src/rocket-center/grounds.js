@@ -41,14 +41,14 @@ export class Grounds {
   start() { if (this.state === 0) this.done = this.make().catch(e => { console.error('The Rocket Center could not be built', e); this.state = 3; const f = this.then; this.then = this.goal = null; f?.(); }); return this.done; }
   async make() {
     this.state = 1; const { terrain, town, physics, touch } = this, W = town.userData, next = () => new Promise(requestAnimationFrame), rest = rests(4), hurry = rests(14), breathe = () => (this.fast ? hurry : rest)();
-    const work = buildRocketCenter(terrain, W.west, touch); const T = this.took = [], time = f => { const t = performance.now(), r = f(); T.push(+(performance.now() - t).toFixed(1)); return r; }; let r = time(() => work.next()); while (!r.done) { await next(); r = time(() => work.next()); }
+    const work = buildRocketCenter(terrain, W.west, touch); const T = this.took = [], time = f => { const t = performance.now(), r = f(); T.push(+(performance.now() - t).toFixed(1)); return r; }; let r = time(() => work.next()); while (!r.done) { await (this.fast ? hurry() : next()); r = time(() => work.next()); }
     const groups = r.value, solid = []; await next();
     for (const [g, , , , wall = true] of groups) {      // what every group goes through at the start of the game as well (main.js)
       time(() => { if (!touch) cells(24000, g); level(g); sets(g); g.updateMatrixWorld(true); }); if (wall) g.traverse(o => { if (o.isMesh) solid.push(o); }); await breathe();
     }
     for (const o of solid) { time(() => physics.firm(o)); await breathe(); } physics.standing += solidStanding(physics, RAPIER, []); await breathe();
     // Seen one group after the other, so that the chip never gets all their shapes in one picture; the plain ones stand until the last is there.
-    for (const e of groups) { W.add(...e); still(e[0]); await next(); }
+    let points = 0; for (const e of groups) { W.add(...e); still(e[0]); if (this.fast) { e[0].traverse(o => { if (o.isMesh) points += 1000 + o.geometry.attributes.position.count; }); if (points < 60000) continue; points = 0; } await next(); }      // whoever waits to arrive gets several small ones a picture
     this.parts = [new CourtGate(this.scene, physics.world), new ParkRides(this.scene)]; [this.courtGate, this.parkRides] = this.parts; this.far.removeFromParent(); this.far.geometry.dispose(); this.afar.age = 1e9; await next(); this.warm?.scan();
     this.state = 2; const f = this.then; this.then = this.goal = null; f?.();
   }

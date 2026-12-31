@@ -16,7 +16,7 @@ export async function build(rest, touch) {
 export async function make(hall, name, job, draw, renderer, touch) {
   const u = await (await job.wait(UNITS[name].load())).build(() => job.rest(), touch); job.check(); u.made = null;      // the kit with its plain lists of numbers, 120 MB for all units: only the tools read it (tools/museum_units.mjs)
   u.all.name = 'unit ' + name; u.all.visible = false; u.all.still_ = true; u.all.traverse(o => { o.indoor_ = o.whole_ = true; }); u.up = false; hall.units[name] = u; hall.all.add(u.all);
-  const G = new Set(); u.all.traverse(o => { if (o.isMesh) G.add(o); }); const seen = new Set(); for (const o of G) if (!seen.has(o.geometry)) { seen.add(o.geometry); await job.draw(() => draw(o)); } u.up = true; u.since = performance.now(); u.eye.copy(hall.eye); u.step(renderer); await job.until(() => lit(u));      // it can be drawn now; its light is fetched at once, also when one is not there yet (a jump)
+  const G = new Set(); u.all.traverse(o => { if (o.isMesh) G.add(o); }); const seen = new Set(); await job.each([...G].filter(o => !seen.has(o.geometry) && seen.add(o.geometry)), draw); u.up = true; u.since = performance.now(); u.eye.copy(hall.eye); u.step(renderer); await job.until(() => lit(u));      // it can be drawn now; its light is fetched at once, also when one is not there yet (a jump)
 }
 // with its light, or after a while without
 export const lit = u => { if (!u?.up) return false; if (performance.now() - u.since > 8000) return true; let ok = true; u.all.traverse(o => { if (o.material?.uniforms?.uOn?.value === 0) ok = false; }); return ok; };
