@@ -26,7 +26,7 @@ export class Terrain {
     const mask = paintMask(world, this, surface);
     this.mask = mask.image; this.drawn = mask;
     const sc = document.createElement('canvas'); sc.width = sc.height = 1024; const sq = sc.getContext('2d', { willReadFrequently: true }); sq.drawImage(mask.image, 0, 0, 1024, 1024); this.read(sq);
-    const mat = new THREE.MeshStandardMaterial({ roughness: 1 });
+    const mat = new THREE.MeshStandardMaterial({ roughness: 1 }); mat.plain_ = 0x5c6054;      // between lawn and road: its real colours are all made in the program below
     mat.onBeforeCompile = s => {
       s.uniforms.uMask = { value: mask }; s.uniforms.uAerial = { value: aerial };
       s.uniforms.uRect = { value: new THREE.Vector4(x0, z0, this.w, this.d) };
@@ -69,7 +69,7 @@ c=mix(c,vec3(.72),smoothstep(.4,.6,m.b)*smoothstep(.3,.6,max(m.r,m.g))*(.75+.25*
   // the ground, or the pad or bank that lies on it
   landAt(x, z) { return this.padAt?.(x, z) ?? this.heightAt(x, z); }
   // the bridge deck when standing on it (or arriving from above), otherwise the ground
-  floorAt(x, z, y = 1e9) { if (y < 1e3) { const f = garage.at(x, z, y); if (f !== undefined) return f; } const d = this.deck.heightAt(x, z); return d !== undefined && y > d - 1.2 ? d : this.padAt?.(x, z) ?? this.heightAt(x, z); }
+  floorAt(x, z, y = 1e9) { if (y < 1e3) { const f = garage.at(x, z, y); if (f !== undefined) return f; const g = this.storeys?.(x, z, y); if (g !== undefined) return g; } const d = this.deck.heightAt(x, z); return d !== undefined && y > d - 1.2 ? d : this.padAt?.(x, z) ?? this.heightAt(x, z); }
   heightAt(x, z) {
     if (this.more) { const p = this.part(x, z); if (p !== this) return p.heightAt(x, z); }
     const { x0, z0, cell, nx, nz } = this.g;

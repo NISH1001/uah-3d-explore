@@ -15,11 +15,11 @@ export class Scooter {
   constructor(p, scene, ground, home, by) { Object.assign(this, p && { p, ground, home, by, on: false, k: 0, rem: 0, t: 0, lean: 0, h: 0 }, build()); scene.add(this.g); this.park(home); }
   park(s) { this.g.position.set(s.x, this.ground(s.x, s.z), s.z); this.g.rotation.set(0, s.h, s === this.home ? .05 : .13); this.racked = s === this.home; }
   // A long way starts with the walk to the rack, and one that ends at his usual place goes by there too.
-  via(E, pts, home) {
+  *via(E, pts, home, to) {
     if (this.led) return pts; const { p, by } = this, plan = E.M.guide, at = { x: by[0], y: this.ground(...by), z: by[1] }, q = p.pos, end = pts?.at(-1); if (!end) return pts; let L = 0, a = q; for (const b of pts) { L += Math.hypot(b.x - a.x, b.z - a.z); a = b; } if (L < FAR + 20 && !(home && !this.racked)) return pts;
     const near = (x, z) => Math.hypot(x - by[0], z - by[1]) < 45, join = (u, v) => u?.length && v?.length ? [...u, ...v] : pts; try {
-      if (this.racked && near(q.x, q.z)) return join(plan.plan({ x: q.x, y: q.y, z: q.z }, by, {}), plan.plan(at, [end.x, end.z], E.to || {}));
-      if (home && !this.racked) return join(plan.plan({ x: q.x, y: q.y, z: q.z }, by, {}), plan.plan(at, [end.x, end.z], {}));
+      if (this.racked && near(q.x, q.z)) return join(yield* plan.plan_({ x: q.x, y: q.y, z: q.z }, by, {}), yield* plan.plan_(at, [end.x, end.z], to || {}));
+      if (home && !this.racked) return join(yield* plan.plan_({ x: q.x, y: q.y, z: q.z }, by, {}), yield* plan.plan_(at, [end.x, end.z], {}));
     } catch { /* the plain way then */ } return pts;
   }
   // How fast to go this step. `go` is the walking speed, 0 when something is in the way; d is how far away the player is.
