@@ -9,10 +9,18 @@ import { garage } from './garage.js';
 export function redGreen(d) { const o = new Uint8Array(d.length / 2); for (let i = 0, k = 0; i < d.length; i += 4) { o[k++] = d[i]; o[k++] = d[i + 1]; } return o; }
 // What lies where on a piece of ground, to be asked again and again: of 1024 x 1024 dots only the answers are kept, one bit for each, 0.4 MB instead of 2. `k`: row * 1024 + column.
 export class Surface {
-  constructor(d) { const n = d.length / 4, A = this.tar_ = new Uint8Array(n / 8), P = this.paved_ = new Uint8Array(n / 8), H = this.hard_ = new Uint8Array(n / 8); for (let k = 0, i = 0; k < n; k++, i += 4) { const r = d[i], m = Math.max(r, d[i + 1]), j = k >> 3, b = 1 << (k & 7); if (r > 120) A[j] |= b; if (m > 120) P[j] |= b; if (m > 90) H[j] |= b; } }
+  constructor(d) { const n = d.length / 4, A = this.tar_ = new Uint8Array(n / 8), P = this.paved_ = new Uint8Array(n / 8), H = this.hard_ = new Uint8Array(n / 8); for (let k = 0, i = 0; k < n; k++, i += 4) { const r = d[i], g = d[i + 1]; if (r < 91 && g < 91) continue; const m = r > g ? r : g, j = k >> 3, b = 1 << (k & 7); if (r > 120) A[j] |= b; if (m > 120) P[j] |= b; if (m > 90) H[j] |= b; } }
   tar(k) { return (this.tar_[k >> 3] >> (k & 7) & 1) === 1; }
   paved(k) { return (this.paved_[k >> 3] >> (k & 7) & 1) === 1; }
   hard(k) { return (this.hard_[k >> 3] >> (k & 7) & 1) === 1; }      // also what is only half covered
+}
+// Which way the ground leans at each point: to the last digit what geo.computeVertexNormals() works out, straight from the lists and many times faster.
+export function leans(P, ix) {
+  const N = new Float32Array(P.length); for (let t = 0; t < ix.length; t += 3) {
+    const a = ix[t] * 3, b = ix[t + 1] * 3, c = ix[t + 2] * 3, bx = P[b], by = P[b + 1], bz = P[b + 2], ux = P[c] - bx, uy = P[c + 1] - by, uz = P[c + 2] - bz, vx = P[a] - bx, vy = P[a + 1] - by, vz = P[a + 2] - bz, x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    N[a] += x; N[a + 1] += y; N[a + 2] += z; N[b] += x; N[b + 1] += y; N[b + 2] += z; N[c] += x; N[c + 1] += y; N[c + 2] += z;
+  }
+  for (let i = 0; i < N.length; i += 3) { const x = N[i], y = N[i + 1], z = N[i + 2], k = 1 / (Math.sqrt(x * x + y * y + z * z) || 1); N[i] = x * k; N[i + 1] = y * k; N[i + 2] = z * k; } return N;
 }
 export class Terrain {
   constructor(world, heights, aerial, surface) {
@@ -26,7 +34,7 @@ export class Terrain {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeVertexNormals();
+    geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.setAttribute('normal', new THREE.BufferAttribute(leans(pos, idx), 3));
     const mask = paintMask(world, this, surface);
     this.mask = mask.image; this.drawn = mask;
     const sc = document.createElement('canvas'); sc.width = sc.height = 1024; const sq = sc.getContext('2d', { willReadFrequently: true }); sq.drawImage(mask.image, 0, 0, 1024, 1024); this.surf = new Surface(sq.getImageData(0, 0, 1024, 1024).data);
