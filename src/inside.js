@@ -333,7 +333,13 @@ export class Inside {
   }
   light(exposure) { for (const m of this.glow) m.emissiveIntensity = .27 * .5 / exposure; }
   near(p, r = 2.1) { let b = null, e = r; for (const d of this.doors) { const q = Math.hypot(p.x - d.x, p.z - d.z) - (d.wide || 0); if (q < e && Math.abs(p.y - d.y) < 1.5) { e = q; b = d; } } return b; }
-  side(d, p) { return Math.sign((p.x - d.x) * Math.sin(d.yaw) + (p.z - d.z) * Math.cos(d.yaw)) || 1; }
+  // In a narrow hall nobody gets round an open leaf: such a door always swings to its other side, where there is room.
+  roomy(d) {
+    if (d.only !== undefined) return d.only; d.only = 0; if (d.roll || d.out || d.hold || !d.leaves.length) return 0; const h = d.y - this.D.base, f = +(h > UP - .6) + +(h > UP3 - .6) + +(h > F4 - .6), w = d.leaves[0].w;
+    const [a, b] = [1, -1].map(s => { const x = Math.sin(d.yaw) * s, z = Math.cos(d.yaw) * s; let k = 0; for (let t = .3; t < 2.5; t += .05) if (this.free(...this.toPlan(d.x + x * t, d.z + z * t), f)) k = t; else if (k) break; return k && k - w; });
+    if (a > 0 && a < .35 && b > .45) d.only = 1; else if (b > 0 && b < .35 && a > .45) d.only = -1; return d.only;
+  }
+  side(d, p) { return this.roomy(d) || Math.sign((p.x - d.x) * Math.sin(d.yaw) + (p.z - d.z) * Math.cos(d.yaw)) || 1; }
   locked(d, p) { return d.out && !d.want && (p.x - d.x) * d.out[0] + (p.z - d.z) * d.out[1] > 0; }
   atDesk(p) { return Math.hypot(p.x - this.desk.at[0], p.z - this.desk.at[1]) < 1.1 && Math.abs(p.y - this.desk.y - this.D.base) < 1; }
   use(p) { if (this.atDesk(p)) { this.taken = !this.taken; this.slide = 1; return true; } const d = this.near(p); if (!d || this.lifts.first(p, d)) return this.lifts.use(p); if (this.locked(d, p)) return false; d.auto = false; if (d.want) d.want = 0; else { d.want = this.side(d, p); d.left = CLOSE; } return true; }
@@ -357,6 +363,14 @@ export class Inside {
   // For somebody being walked along: opens the door right in front of them. 'wait' while it swings, 'no' if it will not open from this side.
   ahead(p, ux, uz) {
     for (const d of this.doors) { const x = d.x - p.x, z = d.z - p.z, on = x * ux + z * uz; if (Math.abs(p.y - d.y) > 1.5 || on < -.1 || on > 1.7 || Math.abs(x * uz - z * ux) > Math.max(.75, (d.wide || 0) + .5) || Math.abs(ux * Math.sin(d.yaw) + uz * Math.cos(d.yaw)) < .5) continue; if (this.locked(d, p)) return 'no'; if (!d.want) { d.want = this.side(d, p); d.left = CLOSE; } if (Math.abs(d.open) < .6 && on < 1.2) return 'wait'; } return '';
+  }
+  // An open door across the next step from p to q (r metres off): the spot just beyond its outer edge, to walk round it.
+  past(p, q, r) {
+    const k = Math.min(1, 1.2 / r), X = (q.x - p.x) * k, Z = (q.z - p.z) * k, h = p.y - this.D.base, f = +(h > UP - .6) + +(h > UP3 - .6) + +(h > F4 - .6);
+    for (const d of this.doors) { if (d.roll || Math.abs(d.open) < .6 || Math.abs(p.y - d.y) > 1.5 || Math.hypot(p.x - d.x, p.z - d.z) > 3) continue;
+      for (const l of d.leaves) { if (l.u === undefined) continue; const D = X * l.v - Z * l.u; if (Math.abs(D) < 1e-6) continue; const a = l.x - p.x, b = l.z - p.z, t = (a * l.v - b * l.u) / D, e = (a * Z - b * X) / D; if (t < 0 || t > 1 || e < 0 || e > l.w + .1) continue;
+        for (const o of [.45, .35]) { const x = l.x + l.u * (l.w + o), z = l.z + l.v * (l.w + o); if (this.free(...this.toPlan(x, z), f)) return [x, z]; } } }
+    return null;
   }
   hint(p) {
     if (Math.hypot(p.x + 107.2, p.z + 230.6) < 1.8 && p.y > 4) return 'Badge only: staff entrance';

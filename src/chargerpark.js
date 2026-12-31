@@ -26,6 +26,8 @@ const FIELD = [686, 8, 276, 284];
 
 export async function openPark(world, o) {
   o.H = await Promise.all(o.parts.map(heights)); for (const r of o.roads) if (!world.roads.some(q => q.id === r.id)) world.roads.push(r);
+  // two trees whose crowns hang over the service road: the trunks stand east of it, not on it
+  for (const [a, b, x] of [[847.5, 82.5, 851.2], [846.5, 122.5, 848.6]]) { const t = o.trees.find(t => t[0] === a && t[1] === b); if (t) t[0] = x; }
   o.trees = o.trees.filter(t => !world.trees.some(q => Math.abs(q[0] - t[0]) < 3 && Math.abs(q[1] - t[1]) < 3) && !(t[0] > 670 && t[0] < 790 && t[1] > 160 && t[1] < 192 && t[2] > 12)).map(([x, z, h, R, p]) => Object.assign([x, z, h, Math.max(1.1, Math.min(R, h * .45))], { own: true, p: !!p })); world.trees.push(...o.trees); return o;
 }
 

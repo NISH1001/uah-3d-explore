@@ -198,10 +198,10 @@ export function buildCafe(touch) {
 }
 
 // The way in and out for whoever is led there: straight over the floor inside, and by the front door to everywhere else. Undefined if neither end is in here.
-export function cafePlan(guide, A, b) {
+export function* cafePlan(guide, A, b) {
   const B = { x: b[0], z: b[1] }, ia = inCafe(A), ib = inCafe({ ...B, y: undefined }); if (!ia && !ib) return undefined; const [x, z] = P(1445, 118), door = { x, z, tight: true }, last = { ...B, tight: true };
-  if (ia && ib || Math.hypot(A.x - B.x, A.z - B.z) < 50 && Math.hypot((ia ? B : A).x - x, (ia ? B : A).z - z) < 12) { const r = guide.round(A, last, 9000); if (r) return r; }
-  if (ia) { const r = guide.round(A, door, 9000), o = guide.outdoors([x, z], b); return r && o ? [...r, ...o] : null; } const o = guide.outdoors([A.x, A.z], [x, z]), r = guide.round(door, last, 9000); return o && r ? [...o, door, ...r] : null;
+  if (ia && ib || Math.hypot(A.x - B.x, A.z - B.z) < 50 && Math.hypot((ia ? B : A).x - x, (ia ? B : A).z - z) < 12) { const r = yield* guide.round_(A, last, 9000); if (r) return r; }
+  if (ia) { const r = yield* guide.round_(A, door, 9000), o = yield* guide.outdoors_([x, z], b); return r && o ? [...r, ...o] : null; } const o = yield* guide.outdoors_([A.x, A.z], [x, z]), r = yield* guide.round_(door, last, 9000); return o && r ? [...o, door, ...r] : null;
 }
 
 // ---- what happens there: drawn only from near by; the glass of the building is dark from far off and clear from near; the middle panes of both entrances slide apart.

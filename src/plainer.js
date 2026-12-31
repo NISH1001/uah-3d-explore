@@ -50,7 +50,7 @@ function fans(g, nx, es) {
     for (let t = 0; t < ix.length; t += 3) if (F[of[t / 3]] !== 9) out.push(ix[t], ix[t + 1], ix[t + 2]); return out; });
 }
 export function ground(mesh) {
-  const seen = new Map();
+  const seen = new Map(); mesh.traverse(o => { o.land = true; });
   mesh.traverse(o => { const g = o.geometry; if (!o.isMesh || o.isInstancedMesh || !g.index || tris(g) < 1500 || Array.isArray(o.material) || o.material.transparent || done.has(o)) return; const P = g.attributes.position.array, ix = g.index.array, one = ix[2] === ix[0] + 1, nx = one ? ix[1] - ix[0] : ix[2] - ix[0];      // a tile may begin with either half of a square
     if (nx < 8 || !one && ix[1] !== ix[2] - 1 || P[ix[0] * 3] !== P[(ix[0] + nx) * 3]) return; done.add(o);
     if (!g.boundingSphere) g.computeBoundingSphere(); const c = fans(g, nx, [.006, .03, .1, .45, 1]).map(l => twin(g, l)); copies.set(g, c); if (ix.BYTES_PER_ELEMENT > 2 && Object.values(g.attributes).every(a => a.isBufferAttribute)) { const n = g.attributes.position.count; if (!seen.has(n)) seen.set(n, new Int32Array(n).fill(-1)); alone([g, ...c], seen.get(n)); } steps(o, [-1e9, 60, 220, 700, 1500], () => c, 0, 3); });

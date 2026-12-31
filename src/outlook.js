@@ -17,7 +17,9 @@ const e = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(),
 const ahead = h => view.planes.every(p => h.c.some(c => p.distanceToPoint(c) > 0));      // is any of this wall in the direction one looks
 // the building itself, with everything and everybody in it, always counts as seen
 const home = s => { const [x, y] = back(s.center.x, s.center.z), r = s.radius, u = Math.max(1050 - x, 0, x - 1800) * STEP, v = Math.max(120 - y, 0, y - 910) * STEP, w = Math.max(9 - s.center.y, 0, s.center.y - 20); return u * u + v * v + w * w <= r * r; };
-const through = s => { for (const h of open) { let ok = true; for (const p of h.planes) if (p.x * s.center.x + p.y * s.center.y + p.z * s.center.z + p.w < -s.radius) { ok = false; break; } if (ok) return true; } return false; };
+// An opening may lead into another house (`next`): what lies behind that one must be seen through one of its own openings as well.
+const past = (h, s) => { for (const p of h.planes) if (p.x * s.center.x + p.y * s.center.y + p.z * s.center.z + p.w < -s.radius) return false; return true; };
+const through = s => { for (const h of open) if (past(h, s) && (!h.next || h.next.home(s) || h.beyond.some(q => past(q, s)))) return true; return false; };
 // With no opening in sight at all, the campus is left out as a whole: also its long pieces, such as roads, whose ball reaches round the building.
 let shut = false, thing = null; const far = s => shut && !thing?.indoor_ && s.radius > (on.shop ? 400 : 30) &&      /* shop: its open door, which stands in the room, is one piece with the fronts of the street */
   !(s.radius < 70 && on.home({ center: s.center, radius: 0 }));
@@ -74,7 +76,7 @@ export class Outlook {
     const { camera, renderer, touch } = this, S = renderer.shadowMap; on = this.peek = null; shut = false; this.list = []; e.copy(camera.position); const H = this.off ? null : this.houses.find(h => h.inside(e)), I = H || (this.off || this.into?.near(e) ? null : this.into); if (!H?.dark) this.was = false; if (!I) return;
     view.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); open.length = 0; for (const h of I.holes) if (h.wall ? ahead(h) : plain.call(view, h.s)) open.push(h);
     const E = camera.matrixWorldInverse.elements, moved = this.seat.some((v, i) => Math.abs(v - E[i]) > (i > 11 ? .01 : .0005)); if (moved) this.seat = [...E];
-    if (H) { this.list = open.slice(); const seen = this.asked.sift(this.list, e, moved); open.length = 0; open.push(...seen); shut = !open.length; } for (const h of open) aim(h, e);
+    if (H) { this.list = open.slice(); const seen = this.asked.sift(this.list, e, moved); open.length = 0; open.push(...seen); shut = !open.length; } for (const h of open) { aim(h, e); if (h.next) { h.beyond = h.next.holes.filter(q => q !== h.same && plain.call(view, q.s)); for (const q of h.beyond) aim(q, e); } }
     if (shut) { if (!(this.age++ % 240)) { this.loose = []; this.scene.traverse(o => { if (o.isInstancedMesh && !o.frustumCulled && !o.indoor_) this.loose.push([o, 0]); }); } for (const q of this.loose) { q[1] = q[0].layers.mask; q[0].layers.mask = 0; } }      // things without a place of their own, such as the traffic
     shade = this.sun.shadow.getFrustum(); if (!H) { this.peek = I; return; } on = H; if (!H.dark) { if (shut) { if (this.n++ % 6) S.needsUpdate = false; } else if (this.blind) S.needsUpdate = true; this.blind = shut; return; }      // with no opening in sight the sun reaches nothing you see: its shadows are only kept roughly up to date
     

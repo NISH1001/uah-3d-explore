@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { asMirror, bare } from './ready.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import noise from './noise.glsl.js';
 import { touch } from './lite.js';
@@ -34,7 +35,7 @@ for(int i=0;i<4;i++){vec2 o=i==0?vec2(1,0):i==1?vec2(-1,0):i==2?vec2(0,1):vec2(0
 float h=(2.*s.r-s.g+.36*(sum-4.*s.r))*.9925;
 for(int i=0;i<16;i++){if(i>=n)break;float d=length((vUv-drops[i].xy)*size)/drops[i].z;h+=drops[i].w*exp(-d*d);}
 gl_FragColor=vec4(clamp(h,-.6,.6)*here,s.r,0.,1.);}` }));
-    this.mirror = new THREE.WebGLRenderTarget(mirror, mirror, { type: THREE.HalfFloatType, samples: 2 });
+    this.mirror = asMirror(new THREE.WebGLRenderTarget(mirror, mirror, { type: THREE.HalfFloatType, samples: 2 }));
     this.cam = new THREE.PerspectiveCamera(); this.cam.userData.mirror = true; this.texM = new THREE.Matrix4();
     const shape = new THREE.Shape(def.pts.map(([x, z]) => new THREE.Vector2(x, -z)));
     const geo = new THREE.ShapeGeometry(shape); geo.rotateX(-Math.PI / 2);
@@ -78,7 +79,7 @@ gl_FragColor=vec4(col/max(a,.05),a);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` });
-    this.mesh = new THREE.Mesh(geo, this.mat); this.mesh.position.y = this.level; this.mesh.renderOrder = 2; this.out = true;
+    this.mat.plain_ = 0x3f5f5c; this.mesh = new THREE.Mesh(geo, this.mat); this.mesh.position.y = this.level; this.mesh.renderOrder = 2; this.out = true;
   }
   // Asks the graphics chip whether a single dot of the water gets past the buildings and hills in front of it; the answer (`out`) comes a frame or two later.
   watch(renderer) {
@@ -120,10 +121,10 @@ gl_FragColor=vec4(col/max(a,.05),a);
     cp.multiplyScalar(2 / cp.dot(qv)); pe[2] = cp.x; pe[6] = cp.y; pe[10] = cp.z + 1; pe[14] = cp.w;
     c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
     const vis = hide.map(o => o.visible); hide.forEach(o => o.visible = false);
-    const old = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate, tm = renderer.toneMapping;
-    renderer.shadowMap.autoUpdate = false; renderer.toneMapping = THREE.NoToneMapping;
-    const rt = this.mirror, s = rt.width; rt.scissorTest = true; rt.scissor.set(Math.floor(o[0] * s), Math.floor(o[1] * s), Math.ceil((o[2] - o[0]) * s), Math.ceil((o[3] - o[1]) * s)); renderer.setRenderTarget(rt); renderer.clear(); through(o, c, () => renderer.render(scene, c));
-    renderer.setRenderTarget(old); renderer.shadowMap.autoUpdate = sh; renderer.toneMapping = tm; hide.forEach((o, i) => o.visible = vis[i]);
+    const old = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate = false;
+    const rt = this.mirror, s = rt.width; rt.scissorTest = true; rt.scissor.set(Math.floor(o[0] * s), Math.floor(o[1] * s), Math.ceil((o[2] - o[0]) * s), Math.ceil((o[3] - o[1]) * s)); renderer.setRenderTarget(rt); renderer.clear(); bare(renderer, () => through(o, c, () => renderer.render(scene, c)));
+    renderer.setRenderTarget(old); renderer.shadowMap.autoUpdate = sh; hide.forEach((o, i) => o.visible = vis[i]);
   }
 }
 
