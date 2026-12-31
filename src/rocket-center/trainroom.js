@@ -27,6 +27,8 @@ export const TRAINING = { name: 'training', box: (() => { const c = [[P0, Q0], [
   lamps: () => [
     // the way in, warm; the control room's front in blue
     [up(7.2, 8.6, 1.6), up(7.4, R, 2.6), 420, 46, .14, WARM], [up(8.4, 7.4, 1), up(16.4, 1.9, 2.8), 1100, 38, .12, [1, .78, .46]], [up(6.4, 9, 9), up(7.4, R, 10), 420, 44, .12, [.5, .6, 1]], [up(11.4, 4.9, 7.2), up(11, R, 7.2), 60, 60, .2, COOL], [up(11.4, 4.9, 10.8), up(11, R, 10.8), 60, 60, .2, COOL], [up(6.6, 6.4, 9), up(8.8, R + .6, 9), 260, 60, .12, [.5, .68, 1]],
+    // within the control room: soft light on the desks and chairs, dim enough for the screens to shine
+    ...[7.2, 9, 10.8].map(q => [up(12.6, 4.5, q), up(14.6, R + .7, q), 300, 40, .25, [1, .86, .68]]),
     // the tank: green and blue on its white wall, the water lit from above
     [up(7.8, 6.2, 13.8), up(7.8, 3, 17), 1700, 15, .1, [.01, 1, .12]], [up(10.6, 6, 14), up(10.7, 2.4, 16.9), 1500, 22, .1, [.06, .1, 1]], [up(8.8, 8, 12.8), up(8.8, 3, 16.8), 170, 44, .12, COOL], [up(TANK[0], 7.2, TANK[1]), up(TANK[0], 0, TANK[1]), 2900, 74, .5, [.36, .8, 1]],
     // the ramp in dim red, the station's round end, the light that falls out of its door, blue on the right
@@ -81,12 +83,12 @@ export function train(M, { walls, moved, lift, slab, block, solid, T, S }) {
     for (let i = 0; i < 110; i++) { const x = P0 + 8 + (i * .61803398875 + .2) % 1 * (P1 - P0 - 9), z = Q0 + 1 + (i * .7548776662 + .4) % 1 * (Q1 - Q0 - 2), e = .05 + i % 3 * .02; M.quad([x - e, H - 1.05, z + e], [x + e, H - 1.05, z + e], [x + e, H - 1.05, z - e], [x - e, H - 1.05, z - e], x > 50 ? i % 4 ? 0xff5030 : 0xffe0c0 : i % 3 ? 0x8f8cff : 0xf4f2ff, [6, 0, 255, 0]); }
     const quad4 = (l, y, col, k, u = 1) => { const c = l.map(([p, q, v = y]) => [p, v, q]); M.quad(...(u > 0 ? c : [c[3], c[2], c[1], c[0]]), col, k); };
     // the thick opening to the simulators, its floor and its lining
-    lay(5.8, 13.8, -1, Q0, R + .002, 0x6e6559, FLOOR_); lay(4.95, P0, 1, 6.7, R + .002, 0x6e6559, FLOOR_); { const y = R + 3.295, c = 0x4d535e; lay(4.95, 5.42, 1, 6.7, y, c, PAINT, -1); for (const [z, u] of [[1.005, 1], [6.695, -1]]) M.quad(...(u > 0 ? [[4.95, y, z], [5.42, y, z], [5.42, R, z], [4.95, R, z]] : [[5.42, y, z], [4.95, y, z], [4.95, R, z], [5.42, R, z]]), c, PAINT); } { const y = R + 3.295, c = 0x4d535e; lay(5.8, 13.8, -.95, .42, y, c, PAINT, -1); for (const [x, u] of [[5.805, 1], [13.795, -1]]) M.quad(...(u > 0 ? [[x, y, .42], [x, y, -.95], [x, R, -.95], [x, R, .42]] : [[x, y, -.95], [x, y, .42], [x, R, .42], [x, R, -.95]]), c, PAINT); }
+    lay(5.8, 13.8, -1, Q0, R + .008, 0x6e6559, FLOOR_); lay(4.95, P0, 1, 6.7, R + .008, 0x6e6559, FLOOR_); { const y = R + 3.295, c = 0x4d535e; lay(4.95, 5.42, 1, 6.7, y, c, PAINT, -1); for (const [z, u] of [[1.005, 1], [6.695, -1]]) M.quad(...(u > 0 ? [[4.95, y, z], [5.42, y, z], [5.42, R, z], [4.95, R, z]] : [[5.42, y, z], [4.95, y, z], [4.95, R, z], [5.42, R, z]]), c, PAINT); } { const y = R + 3.295, c = 0x4d535e; lay(5.8, 13.8, -.95, .42, y, c, PAINT, -1); for (const [x, u] of [[5.805, 1], [13.795, -1]]) M.quad(...(u > 0 ? [[x, y, .42], [x, y, -.95], [x, R, -.95], [x, R, .42]] : [[x, y, -.95], [x, y, .42], [x, R, .42], [x, R, -.95]]), c, PAINT); }
     // the upper floor and its front
     const B = X.booth, [, U1, , U2] = X.upper, stone = 0x6e6559, skirt = (x, z, w, h, fx, fz) => M.board(x, 0, z, w, h, fx, fz, [0, 0, 1, 1], 0x17181c, PAINT), OPEN = { y: R, hard: GUARD };
     for (let i = 0; i < 2; i++) quad4([[P0 + (U1 - P0) * i / 2, Q0], [P0 + (U1 - P0) * (i + 1) / 2, Q0], [P0 + (U1 - P0) * (i + 1) / 2, U2], [P0 + (U1 - P0) * i / 2, U2]], R + .003, stone, FLOOR_); skirt(U1, (Q0 + U2) / 2, U2 - Q0, R, 1, 0); skirt((P0 + U1) / 2, U2, U1 - P0, R, 0, 1);
     // over the glass beside the way in black cloth, up to the roof; between it and the glass, which stands a little further out, a strip of floor and of ceiling
-    lay(4.9, P0, Q0, 15.3, R + .001, stone, FLOOR_); quad4([[4.9, 15.2], [P0, 15.2], [7.95, 17.1], [7.1, 17.35]], R + .001, stone, FLOOR_); lay(4.9, P0 + .03, Q0, 15.4, R + 3.09, 0x0d0e11, CLOTH, -1);
+    lay(4.9, P0, Q0, 15.3, R + .006, stone, FLOOR_); quad4([[4.9, 15.2], [P0, 15.2], [7.95, 17.1], [7.1, 17.35]], R + .001, stone, FLOOR_); lay(4.9, P0 + .03, Q0, 15.4, R + 3.09, 0x0d0e11, CLOTH, -1);
     M.quad([P0 + .02, H, 15.3], [P0 + .02, H, Q0], [P0 + .02, R + 3.08, Q0], [P0 + .02, R + 3.08, 15.3], 0x0d0e11, CLOTH);
     // on the left a rail before the closed row of modules, and at the tank and round the floor's edge
     fence([[8.72, Q0 + .1], [8.72, B[2] - .08]], OPEN); fence([[U1 - .06, 14.42], [U1 - .06, U2 - .06], [10.6, U2 - .06]], OPEN);
