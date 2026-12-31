@@ -86,6 +86,8 @@ void main(){
 }`;
 
 const blank = () => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; return t; };
+// true as long as the shape is newer than its light: then the light is even, and nothing is fetched
+const SOON = true;
 export class Tunnel {
   constructor(touch, eye, s = tunnelShape({ low: touch })) {
     const g = new THREE.BufferGeometry(), U16 = s.count > 65535 ? Uint32Array : Uint16Array; this.touch = touch; this.dots = s.count; g.setIndex(new THREE.BufferAttribute(new U16(s.I), 1)); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(s.P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(s.N, x => Math.round(x * 127)), 3, true)); g.setAttribute('tint', new THREE.BufferAttribute(new Uint8Array(s.C), 3, true)); g.setAttribute('make', new THREE.BufferAttribute(new Uint8Array(s.K), 4)); g.setAttribute('lit', new THREE.BufferAttribute(Uint16Array.from(s.L, x => Math.round(x * 65535)), 2, true)); g.setAttribute('spot', new THREE.BufferAttribute(new Float32Array(s.S), 2));
@@ -94,7 +96,7 @@ export class Tunnel {
     this.mesh = new THREE.Mesh(g, mat); this.mesh.name = 'museum tunnel'; this.mesh.renderOrder = -1; g.computeBoundingSphere(); g.computeBoundingBox();
   }
   // its pictures are fetched when it is asked for the first time
-  step(renderer) { this.u.uLamp.value.setScalar(light.uLamp.value.r); if (this.asked) return; this.asked = true; const get = async (name, mips) => { const r = await fetch(`data/${name}.webp`); if (!r.ok) throw new Error(name); const t = new THREE.Texture(await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = mips; t.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; renderer.initTexture(t); t.image.close?.(); return t; };
+  step(renderer) { this.u.uLamp.value.setScalar(light.uLamp.value.r); if (this.asked || SOON) return; this.asked = true; const get = async (name, mips) => { const r = await fetch(`data/${name}.webp`); if (!r.ok) throw new Error(name); const t = new THREE.Texture(await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = mips; t.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; renderer.initTexture(t); t.image.close?.(); return t; };
     Promise.all([get(this.touch ? 'tunnel_light_small' : 'tunnel_light', true), get('tunnel_seen', true)]).then(([a, b]) => { const u = this.u; if (this.gone) { a.dispose(); b.dispose(); return; } u.uLit.value.dispose(); u.uSeen.value.dispose(); u.uLit.value = a; u.uSeen.value = b; u.uOn.value = 1; }).catch(e => { console.warn('The light of the tunnel did not load', e); setTimeout(() => { this.asked = false; }, 2e4); }); }
   free() { this.gone = this.asked = true; for (const k of ['uLit', 'uSeen', 'uPrint']) this.u[k].value.dispose(); }
 }
