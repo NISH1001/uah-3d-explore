@@ -25,17 +25,17 @@ const press = async b => new Uint8Array(await new Response(new Blob([b]).stream(
 export class Asleep {
   // eyes: () => places from which things are seen or soon will be; hurry: () => does somebody wait to arrive?; kind: 0 computer, 1 phone
   constructor({ scene, renderer, eyes, hurry = () => false, kind = 0, rules = RULES, pack = press, now = () => performance.now() }) {
-    Object.assign(this, { scene, renderer, eyes, hurry, rules, pack, now, k: kind === 1 ? 1 : 0, clock: 0, things: new Map(), work: [], sweep: null, busy: 0, stat: { slept: 0, woke: 0, late: 0, chip: 0, here: 0 } });
+    Object.assign(this, { scene, renderer, eyes, hurry, rules, pack, now, k: kind === 1 ? 1 : 0, clock: 0, things: new Map(), mats: new WeakMap(), work: [], sweep: null, busy: 0, stat: { slept: 0, woke: 0, late: 0, chip: 0, here: 0 } });
     this.can = pack !== press || typeof CompressionStream !== 'undefined';
   }
   thing(key, kind) { let q = this.things.get(key); if (!q) this.things.set(key, q = { key, kind, asleep: false, last: this.clock, need: true, round: 0 }); return q; }
   // Once through everything there is, a little in each picture: who is needed?
   *look() {
-    const mats = new Map(), of = m => { let l = mats.get(m); if (!l) mats.set(m, l = pictures(m)); return l; }, round = this.round = (this.round || 0) + 1, E = [...this.eyes(), ...this.goal ? [this.goal] : []], wake = this.rules.asleep.wake[this.k], sleep = this.rules.asleep.sleep[this.k], stack = [...this.scene.children]; let n = 0, far = 0;
-    const fixed = new Set([this.scene.background, this.scene.environment]), use = (key, kind, need, d) => { const q = this.thing(key, kind); if (q.round !== round) { q.round = round; q.need = false; } if (!q.need && (need || (far ? d < (q.asleep ? far * 1.1 + 40 : far * 1.25 + 80) : d < (q.asleep ? wake : sleep)))) q.need = true; return q; };
+    round = this.round = (this.round || 0) + 1, of = m => { let l = this.mats.get(m); if (!l || round - l.round > 8 + l.k) { l = pictures(m); l.round = round; l.k = this.dice = ((this.dice || 0) + 1) % 8; this.mats.set(m, l); } return l; } /* which pictures a material has changes rarely */, E = this.eyes(), wake = this.rules.asleep.wake[this.k], sleep = this.rules.asleep.sleep[this.k], stack = [...this.scene.children]; let n = 0, far = 0, X = 0, Z = 0, R = 0;
+    const fixed = new Set([this.scene.background, this.scene.environment]), use = (key, kind, need, d) => { const q = this.thing(key, kind); if (q.round !== round) { q.round = round; q.need = false; q.spots = []; } if (!q.need && (need || (far ? d < (q.asleep ? far * 1.1 + 40 : far * 1.25 + 80) : d < (q.asleep ? wake : sleep)))) q.need = true; if (need) q.spots = null; else if (q.spots) q.spots.push(X, Z, R, far); return q; };
     while (stack.length) {
       const o = stack.pop(); for (const c of o.children) stack.push(c); if (!(++n % 24)) yield; if (!o.material) continue; const g = o.geometry, up = shown(o), need = up && o.layers.mask !== 0; let d = 0; far = 0;
-      if (!need) { let s = null; if (o.isInstancedMesh) s = o.boundingSphere; else if (g) { if (!g.boundingSphere) g.computeBoundingSphere(); s = g.boundingSphere; } if (s && s.radius >= 0) { at.copy(s.center).applyMatrix4(o.matrixWorld); const r = s.radius * o.matrixWorld.getMaxScaleOnAxis(); d = Math.min(...E.map(p => Math.hypot(p.x - at.x, p.z - at.z))) - r; if (up) far = Math.min(1520, r * 300); /* left out only because it is too small to be seen from here (src/afar.js): from that far on it may be */ } }
+      if (!need) { let s = null; if (o.isInstancedMesh) s = o.boundingSphere; else if (g) { if (!g.boundingSphere) g.computeBoundingSphere(); s = g.boundingSphere; } if (s && s.radius >= 0) { at.copy(s.center).applyMatrix4(o.matrixWorld); const r = s.radius * o.matrixWorld.getMaxScaleOnAxis(); X = at.x; Z = at.z; R = r; d = Infinity; for (const p of E) d = Math.min(d, Math.hypot(p.x - X, p.z - Z) - r); if (up) far = Math.min(1520, r * 300); /* left out only because it is too small to be seen from here (src/afar.js): from that far on it may be */ } }
       if (g && o.isMesh) use(g, 'shape', need || o.isSkinnedMesh || o.isInstancedMesh, d);
       for (const m of [o.material].flat()) if (m) for (const t of of(m)) if (!fixed.has(t)) use(t, 'picture', need, d);
     }
@@ -46,7 +46,7 @@ export class Asleep {
   }
   // ---- every picture
   step(dt) {
-    this.clock += dt; const fast = this.hurry(), end = this.now() + (fast ? 8 : 1.5); if (!this.work.length) { this.sweep ||= this.look(); while (this.now() < end) if (this.sweep.next().done) { this.sweep = null; if (this.goal) this.set = true; if (!fast && this.work.every(q => !q.up)) this.goal = null; break; } }
+    this.clock += dt; const fast = this.hurry(), end = this.now() + (fast ? 5 : 1.5); if (!this.work.length && !fast) { this.sweep ||= this.look(); while (this.now() < end) if (this.sweep.next().done) { this.sweep = null; break; } }
     while (this.work.length && this.now() < end) { const q = this.work.shift(); if (!this.things.has(q.key)) continue; if (q.up) this.wake(q); else if (q.kind === 'picture') this.away(q); else { if (this.busy < 4) this.put(q); else { this.work.push(q); break; } } }
   }
   sent(t) { return !!this.renderer.properties.get(t).__webglTexture; }
@@ -70,9 +70,12 @@ export class Asleep {
     if (!q.asleep) return; q.asleep = false; this.stat.woke++; this.stat.chip -= q.mb; if (q.kind === 'picture') { if (!this.sent(q.key)) this.renderer.initTexture(q.key); return; }
     for (const a of lists(q.key)) if (packed.has(a)) { const v = a.array; this.stat.late--; a.array = v; }
   }
-  // Is everything awake that one would see from p? Asked again and again before somebody arrives there: the first time it starts to look anew, with p among the eyes.
+  // Is everything awake that one would see from p? Asked again and again before somebody arrives there. The first time, whatever sleeps near p is woken: only that is looked at, not the whole world.
   ready(p) {
-    if (!this.goal || Math.hypot(p.x - this.goal.x, p.z - this.goal.z) > 1) { this.goal = { x: p.x, z: p.z }; this.sweep = null; this.work = this.work.filter(q => q.up); this.set = false; this.from = this.round || 0; }
-    return !!this.set && !this.work.some(q => q.asleep && q.up);
+    if (!this.goal || Math.hypot(p.x - this.goal.x, p.z - this.goal.z) > 1 || this.clock - this.asked > 1) {
+      this.goal = { x: p.x, z: p.z }; const wake = this.rules.asleep.wake[this.k]; this.work = this.work.filter(q => q.up); this.sweep = null;
+      for (const q of this.things.values()) if (q.asleep && !q.up) { const L = q.spots; let near = !L; for (let i = 0; !near && i < L.length; i += 4) near = Math.hypot(p.x - L[i], p.z - L[i + 1]) - L[i + 2] < (L[i + 3] ? L[i + 3] * 1.1 + 40 : wake); if (near) { q.up = true; q.last = this.clock; this.work.push(q); } }
+    }
+    this.asked = this.clock; return !this.work.some(q => q.asleep && q.up);
   }
 }
