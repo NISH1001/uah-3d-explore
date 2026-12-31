@@ -1,10 +1,10 @@
 // Streets, slabs and lawns east of campus as they are after some decades: grey asphalt with grain, patches, sealed cracks and dark lanes, stained concrete with joints, lawns with dry spots and leaves.
-// Changes the colours of terrain.js; what is where stays as it is there. It sets in along Holmes Avenue between x 745 and 790.
+// Changes the colours of terrain.js; what is where stays as it is there. It sets in along Holmes Avenue between x 745 and 790; on University Drive (z below -1130) the worn road goes on westward.
 export function worn(s) {
   s.fragmentShader = s.fragmentShader.replace('float far=smoothstep(30.', 'if(vW.x>745.)air=min(air,vec3(.15,.19,.09));      // the light roofs on the map picture are not to brighten the lawn\nfloat far=smoothstep(30.');
   // distance to the nearest border between cells, and a number that belongs to that border
   s.fragmentShader = s.fragmentShader.replace('void main() {', 'vec4 seam(vec2 p){vec2 n=floor(p),f=fract(p),g0=vec2(0.),r0=vec2(0.),k=vec2(0.);float d=9.;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=vec2(i,j),o=vec2(h21(n+g),h21(n+g+57.))*.86+.07,r=g+o-f;float e=dot(r,r);if(e<d){d=e;r0=r;g0=g;}}d=9.;for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){vec2 g=g0+vec2(i,j),o=vec2(h21(n+g),h21(n+g+57.))*.86+.07,r=g+o-f;if(dot(r0-r,r0-r)>.0001){float e=dot(.5*(r0+r),normalize(r-r0));if(e<d){d=e;k=g;}}}return vec4(d,h21(n*2.+g0+k+5.),0.,0.);}\nvoid main() {').replace('vec3 c=mix(grass,asphalt', `
-vec2 w=vW.xz;float ww=smoothstep(745.,790.,w.x);vec3 a0=asphalt,c0=conc,g0=grass;float nr=1.-smoothstep(6.,38.,distance(vW,cameraPosition)),mid=1.-smoothstep(30.,130.,distance(vW,cameraPosition));
+vec2 w=vW.xz;float ww=smoothstep(745.,790.,w.x);ww=max(ww,step(w.y,-1130.));vec3 a0=asphalt,c0=conc,g0=grass;float nr=1.-smoothstep(6.,38.,distance(vW,cameraPosition)),mid=1.-smoothstep(30.,130.,distance(vW,cameraPosition));
 vec2 bend=vec2(vn(w*.9),vn(w*.9+31.))*1.3;float big=fbm(w*.09+3.),st=fbm(w*.5+bend);
 float grit=mix(.5,h21(floor(w*95.)),nr),stone=mix(.5,vn(w*62.),nr);
 asphalt=mix(vec3(.128,.126,.121),vec3(.185,.181,.172),big)*(.74+.2*st+.18*grit+.2*stone);

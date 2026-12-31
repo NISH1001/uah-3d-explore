@@ -21,7 +21,11 @@ const YOUNG = [[-2221.5, -1457.5], [-2222.5, -1448.5], [-2217.5, -1434.5], [-221
 const near = (x, z) => x > -2262 && x < -2130 && z > -1660 && z < -1540;
 // scan trees in the walls or on the walks of the bridge
 export const drop = ([x, z]) => { if (YOUNG.some(t => Math.hypot(t[0] - x, t[1] - z) < 2.6)) return true; if (!near(x, z)) return false; const s = (x - FROM[0]) * ux + (z - FROM[1]) * uz, v = -(x - FROM[0]) * uz + (z - FROM[1]) * ux; return s > -8.5 && s < 22 && v > SOUTH - 5 && v < NORTH + 2.5; };
-export function paint(q) { for (const l of LAWN) { q.fillStyle = '#000'; q.beginPath(); l.forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo'](x, z)); q.closePath(); q.fill(); } }
+// North of the bridge a paved walk follows each bank, from the satellite picture: width, then the middle line; the scan had them as blotches (BANKS: the grass that belongs beside them).
+// South of it the older satellite picture has strips of bare soil along the water; the owner's photo of November 2026 shows grass there (SOIL)
+const BANKS = [[[-2187, -1660], [-2164, -1660], [-2167, -1640], [-2177.4, -1618], [-2180.8, -1609], [-2187.4, -1612.6], [-2186, -1624], [-2182, -1640]], [[-2178, -1608.6], [-2165.4, -1602.8], [-2160.6, -1611], [-2156.4, -1624], [-2153, -1634], [-2160, -1642], [-2168, -1630], [-2176.4, -1616]]];
+const WALKS = [[5, [-2171.9, -1662], [-2172.2, -1648.9], [-2173.3, -1637.8], [-2176.1, -1628.9], [-2179.6, -1621.1], [-2183.2, -1612]], [3.6, [-2177.2, -1609], [-2171.7, -1617.2], [-2166.2, -1625.6], [-2158.3, -1633.3], [-2151.7, -1638.4]]], SOIL = [[7.5, [-2193.6, -1596.2], [-2201.7, -1586.7], [-2212.8, -1577.2], [-2226.1, -1569.4], [-2234, -1564.6]], [6, [-2187.4, -1592], [-2193.4, -1581.1], [-2197, -1573.3], [-2203, -1557]]];
+export function paint(q) { for (const l of [...LAWN, ...BANKS]) { q.fillStyle = '#000'; q.beginPath(); l.forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo'](x, z)); q.closePath(); q.fill(); } q.save(); q.lineJoin = 'round'; q.lineCap = 'butt'; for (const [w, ...l] of [...SOIL, ...WALKS]) { q.strokeStyle = w > 5 ? '#000' : '#0f0'; q.lineWidth = w; q.beginPath(); l.forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo'](x, z)); q.stroke(); } q.restore(); }
 
 // Split limestone, 3.2 m square: courses 5 to 17 cm high, stones 20 cm to 1 m long, cream to grey, hardly any joint. As a picture and as a height map from the same throws.
 const SIDE = 3.2;
