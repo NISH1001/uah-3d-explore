@@ -6,7 +6,8 @@ const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new TH
 export const outlineRes = { value: new THREE.Vector2(1280, 720) };
 
 export class Rig {
-  constructor(root) { this.root = root; this.bones = {}; root.updateMatrixWorld(true); root.traverse(o => { if (o.isBone) this.bones[o.name] = { o, rest: o.quaternion.clone(), p: o.parent.getWorldQuaternion(new THREE.Quaternion()) }; }); }
+  // The joints turn about the figure's own axes, whichever way the one who puts it on is looking just then.
+  constructor(root) { this.root = root; this.bones = {}; root.updateWorldMatrix(true, true); const way = root.parent ? root.parent.getWorldQuaternion(new THREE.Quaternion()).invert() : new THREE.Quaternion(); root.traverse(o => { if (o.isBone) this.bones[o.name] = { o, rest: o.quaternion.clone(), p: o.parent.getWorldQuaternion(new THREE.Quaternion()).premultiply(way) }; }); }
   // Rotate a joint about the figure's own side (x) and forward (z) axes, whatever the bone's roll.
   pose(name, x, z = 0, y = 0) {
     if (this.rests) return;      // nobody sees it: src/unseen.js
