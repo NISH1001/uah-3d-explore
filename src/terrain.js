@@ -9,6 +9,12 @@ import { garage } from './garage.js';
 export class Marks {
   constructor(d, least = 120) { const n = d.length / 4, b = this.b = new Uint8Array(Math.ceil(n / 4)); for (let i = 0, k = 0; i < n; i++, k += 4) b[i >> 2] |= ((d[k] > least ? 1 : 0) | (d[k + 1] > least ? 2 : 0)) << (i & 3) * 2; }
   at(i) { return this.b[i >> 2] >> (i & 3) * 2 & 3; }
+  // Two of them from one picture in one go, four dots at a time: every ground is read like this at the start, which took 170 ms dot by dot.
+  static two(d, one, other) {
+    const n = d.length / 4, m = n >> 2, A = new Marks([], one), B = new Marks([], other), a = A.b = new Uint8Array(Math.ceil(n / 4)), b = B.b = new Uint8Array(a.length);
+    for (let o = 0, k = 0; o < m; o++, k += 16) { const r0 = d[k], g0 = d[k + 1], r1 = d[k + 4], g1 = d[k + 5], r2 = d[k + 8], g2 = d[k + 9], r3 = d[k + 12], g3 = d[k + 13]; if (!(r0 | g0 | r1 | g1 | r2 | g2 | r3 | g3)) continue; a[o] = (r0 > one ? 1 : 0) | (g0 > one ? 2 : 0) | (r1 > one ? 4 : 0) | (g1 > one ? 8 : 0) | (r2 > one ? 16 : 0) | (g2 > one ? 32 : 0) | (r3 > one ? 64 : 0) | (g3 > one ? 128 : 0); b[o] = (r0 > other ? 1 : 0) | (g0 > other ? 2 : 0) | (r1 > other ? 4 : 0) | (g1 > other ? 8 : 0) | (r2 > other ? 16 : 0) | (g2 > other ? 32 : 0) | (r3 > other ? 64 : 0) | (g3 > other ? 128 : 0); }
+    for (let i = m * 4, k = i * 4; i < n; i++, k += 4) { a[i >> 2] |= ((d[k] > one ? 1 : 0) | (d[k + 1] > one ? 2 : 0)) << (i & 3) * 2; b[i >> 2] |= ((d[k] > other ? 1 : 0) | (d[k + 1] > other ? 2 : 0)) << (i & 3) * 2; } return [A, B];
+  }
 }
 export class Terrain {
   constructor(world, heights, aerial, surface) {
@@ -25,7 +31,7 @@ export class Terrain {
     geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.setAttribute('normal', new THREE.BufferAttribute(leans(pos, idx), 3));
     const mask = paintMask(world, this, surface);
     this.mask = mask.image; this.drawn = mask;
-    const sc = document.createElement('canvas'); sc.width = sc.height = 1024; const sq = sc.getContext('2d', { willReadFrequently: true }); sq.drawImage(mask.image, 0, 0, 1024, 1024); this.read(sq);
+    const sc = document.createElement('canvas'); sc.width = sc.height = 1024; const sq = sc.getContext('2d', { willReadFrequently: true }); sq.drawImage(mask.image, 0, 0, 1024, 1024); this.read(sq); sc.width = sc.height = 0;      // 4 MB a ground, given back now and not when the browser next cleans up
     const mat = new THREE.MeshStandardMaterial({ roughness: 1 }); mat.plain_ = 0x5c6054;      // between lawn and road: its real colours are all made in the program below
     mat.onBeforeCompile = s => {
       s.uniforms.uMask = { value: mask }; s.uniforms.uAerial = { value: aerial };
@@ -52,17 +58,19 @@ c=mix(c,vec3(.72),smoothstep(.4,.6,m.b)*smoothstep(.3,.6,max(m.r,m.g))*(.75+.25*
     this.mesh = new THREE.Mesh(geo, mat); this.mesh.receiveShadow = true;
   }
   // What lies where, from a small copy of the picture. `edge` counts fainter colour too; only the kerbs in the east ask for it, and main.js drops it when all is built.
-  read(q) { const d = q.getImageData(0, 0, 1024, 1024).data; this.surf = new Marks(d); this.edge = new Marks(d, 90); }
+  read(q) { [this.surf, this.edge] = Marks.two(q.getImageData(0, 0, 1024, 1024).data, 120, 90); }
   // More ground beside this one, each part with a picture and a grid of its own (ufcmap.js): this one, and every place on it, stays as it is.
   join(parts) {
     this.more = parts; const G = this.g, x1 = Math.max(G.x0 + this.w, ...parts.map(p => p.g.x0 + p.w)), z1 = Math.max(G.z0 + this.d, ...parts.map(p => p.g.z0 + p.d)), x0 = Math.min(G.x0, ...parts.map(p => p.g.x0)), z0 = Math.min(G.z0, ...parts.map(p => p.g.z0)); this.all = { x0, z0, w: x1 - x0, d: z1 - z0 };
     for (const p of parts) this.mesh.add(p.mesh);
+    // which parts reach into each square of 64 m, in their order: `part` is asked for every height off the old ground, and looking through forty parts each time took a tenth of a second of the start
+    const C = 64, nx = Math.floor((x1 - x0) / C) + 1, nz = Math.floor((z1 - z0) / C) + 1, cells = new Array(nx * nz).fill(null); for (const p of parts) { const i0 = Math.floor((p.g.x0 - x0) / C), i1 = Math.floor((p.g.x0 + p.w - x0) / C), j0 = Math.floor((p.g.z0 - z0) / C), j1 = Math.floor((p.g.z0 + p.d - z0) / C); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) (cells[j * nx + i] ||= []).push(p); } this.cells = { C, nx, nz, x0, z0, l: cells };
   }
   on(x, z, m = 0) { const g = this.g; return x >= g.x0 + m && z >= g.z0 + m && x <= g.x0 + this.w - m && z <= g.z0 + this.d - m; }
   // Is this on any of the ground, at least m from where all of it ends?
   inside(x, z, m = 0) { if (this.on(x, z, m)) return true; if (!this.more) return false; for (const p of this.more) if (p.on(x, z, m)) return true; const any = (a, b) => this.on(a, b) || this.more.some(p => p.on(a, b)); return any(x, z) && (!m || any(x - m, z) && any(x + m, z) && any(x, z - m) && any(x, z + m) && any(x - m, z - m) && any(x + m, z - m) && any(x - m, z + m) && any(x + m, z + m)); }
   // The part a spot is on.
-  part(x, z) { return this.more && !this.on(x, z) && this.more.find(p => p.on(x, z)) || this; }
+  part(x, z) { if (!this.more || this.on(x, z)) return this; const c = this.cells, i = Math.floor((x - c.x0) / c.C), j = Math.floor((z - c.z0) / c.C); if (i < 0 || j < 0 || i >= c.nx || j >= c.nz) return this; const l = c.l[j * c.nx + i]; if (l) for (let k = 0; k < l.length; k++) if (l[k].on(x, z)) return l[k]; return this; }
   // Black top, not a footpath and not grass.
   tar(x, z) { const p = this.part(x, z), i = Math.floor((x - p.g.x0) / p.w * 1024), j = Math.floor((z - p.g.z0) / p.d * 1024); return i >= 0 && j >= 0 && i < 1024 && j < 1024 && (p.surf.at(j * 1024 + i) & 1) === 1; }
   paved(x, z) { const q = this.part(x, z); if (q !== this) return q.paved(x, z); const i = Math.floor((x - this.g.x0) / this.w * 1024), j = Math.floor((z - this.g.z0) / this.d * 1024), k = j * 1024 + i; return i >= 0 && j >= 0 && i < 1024 && j < 1024 && this.surf.at(k) > 0; }
