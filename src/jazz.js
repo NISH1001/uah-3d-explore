@@ -9,7 +9,7 @@ export class Jazz {
   get far() { const p = this.player.pos; return Math.abs(p.y - 17) > 6 ? 99 : Math.hypot(Math.max(BOX[0] - p.x, 0, p.x - BOX[1]), Math.max(BOX[2] - p.z, 0, p.z - BOX[3])); }
   update() {
     this.touched ||= !!navigator.userActivation?.hasBeenActive; const d = this.far; this.near = this.on && d < REACH; if (!this.near && !this.band) return; if (this.near && !this.asked && this.touched) this.load();
-    const b = this.band; if (!b) return; const k = !this.near ? 0 : d === 0 ? 1 : .42 * (1 - d / REACH) ** 1.6; b.tick(this.driving?.() ? k * .5 : k, d === 0 ? 9000 : 2600 - 1700 * d / REACH);
+    const b = this.band; if (!b) return; const k = !this.near ? 0 : d === 0 ? 1 : .42 * (1 - d / REACH) ** 1.6; b.tick(this.driving?.() ? k * .5 : k, d === 0 ? 9000 : 2600 - 1700 * Math.min(1, d / REACH));
   }
   async load() { this.asked = true; try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); const { Band } = await import('./jazzband.js'), b = new Band(this.ctx); await b.tune(); this.band = b; } catch (e) { console.warn('no music at Perseus', e); setTimeout(() => { this.asked = false; }, 15000); this.ctx?.close?.(); this.ctx = null; } }
   actions(p) {

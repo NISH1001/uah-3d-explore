@@ -78,5 +78,5 @@ export class Regions {
 const none = new Float32Array(0);
 export function drop(group, gone) {
   group.removeFromParent();
-  group.traverse(o => { const g = o.geometry; if (!g) return; for (const a of [...Object.values(g.attributes), g.index]) if (a) a.array = none; /* emptied first: else the lists would be read back from the chip (spare.js) */ g.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material].flat()) for (const v of [...Object.values(m || {}), ...Object.values(m?.uniforms || {}).map(u => u?.value)].flat()) if (v?.isTexture) { gone?.(v); v.dispose(); } });
+  group.traverse(o => { const g = o.geometry; if (!g) return; for (const a of [...Object.values(g.attributes), g.index]) if (a) (a.isInterleavedBufferAttribute ? a.data : a).array = none; /* emptied first: else the lists would be read back from the chip (spare.js) */ g.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material].flat()) for (const v of [...Object.values(m || {}), ...Object.values(m?.uniforms || {}).map(u => u?.value)].flat()) if (v?.isTexture) { gone?.(v); v.dispose(); } });
 }

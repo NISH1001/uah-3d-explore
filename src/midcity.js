@@ -103,7 +103,7 @@ export class Midcity {
   get ready() { return this.state === 2; }
   covers(x, z, r = this.near) { return this.grounds.some(({ g, w, d }) => Math.hypot(Math.max(0, g.x0 - x, x - g.x0 - w), Math.max(0, g.z0 - z, z - g.z0 - d)) < r); }
   // As in rocket-center/grounds.js: is this a place that is not there yet? Then `f` is called as soon as it is.
-  wait(x, z, f) { this.then = this.goal = null; if (this.state >= 2 || !this.covers(x, z, 150)) return false; this.then = f; this.goal = new THREE.Vector3(x, 0, z); this.fast = true; this.say?.('Opening MidCity …'); this.start(); return true; }
+  wait(x, z, f, to = [-2050, -1640]) { this.then = this.goal = null; if (this.state >= 2 || !this.covers(x, z, 150)) return false; this.then = f; this.goal = { x, z, to }; this.fast = true; this.say?.('Opening MidCity …'); this.start(); return true; }
   update(p) { if (this.state === 0 && this.covers(p.x, p.z)) this.start(); else if (this.state === 1 && !this.fast) this.fast = this.covers(p.x, p.z, 250); }
   start() { if (this.state === 0) this.done = this.make().catch(e => { console.error('MidCity could not be built', e); this.state = 3; const f = this.then; this.then = this.goal = null; f?.(); }); return this.done; }
   async make() {
@@ -112,7 +112,12 @@ export class Midcity {
     solid.updateMatrixWorld(true); const L = []; solid.traverse(o => { if (o.isMesh) L.push(o); }); for (const o of L) { time('firm', () => physics.firm(o)); await breathe(); } physics.standing += solidStanding(physics, RAPIER, []); await breathe();
     for (const g of pieces) { time('ready ' + g.name, () => { if (!touch) cells(24000, g); level(g); sets(g); g.updateMatrixWorld(true); slim(() => false, g); }); await breathe(); }      // what everything goes through at the start of the game as well (main.js)
     this.show = show; for (const g of pieces) { this.g.add(g); g.updateMatrixWorld(true); still(g); await new Promise(requestAnimationFrame); }      // one after the other, so that the chip never gets all their shapes in one picture
-    this.people = people; this.crowd && people(this.crowd); this.state = 2; this.K = this.d = null; this.houses = houses; this.opened?.(houses); const f = this.then; this.then = this.goal = null; f?.();
+    this.people = people; this.crowd && people(this.crowd); this.state = 2; this.K = this.d = null; this.houses = houses; this.opened?.(houses); if (this.lane?.on && this.goal) await this.programs(); const f = this.then; this.then = this.goal = null; f?.();
+  }
+  // As in rocket-center/grounds.js, where programs are made one after the other (src/onebyone.js): for some seconds those of what one will see on arriving, the largest things first.
+  async programs() {
+    const L = this.lane, at = this.goal, shown = new Set(), end = performance.now() + 8000; this.land(at); this.show(at); this.g.traverseVisible(o => shown.add(o));
+    const step = L.work(L.from([this.g], at, shown), null, () => performance.now() > end); while (!step()) await new Promise(requestAnimationFrame);
   }
   meet(crowd) { this.crowd = crowd; if (this.ready) this.people(crowd); }
 
@@ -131,14 +136,17 @@ export class Midcity {
   }
 }
 
-// The areas that are made on approach, as one, for whoever travels: places on the map, the guide, the start.
-export class Areas {
-  constructor(...L) { this.L = L; this.words = ''; }
-  get goal() { return this.L.find(a => a.goal)?.goal || null; }
+// The two grounds that are made on approach, the Rocket Center's and MidCity, as one, for whoever travels: places on the map, the guide, the start. All other pieces of the map (areas.js) are waited for by the first.
+export class Approach {
+  constructor(rocket, midcity) { this.L = [rocket, midcity]; }
+  get goal() { return this.L[0].goal || this.L[1].goal || null; }
+  get what() { return this.L[1].goal ? 'MidCity' : this.L[0].what; }      // is being opened
   get state() { return this.L.reduce((s, a) => s * 4 + a.state, 0); }
   get parkRides() { return this.L[0].parkRides; }
   get courtGate() { return this.L[0].courtGate; }
-  wait(x, z, f) { const l = this.L.map(a => a.wait(x, z, f)); this.words = l[1] ? 'Opening MidCity …' : 'Opening the Rocket Center …'; return l.some(Boolean); }
+  set regions(r) { this.L[0].regions = r; }
+  // `to`: where one looks on arriving. Whoever has to wait for both arrives once, when the later one stands.
+  wait(x, z, f, to) { let left = 0; const one = () => { if (!--left) f(); }; for (const a of this.L) if (a.wait(x, z, one, to)) left++; return left > 0; }
   update(p, h) { for (const a of this.L) a.update(p, h); }
   async open(x, z) { for (const a of this.L) if (a.covers(x, z, a.near ? 150 : undefined)) { a.fast = true; await a.start(); } }
 }

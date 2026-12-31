@@ -5,16 +5,22 @@ import { Deck, Q, T } from './bridge.js';
 import noise from './noise.glsl.js';
 import { garage } from './garage.js';
 
-// Of a picture that only says what lies where, two bits a dot are kept: 1 is black top (red), 2 a path (green), 3 both. `least`: how strong the colour has to be.
-export class Marks {
-  constructor(d, least = 120) { const n = d.length / 4, b = this.b = new Uint8Array(Math.ceil(n / 4)); for (let i = 0, k = 0; i < n; i++, k += 4) b[i >> 2] |= ((d[k] > least ? 1 : 0) | (d[k + 1] > least ? 2 : 0)) << (i & 3) * 2; }
-  at(i) { return this.b[i >> 2] >> (i & 3) * 2 & 3; }
-  // Two of them from one picture in one go, four dots at a time: every ground is read like this at the start, which took 170 ms dot by dot.
-  static two(d, one, other) {
-    const n = d.length / 4, m = n >> 2, A = new Marks([], one), B = new Marks([], other), a = A.b = new Uint8Array(Math.ceil(n / 4)), b = B.b = new Uint8Array(a.length);
-    for (let o = 0, k = 0; o < m; o++, k += 16) { const r0 = d[k], g0 = d[k + 1], r1 = d[k + 4], g1 = d[k + 5], r2 = d[k + 8], g2 = d[k + 9], r3 = d[k + 12], g3 = d[k + 13]; if (!(r0 | g0 | r1 | g1 | r2 | g2 | r3 | g3)) continue; a[o] = (r0 > one ? 1 : 0) | (g0 > one ? 2 : 0) | (r1 > one ? 4 : 0) | (g1 > one ? 8 : 0) | (r2 > one ? 16 : 0) | (g2 > one ? 32 : 0) | (r3 > one ? 64 : 0) | (g3 > one ? 128 : 0); b[o] = (r0 > other ? 1 : 0) | (g0 > other ? 2 : 0) | (r1 > other ? 4 : 0) | (g1 > other ? 8 : 0) | (r2 > other ? 16 : 0) | (g2 > other ? 32 : 0) | (r3 > other ? 64 : 0) | (g3 > other ? 128 : 0); }
-    for (let i = m * 4, k = i * 4; i < n; i++, k += 4) { a[i >> 2] |= ((d[k] > one ? 1 : 0) | (d[k + 1] > one ? 2 : 0)) << (i & 3) * 2; b[i >> 2] |= ((d[k] > other ? 1 : 0) | (d[k + 1] > other ? 2 : 0)) << (i & 3) * 2; } return [A, B];
+// Of a picture that only says what lies where, just the red and the green are read: half the memory.
+export function redGreen(d) { const o = new Uint8Array(d.length / 2); for (let i = 0, k = 0; i < d.length; i += 4) { o[k++] = d[i]; o[k++] = d[i + 1]; } return o; }
+// What lies where on a piece of ground, to be asked again and again: of 1024 x 1024 dots only the answers are kept, one bit for each, 0.4 MB instead of 2. `k`: row * 1024 + column.
+export class Surface {
+  constructor(d) { const n = d.length / 4, A = this.tar_ = new Uint8Array(n / 8), P = this.paved_ = new Uint8Array(n / 8), H = this.hard_ = new Uint8Array(n / 8); for (let k = 0, i = 0; k < n; k++, i += 4) { const r = d[i], g = d[i + 1]; if (r < 91 && g < 91) continue; const m = r > g ? r : g, j = k >> 3, b = 1 << (k & 7); if (r > 120) A[j] |= b; if (m > 120) P[j] |= b; if (m > 90) H[j] |= b; } }
+  tar(k) { return (this.tar_[k >> 3] >> (k & 7) & 1) === 1; }
+  paved(k) { return (this.paved_[k >> 3] >> (k & 7) & 1) === 1; }
+  hard(k) { return (this.hard_[k >> 3] >> (k & 7) & 1) === 1; }      // also what is only half covered
+}
+// Which way the ground leans at each point: to the last digit what geo.computeVertexNormals() works out, straight from the lists and many times faster.
+export function leans(P, ix) {
+  const N = new Float32Array(P.length); for (let t = 0; t < ix.length; t += 3) {
+    const a = ix[t] * 3, b = ix[t + 1] * 3, c = ix[t + 2] * 3, bx = P[b], by = P[b + 1], bz = P[b + 2], ux = P[c] - bx, uy = P[c + 1] - by, uz = P[c + 2] - bz, vx = P[a] - bx, vy = P[a + 1] - by, vz = P[a + 2] - bz, x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    N[a] += x; N[a + 1] += y; N[a + 2] += z; N[b] += x; N[b + 1] += y; N[b + 2] += z; N[c] += x; N[c + 1] += y; N[c + 2] += z;
   }
+  for (let i = 0; i < N.length; i += 3) { const x = N[i], y = N[i + 1], z = N[i + 2], k = 1 / (Math.sqrt(x * x + y * y + z * z) || 1); N[i] = x * k; N[i + 1] = y * k; N[i + 2] = z * k; } return N;
 }
 export class Terrain {
   constructor(world, heights, aerial, surface) {
@@ -31,8 +37,8 @@ export class Terrain {
     geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.setAttribute('normal', new THREE.BufferAttribute(leans(pos, idx), 3));
     const mask = paintMask(world, this, surface);
     this.mask = mask.image; this.drawn = mask;
-    const sc = document.createElement('canvas'); sc.width = sc.height = 1024; const sq = sc.getContext('2d', { willReadFrequently: true }); sq.drawImage(mask.image, 0, 0, 1024, 1024); this.read(sq); sc.width = sc.height = 0;      // 4 MB a ground, given back now and not when the browser next cleans up
-    const mat = new THREE.MeshStandardMaterial({ roughness: 1 }); mat.plain_ = 0x5c6054;      // between lawn and road: its real colours are all made in the program below
+    const sc = document.createElement('canvas'); sc.width = sc.height = 1024; const sq = sc.getContext('2d', { willReadFrequently: true }); sq.drawImage(mask.image, 0, 0, 1024, 1024); this.surf = new Surface(sq.getImageData(0, 0, 1024, 1024).data); sc.width = sc.height = 0;      // 4 MB a ground, given back now and not when the browser next cleans up
+    const mat = new THREE.MeshStandardMaterial({ roughness: 1 }); mat.plain_ = 0x8b8a70;
     mat.onBeforeCompile = s => {
       s.uniforms.uMask = { value: mask }; s.uniforms.uAerial = { value: aerial };
       s.uniforms.uRect = { value: new THREE.Vector4(x0, z0, this.w, this.d) };
@@ -74,8 +80,8 @@ c=mix(c,vec3(.72),smoothstep(.4,.6,m.b)*smoothstep(.3,.6,max(m.r,m.g))*(.75+.25*
   // The parts that reach into the square of a spot, or nothing.
   near(x, z) { const c = this.cells, i = Math.floor((x - c.x0) / c.C), j = Math.floor((z - c.z0) / c.C); return i >= 0 && j >= 0 && i < c.nx && j < c.nz ? c.l[j * c.nx + i] : null; }
   // Black top, not a footpath and not grass.
-  tar(x, z) { const p = this.part(x, z), i = Math.floor((x - p.g.x0) / p.w * 1024), j = Math.floor((z - p.g.z0) / p.d * 1024); return i >= 0 && j >= 0 && i < 1024 && j < 1024 && (p.surf.at(j * 1024 + i) & 1) === 1; }
-  paved(x, z) { const q = this.part(x, z); if (q !== this) return q.paved(x, z); const i = Math.floor((x - this.g.x0) / this.w * 1024), j = Math.floor((z - this.g.z0) / this.d * 1024), k = j * 1024 + i; return i >= 0 && j >= 0 && i < 1024 && j < 1024 && this.surf.at(k) > 0; }
+  tar(x, z) { const p = this.part(x, z), i = Math.floor((x - p.g.x0) / p.w * 1024), j = Math.floor((z - p.g.z0) / p.d * 1024); return i >= 0 && j >= 0 && i < 1024 && j < 1024 && p.surf.tar(j * 1024 + i); }
+  paved(x, z) { const q = this.part(x, z); if (q !== this) return q.paved(x, z); const i = Math.floor((x - this.g.x0) / this.w * 1024), j = Math.floor((z - this.g.z0) / this.d * 1024), k = j * 1024 + i; return i >= 0 && j >= 0 && i < 1024 && j < 1024 && this.surf.paved(k); }
   // the ground, or the pad or bank that lies on it
   landAt(x, z) { return this.padAt?.(x, z) ?? this.heightAt(x, z); }
   // the bridge deck when standing on it (or arriving from above), otherwise the ground
