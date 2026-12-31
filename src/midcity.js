@@ -17,7 +17,8 @@ import { buildRooms } from './midcityrooms.js';
 import { buildBakery, BAKERY_DOOR, bakeryTree } from './touslesjours.js';
 import { buildJoes, joesTree, JOES_DOOR } from './traderjoes.js';
 import { buildTesla } from './tesla.js';
-import { tidy, settle } from './tidyland.js';
+import { sheet, drop, rimOf } from './tidyland.js';
+import { landOf, record } from './midcityland.js';
 import { lotTree } from './midcitylots.js';
 import { golfTree } from './golffield.js';
 import { courtTree } from './fitcourt.js';
@@ -41,7 +42,7 @@ export const MIDCITY_PLACES = [['MidCity District', -2047, -1716, -2052, -1650],
 const middle = p => [p.x0 + p.nx - 1, p.z0 + p.nz - 1];
 
 // Before the ground is made: streets, trees and ponds join the lists of the whole map.
-export async function openMidcity(world, d) {
+export async function openMidcity(world, d, touch) {
   await Promise.all(d.parts.map(async p => { p.h = await unpack(p.z, p.nx, p.nz); const i = new Image(); i.src = 'data:image/png;base64,' + p.ground; await i.decode(); p.image = i; }));
   for (const r of d.roads) r.lines = true; for (const r of d.roads) if (r.id === 659440056) for (const q of r.pts) if (q[1] < -1575 && q[1] > -1720) q[0] -= 1.5;      // the map has this street a little east of its middle between the parked cars
   world.roads.push(...d.roads);      // their paint is in midcitystreets.js
@@ -49,26 +50,35 @@ export async function openMidcity(world, d) {
   d.wood = d.trees.filter(t => !mine(t[0], t[1]) && !roadsideTree(t) && !partTree(t) && !lotTree(t) && !golfTree(t) && !courtTree(t) && !(t[0] > 736 && t[0] < 747 && t[1] > -1329 && t[1] < -1296 || t[0] === 688.5 && t[1] === -1296.5)      /* three in the lanes of University Drive */).map(t => Object.assign([...t], { own: true })); world.trees.push(...d.wood);
   moreIslands(onTar(d.parts.filter(p => p.x0 < WEST), d.wood).filter(t => !bakeryTree(t) && !joesTree(t)));
   for (const w of d.water) world.water.push({ level: w.y, pts: w.pts, small: true, name: w.id === 1014427446 ? "Joe's Tradin' Pond" : '' });
-  openStreets(world, d);
+  openStreets(world, d); d.land = paintAhead(d, touch);
 }
 
 // The trees for which the picture from the scan shows black top at the trunk.
 const onTar = (parts, trees) => parts.flatMap(p => { const c = document.createElement('canvas'), w = c.width = p.image.width, h = c.height = p.image.height, q = c.getContext('2d'), W = (p.nx - 1) * 2, H = (p.nz - 1) * 2; q.drawImage(p.image, 0, 0); const D = q.getImageData(0, 0, w, h).data; return trees.filter(([x, z]) => { const i = Math.floor((x - p.x0) / W * w), j = Math.floor((z - p.z0) / H * h), k = (j * w + i) * 4; return i >= 0 && j >= 0 && i < w && j < h && D[k] > 110 && D[k] >= D[k + 1]; }); });
 
-function ground(world, d, p, dots) {
-  const W = (p.nx - 1) * 2, H = (p.nz - 1) * 2, make = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })]; }, [land, q] = make(dots, dots);
-  // the picture from the scan has dots of 40 cm: drawn a few times a little beside itself its edges are smooth
-  if (p.x0 >= WEST) p.image = settle(p.image, p, walksBeside()); q.fillStyle = '#000'; q.fillRect(0, 0, dots, dots); const [few, f] = make(p.image.width, p.image.height); f.scale(few.width / W, few.height / H); let n = 0; for (const i of [-.3, 0, .3]) for (const j of [-.3, 0, .3]) { f.globalAlpha = 1 / ++n; f.drawImage(p.image, i, j, W, H); } q.drawImage(few, 0, 0, dots, dots); q.scale(dots / W, dots / H); q.translate(-p.x0, -p.z0); q.save(); paintGround(q); q.restore(); p.image = null; { const e = tidy(land, p); EDGES.push(...e.tar.map(l => ({ l, rim: e.rim }))); }
-  const [air, a] = make(Math.round(W * 1.5), Math.round(H * 1.5)), r = lots(41); a.fillStyle = '#5d6b45'; a.fillRect(0, 0, air.width, air.height); for (let i = 0; i < W * H / 260; i++) { a.fillStyle = r() < .5 ? '#7a80551c' : '#3f55301c'; a.beginPath(); a.ellipse(r() * air.width, r() * air.height, 10 + r() * 50, 8 + r() * 30, r() * 3, 0, 6.3); a.fill(); }
-  const [ink, k] = make(air.width, air.height); k.drawImage(land, 0, 0, air.width, air.height); const im = k.getImageData(0, 0, air.width, air.height), c = im.data; for (let i = 0; i < c.length; i += 4) { const m = Math.max(c[i], c[i + 1]), g = c[i + 1] > c[i]; c[i] = g ? 201 : 112; c[i + 1] = g ? 194 : 114; c[i + 2] = g ? 178 : 116; c[i + 3] = m; } k.putImageData(im, 0, 0); a.drawImage(ink, 0, 0);
-  a.scale(air.width / W, air.height / H); a.translate(-p.x0, -p.z0); a.fillStyle = '#33472a'; for (const [x, z, , R] of d.wood) if (x > p.x0 - 9 && x < p.x0 + W + 9 && z > p.z0 - 9 && z < p.z0 + H + 9) { a.beginPath(); a.arc(x, z, R, 0, 6.3); a.fill(); }
-  a.fillStyle = '#b9b4a8'; for (const h of d.houses || []) { a.beginPath(); h.pts.forEach(([x, z], i) => a[i ? 'lineTo' : 'moveTo'](x, z)); a.fill(); }
-  const t = letgo(new THREE.CanvasTexture(air)); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; const T = new Terrain({ ...world, grid: { x0: p.x0, z0: p.z0, nx: p.nx, nz: p.nz, cell: 2 }, dots, roads: [], parking: [], cleared: [], tarmac: [], islands: [], lawn: [], paved: [], litter: [], look: s => { worn(s); s.fragmentShader = s.fragmentShader.replace('float ww=smoothstep(745.,790.,w.x);', 'float ww=1.;').replace('(1.-smoothstep(745.,790.,vW.x))', '0.').replace('lf*.8', 'lf*.12'); } }, p.h, t, land); T.mesh.material.customProgramCacheKey = () => 'worn midcity'; T.air = air; T.west = T.midcity = true;      // west: westmap.js grows its grass
-  return T;
+// The pictures of every ground (midcityland.js) are begun here, as soon as the streets are known, and asked for only when the campus has its ground (joinMidcity). Up to four helpers paint them
+// beside the game meanwhile, each in memory of its own that goes when it is done. So whatever the painters of the ground read (paintGround in midcitystreets.js and the walks beside University
+// Drive) has to be there when openMidcity ends; in a build for development joinMidcity says so if it was not. Where helpers cannot be had, or one fails, the pictures are painted here as before.
+let TEAM = []; try { TEAM = Array.from({ length: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 2)) }, () => new Worker(new URL('./midcitylandwork.js', import.meta.url), { type: 'module' })); } catch { TEAM = []; }
+function paintAhead(d, touch) {
+  const wood = d.wood.map(t => [t[0], t[1], t[3]]), houses = (d.houses || []).map(h => h.pts), walks = walksBeside(), jobs = d.parts.map((p, id) => ({ id, p: { x0: p.x0, z0: p.z0, nx: p.nx, nz: p.nz }, dots: p.x0 < WEST ? touch ? 1280 : 2048 : touch ? 1024 : 1408, east: p.x0 >= WEST }));
+  const here = j => landOf(j.p, d.parts[j.id].image, j.dots, j.east ? walks : null, paintGround, wood, houses), out = jobs.map(() => null); let team = [];      // the helpers were begun with the game (TEAM): a browser only starts one when the game pauses, and from here to joinMidcity it does not
+  try { const all = { walks, wood, houses, paint: record(paintGround) }; if (import.meta.env.DEV) d.sent = JSON.stringify([all.paint, walks]); team = TEAM; TEAM = []; for (const w of team) w.postMessage({ all }); } catch (e) { console.warn('The grounds of MidCity are painted in the game itself', e); [...team, ...TEAM].forEach(w => w.terminate()); team = TEAM = []; }
+  // each helper gets all of its grounds at once, the large ones first: until joinMidcity the game has no moment to hand out the next one. The dots of the scan go over themselves, for a helper cannot read a picture of the game while the game is busy.
+  return new Promise(done => { let left = team.length; if (!left) return done(); const end = w => { w.terminate(); if (!--left) done(); }, order = [...jobs].sort((a, b) => b.dots - a.dots);
+    team.forEach((w, k) => { let n = 0; w.onmessage = ({ data }) => { if (!data.failed) out[data.id] = data; if (!--n) end(w); }; w.onerror = () => end(w); for (let i = k; i < order.length; i += team.length) { const j = order[i], im = d.parts[j.id].image, [c, q] = sheet(im.width, im.height); q.drawImage(im, 0, 0); const scan = q.getImageData(0, 0, c.width, c.height); drop(c); n++; w.postMessage({ ...j, scan }, [scan.data.buffer]); } if (!n) end(w); }); }).then(() => jobs.map(j => out[j.id] || here(j)));
 }
 
-export function joinMidcity(terrain, world, d, touch) {
-  terrain.join([...(terrain.more || []), ...d.parts.map(p => ground(world, d, p, p.x0 < WEST ? touch ? 1280 : 2048 : touch ? 1024 : 1408))]); joinDecks(terrain);
+// o: the pictures of this ground. Those from a helper are finished pictures and not canvases: the one from above is copied to a canvas, as the map and the graphics chip expect it.
+function ground(world, p, o) {
+  let air = o.air; if (!air.getContext) { const [c, a] = sheet(air.width, air.height); a.drawImage(air, 0, 0); air.close(); air = c; } p.image = null; const rim = rimOf(p); EDGES.push(...o.tar.map(l => ({ l, rim })));
+  const t = letgo(new THREE.CanvasTexture(air)); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; const T = new Terrain({ ...world, grid: { x0: p.x0, z0: p.z0, nx: p.nx, nz: p.nz, cell: 2 }, dots: o.land.width, roads: [], parking: [], cleared: [], tarmac: [], islands: [], lawn: [], paved: [], litter: [], look: s => { worn(s); s.fragmentShader = s.fragmentShader.replace('float ww=smoothstep(745.,790.,w.x);', 'float ww=1.;').replace('(1.-smoothstep(745.,790.,vW.x))', '0.').replace('lf*.8', 'lf*.12'); } }, p.h, t, o.land); T.mesh.material.customProgramCacheKey = () => 'worn midcity'; T.air = air; T.west = T.midcity = true;      // west: westmap.js grows its grass
+  o.land.close ? o.land.close() : drop(o.land); return T;
+}
+
+export async function joinMidcity(terrain, world, d) {
+  if (import.meta.env.DEV && d.sent && d.sent !== JSON.stringify([record(paintGround), walksBeside()])) console.error('The ground of MidCity was painted before all of its streets and lots were known: see paintAhead in midcity.js');
+  const L = await d.land; d.land = d.sent = null; terrain.join([...(terrain.more || []), ...d.parts.map((p, i) => ground(world, p, L[i]))]); joinDecks(terrain);
 }
 
 // Rolling land round the new grounds, as high as their edges and grown with trees, so that they do not end at a drop. Nothing real is shown there, and nobody can walk on it.

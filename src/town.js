@@ -79,4 +79,4 @@ export class Town {
     return g;
   }
 }
-export const lots = n => () => (n = n * 16807 % 2147483647) / 2147483647;
+export { lots } from './lots.js';

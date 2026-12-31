@@ -1,6 +1,11 @@
 // Clean edges for a ground that was read off a laser scan. The scan's picture has blots and ragged borders; here the borders of the black top and of the paving are followed as lines, straightened,
 // their corners rounded the way kerbs are laid, crumbs left out, and the picture is painted again from them. The same lines carry the kerbs (midcitystreets.js), so that both always agree.
 const CELL = .4;
+// A canvas to paint on and read from, here or in a worker beside the game (midcitylandwork.js). `drop` gives its memory back at once: the browser would only do so when it next cleans up,
+// and with ten grounds that is half a gigabyte.
+export const sheet = (w, h) => { const c = typeof document === 'undefined' ? new OffscreenCanvas(w, h) : document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })]; }, drop = (...l) => { for (const c of l) c.width = c.height = 0; };
+// Is this point of a line on the end of the ground `p`? Stands alone, so that whoever keeps it (the kerbs in midcitystreets.js) keeps nothing of the pictures.
+export const rimOf = p => { const W = (p.nx - 1) * 2, H = (p.nz - 1) * 2; return ([x, z]) => x < p.x0 + .7 || z < p.z0 + .7 || x > p.x0 + W - .7 || z > p.z0 + H - .7; };
 
 function follow(F, w, h) {      // the lines where the field passes one half; what is inside lies on one side all along
   const v = (i, j) => i < 0 || j < 0 || i >= w || j >= h ? 0 : F[j * w + i], next = new Map(), K = 2 * (w + 3), at = new Map(), key = (i, j, d) => ((j + 1) * K + (i + 1) * 2 + d);
@@ -23,7 +28,7 @@ function round(P, most, still) { const n = P.length, out = []; for (let i = 0; i
 // The scan takes worn asphalt for concrete here and there. Before anything is painted on the picture of a piece along University Drive: each patch of 'concrete' becomes what it mostly borders on,
 // black top or lawn, and small crumbs and holes of black top go. Real walks are painted afterwards; `walks` are lines beside the road, painted only where there is lawn.
 export function settle(image, p, walks) {
-  const w = image.width, h = image.height, W = (p.nx - 1) * 2, H = (p.nz - 1) * 2, c = document.createElement('canvas'); c.width = w; c.height = h; const q = c.getContext('2d', { willReadFrequently: true }); q.drawImage(image, 0, 0); const im = q.getImageData(0, 0, w, h), D = im.data, A = new Uint8Array(w * h), cell = W / w; for (let i = 0; i < A.length; i++) A[i] = Math.max(D[i * 4], D[i * 4 + 1]) < 110 ? 0 : D[i * 4] >= D[i * 4 + 1] ? 1 : 2;
+  const w = image.width, h = image.height, W = (p.nx - 1) * 2, H = (p.nz - 1) * 2, [c, q] = sheet(w, h); q.drawImage(image, 0, 0); const im = q.getImageData(0, 0, w, h), D = im.data, A = new Uint8Array(w * h), cell = W / w; for (let i = 0; i < A.length; i++) A[i] = Math.max(D[i * 4], D[i * 4 + 1]) < 110 ? 0 : D[i * 4] >= D[i * 4 + 1] ? 1 : 2;
   const blobs = (k, f) => { const seen = new Uint8Array(w * h); for (let s = 0; s < A.length; s++) { if (A[s] !== k || seen[s]) continue; const l = [s], by = [0, 0, 0]; seen[s] = 1; for (let n = 0; n < l.length; n++) { const o = l[n], i = o % w; for (const v of [i ? o - 1 : -1, i < w - 1 ? o + 1 : -1, o - w, o + w]) { if (v < 0 || v >= A.length) continue; if (A[v] !== k) by[A[v]]++; else if (!seen[v]) { seen[v] = 1; l.push(v); } } } const to = f(l.length * cell * cell, by); if (to !== undefined) for (const o of l) A[o] = to; } };
   blobs(2, (m, by) => by[1] > by[0] * .6 ? 1 : 0); blobs(1, m => m < 40 ? 0 : undefined); blobs(0, m => m < 14 ? 1 : undefined);
   for (const l of walks) for (let n = 1; n < l.length; n++) { const [a, b] = [l[n - 1], l[n]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L; if (L > 9) continue; for (let u = 0; u <= L; u += cell / 2) for (let v = -.8; v <= .8; v += cell / 2) { const i = Math.floor((a[0] + ux * u - uz * v - p.x0) / W * w), j = Math.floor((a[1] + uz * u + ux * v - p.z0) / H * h); if (i >= 0 && j >= 0 && i < w && j < h && !A[j * w + i]) A[j * w + i] = 2; } }
@@ -32,13 +37,13 @@ export function settle(image, p, walks) {
 
 // land: the canvas, red black top and green paving; p: its place. Gives the lines of the black top, closed, in metres on the map.
 export function tidy(land, p) {
-  const W = (p.nx - 1) * 2, H = (p.nz - 1) * 2, w = Math.round(W / CELL) + 1, h = Math.round(H / CELL) + 1, c = document.createElement('canvas'); c.width = w; c.height = h; const q = c.getContext('2d', { willReadFrequently: true }); q.imageSmoothingQuality = 'high'; q.drawImage(land, 0, 0, w, h); const D = q.getImageData(0, 0, w, h).data;
+  const W = (p.nx - 1) * 2, H = (p.nz - 1) * 2, w = Math.round(W / CELL) + 1, h = Math.round(H / CELL) + 1, [c, q] = sheet(w, h); q.imageSmoothingQuality = 'high'; q.drawImage(land, 0, 0, w, h); const D = q.getImageData(0, 0, w, h).data; drop(c);
   const soft = (k, n) => { let A = new Float32Array(w * h), B = new Float32Array(w * h); for (let i = 0; i < A.length; i++) A[i] = D[i * 4 + k] > 110 && D[i * 4 + k] >= D[i * 4 + 1 - k] ? 1 : 0; for (let t = 0; t < n; t++) blur(A, B, w, h); return A; };
-  const X = v => p.x0 + v * W / (w - 1), Z = v => p.z0 + v * H / (h - 1), rim = ([x, z]) => x < p.x0 + .7 || z < p.z0 + .7 || x > p.x0 + W - .7 || z > p.z0 + H - .7;
+  const X = v => p.x0 + v * W / (w - 1), Z = v => p.z0 + v * H / (h - 1), rim = rimOf(p);
   // where a line reaches the end of the ground or leaves it: these points stay, or a sliver of lawn opens where two grounds meet
   const wall = ([x, z]) => (x <= p.x0) + (x >= p.x0 + W) * 2 + (z <= p.z0) * 4 + (z >= p.z0 + H) * 8, ends = l => l.flatMap((v, i) => { const w = wall(v), a = wall(l[(i + l.length - 1) % l.length]), b = wall(l[(i + 1) % l.length]); return w && (w !== a || w !== b) ? [i] : []; });
   const lines = (F, least, tol) => follow(F, w, h).map(l => l.map(([i, j]) => [Math.max(p.x0, Math.min(p.x0 + W, X(i))), Math.max(p.z0, Math.min(p.z0 + H, Z(j)))])).filter(l => Math.abs(area(l)) > least).map(l => { const c = ends(l); if (c.length < 2) { let k = 0, m = -1; l.forEach((v, i) => { const d = Math.hypot(v[0] - l[0][0], v[1] - l[0][1]); if (d > m) { m = d; k = i; } }); c.splice(0, c.length, 0, k); } return round(round(round(c.flatMap((k, i) => { const e = c[i + 1] ?? c[0] + l.length, q = []; for (let n = k; n <= e; n++) q.push(l[n % l.length]); return thin(q, tol).slice(0, -1); }), 1.3, rim), .55, rim), .25, rim); }).filter(l => l.length > 3);
   const green = soft(1, 2); for (let i = 0; i < green.length; i++) green[i] = Math.min(1, green[i] + .16);      // a little too wide, to run in under the black top
   const tar = lines(soft(0, 4), 9, .42), pave = lines(green, 7, .4), g = land.getContext('2d'); g.save(); g.setTransform(land.width / W, 0, 0, land.height / H, -p.x0 * land.width / W, -p.z0 * land.height / H); g.fillStyle = '#000'; g.fillRect(p.x0, p.z0, W, H);
-  for (const [L, s] of [[pave, '#0f0'], [tar, '#f00']]) { g.fillStyle = s; g.beginPath(); for (const l of L) { l.forEach((v, i) => g[i ? 'lineTo' : 'moveTo'](...v)); g.closePath(); } g.fill('evenodd'); } g.restore(); return { tar, rim };
+  for (const [L, s] of [[pave, '#0f0'], [tar, '#f00']]) { g.fillStyle = s; g.beginPath(); for (const l of L) { l.forEach((v, i) => g[i ? 'lineTo' : 'moveTo'](...v)); g.closePath(); } g.fill('evenodd'); } g.restore(); return { tar };
 }
