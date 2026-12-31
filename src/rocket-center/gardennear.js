@@ -58,7 +58,12 @@ export function table(P, x, z, g, turn = 0) {
   tube(P, x, g + 2.62, z, .03, .12, 0x8d9094, METAL, 8); P.lathe([[g + .66, .1], [g + .7, .6, 0x8f2a24, ENAMEL], [g + .75, .63, 0xb3302b, ENAMEL], [g + .765, .6, 0xb3302b, ENAMEL], [g + .766, .03, 0xb3302b, ENAMEL]], 24, () => [x, z]); tube(P, x, g, z, .3, .03, 0xc9c9c5, METAL, 18);
   for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .5, u = x + Math.cos(a), w = z + Math.sin(a); P.lathe([[g + .39, .06], [g + .42, .2, 0x8f2a24, ENAMEL], [g + .455, .21, 0xb3302b, ENAMEL], [g + .47, .001, 0xb3302b, ENAMEL]], 16, () => [u, w]); P.rod([x, g + .12, z], [u, g + .12, w], .028, 0xdedfdc, ENAMEL, 6); P.rod([u, g + .12, w], [u, g + .4, w], .028, 0xdedfdc, ENAMEL, 6); }
 }
-export function bin(P, x, z, g, a) { const t = [Math.cos(a), Math.sin(a)]; slab(P, [x, g, z], t, .56, .06, .56, 0x2a2d30, ENAMEL); slab(P, [x, g + .06, z], t, .52, .82, .52, 0x9b8f7b, MATT); slab(P, [x, g + .88, z], t, .58, .05, .58, 0x2a2d30, ENAMEL); slab(P, [x, g + .93, z], t, .5, .24, .5, 0x2a2d30, ENAMEL); for (const e of [-1, 1]) slab(P, [x - t[1] * e * .252, g + .97, z + t[0] * e * .252], t, .34, .15, .006, 0x08090a, MATT); }
+// a grey steel bin with a rounded top and a dark mouth on both sides
+export function bin(P, x, z, g, a) {
+  const t = [Math.cos(a), Math.sin(a)], GREY = 0xb9bab6, at = (u, y, v) => [x + t[0] * u - t[1] * v, g + y, z + t[1] * u + t[0] * v], prof = [[.27, .03], [.27, .86]]; for (let i = 0; i <= 6; i++) { const b = i / 6 * Math.PI / 2; prof.push([.13 + .14 * Math.cos(b), .86 + .14 * Math.sin(b)]); }
+  const rim = [...prof, ...prof.slice().reverse().map(([u, y]) => [-u, y])]; for (let i = 0; i + 1 < rim.length; i++) { const [u, y] = rim[i], [p, q] = rim[i + 1], L = Math.hypot(p - u, q - y) || 1, n = [(q - y) / L, (u - p) / L], N = [t[0] * n[0], n[1], t[1] * n[0]]; P.quad([at(u, y, .24), at(u, y, -.24), at(p, q, -.24), at(p, q, .24)], [N, N, N, N], GREY, ENAMEL, [[0, 0], [.48, 0], [.48, L], [0, L]]); }
+  slab(P, [x, g, z], t, .5, .04, .44, 0x1b1c1e, ENAMEL); for (const e of [-1, 1]) { const o = (u, y, v) => at(u, y, v * e); slab(P, o(0, .03, .235), t, .53, .68, .012, GREY, ENAMEL); slab(P, o(0, .71, .2), t, .5, .25, .012, 0x1d4a66, ENAMEL); slab(P, o(0, .71, .22), t, .5, .05, .02, 0x0c0d0e, ENAMEL); slab(P, o(0, .52, .243), t, .15, .09, .006, 0x23306e, ENAMEL); }
+}
 
 // ---- what grows: places by chance inside an outline, never closer than `gap`
 // tall grass gone to seed: its upper third pale brown
@@ -76,4 +81,8 @@ export async function build(D, i, rest) {
   for (const [x, z] of A.ground) l.push([rnd() < .86 ? 'tuft' : 'bloom', x, D.H(x, z), z, .32 + rnd() * .1, .28 + rnd() * .14]); await rest();
   for (const [k, bed] of D.beds.entries()) { if (!bed.some(p => D.area(...p) === i)) continue; for (const [n, x, z, w, h] of fill(bed, k ? .5 : .62, (x, z) => D.area(x, z) === i && D.earth(x, z), (x, z) => k === 2 && Math.hypot(x + 943.5, z - 1449) < 7, (x, z) => k === 0 && x > -924.5 && z > 1424, 31 + k * 7 + i)) if (n !== 'plume' || D.earth(x, z, .85)) l.push([n, x, D.H(x, z), z, w, h]); await rest(); }
   o.add(plants(l, 5 + i)); return o;
+}
+// the counter with its tables and bins
+export async function cafe(D, rest) {
+  const P = new Shape(), o = new THREE.Group(); counter(P); await rest(); for (const [x, z] of D.tables) table(P, x, z, D.y(x, z)); await rest(); for (const [x, z, a] of D.bins) bin(P, x, z, D.y(x, z), a); await rest(); o.add(show(P)); return o;
 }

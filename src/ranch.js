@@ -10,10 +10,10 @@ const ROOFS = [[0x57524e, 0x4d4a49, 0x5f5a54], [0x77726b, 0x6c6864, 0x807a70], [
 const inside = (r, x, z, m = 0) => { const c = Math.cos(r[4]), s = Math.sin(r[4]), X = x - r[0], Z = z - r[1]; return Math.abs(X * c + Z * s) < r[2] / 2 + m && Math.abs(-X * s + Z * c) < r[3] / 2 + m; };
 
 // T: what is seen from afar, N: what only counts near by. `bush(x, z, radius, height, sort)`, `free(x, z)`: neither black top, driveway nor another house.
-export function houses(T, N, list, roads, y, bush, free) {
+export function* houses(T, N, list, roads, y, bush, free) {
   const streets = roads.filter(r => r.kind === 'residential' || r.kind === 'secondary'), toRoad = (x, z) => { let m = 1e9, q = null; for (const r of streets) for (let i = 1; i < r.pts.length; i++) { const [a, b] = [r.pts[i - 1], r.pts[i]], X = b[0] - a[0], Z = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * X + (z - a[1]) * Z) / (X * X + Z * Z || 1))), p = [a[0] + X * t, a[1] + Z * t], d = Math.hypot(p[0] - x, p[1] - z); if (d < m) { m = d; q = p; } } return q; };
   for (const b of list) {
-    const R = b.roof, big = R.reduce((a, r) => r[2] * r[3] > a[2] * a[3] ? r : a), some = lots(Math.round(Math.abs(big[0] * 971 + big[1] * 613)) % 2147483 + 11); some(); some(); const pick = a => a[some() * a.length | 0], road = toRoad(big[0], big[1]) || [big[0], big[1] + 9]; T.at = N.at = [big[0], big[1]];
+    yield; const R = b.roof, big = R.reduce((a, r) => r[2] * r[3] > a[2] * a[3] ? r : a), some = lots(Math.round(Math.abs(big[0] * 971 + big[1] * 613)) % 2147483 + 11); some(); some(); const pick = a => a[some() * a.length | 0], road = toRoad(big[0], big[1]) || [big[0], big[1] + 9]; T.at = N.at = [big[0], big[1]];
     if (b.kind === 'shed') { shed(T, b, R, pick, road, y); continue; }
     const k = some(), sort = k < .7 ? 'red' : k < .8 ? 'buff' : k < .87 ? 'painted' : 'boards', wall = sort === 'boards' ? [SIDING, pick(BOARDS)] : [RED, pick(sort === 'red' ? BRICKS : sort === 'buff' ? BUFF : PAINTED)], dz = sort === 'painted' ? 1 : 0, roof = [SHAKE, pick(ROOFS[b.tint ?? (some() * 5 | 0)])], trim = some() < .85 ? 0xe9e6dd : 0xcfc7b4, floor = b.base + .42, face = pick(DOORS), shut = some() < .68 ? pick(SHUTS) : 0, gutter = some() < .5 ? 0x3a302b : trim, gable = sort === 'boards' ? [SIDING, wall[1]] : some() < .8 ? [SIDING, 0xe2ded2] : some() < .5 ? [BATTEN, 0xd8d3c4] : null, sash = some() < .55 ? 2 : some() < .5 ? 1 : 0, all = []; let best = null;
     for (const r of R) {

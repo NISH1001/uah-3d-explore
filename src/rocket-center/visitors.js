@@ -182,7 +182,8 @@ export class Visitors {
   // One person: a figure of the campus in clothes of their kind, smaller for a child. Never more than one in a picture.
   make(a) {
     const t0 = performance.now(), q = a.plan[0]; let P = q.party; if (!P) { P = q.party = new Party(this, a, q.spec); P.post = q.post; if (!q.post) { const s = P.choose(true); if (!s) { a.plan.shift(); return; } P.stop = s; P.settle(s); } a.parties.push(P); }
-    const i = P.who.length, type = q.spec.with[i], K = KINDS_[type], used = new Set(a.who.map(p => p.figure)), F = K.figures.filter(f => this.people.models[f] && !used.has(f)), kind = pick(F.length ? F : K.figures), size = type === 'child' ? rnd(.68, .8) : K.size ? K.size * rnd(.97, 1.03) : rnd(.96, 1.04), root = this.dress(kind, K); root.scale.multiplyScalar(size);
+    const i = P.who.length, type = q.spec.with[i], K = KINDS_[type]; if (!K.figures.some(f => this.people.models[f])) { for (const f of K.figures) this.people.fetch(f); return; }      // their models are still on the way
+    const used = new Set(a.who.map(p => p.figure)), H = K.figures.filter(f => this.people.models[f]), F = H.filter(f => !used.has(f)), kind = pick(F.length ? F : H), size = type === 'child' ? rnd(.68, .8) : K.size ? K.size * rnd(.97, 1.03) : rnd(.96, 1.04), root = this.dress(kind, K); root.scale.multiplyScalar(size);
     const p = new Visitor(this, root, { type, kind, figure: kind, area: a, party: P, size, indoors: a.name !== 'park', talkAs: voice(type, P.stop?.tag), stop: P.stop }); if (type === 'child') { const h = p.rig.bones.head; h?.o.scale.setScalar(1.3); p.gait = rnd(...K.pace); } else p.gait = rnd(...K.pace);
     unbadge(p.mesh.geometry, this.source(kind)); { const o = spots(), q = p.spot_ = new THREE.Mesh(o.geometry, o.material); q.renderOrder = 1; q.scale.setScalar(size); q.name = 'nocollide'; p.g.add(q); }
     { const own = p.mesh.geometry; p.twins = new Set(); p.mesh.onBeforeRender = (a, b, c, g) => { if (g !== own) p.twins.add(g); }; }      // the lighter copies of src/plainer.js, to let them go too
@@ -214,10 +215,10 @@ if (UNITS[a.name]) return front.state === 2 && (inside(P) || !inDavidson(P) && f
   }
   // Is this one drawn? In the main building only with the rooms that are.
 drawn() { if (this.n_at !== this.n) { this.n_at = this.n; const [a, b] = back(this.eye.x, this.eye.z); this.units = states(a, b, !!this.touch); } return this.units; }
-  shown(p) { if (p.area.name === 'hall') return this.rocketHall.rooms[0].hall?.all.visible; if (!UNITS[p.area.name]) return true; if (!this.rocketHall.rooms[1].hall?.all.visible) return false; const u = unitAt(...back(p.pos.x, p.pos.z)); return !u || this.drawn()[u] === 3; }
-  // The floor under somebody: the first solid thing below the chest, for floors lie over each other here.
+  shown(p) { if (p.area.name === 'hall') return this.rocketHall.rooms[0].hall?.all.visible; if (!UNITS[p.area.name]) return true; if (!this.rocketHall.rooms[1].hall?.all.visible) return false; const u = unitAt(...back(p.pos.x, p.pos.z)); return !u || this.drawn()[u] === 3 && !!this.rocketHall.rooms[1].hall.units[u]?.up; }
+  // The floor under somebody: the first solid thing below the chest, for floors lie over each other here. What is higher than a step is no floor but something they brush against (a ray that starts within a case meets it at once, and they would climb it bit by bit); whoever hangs in the air comes down.
   ground(x, z) {
-    const p = this.cur, r = this.ray ||= new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }); r.origin.x = x; r.origin.y = p.pos.y + .9; r.origin.z = z; const h = this.physics.world.castRay(r, 3, true, RAPIER.QueryFilterFlags.ONLY_FIXED | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS); return h ? r.origin.y - h.timeOfImpact + .01 : p.pos.y;
+    const p = this.cur, r = this.ray ||= new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }); r.origin.x = x; r.origin.y = p.pos.y + .9; r.origin.z = z; const h = this.physics.world.castRay(r, 40, true, RAPIER.QueryFilterFlags.ONLY_FIXED | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS); return h && h.timeOfImpact > .35 ? r.origin.y - h.timeOfImpact + .01 : p.pos.y;
   }
   // As among the passers-by, but no further aside than the way is wide, and those of one party walk side by side.
   avoid(p, ux, uz, dt) {

@@ -91,19 +91,19 @@ The game is a static site: no server code and no database. `npm run build` write
 
 ## How heavy it is
 
-Measured with v0.13.0 on an Apple M3 Max with 36 GB, in Chrome at 1280 x 720 with an empty cache. These are rough numbers; other computers and phones will differ.
+Measured with v0.14.0 on an Apple M3 Max with 36 GB, in Chrome at 1280 x 720 with an empty cache. These are rough numbers; other computers and phones will differ.
 
 | | Campus | Rocket Center | Campus at phone size |
 | --- | --- | --- | --- |
-| Ready to play after | 6.1 s | 6.1 s | 5.4 s |
-| Downloaded before the start | 14 MB | 14 MB | 14 MB |
-| Downloaded after 17 seconds | 16.5 MB | 17.5 MB | 16.5 MB |
+| Ready to play after | 6.0 s | 5.9 s | 5.2 s |
+| Downloaded before the start | 17 MB | 17 MB | 17 MB |
+| Downloaded after 17 seconds | 20 MB | 23 MB | 20 MB |
 | Frames a second | 60 | 60 | 60 |
-| Memory of the game's own data (script heap) | 180 MB | 321 MB | 160 MB |
-| Memory of the whole browser page | 1.3 to 2.1 GB | 2.2 to 2.5 GB | 1.8 GB |
-| Memory for graphics | 0.7 to 0.8 GB | 0.9 GB | 0.5 GB |
+| Memory of the game's own data (script heap) | 181 MB | 212 MB | 160 MB |
+| Memory the page really holds | 1.2 GB | 1.3 GB | 1.1 GB |
+| Memory the graphics process really holds | 2.3 to 2.5 GB | 2.6 to 2.7 GB | 1.6 to 1.7 GB |
 
-The whole game is 50 MB on the server; areas are fetched when you come near them. "Phone size" is a phone's screen on the same computer, not a phone's slower chip. The memory of the whole page changes a lot from one run to the next.
+The whole game is 52 MB on the server. The campus is loaded before the start; the Rocket Center and its rooms are fetched when you come near them, and their memory is given back about a minute after you leave: pictures, shapes and the game's own data then take 1.3 GB instead of 1.8 GB with v0.13.6, and 0.7 GB instead of 1.1 GB at phone size. In Firefox a first visit starts after 6 to 8 seconds and goes on building shaders for a minute or so; until then some things look plain. "Phone size" is a phone's screen on the same computer, not a phone's slower chip. The two memory numbers are what macOS counts as really held (`tools/footprint.mjs`). Earlier versions of this table showed another count, which left out most of the graphics, so they can't be compared.
 
 Measure it yourself with `tools/benchmark.mjs`; `AGENTS.md` says what else to test before a pull request.
 

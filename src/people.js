@@ -5,7 +5,8 @@ import { RACK } from './okt.js';
 import * as THREE from 'three';
 import { turnOf } from './unseen.js';
 import { drain } from './ways.js';
-import { loadModel } from './models.js';
+import { loadModel, fetchModel, parseModel } from './models.js';
+import { still } from './still.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Rig } from './character.js';
@@ -115,12 +116,18 @@ const DOOR = [KEEP.x - 1.55, KEEP.z + .3], PATH = [[KEEP.x - 1.6, KEEP.z + 3.9],
 
 export class Person {
   constructor(crowd, root, o) {
-    Object.assign(this, { crowd, h: 0, v: 0, pace: 1.35, phase: Math.random() * 6, seed: Math.random() * 100, lookX: 0, lookY: 0, wave: 0, chat: 0, rest: 0, talk: 0, cool: rnd(4, 20), act: null, route: [], out: [], pos: new THREE.Vector3(), on: true, ...o }); this.g = new THREE.Group(); this.g.add(root); this.rig = new Rig(root); crowd.scene.add(this.g);
-    root.traverse(m => { if (m.isSkinnedMesh) { this.mesh = m; m.material = crowd.cloth; m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .9, 0), 1.5); m.boundingBox = new THREE.Box3(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 2, 1)); } });
+    Object.assign(this, { crowd, h: 0, v: 0, pace: 1.35, phase: Math.random() * 6, seed: Math.random() * 100, lookX: 0, lookY: 0, wave: 0, chat: 0, rest: 0, talk: 0, cool: rnd(4, 20), act: null, route: [], out: [], pos: new THREE.Vector3(), on: true, ...o }); this.g = new THREE.Group(); this.wear(root); if (!root.later) crowd.scene.add(this.g);
     if (this.name) { this.tag = card(this.name); this.tag.position.y = 1.93; this.g.add(this.tag); }
     this.phone = new THREE.Mesh(crowd.phoneG, crowd.phoneM); this.phone.visible = false; this.g.add(this.phone); if (this.atlas) { this.held = new THREE.Mesh(crowd.skulls.sapiens, crowd.plaster); this.held.castShadow = true; this.held.visible = false; this.g.add(this.held); }
     const W = crowd.physics.world; this.body = W.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()); crowd.physics.folk.set(W.createCollider(RAPIER.ColliderDesc.capsule(.55, .27).setTranslation(0, .85, 0), this.body).handle, this);
+    if (root.later) { const B = this.body, set = B.setEnabled.bind(B); let on = true; set(false); B.setEnabled = v => { on = v; }; crowd.later(this, root, crowd.scene); this.whenHere(() => { delete B.setEnabled; set(on); }); }      // nobody bumps into someone who cannot be seen
   }
+  // The figure: bones, skin, clothes. Whoever's model has not arrived has only the bones so far (People.later), so that he walks, works and answers all the same.
+  wear(root) {
+    this.rig?.root.removeFromParent(); this.g.add(root); this.rig = new Rig(root); this.mesh = {}; root.traverse(m => { if (m.isSkinnedMesh) { this.mesh = m; m.material = this.crowd.cloth; m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .9, 0), 1.5); m.boundingBox = new THREE.Box3(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 2, 1)); } });
+  }
+  // Done now, or when the figure is there.
+  whenHere(f) { if (this.coming) this.coming.then.push(f); else f(); }
   show(on) { this.on = on; this.g.visible = on; this.body.setEnabled(on && (!this.hidden || !!this.inn)); }
   say(text, t = 4.5) { if (this.bubble) { this.g.remove(this.bubble); this.bubble.material.map.dispose(); this.bubble.material.dispose(); } this.bubble = card(text, true); this.bubble.position.y = this.name ? 2.12 : 1.95; this.g.add(this.bubble); this.talk = t; }
   getOut() { this.pos.set(DOOR[0], this.crowd.ground(...DOOR), DOOR[1]); this.hidden = false; this.body.setEnabled(this.on); this.fresh = true; this.h = Math.PI; this.v = 0; this.leaving = this.worked = false; this.satchel?.wear(); this.act = null; this.decide(); }
@@ -265,11 +272,11 @@ const V = new THREE.Vector3(), W1 = new THREE.Vector3(), Q = new THREE.Quaternio
 // The same body with room for clothes of its own: what stays the same (points, bones) is shared instead of copied for each person.
 const alike = g => { const o = new THREE.BufferGeometry(); o.name = g.name; for (const k in g.attributes) o.setAttribute(k, g.attributes[k]); o.setIndex(g.index); for (const k in g.morphAttributes) o.morphAttributes[k] = g.morphAttributes[k]; o.morphTargetsRelative = g.morphTargetsRelative; for (const q of g.groups) o.addGroup(q.start, q.count, q.materialIndex); o.boundingBox = g.boundingBox?.clone() ?? null; o.boundingSphere = g.boundingSphere?.clone() ?? null; o.drawRange = { ...g.drawRange }; o.userData = g.userData; return o; };
 export class People {
-  static async load(...a) { const names = [...CAST, ...KINDS], [sk, ...g] = await Promise.all([loadModel('skulls'), ...names.map(n => loadModel('people/' + n))]), skulls = {}; sk.updateMatrixWorld(true); sk.traverse(o => { if (o.isMesh) skulls[o.name] = o.geometry.clone().applyMatrix4(o.matrixWorld); });
-    return new People(Object.fromEntries(names.map((n, i) => [n, g[i]])), skulls, ...a); }
-  constructor(models, skulls, scene, world, terrain, physics, traffic, open, indoors) {
+  static async load(bones, ...a) { const sk = await loadModel('skulls'), skulls = {}; sk.updateMatrixWorld(true); sk.traverse(o => { if (o.isMesh) skulls[o.name] = o.geometry.clone().applyMatrix4(o.matrixWorld); });
+    return new People(bones, skulls, ...a); }
+  constructor(bones, skulls, scene, world, terrain, physics, traffic, open, indoors) {
     this.indoors = indoors; if (indoors) indoors.visitors = [];
-    Object.assign(this, { models, skulls, door: {}, now: 0, groups: [], parts: { staff: 0, jog: 0, student: 0 }, tick: 0, log: { frontIn: 0, frontOut: 0, backIn: 0, backOut: 0, laps: 0, stall: 0, deep: 0, outings: 0, duo: 0 }, scene, terrain, physics, traffic, open, list: [], all: [], cast: [], eye: new THREE.Vector3(), count: 0 }); this.cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82, side: THREE.DoubleSide, shadowSide: THREE.BackSide, envMapIntensity: .8 }); dissolve(mood(this.cloth), .25, .45); this.cloth.onBeforeCompile = s => {
+    Object.assign(this, { bones, models: {}, files: new Map(), wanted: [], due: [], open_: 0, skulls, door: {}, now: 0, groups: [], parts: { staff: 0, jog: 0, student: 0 }, tick: 0, log: { frontIn: 0, frontOut: 0, backIn: 0, backOut: 0, laps: 0, stall: 0, deep: 0, outings: 0, duo: 0 }, scene, terrain, physics, traffic, open, list: [], all: [], cast: [], eye: new THREE.Vector3(), count: 0 }); this.cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82, side: THREE.DoubleSide, shadowSide: THREE.BackSide, envMapIntensity: .8 }); dissolve(mood(this.cloth), .25, .45); this.cloth.onBeforeCompile = s => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aPat;varying vec4 vPat;varying vec3 vRest,vRn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPat=aPat;vRest=position;vRn=normal;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vPat;varying vec3 vRest,vRn;float band(float x,float w,float a){float d=abs(fract(x)-.5);return mix(1.-smoothstep(w*.5-a,w*.5+a,d),w,smoothstep(.25,.7,a));}').replace('#include <color_fragment>', `#include <color_fragment>
         {float id=floor(vPat.w+.5);if(id>1.5){vec2 p=vec2(abs(vRn.x)>.75?vRest.z:vRest.x,vRest.y);float k=0.;vec2 f=fwidth(p);
@@ -361,7 +368,7 @@ export class People {
   }
   // ---- talking with the player
   nearby(player) {
-    if (player.intro || player.bike || player.skate) return null; const P = player.pos; let b = null, m = 2.7; for (const p of [...this.all, ...this.others || []]) { if (!p.on || p.riding || (p.hidden && !p.inn) || p.crossing || ((p.indoor || p.inn) && !p.g.visible) || Math.abs(p.pos.y - P.y) > 1.5) continue; const dx = p.pos.x - P.x, dz = p.pos.z - P.z, d = Math.hypot(dx, dz), off = Math.abs(turn(player.yaw, Math.atan2(-dx, -dz))), s = d + off * .8; if (off < (player.seat ? 3.2 : 1.25) && d < 2.7 && s < m + 1) { m = s - 1; b = p; } } return b;
+    if (player.intro || player.bike || player.skate) return null; const P = player.pos; let b = null, m = 2.7; for (const p of [...this.all, ...this.others || []]) { if (!p.on || p.coming || p.riding || (p.hidden && !p.inn) || p.crossing || ((p.indoor || p.inn) && !p.g.visible) || Math.abs(p.pos.y - P.y) > 1.5) continue; const dx = p.pos.x - P.x, dz = p.pos.z - P.z, d = Math.hypot(dx, dz), off = Math.abs(turn(player.yaw, Math.atan2(-dx, -dz))), s = d + off * .8; if (off < (player.seat ? 3.2 : 1.25) && d < 2.7 && s < m + 1) { m = s - 1; b = p; } } return b;
   }
   hint(player) { const T = this.talk; if (T) return T.offer && !T.q && !T.live ? '' : T.q || T.live || T.typing ? '' : this.chatty && this.canChat() ? 'O  say something' : (T.asks.length ? 'O  keep talking' : 'O  say bye') + (document.body.classList.contains('touch') ? '' : ', Enter to type'); const p = this.nearby(player); return p ? `O  talk to ${p.name || 'the ' + p.talkAs.is.toLowerCase()}` : ''; }
   start(player) { const p = this.nearby(player); if (!p) return false; this.talk = new Talk(p, this.hour || 0); p.talking = true; p.jamAt = null; this.onTalk?.(this.talk); this.log.talks = (this.log.talks || 0) + 1; this.aim = .9; this.speak(); this.chatty?.(); return true; }
@@ -414,9 +421,9 @@ export class People {
     this.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(1.25, .5, .43).setTranslation(TABLE.x, y + .5, TABLE.z));
   }
   addCast() {
-    this.dress(this.models.dot, { top: 0x0d0e12 }, DOTS, 0xf4f1ea); this.dress(this.models.helm, { top: 0x4b546b }, PLAIN); this.dress(this.models.pixel, { top: 0x3f4044 }, PIN, 0x17181b); this.dress(this.models.munim, { top: 0x1f4a45 }, TARTAN, 0xb08a66);
+    const wears = { dot: [{ top: 0x0d0e12 }, DOTS, 0xf4f1ea], helm: [{ top: 0x4b546b }, PLAIN], pixel: [{ top: 0x3f4044 }, PIN, 0x17181b], munim: [{ top: 0x1f4a45 }, TARTAN, 0xb08a66] };
     const at = [['atlas', 'Atlas', HOST], ['pixel', 'Pixel', BACK], ['volt', 'Volt', CAR], ['dot', 'Dot', SPOTS[4]], ['helm', 'Helm', null], ['nexus', 'Nexus', null], ['token', 'Token', null], ['vortex', 'Vortex', null], ['ember', 'Ember', null], ['widget', 'Widget', null], ['friend_scarf', null, SPOTS[5]], ['friend_brown', null, SPOTS[7]], ['friend_red', null, null], ['friend_black', null, null], ['paradox', 'Paradox', null], ['void', 'Void', null], ['munim', 'Munim', HAUNT[0]]];
-    for (const [k, name, spot] of at) { const p = new Person(this, this.models[k], { kind: k, talkAs: role(k), name, para: k === 'paradox', ml: k === 'void', geek: !k.startsWith('friend'), staff: ['paradox', 'void', 'pixel', 'dot', 'helm', 'nexus', 'vortex', 'ember', 'widget'].includes(k), shift: k === 'dot', atlas: k === 'atlas', owner: spot === CAR, haunt: spot === HAUNT[0] ? HAUNT : null }); if (p.haunt) { p.phone.material = p.case = this.sleeve(); p.scoot = new Scooter(p, this.scene, (x, z) => this.ground(x, z), RACK.slot, RACK.by); } this.cast.push(p); this.list.push(p); if (spot) { p.goal = spot; p.pos.set(spot.x, this.ground(spot.x, spot.z), spot.z); p.out = spot.via ? [...spot.via].reverse() : []; p.h = face(spot.x, spot.z, ...spot.at); p.act = { k: spot.k, left: spot === HOST || spot === CAR || spot === BACK ? 90 : rnd(12, 30), h: p.h }; p.wasHost = spot === HOST; p.fresh = true; } else this.drop(p); const desk = { void: 9, paradox: 22, helm: 5, nexus: 15, token: 1e9, vortex: 38, ember: 60, widget: 85 }[k]; if (desk) { p.goIn(); p.act.left = desk; } }
+    for (const [k, name, spot] of at) { const p = new Person(this, this.made(k, m => clone(wears[k] ? this.dress(m, ...wears[k]) : m)), { kind: k, talkAs: role(k), name, para: k === 'paradox', ml: k === 'void', geek: !k.startsWith('friend'), staff: ['paradox', 'void', 'pixel', 'dot', 'helm', 'nexus', 'vortex', 'ember', 'widget'].includes(k), shift: k === 'dot', atlas: k === 'atlas', owner: spot === CAR, haunt: spot === HAUNT[0] ? HAUNT : null }); if (p.haunt) { p.phone.material = p.case = this.sleeve(); p.scoot = new Scooter(p, this.scene, (x, z) => this.ground(x, z), RACK.slot, RACK.by); } this.cast.push(p); this.list.push(p); if (spot) { p.goal = spot; p.pos.set(spot.x, this.ground(spot.x, spot.z), spot.z); p.out = spot.via ? [...spot.via].reverse() : []; p.h = face(spot.x, spot.z, ...spot.at); p.act = { k: spot.k, left: spot === HOST || spot === CAR || spot === BACK ? 90 : rnd(12, 30), h: p.h }; p.wasHost = spot === HOST; p.fresh = true; } else this.drop(p); const desk = { void: 9, paradox: 22, helm: 5, nexus: 15, token: 1e9, vortex: 38, ember: 60, widget: 85 }[k]; if (desk) { p.goIn(); p.act.left = desk; } }
   }
   // A phone case in dark red and orange; the screen side stays black.
   sleeve() { const c = document.createElement('canvas'); c.width = 48; c.height = 96; const q = c.getContext('2d'); [['#c9622f', 0], ['#a93a30', 34], ['#5a2128', 58]].forEach(([f, y], i) => { q.fillStyle = f; q.beginPath(); q.moveTo(0, y); q.lineTo(16, y - 8 * i); q.lineTo(30, y + 5 * i); q.lineTo(48, y - 6 * i); q.lineTo(48, 96); q.lineTo(0, 96); q.fill(); }); q.fillStyle = '#17181b'; q.beginPath(); q.roundRect(4, 4, 24, 13, 5); q.fill(); const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; const side = new THREE.MeshStandardMaterial({ color: 0x5a2128, roughness: .7 }); return [side, side, side, side, this.phoneM, new THREE.MeshStandardMaterial({ map, roughness: .7 })]; }
@@ -426,14 +433,49 @@ export class People {
       const worn = paint.list.map(([r, g, b]) => { const k = keys.find(k => Math.abs(k[0] - r) + Math.abs(k[1] - g) + Math.abs(k[2] - b) < .12), q = k ? k[3] : c.setRGB(r, g, b); return [q.r, q.g, q.b, two.r, two.g, two.b, k?.[4] ? weave : PLAIN]; });
       for (let j = 0; j < a.count; j++) { const q = worn[paint.of[j]]; out[j * 3] = q[0]; out[j * 3 + 1] = q[1]; out[j * 3 + 2] = q[2]; pat[j * 4] = q[3]; pat[j * 4 + 1] = q[4]; pat[j * 4 + 2] = q[5]; pat[j * 4 + 3] = q[6]; } m.geometry.setAttribute('color', new THREE.BufferAttribute(out, 3)); m.geometry.setAttribute('aPat', new THREE.Float16BufferAttribute(pat, 4)); /* a colour and which pattern: half as many bits do */ }); return root;
   }
-  async fetch(n) { return this.models[n] ||= await loadModel('people/' + n); }
+  // ---- figures arrive while everybody is already about
+  // A figure made from the model `kind`: at once if that is there. Else only the bones, the same in every figure, and whoever wears them gets the figure later.
+  made(kind, make) {
+    if (this.models[kind]) return make(this.models[kind]); const bare = o => { const c = o.isBone ? new THREE.Bone() : new THREE.Object3D(); c.name = o.name; c.position.copy(o.position); c.quaternion.copy(o.quaternion); c.scale.copy(o.scale); for (const k of o.children) if (k.isBone || k.getObjectByProperty('isBone', true)) c.add(bare(k)); return c; };
+    const root = bare(this.bones); root.scale.setScalar(1); root.later = { kind, make }; return root;
+  }
+  later(p, root, scene) { p.coming = { ...root.later, p, scene, then: [] }; this.due.push(p); this.fetch(root.later.kind).catch(() => {}); }
+  // Asks for a model. It comes in its turn (`pull`); if the line fails it is asked for again, and what is there meanwhile goes on.
+  fetch(kind) { if (this.models[kind]) return Promise.resolve(this.models[kind]); let f = this.files.get(kind); if (!f) { f = { kind, tries: 0, at: 0 }; f.done = new Promise(r => f.yes = r); this.files.set(kind, f); this.wanted.push(f); this.pull(); } return f.done; }
+  // A few at a time: first for those somebody waits for, then for the nearest. Not before the campus has what it needs (`go`).
+  pull() {
+    if (!this.go) return; const now = performance.now(), rank = f => Math.min(1e5, ...this.due.filter(p => p.coming.kind === f.kind).map(p => this.asked(p) ? -1 : this.far(p)));
+    while (this.open_ < 8) {
+      const L = this.wanted.filter(f => f.at <= now); if (!L.length) return; const f = L.map(f => [rank(f), f]).sort((a, b) => a[0] - b[0])[0][1]; this.wanted.splice(this.wanted.indexOf(f), 1); this.open_++;
+      fetchModel('people/' + f.kind).then(b => this.unpack = (this.unpack || Promise.resolve()).catch(() => {}).then(async () => { const m = await parseModel(b); this.models[f.kind] = m; this.files.delete(f.kind); f.yes(m); await new Promise(r => setTimeout(r)); })).catch(() => { f.at = performance.now() + Math.min(30, 2 ** ++f.tries) * 1000; this.wanted.push(f); this.lost?.(f.kind); }).finally(() => { this.open_--; this.pull(); });
+    }
+  }
+  far(p) { return Math.hypot(p.pos.x - this.eye.x, p.pos.z - this.eye.z) + Math.abs(p.pos.y - this.eye.y); }
+  // Somebody deals with him right now: he is to be there as soon as he can, wherever one looks.
+  asked(p) { return !!(p.talking || p.aboard || p.calling || p.errand?.kind === 'follow'); }
+  // His figure is there: he puts it on and steps into the picture.
+  dressUp(p) {
+    const C = p.coming; this.due.splice(this.due.indexOf(p), 1); p.coming = null; const root = C.make(this.models[C.kind]); p.wear(root); p.away = false; p.g.position.copy(p.pos); p.g.rotation.y = p.h; if (!p.g.parent) C.scene.add(p.g); still(p.g); for (const f of C.then) f();
+  }
+  // One a picture, the nearest first, and never before one's eyes: somebody far off, out of sight, or just when one arrives somewhere.
+  arrive(dt) {
+    if (!this.due.length) return; if (this.wanted.length) this.pull(); const E = this.eye, was = this.was ||= E.clone(); if (was.distanceTo(E) > 25) this.cut = .7; was.copy(E); this.cut = (this.cut || 0) - dt;
+    const out = !this.indoors?.within(E.x, E.z, E.y);      // from outside nobody notices who sits behind the windows further off
+    let b = null, m = Infinity; for (const p of this.due) { if (!this.models[p.coming.kind]) continue; const d = this.asked(p) ? -1 : this.far(p); if (d < m && (d < 0 || d > 75 || p.away || !p.on || !p.g.visible || p.hidden && !p.inn || out && d > 20 && (p.indoor || p.inn) || this.cut > 0)) { m = d; b = p; } } if (b) this.dressUp(b);
+  }
+  // Before the start: whoever stands about near one of these places is there from the first picture on. A model that does not come is not waited for.
+  async about(spots, r = 60) {
+    for (const k of KINDS) this.fetch(k); this.eye.copy(spots[0]); this.go = true; this.pull();
+    const near = p => spots.some(q => Math.hypot(p.pos.x - q.x, p.pos.z - q.z) < r && (p.indoor || p.inn ? this.indoors?.within(q.x, q.z, q.y ?? p.pos.y) : !p.hidden)), L = this.due.filter(near), lost = new Promise(r => { this.lost = k => { if (L.some(p => p.coming?.kind === k)) r(); }; });
+    await Promise.race([Promise.all(L.map(p => this.fetch(p.coming.kind))), lost]); this.lost = null; for (const p of L) if (p.coming && this.models[p.coming.kind]) this.dressUp(p);
+  }
   // Somebody for the desks indoors: a dressed figure and something to talk about.
-  extra(i, set, look, weave, second) { const kinds = KINDS.filter(k => !k.endsWith('tee')), kind = set || kinds[(i * 5 + Math.floor(i / kinds.length)) % kinds.length], want = look || { top: pick(TOP), leg: pick(LEG), hair: pick(HAIR), skin: pick(SKIN), shoe: pick(SHOE) }; if (!look && want.skin < 0x950000) want.hair = pick(HAIR.slice(0, 3)); const root = this.dress(clone(this.models[kind]), want, weave, second); if (KINDS.includes(kind)) root.scale.multiplyScalar(.95 + Math.random() * .1); root.traverse(m => { if (m.isSkinnedMesh) m.material = this.cloth; }); return { root, kind, talkAs: role(kind, i, false, true) }; }
+  extra(i, set, look, weave, second) { const kinds = KINDS.filter(k => !k.endsWith('tee')), kind = set || kinds[(i * 5 + Math.floor(i / kinds.length)) % kinds.length], want = look || { top: pick(TOP), leg: pick(LEG), hair: pick(HAIR), skin: pick(SKIN), shoe: pick(SHOE) }; if (!look && want.skin < 0x950000) want.hair = pick(HAIR.slice(0, 3)); const root = this.made(kind, m => { const root = this.dress(clone(m), want, weave, second); if (KINDS.includes(kind)) root.scale.multiplyScalar(.95 + Math.random() * .1); root.traverse(m => { if (m.isSkinnedMesh) m.material = this.cloth; }); return root; }); return { root, kind, talkAs: role(kind, i, false, true) }; }
   // One of the generic figures in clothes picked at random; with `no`, no two in a row wear the same colour.
   figure(kind, no) {
     const want = { top: no === undefined ? pick(TOP) : TOP[(no * 5 + 1) % TOP.length], leg: pick(LEG), hair: pick(HAIR), skin: pick(SKIN), shoe: pick(SHOE) }, weave = pick(WEAVE[kind] || [PLAIN]);
-    if (want.skin < 0x950000) want.hair = pick(HAIR.slice(0, 3)); const t = new THREE.Color(want.top), light = t.r * .3 + t.g * .6 + t.b * .1 > .22, root = this.dress(clone(this.models[kind]), want, weave, weave === PLAID ? pick(light ? [0x1d2a44, 0x4a1f24, 0x26352a] : [0xe9e2d0, 0xc9b68c, 0x0c0d10]) : light ? pick([0x22304d, 0x6b2430, 0x2d2d30]) : 0xf1ede2);
-    root.scale.multiplyScalar(.95 + Math.random() * .1); return root;
+    if (want.skin < 0x950000) want.hair = pick(HAIR.slice(0, 3)); const t = new THREE.Color(want.top), light = t.r * .3 + t.g * .6 + t.b * .1 > .22; return this.made(kind, m => { const root = this.dress(clone(m), want, weave, weave === PLAID ? pick(light ? [0x1d2a44, 0x4a1f24, 0x26352a] : [0xe9e2d0, 0xc9b68c, 0x0c0d10]) : light ? pick([0x22304d, 0x6b2430, 0x2d2d30]) : 0xf1ede2);
+    root.scale.multiplyScalar(.95 + Math.random() * .1); return root; });
   }
   addWalker() {
     const i = this.list.length - this.cast.length, n = KINDS.length, kind = KINDS[(i * 7 + Math.floor(i / n)) % n], coder = CODERS.has(kind), root = this.figure(kind);
@@ -442,6 +484,6 @@ export class People {
   drop(p) { const { a, b, s } = this.spot(), L = Math.hypot(b.x - a.x, b.z - a.z) || 1; p.pos.set(a.x + (b.x - a.x) / L * s, 0, a.z + (b.z - a.z) / L * s); p.pos.y = this.ground(p.pos.x, p.pos.z); p.h = Math.atan2(a.x - b.x, a.z - b.z); p.fresh = true; p.decide(); if (p.route[0]?.cross) p.route.shift(); }
   // 0 hides everyone; otherwise the cast plus this many people out walking.
   setCount(n) { this.count = n; while (this.list.length - this.cast.length < n) this.addWalker(); this.list.forEach((p, i) => p.show(n > 0 && i < this.cast.length + n)); this.passing?.setCount(n); this.all = [...this.list, ...this.passing?.on || []]; }
-  update(dt, player, camera, time) { this.now += dt; this.eye.copy(camera.position); this.converse(dt, player); this.social(dt); for (const p of this.list) if (p.on) { const t = turnOf(p, dt); if (t) p.update(t, player, time); } this.passing?.update(dt, player, camera, time); this.traffic.crossing = [...this.all, ...this.others || []].filter(p => p.on && p.crossing);
+  update(dt, player, camera, time) { this.now += dt; this.eye.copy(camera.position); this.arrive(dt); this.converse(dt, player); this.social(dt); for (const p of this.list) if (p.on) { const t = turnOf(p, dt); if (t) p.update(t, player, time); } this.passing?.update(dt, player, camera, time); this.traffic.crossing = [...this.all, ...this.others || []].filter(p => p.on && p.crossing);
     const c = this.cast[0]; this.display.visible = this.count > 0; for (const k in this.onTable) this.onTable[k].visible = !(c.held.visible && c.cast_ === k); }
 }

@@ -11,7 +11,7 @@ import { UP3, upper3, rooms3, finish3, openWells } from './floor3.js';
 import { hubDoors } from './hub.js';
 import { stairSigns, flush, hallSide } from './stairsigns.js';
 import { kitchen3, KITCHEN } from './kitchen3.js';
-import { F4, N4, load4, at4, draw4, rooms4, hang4, finish4, doors4 } from './floor4.js';
+import { F4, N4, WELLS4, load4, at4, draw4, rooms4, hang4, finish4, doors4 } from './floor4.js';
 import { myDesk } from './mydesk.js';
 import { UNIT } from './mythings.js';
 import { bake } from './lean.js';
@@ -26,7 +26,8 @@ export const TINT = new THREE.MeshStandardMaterial({ color: 0x0c1319, roughness:
 const ROOMS = import.meta.env.DEV ? Object.values(import.meta.glob('../rooms.local.json', { eager: true, import: 'default' }))[0] || {} : {};
 const ROOMS2 = import.meta.env.DEV ? Object.values(import.meta.glob('../rooms2.local.json', { eager: true, import: 'default' }))[0] || {} : {};      // the same for the second floor: numbers only
 const ROOMS3 = import.meta.env.DEV ? Object.values(import.meta.glob('../rooms3.local.json', { eager: true, import: 'default' }))[0] || {} : {}, ROOMS4 = import.meta.env.DEV ? Object.values(import.meta.glob('../rooms4.local.json', { eager: true, import: 'default' }))[0] || {} : {};
-const D_ = (D, x, y) => D.flat.some(r => x >= r[0] && x < r[2] && y >= r[1] && y < r[3]);
+// Which points of a grid lie in one of the rectangles: `bit` is set there. X, Y: the grid's columns and rows, rising. The same answer as asking for each point, but only the points in a rectangle are touched.
+const cover = (rects, X, Y, bit, out) => { const W = X.length, H = Y.length; for (const r of rects) { let a = 0, c = 0; while (a < W && !(X[a] >= r[0])) a++; while (c < H && !(Y[c] >= r[1])) c++; let b = a, d = c; while (b < W && X[b] < r[2]) b++; while (d < H && Y[d] < r[3]) d++; for (let j = c; j < d; j++) for (let i = a; i < b; i++) out[j * W + i] |= bit; } return out; };
 const CLOSE = 7, SOON = 1.2;   // seconds a door stays open once nobody is near: opened by hand, and by walking up to it
 
 class Mesher {   // quads and boxes, gathered by material; what is solid also goes to the physics
@@ -276,7 +277,7 @@ export class Inside {
   }
   // A small map of where the rooms are, so that the grass knows to stay out.
   rooms() {
-    const W = 200, H = 366, C = 3, d = new Uint8Array(W * H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if ([[0, 0], [-3, 0], [3, 0], [0, -3], [0, 3]].some(([a, b]) => this.at((i + .5) * C + a, (j + .5) * C + b)) || SUNK.inPit(...this.world((i + .5) * C, (j + .5) * C))) d[j * W + i] = 255;
+    const W = 200, H = 366, C = 3, d = new Uint8Array(W * H), line = (n, e) => Float64Array.from({ length: n }, (_, i) => (i + .5) * C + e); for (const [a, b] of [[0, 0], [-3, 0], [3, 0], [0, -3], [0, 3]]) cover(this.D.flat, line(W, a), line(H, b), 255, d); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (!d[j * W + i] && SUNK.inPit(...this.world((i + .5) * C, (j + .5) * C))) d[j * W + i] = 255;
     const t = new THREE.DataTexture(d, W, H, THREE.RedFormat); t.needsUpdate = true; const [ox, oz, th] = this.D.origin, K = this.D.k, c = Math.cos(th), s = Math.sin(th), [px, py] = this.D.px; return { t, x: new THREE.Vector3(c, s, -ox * c - oz * s).divideScalar(K * C * W).add(new THREE.Vector3(0, 0, px / C / W)), y: new THREE.Vector3(-s, c, ox * s - oz * c).divideScalar(K * C * H).add(new THREE.Vector3(0, 0, py / C / H)) };
   }
   // People inside ease apart instead of walking through each other, as long as there is floor to step onto.
@@ -384,11 +385,11 @@ export class Inside {
   room(x, z, y) { return this.level(...this.toPlan(x, z), y); }
   level(x, y, h) { const c = h !== undefined && this.lifts?.room(x, y, h - this.D.base); if (c) return c; if (h === undefined || h - this.D.base < UP - .6 || WELLS.some(({ r }) => x >= r[0] && x < r[2] && y >= r[1] && y < r[3])) return this.at(x, y); if (h - this.D.base >= F4 - .6) return this.at4(x, y); if (h - this.D.base >= UP3 - .6) return this.at3(x, y); if (x >= 278.5 && x < 285.7 && y >= 83.6 && y < 92.8) return [278.5, 83.6, 285.7, 92.8, UP, UP + 2.17, 'tile']; return this.at2(x, y); }
   plan() {
-    const C = this.cell = 3, H = this.nh = 366, K = this.D.k, [px, py] = this.D.px, r = 2.4, map = (i0, W, at, solid) => {
-      const ok = new Uint8Array(W * H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = (i + i0 + .5) * C, y = (j + .5) * C; if (at.call(this, x - r, y - r) && at.call(this, x + r, y - r) && at.call(this, x - r, y + r) && at.call(this, x + r, y + r)) ok[j * W + i] = 1; }
+    const C = this.cell = 3, H = this.nh = 366, K = this.D.k, [px, py] = this.D.px, r = 2.4, map = (i0, W, flat, solid) => {
+      const ok = new Uint8Array(W * H), X = e => Float64Array.from({ length: W }, (_, i) => (i + i0 + .5) * C + e), Y = e => Float64Array.from({ length: H }, (_, j) => (j + .5) * C + e); [[-r, -r], [r, -r], [-r, r], [r, r]].forEach(([a, b], k) => cover(flat, X(a), Y(b), 1 << k, ok)); for (let k = 0; k < ok.length; k++) ok[k] = +(ok[k] === 15);      // all four corners stand in a room
       for (const [x0, z0, x1, z1] of solid) { const m = 2.2, a = Math.ceil((x0 / K + px - m) / C - .5) - i0, b = Math.floor((x1 / K + px + m) / C - .5) - i0, c = Math.ceil((z0 / K + py - m) / C - .5), d = Math.floor((z1 / K + py + m) / C - .5); for (let j = Math.max(0, c); j <= Math.min(H - 1, d); j++) for (let i = Math.max(0, a); i <= Math.min(W - 1, b); i++) ok[j * W + i] = 0; }
       return { i0, W, ok }; };
-    this.maps = [map(0, 200, this.at, this.solid), map(-106, 306, this.at2, this.solid2), map(-106, 306, this.at3, this.solid3), map(-106, 306, (x, y) => D_(this.D.last, x, y), this.solid4)];
+    this.maps = [map(0, 200, this.D.flat, this.solid), map(-106, 306, this.D.up.flat, this.solid2), map(-106, 306, [...this.D.top.flat, ...WELLS4.map(w => w.r)], this.solid3), map(-106, 306, this.D.last.flat, this.solid4)];
     const w = (x, y) => this.world(x, y); this.gates = { front: { y: 2.47, in: [w(147, 1062), w(147, 1050)], out: [w(127.5, 1062), w(127.5, 1050)] }, back: { y: 1.15, in: [[-81, -185.7], w(438, 571.5), w(428, 571.5)], out: [[-81, -186.6], w(438, 566.5), w(428, 566.5)] }, west: SUNK.GATE };
     // The second floor has a door of its own, level with the parking lot on the northwest side. Only the way finding knows it: nobody is sent through it just to vanish inside.
     this.high = [{ f: 1, via: w(143, 812), at: w(143, 830), in: [w(143, 838), w(143, 848), w(143, 856)], out: [w(143, 848), w(143, 838)] }];

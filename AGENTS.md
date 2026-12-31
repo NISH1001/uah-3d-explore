@@ -22,6 +22,7 @@ Never put real room numbers on the public site or in the public repo. Showing th
 - **A new area on the map raises the middle number**, and the last one starts again at 0: `0.13.2` becomes `0.14.0`.
 - **Everything else raises only the last number**: fixes, patches, faster loading, improvements to a place that is there already. `0.13.1` becomes `0.13.2`.
 - A release with both counts as a new area.
+- A change to how the whole game works may raise the middle number too, if the owner says so: `0.14.0` is the one that loads and frees areas by itself.
 - Changes only to documents, such as `README.md` or this file, need no new version.
 - The first number stays 0 until the owner says otherwise.
 
@@ -73,16 +74,47 @@ Never put real room numbers on the public site or in the public repo. Showing th
 
 The map keeps growing, and it must still run on a phone. Whatever is added costs nothing until somebody is near it, and nothing again after they have left. Follow these rules for every new building, room or area:
 
-- **Fetch it when somebody comes near.** A new area is a file of its own with its own models, loaded with `import()`. Nothing of it goes into the start of the game. Examples: `src/rocket-center/museumstate.js` (rooms of a building), `src/rocket-center/grounds.js` (an outdoor area).
-- **Let it go again.** Whoever walks away frees it: geometries, pictures and bodies. Leave a gap between the distance where it comes and the one where it goes, or it loads and unloads at the border. Phones get shorter distances.
+- **Fetch it when somebody comes near.** A new area is a file of its own with its own models, loaded with `import()`. Nothing of it goes into the start of the game. Examples: `src/rocket-center/rockethall.js` (the insides of two buildings, one of them room by room).
+- **Let it go again.** Whoever walks away frees it: geometries, pictures and bodies. When, is not decided by the area: see "Every new area is a region" below.
 - **Draw only what can be seen.** Walls hide a lot, but the graphics chip doesn't know. From inside, the outside is drawn only through windows and doors (`src/outlook.js`), and rooms only when a doorway shows them.
 - **Three steps of detail.** Far away a plain shape, near by the full one, small things only close up. Many alike things (trees, chairs, cars) are one instanced or merged mesh.
 - **Build in small pieces.** Work that takes longer than a few milliseconds is spread over several frames (`rest()` in `museumkit.js`, generators in `guide.js`). No frame may freeze the picture.
 - **Light is worked out beforehand.** Rooms get their light from Blender (`node tools/bake_room.mjs <room>`), not from extra lamps. Only the sun casts moving shadows.
 - **Reuse materials.** Every new kind of material is another shader, and those are built on a first visit. Make them ready before they are seen (`src/firstlook.js`).
+- **People's figures come after the start** (`People.made`, `later`, `arrive` in `src/people.js`): everybody lives on bare bones until the model is there, and `p.coming` says so. Whatever needs the figure itself (bones, mesh, clothes) asks `p.whenHere(f)`. Nobody gets a figure in plain sight close by.
+- **Nothing waits for a shader, and nothing is missing.** On a first visit the browser still has to build them. Until a shader is there, large things wear a plain look in one colour (`src/ready.js`). A material whose own colour says nothing, such as water, the sky or a ground whose picture is only a key, needs `plain_` (a colour) or `key_` (turns the key into colours). To see it, start with a browser profile that has never seen the game and jump somewhere at once: no black sky, no holes, no garish stripes.
+- **Browsers that can't say when a shader is ready** (no `KHR_parallel_shader_compile`; Firefox is one) build one at a time, the most conspicuous first (`src/onebyone.js`). Each one stops the picture for about an eighth of a second there, so every shader saved counts double. Ask for the feature, never for the browser's name.
 - **Small files.** Models are packed (`npm run models`), pictures are WebP, and phones get smaller ones.
 - **Doors stay shut until the room behind them is there**, so that nobody walks into an empty shell. Whoever is inside can always get out.
 - **Walls are known before they are drawn.** After changing a room of the museum run `node tools/museum_solids.mjs`, or the guide leads people through walls.
+
+### Every new area is a region
+
+`src/regions.js` alone decides what is in memory. An area never loads or frees itself, and has no distances or timers of its own. It registers once:
+
+```js
+regions.add({ name: 'My place', gap: p => metres, load: async job => {}, unload: () => {}, size: () => MB });
+```
+
+- `gap` is the distance from a point, 0 inside. `inside: true` for the inside of a building. Parts of an area, such as rooms, are regions with `within: 'My place'`. The other options are explained at the top of the file.
+- `load` works in pieces with `await job.rest()` between them, and gives shapes to the graphics chip with `await job.draw(...)`. It can be stopped at each of these, so `unload` must cope with half an area. `drop()` in the same file takes a group off the chip.
+- The world must work without it: ground, paths and walls that guide and people need stay in memory, and stay small.
+- **A piece of the outdoors** (streets, houses, trees, a park) goes through `areas.add(...)` in `src/areas.js`: a list of spots from which it is seen, and a generator that builds it bit by bit, with a `yield` wherever it may pause. Examples: `src/campusareas.js`, `src/chargerpark.js`. The insides of the Fitness Center and the café are in `src/insides.js`.
+- Shapes that several areas use, such as the model of a tree, are told to `lasting()` in `src/areas.js`. Without it they lose their points everywhere as soon as one of the areas goes.
+- What other files read from an area (paths, names, trunks of trees, the ground under it) is made at the start, not inside the generator.
+- The inside of a building only has to be hidden while nobody is near (`group.visible = false`). `src/asleep.js` does the rest for every building: shapes and pictures that are hidden and far away leave the graphics chip after a minute and are back before they are seen. It knows no building by name or place, and it has to stay that way (`node tools/asleep_test.mjs`). Signs made with `later()` in `src/letgo.js` can be painted again and look the same each time.
+- All numbers are in `src/regionrules.js`. Change them only with measurements.
+- After a change to either file run `node tools/regions_test.mjs`. In the browser `c.regions()` of `tools/check.js` shows what is there and why.
+
+### Limits for a new area
+
+1. **Before anybody comes near:** at most a stand-in that shows from afar: 100 kB to fetch, 5 MB of memory, 5,000 triangles, no more than 5 shaders. The start of the game fetches nothing else of it.
+2. **On arrival:** at most 3 MB to fetch, no single file over 1 MB.
+3. **While somebody is there:** at most 150 MB of pictures, 60 MB of shapes and 30 MB of script; half of that on a phone.
+4. **After leaving:** it all goes after about a minute, and at most 10 MB stay. Distances and time are in `src/regionrules.js`.
+5. **In one view:** at most 300 draw calls and 1.5 million triangles, shadows included.
+6. **Shaders:** at most 10 new ones. Use the materials that are there.
+7. **Test it:** `node tools/visits.mjs <address> "<place>"` goes there, leaves and comes back three times, on a computer's screen and with `--phone` on a phone's. After the third time at most 20 MB more may be held than after the first.
 
 ## Tests before a pull request
 
@@ -133,6 +165,7 @@ Take the numbers on `main` first and then on your branch, on the same computer, 
 | Longest frame, hitches | `c.speed(15000)` while walking into the new area | No frame over 50 ms; explain any that remain |
 | Triangles and draw calls | `c.speed()` at the busiest spot | Inside and in new areas 1 to 2 million triangles at most; on the open campus no more than on `main` |
 | Memory near and far | `c.leak(x, z)` | After the second round the numbers stay about the same |
+| Memory after leaving | `node tools/visits.mjs` | At most 20 MB more after the third visit than after the first |
 | Memory far away | `c.memory()` on the campus right after the start | About the same as on `main` |
 | Loading time | From the click on start to the first picture, and from arriving to the area being there; with an empty cache and with a full one | Start no slower than `main` |
 
@@ -140,13 +173,14 @@ If a number gets clearly worse, fix that first, or say in the pull request why i
 
 ### The benchmark
 
-`tools/benchmark.mjs` takes the numbers of the table "How heavy it is" in the README: loading time, download, frames and the memory of the whole browser page. The first lines of the file say how to start it.
+`tools/benchmark.mjs` takes the numbers of the table "How heavy it is" in the README: loading time, download, frames and the memory that the page and the graphics process really hold. The first lines of the file say how to start it.
 
 - Run it on `main` and on your branch before every pull request that touches `src/`, `public/` or `index.html`, two or three times each, and put both results in the pull request.
-- Compare only runs from the same computer with nothing else busy. The page's memory can differ by 1 GB between two runs of the same version, so go by the script heap first, and call the page's memory worse only when every run says so.
+- Compare only runs from the same computer with nothing else busy. The memory of the two processes can still differ by 0.2 GB between two runs, so go by the script heap first, and call the others worse only when every run says so.
 - A new area must not change the numbers of the campus. If it does, something of it is loaded too early.
 - With every release, bring the README's table up to date, with the version and the computer.
-- The page needs 1.3 to 2.5 GB now. That is a lot for a phone, so bringing it down is welcome.
+- The memory is the footprint that macOS counts (`tools/footprint.mjs`); other systems have no such number yet, and the table says so. Until v0.13.2 it came from `ps`, which counted 0.4 GB of Chrome's own program code into the page, left out most of the graphics memory and jumped by 1 GB whenever the system packed memory away. Don't compare old and new numbers.
+- In v0.13.2 the page and the graphics process together hold about 3.6 GB on the campus and 4.0 to 4.5 GB after a visit to the Rocket Center. That is a lot for a phone, so bringing it down is welcome.
 
 For reference, v0.13.0 against v0.12.1: 50.1 MB in total (43.5 before), 3.02 MB of start code compressed (2.86 before), 60 frames a second with 0.5 to 0.9 million triangles in the Rocket Center.
 Going to the museum and away four times, Chrome's `heapMB` was 1140, 1167, 1156 and 1176 there, and shaders and textures stayed the same from the second round on. `heapMB` jumps a little between two looks, because the browser cleans up when it likes.

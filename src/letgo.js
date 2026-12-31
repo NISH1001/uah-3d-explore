@@ -22,9 +22,11 @@ function near() {
 }
 
 // A sign, a plaque, a slide: painted when it is first seen, not before, and let go again at once. Most of them nobody ever walks up to.
+// It may have to be painted again later, after somebody was far away: with the same dice, so that every star and every speck is where it was.
+function same(seed, paint) { const r = Math.random; let k = seed; Math.random = () => (k = k * 16807 % 2147483647) / 2147483647; try { paint(); } finally { Math.random = r; } }
 const unseen = new Map(); let turn = 0;
 export function later(w, h, draw) {
-  let c = null; const t = new THREE.CanvasTexture(null); t.source.wide = w * h; Object.defineProperty(t.source, 'data', { configurable: true, set() {}, get() { if (!c) { c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), c.width, c.height); } return c; } });
+  let c = null; const seed = 1 + Math.floor(Math.random() * 2147483645), t = new THREE.CanvasTexture(null); t.userData.later = [w, h]; t.source.wide = w * h; Object.defineProperty(t.source, 'data', { configurable: true, set() {}, get() { if (!c) { c = document.createElement('canvas'); c.width = w; c.height = h; same(seed, () => draw(c.getContext('2d'), c.width, c.height)); } return c; } });
   t.onUpdate = () => { if (!c) return; gone.pictures++; gone.mb += w * h * 4 / 1e6; c.width = c.height = 1; c = null; unseen.delete(t); }; return t;
 }
 // Shop signs are large and seen from afar, and around a corner there can be a dozen at once, which holds up the picture. So those are marked with this, and called in every frame, this gets one ready now and then, the largest first.

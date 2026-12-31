@@ -4,14 +4,14 @@
 //   node tools/benchmark.mjs http://localhost:4173/        or the address of the live game
 // One browser at a time, with nothing else busy on the computer. Compare only numbers from the same computer. "Phone" is the size and touch of a phone, not its slower chip.
 import { chromium } from 'playwright-core';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { cpus, platform, tmpdir, totalmem } from 'node:os';
 import { join } from 'node:path';
+import { browser } from './footprint.mjs';
 const url = process.argv[2] || 'http://localhost:4173/', wait = ms => new Promise(r => setTimeout(r, ms));
 const RUNS = [['campus', {}, 'NSSTC front entrance'], ['Rocket Center', {}, 'Rocket Center main entrance'], ['campus, phone size', { hasTouch: true, isMobile: true, deviceScaleFactor: 2, viewport: { width: 844, height: 390 } }, 'NSSTC front entrance']];
-// the processes of this browser alone, known by its folder; not on Windows
-const memory = dir => { if (platform() === 'win32') return {}; const l = execFileSync('ps', ['-Ao', 'rss,command'], { encoding: 'utf8', maxBuffer: 1 << 28 }).split('\n').filter(x => x.includes(dir)), sum = k => Math.round(l.filter(x => x.includes(k)).reduce((a, x) => a + parseInt(x) / 1024, 0)); return { 'page MB': sum('--type=renderer'), 'graphics MB': sum('--type=gpu-process') }; };
+// what the two processes of this browser really hold (tools/footprint.mjs), where the system can say it
+const memory = dir => { const { page, graphics } = browser(dir); return { 'page MB': page.now, 'page peak MB': page.peak, 'graphics MB': graphics.now }; };
 async function run(name, view, place) {
   const dir = mkdtempSync(join(tmpdir(), 'benchmark-')), c = await chromium.launchPersistentContext(dir, { channel: 'chrome', headless: true, viewport: { width: 1280, height: 720 }, ...view, args: ['--enable-gpu', '--ignore-gpu-blocklist', ...platform() === 'darwin' ? ['--use-angle=metal'] : []] });
   try {

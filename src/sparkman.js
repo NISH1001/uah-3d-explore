@@ -2,12 +2,12 @@
 // Everything that can be read off the 2024 lidar lies where it is; how signs, rails and kerbs look comes from pictures of the place. Data: tools/build_sparkman.py.
 import * as THREE from 'three';
 import { letgo } from './letgo.js';
-import { Terrain } from './terrain.js';
+import { Terrain, Surface } from './terrain.js';
 import { ROUTES, Fleet } from './traffic.js';
 import { buildGrass } from './nature.js';
 import { Kit, looks, within, drape, draped, sheet } from './outer.js';
 import * as way from './sparkmanway.js';
-import { dress, wearOf, Paint, Along, concrete, zinc, guardrail, board, still, ROAD, asphalt } from './roadlook.js';
+import { dress, wearOf, Paint, Along, concrete, zinc, guardrail, board, ROAD, asphalt } from './roadlook.js';
 import { pineBlocks, leafBlocks, scrub } from './roadwoods.js';
 import { noScan, myKerbs, groundLanes, kerbLanes, concreteLanes, paintLanes, techLanes, NOSE } from './sparkmanlanes.js';
 import noise from './noise.glsl.js';
@@ -67,7 +67,7 @@ export function joinSparkman(terrain, world, o, touch) {
   dress(T, wearOf({ x0: p.x0, z0: p.z0, w: T.w, d: T.d }, lanesOf(o), touch ? 2 : 3.4), { edge: .3 });
   dress(terrain, null, { mix_: 'max(smoothstep(-40.,330.,vW.z),smoothstep(470.,540.,vW.x)*smoothstep(-75.,-45.,vW.z))' });
   // the ground east of Old Madison Pike: its two mouths as wide as they are
-  const W = (terrain.more || []).find(q => q.on(-300, 950)); if (W) { const c = W.mask, q = c.getContext('2d', { willReadFrequently: true }); q.save(); q.setTransform(c.width / W.w, 0, 0, c.height / W.d, 0, 0); q.translate(-W.g.x0, -W.g.z0); q.fillStyle = '#f00'; for (const l of way.MOUTHS) { q.beginPath(); l.forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo'](x, z)); q.fill(); } q.restore(); const s = document.createElement('canvas'); s.width = s.height = 1024; const k = s.getContext('2d', { willReadFrequently: true }); k.drawImage(c, 0, 0, 1024, 1024); W.read(k); dress(W, wearOf({ x0: W.g.x0, z0: W.g.z0, w: W.w, d: W.d }, [xy(way.RIGHT), xy(way.WESTBOUND), beside(way.WESTBOUND, 3.8), beside(way.EASTBOUND, 0)], 1.5, 9), { edge: .3 }); }
+  const W = (terrain.more || []).find(q => q.on(-300, 950)); if (W) { const c = W.mask, q = c.getContext('2d', { willReadFrequently: true }); q.save(); q.setTransform(c.width / W.w, 0, 0, c.height / W.d, 0, 0); q.translate(-W.g.x0, -W.g.z0); q.fillStyle = '#f00'; for (const l of way.MOUTHS) { q.beginPath(); l.forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo'](x, z)); q.fill(); } q.restore(); const s = document.createElement('canvas'); s.width = s.height = 1024; const k = s.getContext('2d', { willReadFrequently: true }); k.drawImage(c, 0, 0, 1024, 1024); W.surf = new Surface(k.getImageData(0, 0, 1024, 1024).data); dress(W, wearOf({ x0: W.g.x0, z0: W.g.z0, w: W.w, d: W.d }, [xy(way.RIGHT), xy(way.WESTBOUND), beside(way.WESTBOUND, 3.8), beside(way.EASTBOUND, 0)], 1.5, 9), { edge: .3 }); }
   // one normal where grounds meet, so that no line shows in the light
   const known = new Map(), each = (G, f) => { const { nx, nz, x0, z0, cell } = G.g; for (let i = 0; i < nx; i++) for (const j of [0, nz - 1]) f(j * nx + i, x0 + i * cell, z0 + j * cell); for (let j = 1; j < nz - 1; j++) for (const i of [0, nx - 1]) f(j * nx + i, x0 + i * cell, z0 + j * cell); };
   for (const G of [terrain, ...(terrain.more || []), T]) { const n = G.mesh.geometry.attributes.normal; each(G, (k, x, z) => { const key = x * 4096 + z, v = known.get(key); if (v) n.setXYZ(k, ...v); else known.set(key, [n.getX(k), n.getY(k), n.getZ(k)]); }); }
@@ -172,25 +172,33 @@ function furniture(terrain, o, K, L, plates) {
 }
 const rnd = s => () => (s = s * 16807 % 2147483647) / 2147483647;
 // Which trees are pines: those whose crown the laser hardly got through in winter. Young pines and scrub fill the edge of the woods, as in the pictures.
-function plant(terrain, o, U, touch) {
+// where the trees stand; their trunks are solid from the start
+function plant(terrain, o, touch) {
   const r = rnd(77), on = (x, z, m) => { for (let i = 0; i < 8; i++) if (terrain.paved(x + Math.cos(i * .785) * m, z + Math.sin(i * .785) * m)) return true; return terrain.paved(x, z); }, rail = o.rails.flat(), track = (x, z) => rail.some((p, i) => i && (() => { const a = rail[i - 1], u = p[0] - a[0], v = p[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * u + (z - a[1]) * v) / (u * u + v * v))); return Math.hypot(a[0] + u * t - x, a[1] + v * t - z) < 4; })());
   const all = o.trees.filter(([x, z]) => !on(x, z, .7) && !track(x, z) && !o.buildings.some(b => within(b.pts, x, z))), firs = [], leafy = [], low = [], tight = (x, z) => all.reduce((n, t) => n + (Math.hypot(t[0] - x, t[1] - z) < 11 ? 1 : 0), 0);
   for (const [x, z, h, R, cover] of all) (cover > 3 && h > 5 ? firs : leafy).push([x, z, h * (.94 + r() * .1), Math.min(R, h * .42) * (.95 + r() * .15)]);
   const young = []; for (const l of [RAILS[1].pts.slice(6), RAILS[0].pts.slice(1, 9)]) for (const [x, z] of lerp(l, 2.6)) { if (r() < .3) continue; const a = r() * 3.2 + 2.4, X = x + (l[0][1] > 800 ? -.6 + r() * 1.6 : -2.4 - r() * 2.6), Z = z + (l[0][1] > 800 ? -2.4 - r() * 3 : (r() - .5) * 2); void a; if (on(X, Z, 1.3)) continue; r() < (l[0][1] > 800 ? .62 : .25) ? young.push([X, Z, 2.4 + r() * 2.6, 1.3]) : low.push([X, Z, 1.6 + r() * 2.2, 1.1 + r() * 1.2]); }
   for (const [x, z, h, R] of all) { const n = tight(x, z); if (n < 4 || h < 6) continue; for (let i = 0; i < (touch ? 1 : 2); i++) { const a = r() * 6.283, d = R * (.5 + r() * .8), X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d; if (!on(X, Z, 2.4) && !track(X, Z) && terrain.inside(X, Z, 3)) low.push([X, Z, 1.3 + r() * 2.4, .9 + r() * 1.5]); } }
-  const g = new THREE.Group(); g.add(leafBlocks(leafy, terrain, U, touch), pineBlocks([...firs, ...young], terrain, U, touch), scrub(low, terrain, U, touch)); return { g, solid: [...leafy, ...firs, ...young] };
+  return { leafy, firs: [...firs, ...young], low };
 }
 
-export function buildSparkman(terrain, world, o, U, touch, town) {
-  const out = new THREE.Group(), solid = new THREE.Group(), L = looks(), K = new Kit(L), plates = [], S = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .9, side: THREE.DoubleSide, ...o }); out.name = 'Sparkman Drive south';
+// The two older bridges of the road west get the same worn top.
+export const wornDecks = g => { g.traverse(m => { if (m.isMesh && m.material.color?.getHex?.() === 0x5d5d5b && !m.material.map) { m.material.color.set(0xffffff); m.material.onBeforeCompile = worn; m.material.customProgramCacheKey = () => 'worn deck'; m.material.needsUpdate = true; } }); return g; };
+// Here only what other files ask for; the rest is an area (src/areas.js), built when one comes within sight of it.
+export function buildSparkman(terrain, world, o, U, touch) {
+  const out = new THREE.Group(), W = plant(terrain, o, touch), far = touch ? 380 : 600; world.trees.push(...W.leafy, ...W.firs); out.name = 'Sparkman Drive south';
+  out.userData.areas = [{ name: 'sparkman', title: 'Sparkman Drive', on: { add: g => out.add(g), take: () => {} }, spots: [[42, 876, far, 300, 276]], make: () => make(terrain, o, W, U, touch) }];
+  out.userData.update = p => { const d = Math.max(0, Math.abs(p.x - 42) - 300, Math.abs(p.z - 876) - 276); out.visible = d < far; }; return out;
+}
+function* make(terrain, o, W, U, touch) {
+  const out = new THREE.Group(), solid = new THREE.Group(), L = looks(), K = new Kit(L), plates = [], S = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .9, side: THREE.DoubleSide, ...o });
   Object.assign(L, { steel: zinc(0x8d9193, 'pole'), thin: zinc(0x8f9496), post: zinc(0x7f8486), iron: zinc(0x84898a), wood: S(0x54402c, { name: 'nocollide' }), track: S(0x6b5546, { roughness: .55, metalness: .5, name: 'nocollide' }), sleeper: S(0x433930, { name: 'nocollide' }), plate: S(0x8c9092, { roughness: .5, metalness: .5, name: 'nocollide' }) });
   { const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d'); q.strokeStyle = '#8f9596'; q.lineWidth = 5; q.beginPath(); q.moveTo(0, 32); q.lineTo(32, 0); q.lineTo(64, 32); q.lineTo(32, 64); q.closePath(); q.stroke(); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(9, 9); t.colorSpace = THREE.SRGBColorSpace; L.mesh = new THREE.MeshStandardMaterial({ map: t, transparent: true, opacity: .85, depthWrite: false, side: THREE.DoubleSide, roughness: .6, metalness: .3, name: 'nocollide' }); }
-  const floor = (x, z) => terrain.floorAt(x, z); solid.add(bridges(terrain, o, K, L)); gantries(terrain, K, L, plates); const F = furniture(terrain, o, K, L, plates); solid.add(K.build([L.track, L.sleeper, L.mesh, L.under]));
-  const beam = F.beam.mesh(zinc(0x7d817f, 'rail')), wall = F.wall.mesh(concrete({ color: 0xa9a396, every: 6, stain: .3, name: 'wall' })); beam.castShadow = wall.castShadow = true; solid.add(beam, wall); out.add(platesOf([...plates, ...F.stripes], L));
-  const k = kerbs(o.T, o, floor).mesh(concrete({ color: 0x8b8272, stain: .8 })); out.add(k, north(terrain), islands(o.T, o), concreteLanes(floor, concrete({ color: 0x8f8574, every: 40, stain: .75 })), paint(terrain, o).mesh(1)); const W = plant(terrain, o, U, touch); out.add(W.g); world.trees.push(...W.solid);
-  // the two older bridges of the road west get the same worn top
-  if (town) town.traverse(m => { if (m.isMesh && m.material.color?.getHex?.() === 0x5d5d5b && !m.material.map) { m.material.color.set(0xffffff); m.material.onBeforeCompile = worn; m.material.customProgramCacheKey = () => 'worn deck'; m.material.needsUpdate = true; } });
-  out.userData.solid = solid; out.add(solid); const c = [20, 880]; out.userData.update = p => { const d = Math.max(0, Math.abs(p.x - 42) - 300, Math.abs(p.z - 876) - 276); out.visible = d < (touch ? 380 : 600); void c; }; return still(out);
+  const floor = (x, z) => terrain.floorAt(x, z); solid.add(bridges(terrain, o, K, L)); yield; gantries(terrain, K, L, plates); yield; const F = furniture(terrain, o, K, L, plates); yield; solid.add(yield* K.pieces([L.track, L.sleeper, L.mesh, L.under]));
+  const beam = F.beam.mesh(zinc(0x7d817f, 'rail')), wall = F.wall.mesh(concrete({ color: 0xa9a396, every: 6, stain: .3, name: 'wall' })); beam.castShadow = wall.castShadow = true; solid.add(beam, wall); yield; out.add(platesOf([...plates, ...F.stripes], L)); yield;
+  const k = kerbs(o.T, o, floor).mesh(concrete({ color: 0x8b8272, stain: .8 })); yield; out.add(k, north(terrain)); yield; out.add(islands(o.T, o)); yield; out.add(concreteLanes(floor, concrete({ color: 0x8f8574, every: 40, stain: .75 }))); yield; out.add(paint(terrain, o).mesh(1)); yield;
+  const g = new THREE.Group(); g.add(leafBlocks(W.leafy, terrain, U, touch)); yield; g.add(pineBlocks(W.firs, terrain, U, touch)); yield; g.add(scrub(W.low, terrain, U, touch)); out.add(g);
+  return [[solid, 42, 876, Infinity], [out, 42, 876, Infinity, false]];
 }
 
 // ---- lights and traffic, once the cars are there

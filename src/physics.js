@@ -21,7 +21,7 @@ export class Physics {
     for (const s of solids) { s.updateMatrixWorld(true); s.traverse(o => this.firm(o)); }
     for (const [x, z, h] of trees) { const c = w.createCollider(R.ColliderDesc.cylinder(h * .25, trunkRadius(h)).setTranslation(x, terrain.heightAt(x, z) + h * .25 - .2, z)); this.soft.add(c.handle); }
     this.body = w.createRigidBody(R.RigidBodyDesc.kinematicPositionBased()); this.capsule = w.createCollider(R.ColliderDesc.capsule(.5, .3).setCollisionGroups(0x0001ffff), this.body);
-    const c = this.ctl = w.createCharacterController(.02); c.enableAutostep(.32, .2, false); c.setMaxSlopeClimbAngle(.87); c.setMinSlopeSlideAngle(.96); this.ray = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });
+    const c = this.ctl = w.createCharacterController(.02); c.enableAutostep(.32, .2, false); this.high = .22; c.setMaxSlopeClimbAngle(.87); c.setMinSlopeSlideAngle(.96); this.ray = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });
     w.step();
   }
   // One thing that does not move: whatever one can bump into, as it stands in the world.
@@ -43,11 +43,15 @@ export class Physics {
   slim(on, low) { const r = on ? .17 : .3; this.capsule.setRadius(r); this.capsule.setHalfHeight(FEET - r); this.ctl.enableAutostep(on && !low ? .5 : .32, on ? .08 : .2, false); }
   move(feet, d, snap) {
     if (this.load > .01) { const k = 1 - .6 * this.load; d = { x: d.x * k, y: d.y, z: d.z * k }; }      // something heavy in front of you slows you down
+    // On the way up a step (see below): first up, a little in each picture, then level ahead until the feet stand on it.
+    let S = this.rise; if (S && (!snap || d.x * S.u + d.z * S.w < Math.max(.002, Math.hypot(d.x, d.z) * .5) || Math.hypot(feet.x - S.x, feet.y - S.y, feet.z - S.z) > .01)) S = this.rise = null;
+    if (S?.up > 0) { const y = Math.min(.06, S.up); S.up -= y; feet.y += y; S.y = feet.y; return { m: { x: 0, y, z: 0 }, wall: false, grounded: true }; }
+    if (S) d = { x: d.x, y: 0, z: d.z };
     this.body.setTranslation({ x: feet.x, y: feet.y + FEET, z: feet.z }, true); this.world.propagateModifiedBodyPositionsToColliders();
-    if (snap) this.ctl.enableSnapToGround(.35); else this.ctl.disableSnapToGround();
+    if (snap && !S) this.ctl.enableSnapToGround(.35); else this.ctl.disableSnapToGround();
     // People are soft: you slide round them and get eased apart, so nobody can lock together.
     // In a narrow hall two of them can fill the whole width: after most of a second of getting nowhere, they let you squeeze past.
-    const ask = Math.hypot(d.x, d.z); let met = false; if (this.squeeze > 0) this.squeeze--; else for (const q of this.folk.values()) { if (!q.on || (q.hidden && !q.inn) || Math.abs(q.pos.y - feet.y) > 1.5) continue; let x = feet.x - q.pos.x, z = feet.z - q.pos.z, r = Math.hypot(x, z); if (r > .6) continue; met = true; if (r < .01) { x = .01; z = 0; r = .01; } x /= r; z /= r;
+    const ask = Math.hypot(d.x, d.z); let met = false; if (this.squeeze > 0) this.squeeze--; else for (const q of this.folk.values()) { if (!q.on || q.coming || (q.hidden && !q.inn) || Math.abs(q.pos.y - feet.y) > 1.5) continue; let x = feet.x - q.pos.x, z = feet.z - q.pos.z, r = Math.hypot(x, z); if (r > .6) continue; met = true; if (r < .01) { x = .01; z = 0; r = .01; } x /= r; z /= r;
       const into = Math.min(0, d.x * x + d.z * z), side = d.x * -z + d.z * x < 0 ? -1 : 1, out = Math.min(.03, Math.max(0, .57 - r) * .15); d = { x: d.x + x * (out - into) + z * into * side * .45, y: d.y, z: d.z + z * (out - into) - x * into * side * .45 }; }
     this.ctl.computeColliderMovement(this.capsule, d, R.QueryFilterFlags.EXCLUDE_DYNAMIC, undefined, c => !this.folk.has(c.handle)); let m = this.ctl.computedMovement();
     // Pressed against a wall or a handrail, above all on a slope, the solver loses most of the way along it. Then ask again for just the part that runs along the wall.
@@ -60,12 +64,16 @@ export class Physics {
       if (m.x * tx + m.z * tz < old.x * tx + old.z * tz) m = old; break;
     }
     // Caught on something that sticks out a little, a door frame or a corner: if there is room within a hand's width to one side, slip round it.
-    if (snap && !met && ask > .01 && m.x * d.x + m.z * d.z < ask * ask * .25) {
+    if (snap && !met && ask > .003 && m.x * d.x + m.z * d.z < ask * ask * .25) {
       const at = this.body.translation(), go = (x, y, z, mx, my, mz) => { this.body.setTranslation({ x, y, z }, true); this.world.propagateModifiedBodyPositionsToColliders(); this.ctl.computeColliderMovement(this.capsule, { x: mx, y: my, z: mz }, R.QueryFilterFlags.EXCLUDE_DYNAMIC, undefined, c => !this.folk.has(c.handle)); const r = this.ctl.computedMovement(); return { x: r.x, y: r.y, z: r.z }; }, u = d.x / ask, w = d.z / ask, { x, y, z } = at;
-      for (const s of this.slip < 0 ? [-1, 1] : [1, -1]) { const px = -w * s, pz = u * s, a = go(x, y, z, px * .14, 0, pz * .14); if (a.x * px + a.z * pz < .12) continue; const b = go(x + a.x, y + a.y, z + a.z, u * .2, 0, w * .2); if (b.x * u + b.z * w < .15) continue; this.slip = s; m = go(x, y, z, px * ask * .7, d.y, pz * ask * .7); break; }
+      // At a low step the solver slips back off the edge in every picture, most of all when one walks slowly. If there is a flat top ahead, no higher than a real step, and room to stand on it, one goes up by hand.
+      const a = go(x, y, z, 0, this.high, 0); if (a.y > .03) { const b = go(x, y + a.y, z, u * .3, 0, w * .3); if (b.x * u + b.z * w > .28 && Math.abs(b.y) < .01) { const c = go(x + b.x, y + a.y, z + b.z, 0, -a.y - .05, 0), rise = a.y + c.y; let flat = false; for (let i = 0; i < this.ctl.numComputedCollisions(); i++) if (Math.abs(this.ctl.computedCollision(i).normal1.y) > .98) flat = true; if (flat && rise > .02 && rise < this.high) { this.rise = { u, w, up: rise + .005, left: .32, x: feet.x, y: feet.y, z: feet.z }; return { m: { x: 0, y: 0, z: 0 }, wall: false, grounded: true }; } } }
+      if (ask > .01) for (const s of this.slip < 0 ? [-1, 1] : [1, -1]) { const px = -w * s, pz = u * s, a = go(x, y, z, px * .14, 0, pz * .14); if (a.x * px + a.z * pz < .12) continue; const b = go(x + a.x, y + a.y, z + a.z, u * .2, 0, w * .2); if (b.x * u + b.z * w < .15) continue; this.slip = s; m = go(x, y, z, px * ask * .7, d.y, pz * ask * .7); break; }
     }
-    feet.x += m.x; feet.y += m.y; feet.z += m.z; if (!met || ask < .008 || !this.mark || Math.hypot(feet.x - this.mark.x, feet.z - this.mark.z) > .3) { this.jam = 0; this.mark = { x: feet.x, z: feet.z }; } else this.jam++; if (this.jam > 45) { this.jam = 0; this.squeeze = 50; } let wall = false; for (let i = 0; i < this.ctl.numComputedCollisions(); i++) if (Math.abs(this.ctl.computedCollision(i).normal1.y) < .55) wall = true;
-    return { m, wall, grounded: this.ctl.computedGrounded() };
+    // Pressed against a low edge the solver now and then puts one some way into the floor: never lower than what lies under the feet.
+    if (snap && m.y < -.04) { const r = this.down ||= new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }); r.origin.x = feet.x + m.x; r.origin.y = feet.y + .5; r.origin.z = feet.z + m.z; const h = this.world.castRay(r, .5 - m.y, false, R.QueryFilterFlags.ONLY_FIXED | R.QueryFilterFlags.EXCLUDE_SENSORS); if (h) m = { x: m.x, y: Math.max(m.y, Math.min(0, .5 - h.timeOfImpact)), z: m.z }; }
+    feet.x += m.x; feet.y += m.y; feet.z += m.z; if (S && (S.left -= Math.hypot(m.x, m.z)) > 0) { S.x = feet.x; S.y = feet.y; S.z = feet.z; } else if (S) this.rise = null; if (!met || ask < .008 || !this.mark || Math.hypot(feet.x - this.mark.x, feet.z - this.mark.z) > .3) { this.jam = 0; this.mark = { x: feet.x, z: feet.z }; } else this.jam++; if (this.jam > 45) { this.jam = 0; this.squeeze = 50; } let wall = false; for (let i = 0; i < this.ctl.numComputedCollisions(); i++) if (Math.abs(this.ctl.computedCollision(i).normal1.y) < .55) wall = true;
+    return { m, wall, grounded: !!S || this.ctl.computedGrounded() };
   }
   // The same for a ball of radius r: how far it can roll from here without touching a wall, a closed door or the ground.
   roam(from, dir, max, r) {

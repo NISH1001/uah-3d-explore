@@ -1,3 +1,4 @@
+import { lasting } from './areas.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fade, leaves } from './cards.js';
@@ -55,7 +56,7 @@ vec3 ip=instanceMatrix[3].xyz;transformed.x+=.018*position.y*sin(uTime*1.3+ip.x*
   return { leaf: fade(leaf), bark };
 }
 
-const made = new Map(), once = (k, f) => made.get(k) || made.set(k, f()).get(k);      // the same shape again: one copy for every wood
+const made = new Map(), once = (k, f) => { if (!made.has(k)) { made.set(k, f()); lasting(made.get(k)); } return made.get(k); };      // the same shape again: one copy for every wood
 // `o`: V kinds of crown, cards in each and their size, bare: no limbs, kit: leaf and bark materials to share.
 export function buildTrees(trees, terrain, uniforms, lite, { V = 4, first = 0, cards = lite ? 330 : 760, size = lite ? 1.4 : 1, bare = false, kit = woods(uniforms) } = {}) {
   const group = new THREE.Group(), { leaf, bark } = kit;

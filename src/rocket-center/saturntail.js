@@ -8,7 +8,9 @@ import { AXIS } from './hallmesh.js';
 const RING = 4.623 / Math.SQRT2, HALL = new THREE.Matrix4().set(U[0], 0, N[0], A[0], 0, 1, 0, FLOOR, U[1], 0, N[1], A[1], 0, 0, 0, 1);
 const picture = async () => { const t = await new THREE.TextureLoader().loadAsync('models/saturn_floor.webp'); t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.colorSpace = THREE.NoColorSpace; return t; };
 // two small maps of the hall's floor (tools/bake_hall_feet.py): the soft shadow under all that stands there, and for its mirror the colour and height of it. Phones do without the second.
-export const floorMaps = (u, touch) => { const get = (n, mips) => new THREE.TextureLoader().loadAsync(`models/${n}.webp`).then(t => { t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.premultiplyAlpha = false; t.generateMipmaps = mips; if (mips) t.anisotropy = 8; t.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; return t; }), late = e => console.warn('A map of the floor did not load', e); get('hall_feet').then(t => { u.uFeet.value = t; u.uMaps.value.x = 1; }).catch(late); if (!touch) get('hall_mirror', true).then(t => { u.uStand.value = t; u.uMaps.value.y = 1; }).catch(late); };
+// They are of the places of before; until they are read anew the floor goes without, so that no shadow or mirror image lies where nothing stands.
+const MAPS_FIT = false;
+export const floorMaps = (u, touch) => { if (!MAPS_FIT) return; const get = (n, mips) => new THREE.TextureLoader().loadAsync(`models/${n}.webp`).then(t => { t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.premultiplyAlpha = false; t.generateMipmaps = mips; if (mips) t.anisotropy = 8; t.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; return t; }), late = e => console.warn('A map of the floor did not load', e); get('hall_feet').then(t => { u.uFeet.value = t; u.uMaps.value.x = 1; }).catch(late); if (!touch) get('hall_mirror', true).then(t => { u.uStand.value = t; u.uMaps.value.y = 1; }).catch(late); };
 // phones get lighter files without the finest engines (tools/pack_phone.mjs)
 export const fetchTail = touch => Promise.all(['saturn_tail', '', 'saturn_first', 'saturn_second', 'saturn_third'].map(n => n ? loadModel((touch ? 'phone/' : '') + n) : picture())).catch(e => { console.warn('The engines did not load', e); return null; });
 
@@ -23,8 +25,11 @@ async function shape(o, rest) {
   }
   const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(n > 65535 ? I : new Uint16Array(I), 1)); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('side', new THREE.BufferAttribute(D, 4, true)); g.setAttribute('tint', new THREE.BufferAttribute(C, 4, true)); g.setAttribute('make', new THREE.BufferAttribute(K, 4)); g.setAttribute('spot', new THREE.BufferAttribute(T, 2, true)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
 }
+// in the hall a gap lies between the command module and the service module: all that is before it moves on; the two faces it shows are drawn in saturnhall.js
+export const GAP = [24.08, .75];
+const apart = g => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getX(i) < GAP[0]) p.setX(i, p.getX(i) - GAP[1]); g.computeBoundingSphere(); g.computeBoundingBox(); };
 export async function saturnTail([scene, , first, second, third], mat, touch, rest) {
-  const all = new THREE.Group(), G = []; for (let i = touch ? 1 : 0; i < 3; i++) { G.push(await shape(scene.getObjectByName('engine' + i), rest)); await rest(); } const T = []; for (const [s, n] of [[scene, 'tail'], [first, 'first'], [first, 'support1'], [second, 'second'], [second, 'support2'], [second, 'support3'], [third, 'third'], [third, 'brain'], [third, 'craft']]) { T.push(await shape(s.getObjectByName(n), rest)); await rest(); }
+  const all = new THREE.Group(), G = []; for (let i = touch ? 1 : 0; i < 3; i++) { G.push(await shape(scene.getObjectByName('engine' + i), rest)); await rest(); } const T = []; for (const [s, n] of [[scene, 'tail'], [first, 'first'], [first, 'support1'], [second, 'second'], [second, 'support2'], [second, 'support3'], [third, 'third'], [third, 'brain'], [third, 'craft']]) { const g = await shape(s.getObjectByName(n), rest); if (n === 'craft') apart(g); T.push(g); await rest(); }
   const still = (o, M) => { o.matrixAutoUpdate = false; o.matrix.copy(M); return o; }, mesh = (g, n) => { const m = new THREE.Mesh(g, mat); m.name = n; m.castShadow = m.receiveShadow = false; m.matrixAutoUpdate = false; return m; };
   for (const g of T) all.add(still(mesh(g, 'hall rocket'), HALL));
   for (let i = 0; i < 5; i++) {

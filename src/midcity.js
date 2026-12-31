@@ -103,7 +103,7 @@ export class Midcity {
   get ready() { return this.state === 2; }
   covers(x, z, r = this.near) { return this.grounds.some(({ g, w, d }) => Math.hypot(Math.max(0, g.x0 - x, x - g.x0 - w), Math.max(0, g.z0 - z, z - g.z0 - d)) < r); }
   // As in rocket-center/grounds.js: is this a place that is not there yet? Then `f` is called as soon as it is.
-  wait(x, z, f) { this.then = this.goal = null; if (this.state >= 2 || !this.covers(x, z, 150)) return false; this.then = f; this.goal = new THREE.Vector3(x, 0, z); this.fast = true; this.say?.('Opening MidCity …'); this.start(); return true; }
+  wait(x, z, f) { this.then = this.goal = null; if (this.state >= 2 || !this.covers(x, z, 150)) return false; this.then = f; this.goal = { x, z, to: [x, z] }; this.fast = true; this.say?.('Opening MidCity …'); this.start(); return true; }
   update(p) { if (this.state === 0 && this.covers(p.x, p.z)) this.start(); else if (this.state === 1 && !this.fast) this.fast = this.covers(p.x, p.z, 250); }
   start() { if (this.state === 0) this.done = this.make().catch(e => { console.error('MidCity could not be built', e); this.state = 3; const f = this.then; this.then = this.goal = null; f?.(); }); return this.done; }
   async make() {
@@ -131,14 +131,18 @@ export class Midcity {
   }
 }
 
-// The areas that are made on approach, as one, for whoever travels: places on the map, the guide, the start.
-export class Areas {
-  constructor(...L) { this.L = L; this.words = ''; }
-  get goal() { return this.L.find(a => a.goal)?.goal || null; }
-  get state() { return this.L.reduce((s, a) => s * 4 + a.state, 0); }
-  get parkRides() { return this.L[0].parkRides; }
-  get courtGate() { return this.L[0].courtGate; }
-  wait(x, z, f) { const l = this.L.map(a => a.wait(x, z, f)); this.words = l[1] ? 'Opening MidCity …' : 'Opening the Rocket Center …'; return l.some(Boolean); }
-  update(p, h) { for (const a of this.L) a.update(p, h); }
-  async open(x, z) { for (const a of this.L) if (a.covers(x, z, a.near ? 150 : undefined)) { a.fast = true; await a.start(); } }
+// The Rocket Center and MidCity, both made on approach, as one for whoever travels: places on the map, the guide, the start. Regions that are not in memory are asked for by the first (rocket-center/grounds.js).
+export class Both {
+  constructor(center, midcity) { this.center = center; this.midcity = midcity; }
+  get goal() { return this.midcity.goal || this.center.goal; }
+  get what() { return this.midcity.goal ? 'MidCity' : this.center.what; }
+  get ready() { return this.center.ready; }
+  get state() { return this.center.state * 4 + this.midcity.state; }
+  get parkRides() { return this.center.parkRides; }
+  get courtGate() { return this.center.courtGate; }
+  set regions(r) { this.center.regions = r; }
+  covers(...a) { return this.center.covers(...a); }
+  wait(x, z, f, to) { const { center, midcity } = this; if (!midcity.wait(x, z, f)) return center.wait(x, z, f, to); center.then = center.goal = null; center.late = false; return true; }
+  update(p, h) { this.center.update(p, h); this.midcity.update(p, h); }
+  async open(x, z) { if (this.center.covers(x, z)) { this.center.fast = true; await this.center.start(); } if (this.midcity.covers(x, z, 150)) { this.midcity.fast = true; await this.midcity.start(); } }
 }

@@ -15,6 +15,9 @@ def fbm(x, y, n=5, s=0, gain=.5):
 ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 srgb = lambda v: np.where(v <= .0031308, v * 12.92, 1.055 * np.maximum(v, 1e-9) ** (1 / 2.4) - .055)
 
+# the colours at the end: dark soil and stones turn red-brown, the sky and the pale flakes only a little warmer
+GRADE = lambda c: (lambda k: np.array([1.16, .58, .45]) * (1 - k) + np.array([1., .90, .79]) * k)(ss(.20, .42, c[..., :1]))
+
 # ---- the ground from above
 def ground():
     X, Y = np.meshgrid((np.arange(W) + .5) / W * 17, (np.arange(GH) + .5) / GH * 5); height = .035 * fbm(X * .9, Y * 1.6, 5, 3) + .004 * fbm(X * 9, Y * 9, 4, 5); n = fbm(X * .7, Y * 1.1, 5, 9); m = fbm(X * 7, Y * 7, 4, 21)
@@ -64,7 +67,7 @@ cam = bpy.data.cameras.new('c'); cam.type = 'PANO'; pan = cam if hasattr(cam, 'p
 sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = W, H, 100; sc.render.film_transparent = True; sc.view_settings.view_transform = 'Raw'; sc.render.image_settings.file_format = 'OPEN_EXR'; sc.render.image_settings.color_mode = 'RGBA'; tmp = out + '.exr'; sc.render.filepath = tmp; bpy.ops.render.render(write_still=True)
 i = bpy.data.images.load(tmp); a = np.empty(W * H * 4, np.float32); i.pixels.foreach_get(a); a = a.reshape(H, W, 4)[::-1]; os.remove(tmp)
 v = np.linspace(1, 0, H)[:, None]; u = np.linspace(0, 1, W)[None]; pale = np.array([.84, .49, .31]) * (1 - v[..., None]) + np.array([.74, .395, .24]) * v[..., None]; air = pale * (.94 + .10 * fbm(u * 5 + v * 0, v * 1.2 + u * 0, 4, 161))[..., None]
-view = a[..., :3] + air * (1 - a[..., 3:]); full = np.concatenate([view, ground()], 0); full = srgb(np.clip(full, 0, 1)); print('RANGE', full[:H].mean((0, 1)).round(3), full[H:].mean((0, 1)).round(3))
+view = a[..., :3] + air * (1 - a[..., 3:]); full = np.concatenate([view, ground()], 0); full = full * GRADE(full); full = srgb(np.clip(full, 0, 1)); print('RANGE', full[:H].mean((0, 1)).round(3), full[H:].mean((0, 1)).round(3))
 sc.view_settings.view_transform = 'Standard'; p = bpy.data.images.new('p', W, H + GH, is_data=True); p.pixels.foreach_set(np.concatenate([full, np.ones((H + GH, W, 1))], 2)[::-1].astype(np.float32).ravel()); p.file_format = 'WEBP'; p.filepath_raw = out; p.save(quality=72); print('SAVED', os.path.getsize(out) // 1024, 'kB')
 # half the size, for phones
 small = out.replace('.webp', '_small.webp'); p.scale(W // 2, (H + GH) // 2); p.filepath_raw = small; p.save(quality=72); print('SAVED', os.path.getsize(small) // 1024, 'kB')

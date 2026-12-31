@@ -57,7 +57,7 @@ export class Satchel {
   wear() { this.t = 0; this.way = 0; this.show(); }
   show() { const t = this.t; this.worn.visible = t < .9; this.bag.visible = t >= .9; this.top.visible = t > 2.9; }
   update(dt) {
-    const p = this.p || this.errands.everyone.find(q => q.kind === WHO && q.rig); if (!p?.rig) return; if (!this.p) this.build(p); this.hang.rotation.z = Math.sin(p.phase || 0) * .035 * Math.min(1, p.v || 0); if (!this.way) return;
+    const p = this.p || this.errands.everyone.find(q => q.kind === WHO && q.rig); if (!p?.rig || p.coming) return; if (!this.p) this.build(p); this.hang.rotation.z = Math.sin(p.phase || 0) * .035 * Math.min(1, p.v || 0); if (!this.way) return;
     const s = this.seat, E = p.errand; if (!this.by(s) || this.way > 0 && E?.kind !== 'sit') { this.t = this.way > 0 ? 0 : END; this.way = 0; return this.show(); } if (this.way < 0 && E?.s > .02) return;      // up from the chair first
     p.h += Math.atan2(Math.sin(s.h - p.h), Math.cos(s.h - p.h)) * Math.min(1, dt * 14); p.g.rotation.y = p.h; this.t = clamp(this.t + dt * this.way, 0, END); const t = this.t; this.show();
     const B = this.bag, a = V(HIP.x, HIP.y, HIP.z).applyAxisAngle(V(0, 1, 0), p.h).add(p.pos), k = sm(.9, 2.3, t), z = this.spot(s, { ...BAG, y: BAG.y + H / 2 }); B.position.lerpVectors(a, z, k); B.position.y += Math.sin(k * Math.PI) * .22; const h0 = p.h + HIP.turn, h1 = s.h + Math.PI * .5 + .12; B.rotation.y = h0 + Math.atan2(Math.sin(h1 - h0), Math.cos(h1 - h0)) * k; B.flap.rotation.x = -2.3 * (sm(2.3, 2.9, t) - sm(4.3, 5, t));

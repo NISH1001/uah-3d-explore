@@ -5,7 +5,7 @@ import { buildInside } from './fitin.js';
 
 // The University Fitness Center. Outline from OpenStreetMap, heights from the 2024 lidar, materials from photos of its north side.
 // The west front with its entrance and porch follows photos; the east and south sides are not in any photo found, so they repeat the same panels.
-export let within, shell;      // what is inside, drawn only for somebody near
+export let within, shell;      // what is inside, drawn only for somebody near and furnished after the start
 export const UFC = 413730441, UFC_DOOR = [627.5, -380.2, 637, -380.2];
 // the gym's roof, from west to east, and the roof over the weight room, which rises to the east
 const ARCH = [[671.5, 17.84], [676, 18.7], [680, 19.35], [684, 19.88], [688, 20.31], [692, 20.64], [696, 20.91], [700, 21.1], [706, 21.16], [712, 21.02], [716, 20.81], [720, 20.52], [724, 20.16], [728, 19.69], [732, 19.16], [736, 18.5], [738.95, 17.88]];
@@ -74,6 +74,6 @@ export function buildFitness() {
   { const e = K.side([671.13, -313.2], [671.13, -329.5]); e.box(M.grey, 9, 6.1, .05, 3, 3, .1); e.box(M.dark, 4, 6.1, .05, 1.1, 2.2, .1); }
   for (const [a, b] of [[[661.6, -313], [661.6, -300.3]], [[661.6, -300.3], [671, -300.3]], [[671, -300.3], [671, -304]], [[671, -309], [671, -313]]]) K.prism(M.panel, Math.abs(a[0] - b[0]) < .1 ? [[a[0] - .1, a[1]], [a[0] + .1, a[1]], [b[0] + .1, b[1]], [b[0] - .1, b[1]]] : [[a[0], a[1] - .1], [b[0], b[1] - .1], [b[0], b[1] + .1], [a[0], a[1] + .1]], B, 8.7);
   slab(M.metal, 664, 668.5, -310, -305.5, 6, 7.9, M.grey);
-  const g = K.build([M.glass, M.lamp, M.gym, M.pane, M.clear]); within = buildInside(M, ARCH, SHED, at); shell = new THREE.Group(); shell.add(...g.children.slice()); g.add(shell, within.g); ['University', 'Fitness', 'Center'].forEach((t, i) => g.add(sign(t, 2.7, .78, [666.2, 13.55 - i * .78, -407.2], [666.2, 13.55 - i * .78, -420]))); for (const [t, w, h, z, y, turn] of [['FIT', 4.3, 3.1, -391.6, 8.75, 0], ['THE', 2.5, .85, -394.3, 8.75, 1]]) { const x = 638.12 - (z + 407.48) * .0211 - .05, o = sign(t, w, h, [x, y, z], [x - 9, y, z], '#23272c'); if (turn) o.rotateZ(Math.PI / 2); g.add(o); } for (const z of [-389, -385.6, -374.6, -371.4]) g.add(sign('RESERVED PARKING', .28, .09, [631.255, 7.93, z], [620, 7.93, z], '#1d6b46')); g.add(sign('UFC   University Fitness Center', 1.15, .1, [638.93, 8.02, -376.7], [630, 8.02, -376.7], '#1c3f77'));
+  const g = K.build([M.glass, M.lamp, M.gym, M.pane, M.clear]); within = buildInside(ARCH, SHED, at); shell = new THREE.Group(); shell.add(...g.children.slice()); g.add(shell); ['University', 'Fitness', 'Center'].forEach((t, i) => g.add(sign(t, 2.7, .78, [666.2, 13.55 - i * .78, -407.2], [666.2, 13.55 - i * .78, -420]))); for (const [t, w, h, z, y, turn] of [['FIT', 4.3, 3.1, -391.6, 8.75, 0], ['THE', 2.5, .85, -394.3, 8.75, 1]]) { const x = 638.12 - (z + 407.48) * .0211 - .05, o = sign(t, w, h, [x, y, z], [x - 9, y, z], '#23272c'); if (turn) o.rotateZ(Math.PI / 2); g.add(o); } for (const z of [-389, -385.6, -374.6, -371.4]) g.add(sign('RESERVED PARKING', .28, .09, [631.255, 7.93, z], [620, 7.93, z], '#1d6b46')); g.add(sign('UFC   University Fitness Center', 1.15, .1, [638.93, 8.02, -376.7], [630, 8.02, -376.7], '#1c3f77'));
   return g;
 }

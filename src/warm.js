@@ -2,8 +2,9 @@
 // could stop the picture for most of a second. So this gets them ready beforehand, a few in each frame: first the programs (those made for the lakes' mirror images are
 // different ones), then, once the chip says that they are there, each thing is drawn once into a single dot, which readies the rest: its shape, its pictures and its shadow.
 // Its pictures go one in a frame, and so do new programs: a large picture takes up to 40 ms, the first use of a program up to 30.
-// Some browsers (Firefox) don't say when a program is there, and asking stops the picture until it is, 10 to 20 ms for each. There, and on phones, which have no room for pictures and shapes
+// Where making a program stops the pictures (Firefox, `single` in src/ready.js), and on phones, which have no room for pictures and shapes
 // nobody has seen yet, only the programs are made (`light`): one or two in a frame, and nobody asks for one before some frames have passed. Where the picture stands still after asking all the same (a first visit), there is a pause before the next.
+// On a first visit a computer does as phones do until all programs are there (`first`), and only then draws each thing once: doing both at the same time held up the picture while one walked.
 // All of this happens with only those few things in the scene, whether or not they are hidden just now.
 import * as THREE from 'three';
 import { asMirror, bare } from './ready.js';
@@ -11,7 +12,7 @@ import { asMirror, bare } from './ready.js';
 const none = [];
 export class Warm {
   constructor({ renderer, scene, camera, mirror, hide, gate, light = false }) {
-    Object.assign(this, { gate, renderer, scene, camera, mirror, hide, todo: [], ready: [], n: 0, seen: new Set(), some: 4, wiped: false, used: new WeakSet(), light, rest: 0, then: 1e9, asked: -99, last: light ? 2000 : 60, at: new THREE.Vector3(1e9) });
+    Object.assign(this, { gate, renderer, scene, camera, mirror, hide, todo: [], ready: [], n: 0, seen: new Set(), some: 4, wiped: false, used: new WeakSet(), light, rest: 0, then: 1e9, asked: -99, hold: 0, last: light ? 2000 : 60, at: new THREE.Vector3(1e9) });
     this.dot = asMirror(new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 2 }));      // like the lakes' mirrors
   }
   get busy() { return this.gate.busy; }
@@ -39,9 +40,9 @@ export class Warm {
   }
   // The light way.
   programs(ms, most) {
-    const { renderer: R, scene, todo, ready } = this, all = R.info.programs, t0 = performance.now(), d = t0 - this.then; this.then = t0; if (d > 90 && this.n - this.asked < 5) this.rest = t0 + d * 5; if (t0 < this.rest) return; this.nearest();
+    if (this.gate.single) most = 1; const { renderer: R, scene, todo, ready } = this, all = R.info.programs, t0 = performance.now(), d = t0 - this.then; this.then = t0; if (d > 90 && this.n - this.asked < 5) this.rest = t0 + d * 5; if (t0 < this.rest) return; this.nearest();
     for (let i = 0; i < most && ready.length && (ready[0].p.program || ready.shift()) && ready.length && this.n - ready[0].n > 12; i++) { if (!ready[0].p.isReady()) break; const q = ready.shift().p; if (q.program) q.getUniforms(); }      // first, so that the question does not wait behind new ones
-    let k = all.length; const end = k + most; if (this.gate.busy && this.n % 4) return; while (todo.length && all.length < end && (!this.gate.able || this.gate.fly.size < (this.gate.slow ? this.gate.room : 3)) && performance.now() < t0 + ms) { const e = todo.pop(); this.alone([e.o], e.mirror, q => R.compile(scene, q)); for (; k < all.length; k++) { ready.push({ p: all[k], n: this.n }); this.asked = this.n; } }
+    let k = all.length; const end = k + most; if (this.gate.busy && this.n % 4) return; while (todo.length && all.length < end && this.gate.fly.size < (this.gate.slow ? this.gate.room : 3) && this.gate.last >= this.gate.then && performance.now() < t0 + ms) { const e = todo.pop(); this.alone([e.o], e.mirror, q => R.compile(scene, q)); for (; k < all.length; k++) { ready.push({ p: all[k], n: this.n }); this.asked = this.n; } }
   }
   // Hands over what `e` still needs and has not got: its pictures and its program. False: one of them took long, so the rest waits for another frame. Asked once for each thing, not again.
   given(e) {
@@ -50,12 +51,14 @@ export class Warm {
     if (e.program && !used.has(e.program)) { used.add(e.program); if (e.program.program) e.program.getUniforms(); if (long()) return false; } return e.ok = true;
   }
   // Is its program there, and is there room in this frame for its first use?
-  may(e, shade) { const p = e.program, k = e.mirror ? 2 : 1, G = this.gate; if (!p) return true; if (!(p.done ||= p.isReady())) return false; if (!G.able || p.there & k) return true; if (G.left <= 0) return false; G.left--; p.there |= k; return true; }
+  may(e, shade) { const p = e.program, k = e.mirror ? 2 : 1, G = this.gate; if (!p) return true; if (!(p.done ||= p.isReady())) return false; if (p.there & k) return true; if (G.left <= 0) return false; G.left--; p.there |= k; return true; }
   // `ms`: how much time there is in this frame; `shade`: the shadows are drawn anew in this frame anyway. Call it just before the picture is drawn.
   // `wiped`: the shadows have to be drawn anew now, since those few things were drawn in their place.
   before(ms, shade) {
-    this.wiped = false; if (this.n === 0 || this.n === 1500) this.scan(); this.n++; if (!this.todo.length && !this.ready.length) return;
-    const { renderer: R, scene } = this, t0 = performance.now(), lamps = this.lamps = []; scene.traverseVisible(o => { if (o.isLight) lamps.push(o); }); if (this.light) return ms > 5 || this.n % 2 ? this.programs(ms, ms > 5 ? 3 : 1) : undefined;
+    this.wiped = false; if (this.n === 0 || this.n === 1500) this.scan(); this.n++; if (performance.now() < this.hold) return;      // somebody needs the chip for himself (rockethall.js)
+    if (!this.todo.length && !this.ready.length) return;
+    const { renderer: R, scene } = this, t0 = performance.now(), lamps = this.lamps = []; scene.traverseVisible(o => { if (o.isLight) lamps.push(o); }); if (this.first === undefined && this.gate.on && (this.first = this.gate.slow && !this.light)) { this.todo.push(...this.ready); this.ready = []; }
+    if (this.light || this.first) { if (ms > 5 || this.n % 2) this.programs(ms, ms > 5 ? 3 : 1); if (this.first && !this.todo.length && !this.ready.length) { this.first = false; this.seen.clear(); this.scan(); } return; }
     if (this.gate.busy && this.n % 4) return;      // what is in the picture and not there yet goes first
     this.nearest(); while (this.todo.length && this.gate.fly.size < (this.gate.slow ? this.gate.room : 2) && performance.now() < t0 + ms) { const e = this.todo.pop(), o = e.o; this.alone([o], e.mirror, c => R.compile(scene, c)); e.program = R.properties.get(e.m).currentProgram; if (!Object.hasOwn(o, 'onAfterRender') && o.layers.mask) this.ready.push(e); }
     // Those for the picture itself take turns with those for the mirrors.
