@@ -11,7 +11,7 @@ import { packed, afresh } from './spare.js';
 
 const at = new THREE.Vector3(), SMALL = 4096;
 const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
-export const pictures = m => [...Object.values(m), ...Object.values(m.uniforms || {}).map(u => u?.value)].flat().filter(v => v?.isTexture);
+export const pictures = m => { const l = []; for (const k in m) { const v = m[k]; if (v?.isTexture) l.push(v); } if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k]?.value; if (v?.isTexture) l.push(v); else if (Array.isArray(v)) for (const t of v) if (t?.isTexture) l.push(t); } return l; };
 // Can it be sent again? Not what was emptied after it was sent, and not what lives on the chip alone. Signs painted on demand would paint themselves if asked for their image, so they are not asked.
 export const again = t => !t.isRenderTargetTexture && !t.isVideoTexture && !t.isCompressedTexture && (!!t.userData.later || t.source.dataReady !== false && (t.image?.width || 0) > 1 && (!t.isDataTexture || !!t.image.data));
 const room = t => { const [w, h] = t.userData.later || [t.image?.width || 0, t.image?.height || 0]; return w * h * (t.format === THREE.RedFormat ? 1 : 4) * (t.generateMipmaps ? 4 / 3 : 1); };
@@ -31,18 +31,18 @@ export class Asleep {
   thing(key, kind) { let q = this.things.get(key); if (!q) this.things.set(key, q = { key, kind, asleep: false, last: this.clock, need: true, round: 0 }); return q; }
   // Once through everything there is, a little in each picture: who is needed?
   *look() {
-    const round = this.round = (this.round || 0) + 1, E = [...this.eyes(), ...this.goal ? [this.goal] : []], wake = this.rules.asleep.wake[this.k], sleep = this.rules.asleep.sleep[this.k], stack = [...this.scene.children]; let n = 0, far = 0;
+    const mats = new Map(), of = m => { let l = mats.get(m); if (!l) mats.set(m, l = pictures(m)); return l; }, round = this.round = (this.round || 0) + 1, E = [...this.eyes(), ...this.goal ? [this.goal] : []], wake = this.rules.asleep.wake[this.k], sleep = this.rules.asleep.sleep[this.k], stack = [...this.scene.children]; let n = 0, far = 0;
     const fixed = new Set([this.scene.background, this.scene.environment]), use = (key, kind, need, d) => { const q = this.thing(key, kind); if (q.round !== round) { q.round = round; q.need = false; } if (!q.need && (need || (far ? d < (q.asleep ? far * 1.1 + 40 : far * 1.25 + 80) : d < (q.asleep ? wake : sleep)))) q.need = true; return q; };
     while (stack.length) {
-      const o = stack.pop(); for (const c of o.children) stack.push(c); if (!(++n % 40)) yield; if (!o.material) continue; const g = o.geometry, up = shown(o), need = up && o.layers.mask !== 0; let d = 0; far = 0;
+      const o = stack.pop(); for (const c of o.children) stack.push(c); if (!(++n % 24)) yield; if (!o.material) continue; const g = o.geometry, up = shown(o), need = up && o.layers.mask !== 0; let d = 0; far = 0;
       if (!need) { let s = null; if (o.isInstancedMesh) s = o.boundingSphere; else if (g) { if (!g.boundingSphere) g.computeBoundingSphere(); s = g.boundingSphere; } if (s && s.radius >= 0) { at.copy(s.center).applyMatrix4(o.matrixWorld); const r = s.radius * o.matrixWorld.getMaxScaleOnAxis(); d = Math.min(...E.map(p => Math.hypot(p.x - at.x, p.z - at.z))) - r; if (up) far = Math.min(1520, r * 300); /* left out only because it is too small to be seen from here (src/afar.js): from that far on it may be */ } }
       if (g && o.isMesh) use(g, 'shape', need || o.isSkinnedMesh || o.isInstancedMesh, d);
-      for (const m of [o.material].flat()) if (m) for (const t of pictures(m)) if (!fixed.has(t)) use(t, 'picture', need, d);
+      for (const m of [o.material].flat()) if (m) for (const t of of(m)) if (!fixed.has(t)) use(t, 'picture', need, d);
     }
-    yield; const by = new Map(), L = [...this.things.values()]; for (const q of L) if (q.round !== round) this.things.delete(q.key);      // no longer in the world
-    for (const q of L) if (q.kind === 'shape') for (const a of lists(q.key)) { const l = by.get(a); if (l) l.push(q); else by.set(a, [q]); }
-    yield; for (const l of by.values()) if (l.length > 1 && l.some(q => q.need)) for (const q of l) q.stay = round;      // shapes that share a list go together or not at all
-    for (const q of this.things.values()) { const need = q.need || q.stay === round; if (need) { q.last = this.clock; if (q.asleep) this.work.push(q); } else if (!q.asleep && !q.never && this.clock - q.last > this.rules.away) this.work.push(q); q.up = need; }
+    const by = new Map(); n = 0; const rest = () => !(++n % 60);      // the same in small pieces: there are thousands of them
+    for (const q of [...this.things.values()]) { if (rest()) yield; if (q.round !== round) this.things.delete(q.key); /* no longer in the world */ else if (q.kind === 'shape') for (const a of q.lists ||= lists(q.key)) { const l = by.get(a); if (l) l.push(q); else by.set(a, [q]); } }
+    for (const l of by.values()) { if (rest()) yield; if (l.length > 1 && l.some(q => q.need)) for (const q of l) q.stay = round; }      // shapes that share a list go together or not at all
+    for (const q of [...this.things.values()]) { if (rest()) yield; const need = q.need || q.stay === round; if (need) { q.last = this.clock; if (q.asleep) this.work.push(q); } else if (!q.asleep && !q.never && this.clock - q.last > this.rules.away) this.work.push(q); q.up = need; }
   }
   // ---- every picture
   step(dt) {
