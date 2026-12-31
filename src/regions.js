@@ -6,6 +6,7 @@ import { RULES } from './regionrules.js';
 //   inside: true                    the inside of a building: shorter distances
 //   within: 'name'                  a part of another region: is only there when that one is, and goes with it
 //   at: { load: [..], unload: [..] }  distances of its own
+//   in: p => true                   is p in it? Else: where the distance is 0
 //   next: ['name']                  is needed as soon as one is in this region
 //   wants: (p, seen) => {...}       its own answer instead of the distances: { need: 0 may go, 1 may stay, 2 has to be there, seen: can one see it from there, far: metres }
 //   busy: () => true                somebody is in it, or it is being seen: never taken away
@@ -32,7 +33,7 @@ export class Regions {
   get(name) { return this.names.get(name); }
   dist(r, k) { const v = r.at?.[k] || (r.inside ? this.rules.inside : this.rules.outside)[k]; return v[Math.min(this.kind === 1 ? 1 : 0, v.length - 1)]; }
   // What somebody at p needs of it.
-  look(r, p) { if (r.wants) return r.within && this.get(r.within).state !== 2 ? { need: 0, seen: false, far: Infinity } : r.wants(p); const d = r.gap(p); return { need: d < this.dist(r, 'load') ? 2 : d < this.dist(r, 'unload') ? 1 : 0, seen: d === 0, far: d }; }
+  look(r, p) { if (r.wants) return r.within && this.get(r.within).state !== 2 ? { need: 0, seen: false, far: Infinity } : r.wants(p); const d = r.gap(p); return { need: d < this.dist(r, 'load') ? 2 : d < this.dist(r, 'unload') ? 1 : 0, seen: r.in ? r.in(p) : d === 0, far: d }; }
   // ---- every picture
   step(dt) { const f = this.draws.shift(); if (f) f(); this.clock += dt; if ((this.t += dt) < this.rules.every) return; const gone = this.t; this.t = 0; this.think(gone); }
   think(dt) {
@@ -65,4 +66,10 @@ export class Regions {
   ready(p) { return this.list.every(r => { if (r.within && this.get(r.within).state !== 2) return true; const w = this.look(r, p); return !w.seen || r.state === 2 && r.ready?.() !== false; }); }
   // for tests and for tools/check.js
   table() { return this.list.map(r => ({ region: r.name, state: ['not there', 'loading', 'there'][r.state], need: r.need, seen: r.seen, held: r.hold, 'unused s': Math.round(r.idle), MB: r.state === 2 ? Math.round(r.size()) : 0 })); }
+}
+// Takes a group out of the world and off the graphics chip: shapes, pictures. The programs stay: they are small, and making them is what takes long on a first visit. `gone(texture)` hears of every picture.
+const none = new Float32Array(0);
+export function drop(group, gone) {
+  group.removeFromParent();
+  group.traverse(o => { const g = o.geometry; if (!g) return; for (const a of [...Object.values(g.attributes), g.index]) if (a) a.array = none; /* emptied first: else the lists would be read back from the chip (spare.js) */ g.dispose(); for (const m of [o.material].flat()) for (const v of [...Object.values(m || {}), ...Object.values(m?.uniforms || {}).map(u => u?.value)]) if (v?.isTexture) { gone?.(v); v.dispose(); } });
 }

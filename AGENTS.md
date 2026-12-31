@@ -73,8 +73,8 @@ Never put real room numbers on the public site or in the public repo. Showing th
 
 The map keeps growing, and it must still run on a phone. Whatever is added costs nothing until somebody is near it, and nothing again after they have left. Follow these rules for every new building, room or area:
 
-- **Fetch it when somebody comes near.** A new area is a file of its own with its own models, loaded with `import()`. Nothing of it goes into the start of the game. Examples: `src/rocket-center/museumstate.js` (rooms of a building), `src/rocket-center/grounds.js` (an outdoor area).
-- **Let it go again.** Whoever walks away frees it: geometries, pictures and bodies. Leave a gap between the distance where it comes and the one where it goes, or it loads and unloads at the border. Phones get shorter distances.
+- **Fetch it when somebody comes near.** A new area is a file of its own with its own models, loaded with `import()`. Nothing of it goes into the start of the game. Examples: `src/rocket-center/rockethall.js` (the insides of two buildings, one of them room by room).
+- **Let it go again.** Whoever walks away frees it: geometries, pictures and bodies. When, is not decided by the area: see "Every new area is a region" below.
 - **Draw only what can be seen.** Walls hide a lot, but the graphics chip doesn't know. From inside, the outside is drawn only through windows and doors (`src/outlook.js`), and rooms only when a doorway shows them.
 - **Three steps of detail.** Far away a plain shape, near by the full one, small things only close up. Many alike things (trees, chairs, cars) are one instanced or merged mesh.
 - **Build in small pieces.** Work that takes longer than a few milliseconds is spread over several frames (`rest()` in `museumkit.js`, generators in `guide.js`). No frame may freeze the picture.
@@ -83,6 +83,30 @@ The map keeps growing, and it must still run on a phone. Whatever is added costs
 - **Small files.** Models are packed (`npm run models`), pictures are WebP, and phones get smaller ones.
 - **Doors stay shut until the room behind them is there**, so that nobody walks into an empty shell. Whoever is inside can always get out.
 - **Walls are known before they are drawn.** After changing a room of the museum run `node tools/museum_solids.mjs`, or the guide leads people through walls.
+
+### Every new area is a region
+
+`src/regions.js` alone decides what is in memory. An area never loads or frees itself, and has no distances or timers of its own. It registers once:
+
+```js
+regions.add({ name: 'My place', gap: p => metres, load: async job => {}, unload: () => {}, size: () => MB });
+```
+
+- `gap` is the distance from a point, 0 inside. `inside: true` for the inside of a building. Parts of an area, such as rooms, are regions with `within: 'My place'`. The other options are explained at the top of the file.
+- `load` works in pieces with `await job.rest()` between them, and gives shapes to the graphics chip with `await job.draw(...)`. It can be stopped at each of these, so `unload` must cope with half an area. `drop()` in the same file takes a group off the chip.
+- The world must work without it: ground, paths and walls that guide and people need stay in memory, and stay small.
+- All numbers are in `src/regionrules.js`. Change them only with measurements.
+- After a change to either file run `node tools/regions_test.mjs`. In the browser `c.regions()` of `tools/check.js` shows what is there and why.
+
+### Limits for a new area
+
+1. **Before anybody comes near:** at most a stand-in that shows from afar: 100 kB to fetch, 5 MB of memory, 5,000 triangles, no more than 5 shaders. The start of the game fetches nothing else of it.
+2. **On arrival:** at most 3 MB to fetch, no single file over 1 MB.
+3. **While somebody is there:** at most 150 MB of pictures, 60 MB of shapes and 30 MB of script; half of that on a phone.
+4. **After leaving:** it all goes after about a minute, and at most 10 MB stay. Distances and time are in `src/regionrules.js`.
+5. **In one view:** at most 300 draw calls and 1.5 million triangles, shadows included.
+6. **Shaders:** at most 10 new ones. Use the materials that are there.
+7. **Test it:** `node tools/visits.mjs <address> "<place>"` goes there, leaves and comes back three times, on a computer's screen and with `--phone` on a phone's. After the third time at most 20 MB more may be held than after the first.
 
 ## Tests before a pull request
 
@@ -133,6 +157,7 @@ Take the numbers on `main` first and then on your branch, on the same computer, 
 | Longest frame, hitches | `c.speed(15000)` while walking into the new area | No frame over 50 ms; explain any that remain |
 | Triangles and draw calls | `c.speed()` at the busiest spot | Inside and in new areas 1 to 2 million triangles at most; on the open campus no more than on `main` |
 | Memory near and far | `c.leak(x, z)` | After the second round the numbers stay about the same |
+| Memory after leaving | `node tools/visits.mjs` | At most 20 MB more after the third visit than after the first |
 | Memory far away | `c.memory()` on the campus right after the start | About the same as on `main` |
 | Loading time | From the click on start to the first picture, and from arriving to the area being there; with an empty cache and with a full one | Start no slower than `main` |
 

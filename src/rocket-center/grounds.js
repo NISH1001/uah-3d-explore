@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RULES } from '../regionrules.js';
 import { cells } from '../cells.js';
 import { level } from '../sight.js';
 import { sets } from '../plainer.js';
@@ -34,9 +35,9 @@ export class Grounds {
   covers(x, z, r = NEAR) { return Math.hypot(x - AT[0], z - AT[1]) < r; }
   // Is this a place that is not there yet? Then `f` is called as soon as it is. Only the last one who asks is remembered.
   // `goal`: where they will arrive, so that the rooms there are fetched meanwhile.
-  // The same for a hall or a room in it that is not made (hallrest.js, museumhall.js; `rooms`: rocketHall.rooms): whoever jumps right into it does so once it stands, after 15 s at the latest.
-  wait(x, z, f) { if (this.passed) return false; this.then = this.goal = this.late = null; if (this.state >= 2) this.late = this.state === 2 && this.rooms?.find(r => r.inside({ x, z }) && !r.ready(x, z)) || null; if (this.state >= 2 && !this.late || !this.covers(x, z)) return false; this.limit = performance.now() + 15000; this.then = f; this.goal = new THREE.Vector3(x, 0, z); this.fast = true; this.say?.('Opening the Rocket Center …'); this.start(); return true; }
-  update(p, h) { if (this.state === 0) { if (this.covers(p.x, p.z)) this.start(); } else if (this.state === 2) { if (this.late && (this.late.ready(this.goal.x, this.goal.z) || performance.now() > this.limit)) { const f = this.then; this.late = this.then = this.goal = null; queueMicrotask(() => { this.passed = true; try { f(); } finally { this.passed = false; } }); } for (const q of this.parts) q.step(h.step, h.player, h.driving); } }
+  // The same for any region that is not in memory (src/regions.js): whoever jumps right into it does so once it stands, or when patience ends.
+  wait(x, z, f) { if (this.passed) return false; this.then = this.goal = null; this.late = this.state === 2 && !!this.regions && !this.regions.ready({ x, z }); if (this.state >= 2 && !this.late || !this.covers(x, z)) return false; this.limit = performance.now() + RULES.patience * 1000; this.then = f; this.goal = new THREE.Vector3(x, 0, z); this.fast = true; this.say?.('Opening the Rocket Center …'); this.start(); return true; }
+  update(p, h) { if (this.state === 0) { if (this.covers(p.x, p.z)) this.start(); } else if (this.state === 2) { if (this.late && (this.regions.ready(this.goal) || performance.now() > this.limit)) { const f = this.then; this.then = this.goal = null; this.late = false; queueMicrotask(() => { this.passed = true; try { f(); } finally { this.passed = false; } }); } for (const q of this.parts) q.step(h.step, h.player, h.driving); } }
   start() { if (this.state === 0) this.done = this.make().catch(e => { console.error('The Rocket Center could not be built', e); this.state = 3; const f = this.then; this.then = this.goal = null; f?.(); }); return this.done; }
   async make() {
     this.state = 1; const { terrain, town, physics, touch } = this, W = town.userData, next = () => new Promise(requestAnimationFrame), rest = rests(4), hurry = rests(14), breathe = () => (this.fast ? hurry : rest)();
