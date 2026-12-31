@@ -22,7 +22,7 @@ const sides = (m, lobby) => {
 };
 export async function build(rest, touch) {
   const model = await fetchTail(touch);
-  const S = new Sheet(touch ? 1024 : 2048, 2), solid = [], parts = [], fire = S.put(760, 420, blaze), block = (w, h, d, x, y, z, turn = 0, tread = false) => solid.push({ w, h, d, x, y, z, turn, tread }), add = (name, f) => { const M = new Shape(); f(M); parts.push([name, M]); };
+  const S = new Sheet(touch ? 1024 : 2048, touch ? 3 : 2), solid = [], parts = [], fire = S.put(760, 420, blaze), block = (w, h, d, x, y, z, turn = 0, tread = false) => solid.push({ w, h, d, x, y, z, turn, tread }), add = (name, f) => { const M = new Shape(); f(M); parts.push([name, M]); };
   const T = (t, h, c, f, w) => S.text(t, h, c, f, w), put = (M, slot, x, y, z, h, fx, fz, col, k) => M.board(x, y, z, h * slot.ratio, h, fx, fz, slot, col, k);
   // a picture for a panel: a coloured ground, a heading, grey lines for the small print, and a plain drawing
   const poster = (w, h, bg, head, draw, ink = '#f2f0ea') => S.put(w, h, (q, a, b) => { q.fillStyle = bg; q.fillRect(0, 0, a, b); draw?.(q, a, b); q.fillStyle = ink; let s = 34; q.font = `700 ${s}px Arial`; while (q.measureText(head).width > a - 24 && s > 9) q.font = `700 ${--s}px Arial`; q.textBaseline = 'top'; q.fillText(head, 12, 12); q.globalAlpha = .55; for (let i = 0; i < 5; i++) q.fillRect(12, b - 58 + i * 10, (a - 24) * (.9 - (i * 37 % 5) * .09), 3); q.globalAlpha = 1; });
