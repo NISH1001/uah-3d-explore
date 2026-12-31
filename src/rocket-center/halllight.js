@@ -36,12 +36,14 @@ const none = (() => { let t; return () => t ||= (() => { const q = new THREE.Dat
 export const lightUniforms = () => ({ uBaked: { value: 0 }, uAir: { value: [none(), none(), none(), none()] }, uAirL: { value: [none(), none(), none(), none()] }, uFloorL: { value: null }, uRound: { value: flat() } });
 // Fetches the pictures one after the other and lets the new light come up within a second. step() is called for every picture of the game.
 export class HallLight {
-  constructor(u, touch) { Object.assign(this, { u, touch, state: 0, on: 0 }); }
+  constructor(u, touch) { Object.assign(this, { u, touch, state: 0, on: 0, got: [], gone: false }); }
+  // lets its pictures go; those still on their way are dropped when they arrive
+  free() { this.gone = true; for (const t of this.got) t.dispose(); this.got.length = 0; }
   async fetch(renderer) {
-    this.state = 1; const rest = () => new Promise(requestAnimationFrame), give = async t => { for (const q of [].concat(t)) { await rest(); renderer.initTexture(q); } return t; }; try { const u = this.u, t = this.touch, got = { uFloorL: await give(await floor(t)), uAir: await give(await air('hall', t, rest)), uAirL: await give(await air('lobby', t, rest)), uRound: await give(await round()), ...t ? {} : { uStand: await give(await stand()) } }; for (const k in got) u[k].value = got[k]; if (!t) u.uMaps.value.y = 1; this.state = 2; }
-    catch (e) { console.warn('The light of the long hall did not load', e); this.state = 3; }
+    this.state = 1; const rest = () => new Promise(requestAnimationFrame), give = async t => { for (const q of [].concat(t)) { await rest(); if (this.gone) { [].concat(t).forEach(q => q.dispose()); throw new Error('let go'); } renderer.initTexture(q); this.got.push(q); } return t; }; try { const u = this.u, t = this.touch, got = { uFloorL: await give(await floor(t)), uAir: await give(await air('hall', t, rest)), uAirL: await give(await air('lobby', t, rest)), uRound: await give(await round()), ...t ? {} : { uStand: await give(await stand()) } }; for (const k in got) u[k].value = got[k]; if (!t) u.uMaps.value.y = 1; if (!this.drawn) u.uBaked.value = this.on = 1; /* nobody sees it come up: then it is there in full for whoever arrives */ this.state = 2; }
+    catch (e) { if (this.gone) return; console.warn('The light of the long hall did not load', e); this.state = 3; }
   }
-  step(renderer) { if (!this.state) this.fetch(renderer); if (this.state === 2 && this.on < 1) { this.on = Math.min(1, this.on + .03); this.u.uBaked.value = this.on; } }
+  step(renderer, drawn = true) { this.drawn ||= drawn; if (!this.state) this.fetch(renderer); if (this.state === 2 && this.on < 1) { this.on = Math.min(1, this.on + .03); this.u.uBaked.value = this.on; } }
 }
 
 const f = x => { const s = (+x).toFixed(4); return x < 0 ? `(${s})` : s; }, v3 = a => `vec3(${a.map(f)})`;

@@ -7,6 +7,7 @@ import { townStops } from './townlights.js';
 import { SOUTH_TURNS } from './pikesouth.js';
 import { PIKE_RIGHT } from './pikelanes.js';
 export const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const BLOCK = 64;      // metres along a side
 const KINDS = { service: 6, unclassified: 11, residential: 9, secondary: 19 }, EDGE = 10.4;      // metres per second; and how far from the edge of the map roads end
 // One-way halves of divided roads, driven in the order of their points (OpenStreetMap ways).
 const ONE = new Set([184049917, 7824402, 54149355, 406366694, 610302555, 610302554, 7824718, 79874580, 587521339, 639183140, 587521336, 59580411, 587521337, 587521338, 59580412, 384343740, 1463738444, 384343734]);
@@ -38,8 +39,14 @@ export class Roads {
     // directed pieces: 2k forwards, 2k + 1 backwards
     const E = this.edges = []; for (const r of R) { let a = node(r.pts[0], 1.2); for (let i = 1; i < r.pts.length; i++) { const b = node(r.pts[i], 1.2); if (a === b) continue; const A = N[a], B = N[b], len = Math.hypot(B.x - A.x, B.z - A.z), x = (B.x - A.x) / len, z = (B.z - A.z) / len; for (const [p, q, s] of [[a, b, 1], [b, a, -1]]) { const e = E.push({ id: E.length, a: p, b: q, x: x * s, z: z * s, len, r, no: r.one && s < 0 }) - 1; if (!E[e].no) { N[p].out.push(e); N[q].in.push(e); } } N[a].deg++; N[b].deg++; a = b; } }
     for (const e of E) e.deck = e.r.deck || [e.a, e.b].some(k => [...N[k].out, ...N[k].in].some(f => E[f].r.deck) || terrain.over?.(N[k].x, N[k].z));
-    this.ban = new Set(); this.grid = new Map(); for (const e of E) { if (e.no) continue; const n = Math.max(1, Math.ceil(e.len)), h = Math.atan2(-e.x, -e.z); for (const O of e.r.main ? [-1.75, 1.75] : [this.lane(e)]) for (let i = 0; i <= n; i++) { const t = e.len * i / n, o = e.r.slip ? this.beside(e, N[e.a].x + e.x * t, N[e.a].z + e.z * t) : O, x = N[e.a].x + e.x * t - e.z * o, z = N[e.a].z + e.z * t + e.x * o, k = key(Math.floor(x), Math.floor(z)); const s = { e: e.id, t, x, z, h, o }; this.grid.get(k)?.push(s) || this.grid.set(k, [s]); } }
+    this.ban = new Set(); this.near = new Map(); this.made = new Map(); for (const e of E) { if (e.no) continue; const A = N[e.a], B = N[e.b], m = .01 + Math.max(1.75, Math.abs(this.lane(e)), ...(e.r.slip ? e.r.os.map(Math.abs) : [])), f = v => Math.floor(v / BLOCK); for (let i = f(Math.min(A.x, B.x) - m); i <= f(Math.max(A.x, B.x) + m); i++) for (let j = f(Math.min(A.z, B.z) - m); j <= f(Math.max(A.z, B.z) + m); j++) { const k = key(i, j); this.near.get(k)?.push(e.id) || this.near.set(k, [e.id]); } }
     this.key = key; this.rows();
+  }
+  // The lanes as points a metre apart, by square metre. For all roads together that is 20 MB, and nobody drives everywhere: a block of them is made when somebody first asks about a spot in it.
+  spots(i, j) {
+    const I = Math.floor(i / BLOCK), J = Math.floor(j / BLOCK), b = this.key(I, J); let g = this.made.get(b); if (g) return g.get(this.key(i, j)); this.made.set(b, g = new Map()); const N = this.nodes;
+    for (const id of this.near.get(b) || []) { const e = this.edges[id], n = Math.max(1, Math.ceil(e.len)), h = Math.atan2(-e.x, -e.z); for (const O of e.r.main ? [-1.75, 1.75] : [this.lane(e)]) for (let i = 0; i <= n; i++) { const t = e.len * i / n, o = e.r.slip ? this.beside(e, N[e.a].x + e.x * t, N[e.a].z + e.z * t) : O, x = N[e.a].x + e.x * t - e.z * o, z = N[e.a].z + e.z * t + e.x * o, X = Math.floor(x), Z = Math.floor(z); if (Math.floor(X / BLOCK) !== I || Math.floor(Z / BLOCK) !== J) continue; const k = this.key(X, Z), s = { e: e.id, t, x, z, h, o }; g.get(k)?.push(s) || g.set(k, [s]); } }
+    return g.get(this.key(i, j));
   }
   // How far right of the middle of the road the lane is.
   lane(e) { const { r } = e; return r.main ? 1.75 : r.slip ? 0 : r.off ? r.off : r.two ? 1.85 : r.one && r.w <= 9 ? 0 : r.w / 4; }
@@ -50,7 +57,7 @@ export class Roads {
   speed(e) { return e.r.v ? e.r.v : e.r.slip ? 13 : KINDS[e.r.kind]; }
   // Black top, not a footpath and not grass.
   road(x, z) { return this.terrain.tar(x, z); }
-  *around(x, z, r) { for (let i = Math.floor(x - r); i <= x + r; i++) for (let j = Math.floor(z - r); j <= z + r; j++) for (const s of this.grid.get(this.key(i, j)) || []) if (Math.hypot(s.x - x, s.z - z) < r) yield s; }
+  *around(x, z, r) { for (let i = Math.floor(x - r); i <= x + r; i++) for (let j = Math.floor(z - r); j <= z + r; j++) for (const s of this.spots(i, j) || []) if (Math.hypot(s.x - x, s.z - z) < r) yield s; }
   // All bays, painted or not, that a car can be left in. The charging ones are for charging.
   rows() { this.bays = ROWS.flatMap(r => Array.from({ length: r.n - (r.ev || 0) }, (_, i) => { const b = r.bay || BAY; return i === r.mine || r.keep?.includes(i) ? null : { x: r.x + r.dx * b * i, z: r.z + r.dz * b * i, h: r.h }; })).filter(b => b && Math.hypot(b.x - KEEP.x, b.z - KEEP.z) > 4 && this.road(b.x, b.z)); }
   hop(e, f) { const E = this.edges, a = E[e], b = E[f]; if (f === (e ^ 1) || this.ban.has(e * 65536 + f) || b.shut) return 1e9; const c = a.x * b.x + a.z * b.z; if (!a.r.slip && !b.r.slip && a.x * b.z - a.z * b.x > .5) { const n = this.nodes[a.b]; if (n.x > -20 && PAST.some(q => Math.hypot(q[0] - n.x, q[1] - n.z) < 22)) return 25; } return c < -.85 ? 1e9 : c < -.3 ? 20 : c < .85 ? b.r.main || a.r.main ? 5 : 2 : 0; }

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 
 const at = new WeakMap(), S = new THREE.Sphere(), v = new THREE.Vector3(), B = new THREE.Box3(), ASK = 0x8d6a;      // ANY_SAMPLES_PASSED_CONSERVATIVE
 const F = new THREE.Frustum(), P4 = new THREE.Matrix4(), T = new THREE.Quaternion();
+const NONE = THREE.Object3D.prototype;      // what has a call of its own before or after it is drawn is always drawn; the squares of ground and roads only carry a copy of the empty one (cells.js)
 let me = null;
 const test = THREE.Frustum.prototype.intersectsObject; THREE.Frustum.prototype.intersectsObject = function (o) { return test.call(this, o) && (!me || me.shows(o)); };
 
@@ -22,7 +23,7 @@ export class Hidden {
     let q = at.get(o); if (q === undefined) at.set(o, q = this.fit(o)); if (q === null) return true;
     if (q.f !== this.n - 1) { q.out = false; q.no = 0; q.turn++; } q.f = this.n; this.list.push(q); if (q.out) this.gone++; return !q.out;
   }
-  fit(o) { const m = o.material; return !o.isMesh || this.not.has(o) || o === this.mark || Array.isArray(m) || !m.depthTest || !o.isSkinnedMesh && (Object.hasOwn(o, 'onBeforeRender') || Object.hasOwn(o, 'onAfterRender')) ? null : { o, g: o.geometry, f: -9, out: false, no: 0, turn: 0, i: this.i = (this.i || 0) + 1, w: null, v: o.instanceMatrix?.version }; }
+  fit(o) { const m = o.material; return !o.isMesh || this.not.has(o) || o === this.mark || Array.isArray(m) || !m.depthTest || !o.isSkinnedMesh && (o.onBeforeRender !== NONE.onBeforeRender || o.onAfterRender !== NONE.onAfterRender) ? null : { o, g: o.geometry, f: -9, out: false, no: 0, turn: 0, i: this.i = (this.i || 0) + 1, w: null, v: o.instanceMatrix?.version }; }
   // The box round it, in the world: worked out anew only when it has moved.
   place(q) {
     const { o } = q, e = o.matrixWorld.elements; let w = q.w; if (w && !o.isSkinnedMesh && !q.moves) { let i = 0; while (i < 16 && w[i] === e[i]) i++; if (i === 16) return w; } if (!w) w = q.w = new Float64Array(22); w.set(e);
@@ -37,7 +38,7 @@ export class Hidden {
     const t0 = performance.now(); let k = 0, late = false; for (const a of wait) { if (late ||= performance.now() - t0 > 4) { wait[k++] = a; continue; } const { q } = a, old = this.n - a.n > 40; if (!old && !gl.getQueryParameter(a.k, gl.QUERY_RESULT_AVAILABLE)) { wait[k++] = a; continue; } const seen = old || gl.getQueryParameter(a.k, gl.QUERY_RESULT); if (old) gl.deleteQuery(a.k); else this.spare.push(a.k); q.busy = false; if (q.turn !== a.turn) continue; if (seen) { q.out = false; q.no = 0; } else if (++q.no > 1) q.out = true; } wait.length = k;
     if ((this.cost = (this.cost || 0) * .9 + (performance.now() - t0) * .1) > 1.5) { this.off = true; for (const a of wait) gl.deleteQuery(a.k); for (const c of this.spare) gl.deleteQuery(c); wait.length = this.spare.length = 0; this.mark.visible = this.armed = false; return; }
     // the boxes of everything there is, a millisecond's worth at a time, so that they are there before one travels
-    if (go && !this.known) { this.known = []; this.scene.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && !o.geometry.boundingBox) this.known.push(o.geometry); }); } if (go && this.known.length) { const t1 = performance.now() + 1; while (this.known.length && performance.now() < t1) { const g = this.known.pop(); if (!g.boundingBox && g.attributes.position?.array) g.computeBoundingBox(); } }
+    if (go && !this.known) { this.known = []; this.scene.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && !o.geometry.boundingBox) this.known.push(o.geometry); }); } if (go && this.known.length) { const t1 = performance.now() + 1; while (this.known.length && performance.now() < t1) { const g = this.known.pop(); if (!g.boundingBox && g.attributes.position?.array?.length) g.computeBoundingBox(); } }
     if (!go) return; this.pace = Math.max(this.pace * .9, Math.min(far, 3)); if (far > 3) { this.n++; this.pace = 0; } me = this;      // after a jump nothing counts as just seen, so all is drawn
   }
   after() { me = null; this.mark.visible = this.armed = false; }

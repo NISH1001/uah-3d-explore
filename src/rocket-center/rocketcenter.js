@@ -48,7 +48,7 @@ export function* buildRocketCenter(terrain, o, touch) {
   const sx = -1091, sz = 1342, floor = 5.06 + .1; { const V = moonRocket(sx, floor, sz, touch), base = new THREE.CylinderGeometry(11, 11, .8, 48); base.translate(sx, floor - .4, sz); const disc = new THREE.Mesh(base, paving(0xbab2a3, [sx, sz])); disc.receiveShadow = true; far.push(V.o, disc); groups.push([V.near, sx, sz, touch ? 160 : 420]); pads.push([sx, sz, 11, floor]); }
   yield;
   // ---- Davidson Center: src/rocket-center/davidson.js
-  const X = new Kit({}); for (let k = 0; k < 5; k++) X.tube(L.no, sx + (k ? Math.cos(k * D90 + D90 / 2) * 4.62 : 0), floor, sz + (k ? Math.sin(k * D90 + D90 / 2) * 4.62 : 0), 1.9, 1.7, 3, 8);      // the engines stop you
+  const X = new Kit({});
   const pane = buildDavidson(K, T, X, L, y, say);
   yield;
   // ---- the museum: src/rocket-center/museum.js, and beside it what src/rocket-center/frontpieces.js holds

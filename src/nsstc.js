@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { loadModel } from './models.js';
 import { TINT } from './inside.js';
+import { small } from './letgo.js';
 import noise from './noise.glsl.js';
 
 // Procedural surface detail in world metres; the Blender bake supplies only the occlusion.
@@ -18,7 +19,7 @@ diffuseColor.rgb*=mix(vec3(.62,.66,.7),vec3(1.25,1.02,.8),fract(id*7.3))*(.55+.9
 };
 export async function loadNSSTC() {
   const [scene, ao] = await Promise.all([loadModel('nsstc'), new THREE.TextureLoader().loadAsync('models/nsstc_ao.webp')]);
-  ao.flipY = false; ao.anisotropy = 8;
+  ao.flipY = false; ao.anisotropy = 8; small(ao, 'R8');      // only its red is read: a quarter of the memory
   scene.traverse(o => {
     if (!o.isMesh) return; const n = o.material.name.replace(/\.\d+$/, ''), m = o.material = new THREE.MeshStandardMaterial({ color: o.material.color, roughness: .9 });
     o.castShadow = o.receiveShadow = true;

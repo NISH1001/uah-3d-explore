@@ -2,7 +2,7 @@
 // Ground, trees, houses and light towers: public/data/park.json (tools/build_park.py). Fences, bases, dugouts and stands are read off the 2024 lidar, looks are after public photos of the place; signs are in plain letters.
 import * as THREE from 'three';
 import { letgo } from './letgo.js';
-import { Terrain, redGreen } from './terrain.js';
+import { Terrain, Surface } from './terrain.js';
 import { Kit, looks, sign } from './outer.js';
 import { heights, canvas } from './sparkman.js';
 import { dress, Paint, zinc, concrete, board, still } from './roadlook.js';
@@ -49,7 +49,7 @@ export function joinPark(terrain, world, o, touch) {
   // the strip along John Wright Drive gets the front of the plaza and the ends of the walks
   const strip = terrain.more.find(t => t.g.x0 === 590 && t.g.z0 === -40), on = (c, T) => { const q = c.getContext('2d', { willReadFrequently: true }); q.setTransform(c.width / T.w, 0, 0, c.height / T.d, 0, 0); q.translate(-T.g.x0, -T.g.z0); return q; };
   const tint = (q, T) => { surfaces({ __proto__: null, ...shim(q, { '#f00': '#707274', '#0f0': '#c9c2b2', '#00f': '#5a4632' }) }, o); void T; };
-  if (strip) { surfaces(on(strip.mask, strip), { roads: [] }); const s = document.createElement('canvas'); s.width = s.height = 1024; const q = s.getContext('2d', { willReadFrequently: true }); q.drawImage(strip.mask, 0, 0, 1024, 1024); strip.surf = redGreen(q.getImageData(0, 0, 1024, 1024).data); tint(on(strip.air.image || strip.air, strip), strip); }
+  if (strip) { surfaces(on(strip.mask, strip), { roads: [] }); const s = document.createElement('canvas'); s.width = s.height = 1024; const q = s.getContext('2d', { willReadFrequently: true }); q.drawImage(strip.mask, 0, 0, 1024, 1024); strip.surf = new Surface(q.getImageData(0, 0, 1024, 1024).data); tint(on(strip.air.image || strip.air, strip), strip); }
   const N = touch ? 1024 : 2048, [pic, f] = canvas(N, N); f.setTransform(N / FIELD[2], 0, 0, N / FIELD[3], 0, 0); f.translate(-FIELD[0], -FIELD[1]); fields(f); const over = letgo(new THREE.CanvasTexture(pic)); over.colorSpace = THREE.SRGBColorSpace; over.flipY = false; over.premultiplyAlpha = true; over.anisotropy = 8;
   o.parts.forEach((p, n) => {
     const h = o.H[n], { x0, z0, nx, nz } = p, w = (nx - 1) * 2, d = (nz - 1) * 2, F = 6;

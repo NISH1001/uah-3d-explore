@@ -13,6 +13,8 @@ export class Afar {
       if (!((o.isInstancedMesh ? o.boundingSphere : g.boundingSphere).radius > 0)) return; this.had.add(o); this.list.push({ o, e, mist: !o.land && !o.isInstancedMesh && [o.material].flat().every(m => m.isMeshStandardMaterial && m.fog) && (o.strip || (g.index || g.attributes.position).count > 12000 || g.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() < 20), flat: !!o.flat && g.type === 'PlaneGeometry' && o.material.side === THREE.FrontSide && !o.castShadow });
     });
   }
+  // What is taken away for good is not to be kept alive here.
+  forget(group) { const G = new Set(); group.traverse(o => G.add(o)); this.list = this.list.filter(q => !G.has(q.o)); }
   look(q) {
     const { o, e, flat, mist } = q, s = o.whole?.s || (o.isInstancedMesh ? o.boundingSphere : o.geometry.boundingSphere),      // a part of a larger set goes when the whole set would
       k = o.matrixWorld.getMaxScaleOnAxis(), r = s.radius * k, off = !o.layers.mask, n = (c.copy(s.center).applyMatrix4(o.matrixWorld).distanceTo(this.at) - r) * (off ? 1.05 : 1);
