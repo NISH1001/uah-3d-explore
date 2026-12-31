@@ -102,7 +102,7 @@ regions.add({ name: 'My place', gap: p => metres, load: async job => {}, unload:
 - **A piece of the outdoors** (streets, houses, trees, a park) goes through `areas.add(...)` in `src/areas.js`: a list of spots from which it is seen, and a generator that builds it bit by bit, with a `yield` wherever it may pause. Examples: `src/campusareas.js`, `src/chargerpark.js`. The insides of the Fitness Center and the café are in `src/insides.js`.
 - Shapes that several areas use, such as the model of a tree, are told to `lasting()` in `src/areas.js`. Without it they lose their points everywhere as soon as one of the areas goes.
 - What other files read from an area (paths, names, trunks of trees, the ground under it) is made at the start, not inside the generator.
-- Where a building has to stay because people live in it, its pictures can still go: `src/nsstcpics.js` does that for NSSTC. A picture may only go if it can be sent or painted again; signs made with `later()` in `src/letgo.js` always can, and look the same each time.
+- The inside of a building only has to be hidden while nobody is near (`group.visible = false`). `src/asleep.js` does the rest for every building: shapes and pictures that are hidden and far away leave the graphics chip after a minute and are back before they are seen. It knows no building by name or place, and it has to stay that way (`node tools/asleep_test.mjs`). Signs made with `later()` in `src/letgo.js` can be painted again and look the same each time.
 - All numbers are in `src/regionrules.js`. Change them only with measurements.
 - After a change to either file run `node tools/regions_test.mjs`. In the browser `c.regions()` of `tools/check.js` shows what is there and why.
 
