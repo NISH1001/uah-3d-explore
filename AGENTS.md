@@ -99,6 +99,9 @@ regions.add({ name: 'My place', gap: p => metres, load: async job => {}, unload:
 - `gap` is the distance from a point, 0 inside. `inside: true` for the inside of a building. Parts of an area, such as rooms, are regions with `within: 'My place'`. The other options are explained at the top of the file.
 - `load` works in pieces with `await job.rest()` between them, and gives shapes to the graphics chip with `await job.draw(...)`. It can be stopped at each of these, so `unload` must cope with half an area. `drop()` in the same file takes a group off the chip.
 - The world must work without it: ground, paths and walls that guide and people need stay in memory, and stay small.
+- **A piece of the outdoors** (streets, houses, trees, a park) goes through `areas.add(...)` in `src/areas.js`: a list of spots from which it is seen, and a generator that builds it bit by bit, with a `yield` wherever it may pause. Examples: `src/campusareas.js`, `src/chargerpark.js`. The insides of the Fitness Center and the café are in `src/insides.js`.
+- Shapes that several areas use, such as the model of a tree, are told to `lasting()` in `src/areas.js`. Without it they lose their points everywhere as soon as one of the areas goes.
+- What other files read from an area (paths, names, trunks of trees, the ground under it) is made at the start, not inside the generator.
 - All numbers are in `src/regionrules.js`. Change them only with measurements.
 - After a change to either file run `node tools/regions_test.mjs`. In the browser `c.regions()` of `tools/check.js` shows what is there and why.
 
