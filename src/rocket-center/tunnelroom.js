@@ -52,13 +52,13 @@ vec3 seen(vec3 o,vec3 d,float w){
 void main(){
   int kind=int(vK.x+.5);float gloss=vK.y/255.,metal=vK.z/255.,px=length(fwidth(vP));vec3 I=normalize(vP-eye),n=normalize(vN);if(dot(n,I)>0.)n=-n;vec3 col=pow(vC,vec3(2.2)),c;
   if(kind==3){float e=.62+.38*smoothstep(0.,.18,vU.x)*(1.-smoothstep(.82,1.,vU.x));vec2 h=fract(vec2(vU.x*6.,vU.y*54.))-.5;float dots=clamp(1.3-px*90.,0.,1.);c=mix(vec3(.4,.88,1.),vec3(1.),.25)*vK.y/255.*2.4*e*(1.-.25*dots*smoothstep(.2,.34,length(h)));}
-  else if(kind==8){vec2 u=vec2(vK.w*256.,700.)/vec2(2048.,1024.)+(.04+.92*vU)*vec2(.125,.25);float v=texture2D(uPrint,u).r;c=mix(col*v*.4,mix(col,vec3(1.),.3)*1.5,smoothstep(.55,1.,v));}
+  else if(kind==8){vec2 u=vec2(vK.w*256.,700.)/vec2(2048.,1024.)+(.04+.92*vU)*vec2(.125,.25);float v=texture2D(uPrint,u).r;c=mix(col*v*.02,mix(col,vec3(1.),.2)*1.3,smoothstep(.55,1.,v));}
   else if(kind==7){float F=pow(1.-abs(dot(n,I)),3.);vec3 r=reflect(I,n);float edge=length(vP.xz-vec2(X0,26.4+3.*floor((vP.z-24.9)/3.)));float rim=smoothstep(.485,.5,edge);c=seen(vP+n*.02,r,.04)*(.1+.7*F)+vec3(.22,.74,1.)*(rim*.55+.02);gl_FragColor=vec4(c*uLamp*2.6,.05+.4*F+.5*rim);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     return;}
   else{
-    vec3 L;if(kind==6)L=vec3(.13,.38,.52)*(.55+.45*n.y);else{vec3 t=texture2D(uLit,vL).rgb;L=mix(vec3(.05,.19,.29)*(.62+.38*dot(n,vec3(.42,.78,-.46))),t*t*4.,uOn);}
+    vec3 L;if(kind==6)L=vec3(.05,.2,.48)*(.55+.45*n.y);else{vec3 t=texture2D(uLit,vL).rgb;L=mix(vec3(.05,.19,.29)*(.62+.38*dot(n,vec3(.42,.78,-.46))),t*t*4.,uOn);}
     float rough=1.-gloss,wide=.05+rough*.55;vec3 f0=mix(vec3(.04),vec3(.72,.76,.78),metal);
     if(kind==1){bool flat_=vK.w>.5;
       // thin sheet is never quite even; crimps where it is bent, screws in the straight parts
@@ -87,7 +87,7 @@ void main(){
 
 const blank = () => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; return t; };
 // true as long as the shape is newer than its light: then the light is even, and nothing is fetched
-const SOON = true;
+const SOON = false;
 export class Tunnel {
   constructor(touch, eye, s = tunnelShape({ low: touch })) {
     const g = new THREE.BufferGeometry(), U16 = s.count > 65535 ? Uint32Array : Uint16Array; this.touch = touch; this.dots = s.count; g.setIndex(new THREE.BufferAttribute(new U16(s.I), 1)); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(s.P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(s.N, x => Math.round(x * 127)), 3, true)); g.setAttribute('tint', new THREE.BufferAttribute(new Uint8Array(s.C), 3, true)); g.setAttribute('make', new THREE.BufferAttribute(new Uint8Array(s.K), 4)); g.setAttribute('lit', new THREE.BufferAttribute(Uint16Array.from(s.L, x => Math.round(x * 65535)), 2, true)); g.setAttribute('spot', new THREE.BufferAttribute(new Float32Array(s.S), 2));

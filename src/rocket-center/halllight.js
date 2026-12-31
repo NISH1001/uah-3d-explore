@@ -10,7 +10,7 @@ export const TOP = { day: 1.2, lamp: 5, floorDay: 1, floorLamp: 2.5, roundDay: 1
 // lo, hi: the room; n: blocks along, up and across; pow: how much thinner the low blocks are
 export const AIR = {
   hall: { lo: [.4, .04, 2.2], hi: [144.85, 18.7, 29.2], n: [194, 22, 38], small: [130, 16, 28], pow: 1.45 },
-  lobby: { lo: [134, -4.25, -16], hi: [206, 5.3, 48], n: [96, 14, 86], small: [64, 10, 56], pow: 1 },
+  lobby: { lo: [144.6, -4.15, 14], hi: [184, 5, 45], n: [80, 22, 64], small: [54, 16, 42], pow: 1 },
 };
 export const FLOOR_ = { lo: [0, 2], hi: [145.2, 29.4], n: [1742, 330] };
 export const ROUND = { hall: [8, 32, 56, 80, 104, 132], t: 12, h: 2.5, lobby: [[152.4, 1.7, 30], [161, -2.6, 34]], w: 256, tall: 128 };
@@ -47,9 +47,9 @@ const f = x => { const s = (+x).toFixed(4); return x < 0 ? `(${s})` : s; }, v3 =
 const block = (name, tex, A) => `vec3 ${name}(vec3 p,vec3 n){vec3 q=clamp((p-${v3(A.lo)})/${v3(A.hi.map((h, i) => h - A.lo[i]))},0.,1.);q.y=pow(q.y,${f(1 / A.pow)});vec3 z=vec3(textureSize(${tex}[0],0)).xzy;q=((z-1.)*q+.5)/z;vec4 a=textureLod(${tex}[0],q.xzy,0.),b=textureLod(${tex}[1],q.xzy,0.),c=textureLod(${tex}[2],q.xzy,0.),d=textureLod(${tex}[3],q.xzy,0.);vec3 w=n*n,s=step(0.,n),e=mix(b.rgb,a.rgb,s),l=mix(d.rgb,c.rgb,s);return uDay*(DAYK*${f(TOP.day)}*dot(e*e,w))+uLamp*(LAMPK*${f(TOP.lamp)}*dot(l*l,w))*vec3(a.a,b.a,c.a);}`;
 // for hallmesh.js: air() for the hall, airL() for the lobby, ground() for the hall's floor, all_() what is seen all round
 export const LIGHT = `uniform float uBaked;
-const float DAYK=3.4;
+const float DAYK=4.2;
 // in the evening the lamps are all there is, and the eye gets used to them
-#define LAMPK (1.7*mix(2.1,1.,smoothstep(.15,.6,uDay.g/max(uLamp.g,.001))))
+#define LAMPK (.95*mix(1.75,1.,smoothstep(.15,.6,uDay.g/max(uLamp.g,.001))))
 #if HALL
 uniform sampler3D uAir[4];uniform sampler2D uFloorL;
 ${block('air', 'uAir', AIR.hall)}

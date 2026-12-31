@@ -3,7 +3,7 @@ import { make, ARMY, CLEAN, EARTH, PAINT, STONE } from './fleetshape.js';
 // The lunar module on its crater floor, after a public picture of September 2025: an orange box on four legs, over it the silver middle, the black round cabin with its two three-cornered windows, the porch and the ladder.
 // Size and direction from the 2024 lidar: 6.1 m high, the ladder to the north. Guesses: the side turned away from both paths, the underside.
 // Metres, x towards the ladder, y up from the crater floor, z to the right. q: 0 as seen from afar, 1 from close by.
-const { sin, cos, PI, sqrt } = Math, TAU = PI * 2, ORANGE = 0xad5a24, OCHRE = 0xc48526, BLACK = 0x191a1d, SILVER = 0xb4b8bb, DARK = 0x2a2b2e;
+const { sin, cos, PI, sqrt } = Math, TAU = PI * 2, ORANGE = 0x86401f, OCHRE = 0xc48526, BLACK = 0x191a1d, SILVER = 0x7c8083, DARK = 0x2a2b2e;
 const O = make(ARMY, .75, .02), Y = make(ARMY, .7, .02), K = make(CLEAN, .74, .02), S_ = make(PAINT, .42, .45), I = make(CLEAN, .45, .5), WH = make(PAINT, .5, .02), G = make(CLEAN, .12, .4);
 export const lander = q => function* (S) {
   const oct = (y, r) => Array.from({ length: 8 }, (_, k) => { const a = k * PI / 4 + PI / 8; return [cos(a) * r, y, sin(a) * r]; }), seg = q ? 40 : 16, R = 2.25, bar = q ? 9 : 5; S.hull(oct(1.1, R), oct(2.92, R), ORANGE, O); S.turned([[0, .4], [.1, .45, BLACK, K], [.95, .8, BLACK, K], [.951, .74, DARK, K], [.3, 0, DARK, K]], [0, 1.1, 0], [0, 0, 0], q ? 24 : 10);
@@ -15,7 +15,7 @@ export const lander = q => function* (S) {
     S.turned([[0, 0], [.01, .42, OCHRE, Y], [.11, .5, OCHRE, Y], [.12, .47, OCHRE, Y], [.06, .4, OCHRE, Y], [.05, 0, OCHRE, Y]], P(4.35, .02), P(4.35, 1), q ? 24 : 10); yield; }
   // the middle: a silver body with round edges, a black curve low on its flanks
   { const n = q ? 7 : 3, half = []; for (const [y, z, r, t0] of [[3.72, .84, .78, -PI / 2], [4.92, 1.18, .44, 0]]) for (let i = 0; i <= n; i++) { const t = t0 + i / n * PI / 2; half.push([y + sin(t) * r, z + cos(t) * r]); } const pro = [...half, ...[...half].reverse().map(([y, z]) => [y, -z])], xs = q ? [-.95, -.86, -.77, -.68, -.6, -.53, -.47, -.42, .1, .42] : [-.95, -.45, .42], rows = xs.map(x => pro.map(([y, z]) => [x, y, z])), low = y => y > 4.3 || y < 3.02 ? -9 : -.95 + .52 * sqrt(Math.max(0, 1 - ((y - 3.62) / .68) ** 2));
-    S.skin(rows, { close: true, col: (i, k) => { const y = (pro[k][0] + pro[(k + 1) % pro.length][0]) / 2; return (xs[i] + xs[i + 1]) / 2 < low(y) ? BLACK : SILVER; }, make: S_ }); S.plate([...rows[0]].reverse(), 0x9da1a4, S_); S.plate(rows.at(-1), 0x9da1a4, S_); } yield;
+    S.skin(rows, { close: true, col: (i, k) => { const y = (pro[k][0] + pro[(k + 1) % pro.length][0]) / 2; return (xs[i] + xs[i + 1]) / 2 < low(y) ? BLACK : SILVER; }, make: S_ }); S.plate([...rows[0]].reverse(), 0x6c7073, S_); S.plate(rows.at(-1), 0x6c7073, S_); } yield;
   // behind it the bay with the boxes; on top the hatch
   S.box(-1.42, 3.5, 0, .95, 1.5, 2.7, BLACK, K, 0, .06); S.hull([[-1.9, 3.35, -1.5], [-1.9, 5.05, -1.35], [-1.9, 5.05, 1.35], [-1.9, 3.35, 1.5]], [[-2.05, 3.45, -1.42], [-2.05, 4.95, -1.28], [-2.05, 4.95, 1.28], [-2.05, 3.45, 1.42]], SILVER, S_); S.box(-1.35, 2.92, 0, .7, .6, 1.9, DARK, K); S.turned([[0, .62], [.1, .6, SILVER, S_], [.24, .42, SILVER, S_], [.27, 0, SILVER, S_]], [-.2, 5.34, 0], [-.2, 6, 0], q ? 28 : 12);
   // the cabin: a drum along the way it looks, silver at its root, else black

@@ -16,8 +16,8 @@ import { HallLight } from './halllight.js';
 
 // Everything inside the Davidson Center. This file is fetched when one comes near the hall, and the shapes are made then, a piece per picture, so that nothing stands still.
 // What stands where: the museum's plan, visitors' and Commons photographs up to September 2025. Places along the walls are true within some five metres.
-// the light reckoned beforehand (halllight.js): off until its pictures are final
-const BAKED_LIGHT = false;
+// the light reckoned beforehand (halllight.js); false brings back the light of hallmesh.js
+const BAKED_LIGHT = true;
 const TAU = Math.PI * 2, BLACK = 0x121316, WALL = 0x1b1c1f, W = 0xe9e8e3, SILVER = 0xc9cccd, BLUE = 0x4d9adb, NAVY = 0x1c2a4a, RED = 0xb52a24, GOLD = 0xd9a23a, TN = 2, TS = 29.4;
 
 // The hall and the lobby each have a light of their own. What stands beyond the hall's east wall becomes a second mesh with the lobby's, on the same corners.
