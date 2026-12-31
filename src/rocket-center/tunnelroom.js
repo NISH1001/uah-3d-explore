@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { light } from '../fitlight.js';
 import { O, N, FLOOR } from './museum.js';
 import { unit } from './museumkit.js';
-import { tunnelShape, CHART, SIZE, X0, R, UP, Z0, Z1, A0, A1, B0, BM, BR, BUP, BH, DOOR, LEN, BLEN, RISE } from './tunnelshape.js';
+import { tunnelShape, CHART, SIZE, X0, R, UP, Z0, Z1, A0, A1, B0, BM, BR, BUP, BH, DOOR, LEN, BLEN, RISE, FRAME } from './tunnelshape.js';
 
 // The tunnel from the tickets to the portholes, as it looks: its light was worked out once in Blender (tools/bake_tunnel.mjs) and lies on a picture. What shines in floor and metal is followed to the wall it comes from and read there from a second, small picture.
 // Everything printed here is made up for this place.
@@ -20,6 +20,8 @@ function prints(low) {
   // six figures: grey is how bright; the colour comes with the porthole
   const cell = (i, g) => { const x = i * 256; clip(x, 700, 256, 256, () => { q.fillStyle = '#1b1b1b'; q.fillRect(x, 700, 256, 256); const r = q.createRadialGradient(x + 128, 716, 6, x + 128, 780, 190); r.addColorStop(0, '#8c8c8c'); r.addColorStop(.35, '#444'); r.addColorStop(1, '#161616'); q.fillStyle = r; q.fillRect(x, 700, 256, 256); q.translate(x + 128, 828); q.fillStyle = q.strokeStyle = '#fff'; q.shadowColor = '#fff'; q.shadowBlur = 16; g(); }); };
   cell(0, () => { q.rotate(.32); q.beginPath(); q.moveTo(-84, 14); q.lineTo(-92, -52); q.lineTo(-68, -52); q.lineTo(-34, -13); q.lineTo(48, -14); q.quadraticCurveTo(84, -6, 88, 14); q.quadraticCurveTo(60, 27, -10, 27); q.lineTo(-52, 44); q.lineTo(-40, 25); q.fill(); }); cell(1, () => { q.rotate(.16); man(1.15); }); cell(2, () => { q.beginPath(); q.arc(0, 0, 66, 0, TAU); q.fill(); q.shadowBlur = 0; q.fillStyle = '#777'; for (const [x, y, r] of [[-22, -20, 17], [24, 8, 22], [-14, 32, 11], [20, -38, 9], [-44, 10, 8]]) { q.beginPath(); q.arc(x, y, r, 0, TAU); q.fill(); } }); cell(3, () => { q.scale(-1, 1); q.rotate(.5); man(1.1); }); cell(4, () => { q.beginPath(); q.arc(0, 0, 42, 0, TAU); q.fill(); q.lineWidth = 12; q.beginPath(); q.ellipse(0, 0, 88, 24, -.35, 0, TAU); q.stroke(); }); cell(5, () => { q.rotate(-.55); q.beginPath(); q.moveTo(0, -86); q.quadraticCurveTo(34, -36, 22, 34); q.lineTo(46, 72); q.lineTo(16, 56); q.lineTo(-16, 56); q.lineTo(-46, 72); q.lineTo(-22, 34); q.quadraticCurveTo(-34, -36, 0, -86); q.fill(); });
+  // the half-round picture over the way out of the vault: a rocket of our own among the stars, seen from its red engine
+  clip(1536, 700, 256, 256, () => { q.fillStyle = grad(1536, 700, 1792, 956, '#0a1030', '#1c1450', '#0a1030'); q.fillRect(1536, 700, 256, 256); stars(1536, 700, 256, 256, 90); ball(1590, 930, 46, '#8fb0e8', '#1a2c66'); q.translate(1664, 832); q.scale(1, 2.2); q.fillStyle = '#c9ced6'; q.fillRect(-20, -46, 40, 58); q.fillStyle = '#6d7480'; q.fillRect(-46, -40, 12, 66); q.fillRect(34, -40, 12, 66); q.fillStyle = '#d8b44a'; q.fillRect(-20, -14, 40, 5); ball(0, 26, 22, '#ff9a5a', '#a81d18'); q.fillStyle = '#3a0c0c'; q.beginPath(); q.arc(0, 28, 9, 0, TAU); q.fill(); });
   return c;
 }
 
@@ -97,6 +99,6 @@ export class Tunnel {
   free() { this.gone = this.asked = true; for (const k of ['uLit', 'uSeen', 'uPrint']) this.u[k].value.dispose(); }
 }
 export const build = unit(async (K, rest) => {
-  K.plain(['west', 'bend']); const s = tunnelShape({ low: K.touch }); await rest(); const t = new Tunnel(K.touch, K.eye, s); t.mesh.position.set(O[0], FLOOR, O[1]); t.mesh.rotation.y = Math.atan2(N[0], N[1]);
+  K.plain(['west', 'bend']); const s = tunnelShape({ low: K.touch }); await rest(); const t = new Tunnel(K.touch, K.eye, s); t.mesh.position.set(O[0], FLOOR, O[1]); t.mesh.rotation.y = Math.atan2(N[0], N[1]); for (const e of [-1, 1]) K.block(.24, 2.5, .24, FRAME, RISE, BM + e * 1.46);
   K.show(t.mesh, R => t.step(R), () => t.free());
 }, [16, 1]);
