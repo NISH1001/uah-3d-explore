@@ -53,7 +53,8 @@ export async function openMidcity(world, d, touch) {
 }
 
 // The trees for which the picture from the scan shows black top at the trunk.
-const onTar = (parts, trees) => parts.flatMap(p => { const c = document.createElement('canvas'), w = c.width = p.image.width, h = c.height = p.image.height, q = c.getContext('2d'), W = (p.nx - 1) * 2, H = (p.nz - 1) * 2; q.drawImage(p.image, 0, 0); const D = q.getImageData(0, 0, w, h).data; return trees.filter(([x, z]) => { const i = Math.floor((x - p.x0) / W * w), j = Math.floor((z - p.z0) / H * h), k = (j * w + i) * 4; return i >= 0 && j >= 0 && i < w && j < h && D[k] > 110 && D[k] >= D[k + 1]; }); });
+const scanOf = p => { if (!p.scan) { const i = p.image, [c, q] = sheet(i.width, i.height); q.drawImage(i, 0, 0); p.scan = q.getImageData(0, 0, c.width, c.height); drop(c); } return p.scan; };      // the dots of the picture from the scan, read once for the trees below and for the helpers
+const onTar = (parts, trees) => parts.flatMap(p => { const { width: w, height: h, data: D } = scanOf(p), W = (p.nx - 1) * 2, H = (p.nz - 1) * 2; return trees.filter(([x, z]) => { const i = Math.floor((x - p.x0) / W * w), j = Math.floor((z - p.z0) / H * h), k = (j * w + i) * 4; return i >= 0 && j >= 0 && i < w && j < h && D[k] > 110 && D[k] >= D[k + 1]; }); });
 
 // The pictures of every ground (midcityland.js) are begun here, as soon as the streets are known, and asked for only when the campus has its ground (joinMidcity). Up to four helpers paint them
 // beside the game meanwhile, each in memory of its own that goes when it is done. So whatever the painters of the ground read (paintGround in midcitystreets.js and the walks beside University
@@ -65,12 +66,12 @@ function paintAhead(d, touch) {
   try { const all = { walks, wood, houses, paint: record(paintGround) }; if (import.meta.env.DEV) d.sent = JSON.stringify([all.paint, walks]); team = TEAM; TEAM = []; for (const w of team) w.postMessage({ all }); } catch (e) { console.warn('The grounds of MidCity are painted in the game itself', e); [...team, ...TEAM].forEach(w => w.terminate()); team = TEAM = []; }
   // each helper gets all of its grounds at once, the large ones first: until joinMidcity the game has no moment to hand out the next one. The dots of the scan go over themselves, for a helper cannot read a picture of the game while the game is busy.
   return new Promise(done => { let left = team.length; if (!left) return done(); const end = w => { w.terminate(); if (!--left) done(); }, order = [...jobs].sort((a, b) => b.dots - a.dots);
-    team.forEach((w, k) => { let n = 0; w.onmessage = ({ data }) => { if (!data.failed) out[data.id] = data; if (!--n) end(w); }; w.onerror = () => end(w); for (let i = k; i < order.length; i += team.length) { const j = order[i], im = d.parts[j.id].image, [c, q] = sheet(im.width, im.height); q.drawImage(im, 0, 0); const scan = q.getImageData(0, 0, c.width, c.height); drop(c); n++; w.postMessage({ ...j, scan }, [scan.data.buffer]); } if (!n) end(w); }); }).then(() => jobs.map(j => out[j.id] || here(j)));
+    team.forEach((w, k) => { let n = 0; w.onmessage = ({ data }) => { if (!data.failed) out[data.id] = data; if (!--n) end(w); }; w.onerror = () => end(w); for (let i = k; i < order.length; i += team.length) { const j = order[i], P = d.parts[j.id], scan = scanOf(P); P.scan = null; n++; w.postMessage({ ...j, scan }, [scan.data.buffer]); } if (!n) end(w); }); }).then(() => jobs.map(j => out[j.id] || here(j)));
 }
 
 // o: the pictures of this ground. Those from a helper are finished pictures and not canvases: the one from above is copied to a canvas, as the map and the graphics chip expect it.
 function ground(world, p, o) {
-  let air = o.air; if (!air.getContext) { const [c, a] = sheet(air.width, air.height); a.drawImage(air, 0, 0); air.close(); air = c; } p.image = null; const rim = rimOf(p); EDGES.push(...o.tar.map(l => ({ l, rim })));
+  let air = o.air; if (!air.getContext) { const [c, a] = sheet(air.width, air.height); a.drawImage(air, 0, 0); air.close(); air = c; } p.image = p.scan = null; const rim = rimOf(p); EDGES.push(...o.tar.map(l => ({ l, rim })));
   const t = letgo(new THREE.CanvasTexture(air)); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; const T = new Terrain({ ...world, grid: { x0: p.x0, z0: p.z0, nx: p.nx, nz: p.nz, cell: 2 }, dots: o.land.width, roads: [], parking: [], cleared: [], tarmac: [], islands: [], lawn: [], paved: [], litter: [], look: s => { worn(s); s.fragmentShader = s.fragmentShader.replace('float ww=smoothstep(745.,790.,w.x);', 'float ww=1.;').replace('(1.-smoothstep(745.,790.,vW.x))', '0.').replace('lf*.8', 'lf*.12'); } }, p.h, t, o.land); T.mesh.material.customProgramCacheKey = () => 'worn midcity'; T.air = air; T.west = T.midcity = true;      // west: westmap.js grows its grass
   o.land.close ? o.land.close() : drop(o.land); return T;
 }
