@@ -69,7 +69,7 @@ export async function build(rest, touch) {
     // the play corner about Mars
     { const p = S.less(.75, 700, 260, (q, a, b) => { const g = q.createLinearGradient(0, 0, 0, b); g.addColorStop(0, '#2a1838'); g.addColorStop(.55, '#a5512c'); g.addColorStop(1, '#7c3017'); q.fillStyle = g; q.fillRect(0, 0, a, b); q.fillStyle = '#8f3d1d'; q.beginPath(); q.moveTo(0, 190); for (let i = 0; i <= 14; i++) q.lineTo(i * 50, 165 + (i * 47 % 40)); q.lineTo(a, b); q.lineTo(0, b); q.fill(); q.fillStyle = '#f6efe0'; q.font = '700 74px Arial'; q.textAlign = 'center'; q.fillText('KidSpace', a / 2, 92); }); slab(M, 11, 3.8, .3, 104.4, 0, 28.8, 0x2a1838, PAINT); M.board(104.4, .2, 28.62, 10.6, 3.5, 0, -1, p); for (const [x, c] of [[100.4, 0xc4642e], [104.4, 0x3a7f8c], [108.4, 0xc99b36]]) { M.lathe([[0, 1.1], [.5, 1.1, c], [.5, .001, c]], { seg: 24, k: PAINT, x, z: 26.6 }); solid.push({ r: 1.1, h: .5, x, z: 26.6 }); } M.lathe([[.5, .7], [1.4, .6, W], [2.1, .001, W]], { seg: 20, k: PAINT, x: 104.4, z: 26.6 }); rail(M, [[98.8, 24.4], [102.8, 24.4]], .8); rail(M, [[106, 24.4], [110, 24.4]], .8); }
     // the lander, the car, the trailer, Skylab and the board of the voyage: src/rocket-center/hallmoon.js
-    moon_ = moonWay(M, S, { solid, block, stop, T, panes, touch });
+    moon_ = moonWay(M, S, { solid, block, stop, T, panes, poster, moon, touch });
     backSide(M, { S, solid, block, slab, rail, label, panes, poster, tall, moon, T, put, touch, pillar_: pillar });
   }); await rest(); for (const f of moon_) { f(); await rest(); }
 
@@ -86,7 +86,7 @@ export async function build(rest, touch) {
   // ---- Apollo 16 at the west end: the capsule in its eight-sided case and all that stands round it (casper.js)
   add('west', M => {
     for (const [a, b, c, d] of [[.8, 16.2, .8, 26], [.8, 28.8, 12.6, 28.8]]) { const l = Math.hypot(c - a, d - b); M.move((a + c) / 2, 0, (b + d) / 2, -Math.atan2(d - b, c - a), () => { M.box(l, 5, .4, 0, 0, 0, a === c ? 0x15161a : NAVY, PAINT); M.box(l + .1, 1.1, .7, 0, 3.4, 0, a === c ? 0x1b1c21 : 0x1f2a3d, PAINT); }); block(l, 5, .7, (a + c) / 2, 0, (b + d) / 2, -Math.atan2(d - b, c - a)); }
-    for (const [x, z, a, b, n] of [[142.6, 19.6, -1, 0, 'F-1 engines'], [116.4, 12.6, 0, 1, 'First stage'], [82.6, 12, 0, 1, 'Second stage'], [60.6, 21.4, 0, -1, 'Third stage'], [74.6, 11.6, 0, 1, 'Instrument unit'], [21.6, 9.4, 0, 1, 'Spacecraft']]) label(M, x, z, -a, -b, poster(256, 150, '#1c2f55', n, tall));
+    for (const [x, z, a, b, n] of [[142.6, 19.6, -1, 0, 'F-1 engines'], [82.6, 12, 0, 1, 'Second stage'], [60.6, 21.4, 0, -1, 'Third stage'], [74.6, 11.6, 0, 1, 'Instrument unit'], [21.6, 9.4, 0, 1, 'Spacecraft']]) label(M, x, z, -a, -b, poster(256, 150, '#1c2f55', n, tall));
   }, corner); await rest();
 
   // ---- the lobby in front, on two floors: src/rocket-center/lobbyrooms.js
