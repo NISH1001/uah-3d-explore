@@ -12,6 +12,7 @@ import { backSide } from './hallback.js';
 import { darkWall } from './hallwall.js';
 import { capsuleCorner } from './casper.js';
 import { westEnd } from './hallwest.js';
+import { HallLight } from './halllight.js';
 
 // Everything inside the Davidson Center. This file is fetched when one comes near the hall, and the shapes are made then, a piece per picture, so that nothing stands still.
 // What stands where: the museum's plan, visitors' and Commons photographs up to September 2025. Places along the walls are true within some five metres.
@@ -93,5 +94,5 @@ export async function build(rest, touch) {
   // the glare of the day in the windows, seen from inside
   const veil = new Shape(), v = (a, b, c, d) => veil.quad(a, b, c, d, 0xffffff, VEIL), z = TN - .2; for (const [i, [a, b]] of BAYS.entries()) { const e = i ? b : 33; v([e, 15.1, z], [a, 15.1, z], [a, i ? 2.9 : 3.1, z], [e, i ? 2.9 : 3.1, z]); } { const x = LEN - .1, p = PORTAL, a = p.t - p.w / 2, b = p.t + p.w / 2; v([x, 15.1, 7.3], [x, 15.1, a], [x, 0, a], [x, 0, 7.3]); v([x, 15.1, a], [x, 15.1, b], [x, p.h, b], [x, p.h, a]); v([x, 15.1, b], [x, 15.1, 23.4], [x, 0, 23.4], [x, 0, b]); v([x, 15.1, 23.4], [x, 15.1, 25.1], [x, PASS.h, 25.1], [x, PASS.h, 23.4]); }
   const M = materials(S.texture(), undefined, 0, touch), all = new THREE.Group(); let dots = 0; for (const [name, s] of parts) { dots += s.n; for (const m of name === 'floor' ? [s.mesh(M.of('floor'))] : sides(s.mesh(M.of('hall')), M.of('lobby'))) { m.name = 'hall ' + name; all.add(m); } s.P = s.N = s.C = s.K = s.U = s.I = null; await rest(); } floorMaps(M.uniforms, touch); const glass = panes.mesh(M.of('glass')), glare = veil.mesh(M.of('glass')); if (model) { M.uniforms.uNear.value = model[1]; M.uniforms.uTail.value = 1; all.add(await saturnTail(model, M.of('rocket'), touch, rest)); } glass.renderOrder = 4; glare.renderOrder = 3; all.add(glass, glare);
-  return { all, glare, solid, eye: M.eye, sun: M.sun, sunC: M.sunC, dots };
+  const lit = new HallLight(M.uniforms, touch); return { all, glare, solid, eye: M.eye, sun: M.sun, sunC: M.sunC, dots, step: r => lit.step(r), baked: () => lit.on };
 }
