@@ -13,7 +13,7 @@ const SPOTS = [[-40.3, 36.7], [-43.2, 36.7], [-46.3, 36.8], [-49.2, 37.4], [-49.
 // glass: before the rows of boxes (middle, where they look, half their length), and round the ship
 const PANES = [...[[-50.92, 41.6, 1, 0, 5.9], [-48.42, 47.42, 0, -1, 2.2]].map(([x, z, p, q, w]) => [[-1, .62], [1, .62], [1, 1.9], [-1, 1.9]].map(([s, y]) => up(x + p * .238 + s * q * w, y, z + q * .238 + s * p * w))),
   ...[[...SHIP, .55, .95, .8, 1.85], [...SHOW, .4, .85, .82, 1.4]].flatMap(([x, z, w, d, y0, y1]) => [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([p, q]) => [[-1, y0], [1, y0], [1, y1], [-1, y1]].map(([s, y]) => up(x + p * w + s * q * w, y, z + q * d + s * p * d))))];
-export const CRAZE = { name: 'craze', box: [up(X0, 0, Z0), up(X1, H, Z1)], mid: up(-45, 1.7, 42.6), bright: 2.3,
+export const CRAZE = { name: 'craze', soon: true, box: [up(X0, 0, Z0), up(X1, H, Z1)], mid: up(-45, 1.7, 42.6), bright: 2.3,
   lamps: () => [...SPOTS.map(([a, b]) => [up(a, 5.2, b), up(a, 0, b), 150, 19, .05]), [up(-44.9, 5, 41.4), up(SHOW[0], 1, SHOW[1]), 200, 13, .05], [up(-45, 5, 44.6), up(SHIP[0], 1.1, SHIP[1]), 230, 14, .05], [up(-39.6, 4.6, 45.2), up(-37.6, 1.5, 46.95), 110, 12, .05]], glow: [], panes: PANES, air: .035 };
 export function craze(M, { shell, T, S, slab, block }) {
   const FR = 0x1d2927, TRIM = 0x26342f, CREAM = 0xf0e8da, DYE = [0xc8432f, 0x2c5f9b, 0xe0a63a, 0x3c7a55, 0xb58ac0, 0xe9d9a8], PANE = [0x6f8fa3, 0x7a4478, 0x3f8460, 0xb8323a, 0x587f96], DARK_ = 0x17181b; let id = 0, row = 0;
