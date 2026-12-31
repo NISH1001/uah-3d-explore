@@ -54,7 +54,7 @@ export const ROOMS = [
   { id: 'exit', name: 'Rocket Park', poly: EXITS.map(q => askew(...q)), h: 5.6, wall: 0xb9b2a4, floor: 0x77736b },
   { id: 'flags', name: '', poly: slant(14.4, 62, 28, 33), h: 5.4, wall: 0xb9a98c, floor: 0x9a8f79 },
   { id: 'dining', name: 'Galaxy Grill', poly: DINER.map(q => askew(...q)), h: 5.6, wall: 0xc9c6bd, floor: 0x55565a },
-  { id: 'orbit', name: 'Mission Center Complex', poly: [[HALL0, .4], [66.8, .4], [66.8, 27.6], [14.4, 27.6], ...arc([POOL.hall[1], POOL.hall[0]], 24), [HALL0, 15.3]].map(q => askew(...q)), h: 10.95, wall: 0x0c0d10, floor: 0x857f74 },      // the training hall: control room, tank and space station under one roof
+  { id: 'orbit', name: 'Mission Center Complex', poly: [[HALL0, .4], [66.8, .4], [66.8, 27.6], [14.4, 27.6], ...arc([POOL.hall[1], POOL.hall[0]], 24), [HALL0, 15.3]].map(q => askew(...q)), h: 10.95, wall: 0x0c0d10, floor: 0x857f74, glass: [29] },      // the training hall: control room, tank and space station under one roof
   { id: 'lobby', name: 'Planetarium', poly: [[22.4, 29.8], [23.7, 29.8], [23.7, 31.7], [26.1, 31.7], [26.1, 33.7], [28.3, 33.7], [28.3, 35.8], [31.3, 35.8], [31.3, 39.7], [36.4, 39.7], [36.4, 54.3], [31.3, 54.3], [31.3, 57.9], [21.6, 57.9], [21.6, 38], [22.4, 38]], h: 4.2, wall: 0x444c86, floor: 0x666b88 },
   { id: 'dome', name: 'INTUITIVE Planetarium', poly: rim(40, .2), h: 4.6, wall: 0x14161f, floor: 0x2a2c38 },
 ];
