@@ -31,7 +31,7 @@ export class Asleep {
   thing(key, kind) { let q = this.things.get(key); if (!q) this.things.set(key, q = { key, kind, asleep: false, last: this.clock, need: true, round: 0 }); return q; }
   // Once through everything there is, a little in each picture: who is needed?
   *look() {
-    round = this.round = (this.round || 0) + 1, of = m => { let l = this.mats.get(m); if (!l || round - l.round > 8 + l.k) { l = pictures(m); l.round = round; l.k = this.dice = ((this.dice || 0) + 1) % 8; this.mats.set(m, l); } return l; } /* which pictures a material has changes rarely */, E = this.eyes(), wake = this.rules.asleep.wake[this.k], sleep = this.rules.asleep.sleep[this.k], stack = [...this.scene.children]; let n = 0, far = 0, X = 0, Z = 0, R = 0;
+    const round = this.round = (this.round || 0) + 1, of = m => { let l = this.mats.get(m); if (!l || round - l.round > 8 + l.k) { l = pictures(m); l.round = round; l.k = this.dice = ((this.dice || 0) + 1) % 8; this.mats.set(m, l); } return l; } /* which pictures a material has changes rarely */, E = this.eyes(), wake = this.rules.asleep.wake[this.k], sleep = this.rules.asleep.sleep[this.k], stack = [...this.scene.children]; let n = 0, far = 0, X = 0, Z = 0, R = 0;
     const fixed = new Set([this.scene.background, this.scene.environment]), use = (key, kind, need, d) => { const q = this.thing(key, kind); if (q.round !== round) { q.round = round; q.need = false; q.spots = []; } if (!q.need && (need || (far ? d < (q.asleep ? far * 1.1 + 40 : far * 1.25 + 80) : d < (q.asleep ? wake : sleep)))) q.need = true; if (need) q.spots = null; else if (q.spots) q.spots.push(X, Z, R, far); return q; };
     while (stack.length) {
       const o = stack.pop(); for (const c of o.children) stack.push(c); if (!(++n % 24)) yield; if (!o.material) continue; const g = o.geometry, up = shown(o), need = up && o.layers.mask !== 0; let d = 0; far = 0;
@@ -42,7 +42,7 @@ export class Asleep {
     const by = new Map(); n = 0; const rest = () => !(++n % 60);      // the same in small pieces: there are thousands of them
     for (const q of [...this.things.values()]) { if (rest()) yield; if (q.round !== round) this.things.delete(q.key); /* no longer in the world */ else if (q.kind === 'shape') for (const a of q.lists ||= lists(q.key)) { const l = by.get(a); if (l) l.push(q); else by.set(a, [q]); } }
     for (const l of by.values()) { if (rest()) yield; if (l.length > 1 && l.some(q => q.need)) for (const q of l) q.stay = round; }      // shapes that share a list go together or not at all
-    for (const q of [...this.things.values()]) { if (rest()) yield; const need = q.need || q.stay === round; if (need) { q.last = this.clock; if (q.asleep) this.work.push(q); } else if (!q.asleep && !q.never && this.clock - q.last > this.rules.away) this.work.push(q); q.up = need; }
+    for (const q of [...this.things.values()]) { if (rest()) yield; const need = q.need || q.stay === round; if (need) { q.last = this.clock; if (q.asleep) this.work.push(q); } else if (!q.asleep && !q.never && !q.busy && this.clock - q.last > this.rules.away) this.work.push(q); q.up = need; }
   }
   // ---- every picture
   step(dt) {
@@ -53,7 +53,7 @@ export class Asleep {
   away(q) { const t = q.key; if (!this.sent(t)) { return; } if (!again(t)) { q.never = true; return; } t.dispose(); q.asleep = true; q.mb = room(t) / 1e6; this.stat.slept++; this.stat.chip += q.mb; }
   // A shape: pressed beside the game, then given up here and on the chip.
   async put(q) {
-    const g = q.key; if (!this.can) { q.never = true; return; } if (lists(g).some(a => a.array.length < a.count * a.itemSize)) { this.things.delete(g); return; } /* its region has gone since */ if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); q.busy = true; this.busy++;
+    const g = q.key; if (q.busy || q.asleep) return; if (!this.can) { q.never = true; return; } if (lists(g).some(a => a.array.length < a.count * a.itemSize)) { this.things.delete(g); return; } /* its region has gone since */ if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); q.busy = true; this.busy++;
     try {
       const L = []; for (const a of lists(g)) { if (packed.has(a) || a.usage !== THREE.StaticDrawUsage) continue; const list = a.array; if (list.byteLength < SMALL) continue; const v = a.version, b = await this.pack(sort(list)); L.push([a, list.constructor, list.length, v, b]); }
       if (q.up || L.some(([a, , , v]) => a.version !== v)) return;
@@ -68,7 +68,7 @@ export class Asleep {
   }
   wake(q) {
     if (!q.asleep) return; q.asleep = false; this.stat.woke++; this.stat.chip -= q.mb; if (q.kind === 'picture') { if (!this.sent(q.key)) this.renderer.initTexture(q.key); return; }
-    for (const a of lists(q.key)) if (packed.has(a)) { const v = a.array; this.stat.late--; a.array = v; }
+    for (const a of lists(q.key)) if (packed.has(a)) { const late = this.stat.late, v = a.array; this.stat.late = late; a.array = v; }
   }
   // Is everything awake that one would see from p? Asked again and again before somebody arrives there. The first time, whatever sleeps near p is woken: only that is looked at, not the whole world.
   ready(p) {
