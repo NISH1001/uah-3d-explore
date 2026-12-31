@@ -26,7 +26,9 @@ export const DARE = { name: 'dare', box: [[-37.1, 0, 34.9], [-.8, RAISE + H, 75.
   // what the polished floor mirrors: the big rocket with its boosters, two more, the engines, the inflated room, screens, the globe, some of the lamps
   mirror: { k: 1, things: [[-24.6, 57.3, 1.1, 8, .43, [1, .3, .05]], [-25.24, 57.3, .6, 6.2, .2, [1, 1, .96]], [-23.96, 57.3, .6, 6.2, .2, [1, 1, .96]], [-10.9, 58.5, .4, 6.6, .34, [1, .95, .92]], [-12.3, 54, .3, 5, .4, [1, 1, .97]], [-18.4, 52, .3, 2.4, .6, [.5, .48, .45]], [-19.1, 55.5, .3, 2.6, .7, [.4, .37, .33]],
     [-18.4, 64.6, .5, 3.3, 1.3, [.4, .41, .43]], [-16.2, 39.1, 2.6, 5, -2.1, [.9, .06, .09]], [-36.22, 62.1, 1.4, 3.1, .8, [2.4, 1, .16]], ...[[-27.2, 48.6], [-12.8, 48.6], [-27.2, 63], [-13.3, 63], [-21.5, 58.2]].map(([a, b]) => [a, b, 7.9, 8.4, .12, [9, 8, 6.6]])] },
-  day: { sky: 4.4, color: [.78, .89, 1], ground: .24, roof: [[-24.5, 4.2, 76.2], [-14.5, 4.2, 88.9]] }, panes: SOUTH.glass.map(([a, c, b, h0, h1]) => [[a, h0, b + .12], [c, h0, b + .12], [c, h1, b + .12], [a, h1, b + .12]]),
+  day: { sky: 4.4, color: [.78, .89, 1], ground: .24, roof: [[-24.5, 4.2, 76.2], [-14.5, 4.2, 88.9]],
+    // only the windows in the south let the sky in: every other opening leads into a room
+    shut: [[-37.9, 34.3, -.2, 34.3], [-.2, 34.3, -.2, 77], [-9.05, 72.95, -.2, 72.95], [-37.9, 66.2, -33.1, 66.2], [-37.9, 34.3, -37.9, 66.2]].map(([a, b, c, d]) => [[up(a, 12.4, b), up(c, 12.4, d), up(c, -.7, d), up(a, -.7, b)], [0, 0, 0]]) }, panes: SOUTH.glass.map(([a, c, b, h0, h1]) => [[a, h0, b + .12], [c, h0, b + .12], [c, h1, b + .12], [a, h1, b + .12]]),
   lamps: () => [...HEADS.map(h => [up(...head(h)), up(...h[2]), h[3], h[4], .05, h[5]]),
     // blue on the wall behind, a little rose on one of the fins
     [up(-18, -.2, 74.6), up(-19, 4.5, 75.9), 260, 60, .1, [.12, .18, 1]], [up(-31.4, -.2, 74.6), up(-31.6, 4.5, 75.9), 300, 60, .1, [.12, .18, 1]], [up(-13, -.2, 46.4), up(-10.5, 3, 44.6), 110, 60, .1, [.6, .34, 1]], [up(-26.6, -.3, 46.4), up(-24.6, 3, 45), 50, 55, .1, [.72, .42, 1]], [up(-22, 7.6, 55), up(-24.4, 11.2, 57), 160, 50, .1, [.3, 1, .55]], [up(-14, 7.8, 50), up(-12.5, 11.1, 47.5), 130, 50, .1, [1, .22, .16]],
@@ -35,7 +37,9 @@ export const DARE = { name: 'dare', box: [[-37.1, 0, 34.9], [-.8, RAISE + H, 75.
   // what the pale things and the floor throw back; light from the low ceiling in the north
   glow: [...[[-34.5, 57], [-2.6, 55], [-19, 72.4], [-17, 39.6]].map(([a, b]) => ({ at: up(-19 + (a + 19) * .25, 4.4, 56 + (b - 56) * .25), size: [9, 6], to: up(a, 5.4, b), watts: 160, color: [1, .82, .58] })), { at: up(-19, 10.4, 56), size: [33, 32], to: up(-19, 0, 56), watts: 360, color: [1, .84, .62] }, { at: up(-19, .2, 56), size: [33, 32], to: up(-19, 9, 56), watts: 240, color: [1, .78, .54] }, { at: up(-14.6, 3.7, 36.6), size: [27, 2.6], to: up(-14.6, 0, 36.8), watts: 190, color: [1, .84, .62] },
     // from the bright rooms in the east, over the two flights of steps
-    ...[[48.1, 11], [60.1, 7]].map(([z, w]) => ({ at: up(-1, 1.9, z), size: [w, 2.4], to: up(-6, .4, z), watts: w * 16, color: [1, .97, .9] }))] };
+    ...[[48.1, 11], [60.1, 7]].map(([z, w]) => ({ at: up(-1, 1.9, z), size: [w, 2.4], to: up(-6, .4, z), watts: w * 8, color: [1, .97, .9] })),
+    // the walkway's own light on the pillars' far side
+    { at: up(1.7, 3.6, 56), size: [40, 3], to: up(-.3, 3, 56), watts: 420, color: [1, .9, .74] }] };
 // a curve through some places, as a bent pipe
 const bend = (L, n) => { const c = new THREE.CatmullRomCurve3(L.map(p => new THREE.Vector3(...p))); return Array.from({ length: n + 1 }, (_, i) => c.getPoint(i / n).toArray()); };
 export function dare(M, { slab, block, solid, put, moved, T, S }) {
