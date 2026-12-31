@@ -10,7 +10,7 @@ import { solidStanding } from './standing.js';
 // A piece of the map as a region (src/regions.js): built after the start, some milliseconds in each picture, and given back when nobody is near. A new part of the map only has to call
 //   areas.add({ name, title, spots, make, on })
 // title: what the screen calls it while somebody waits to arrive there
-// spots: [[x, z, far], ...] from which it is seen: within `far` metres of any of them. What is less than the haze away has to be in this list.
+// spots: [[x, z, far, w = 0, d = 0], ...] from which it is seen: within `far` metres of any of them; one may be a rectangle, reaching w to the sides and d up and down from its middle. What is less than the haze away has to be in this list.
 // make: function* () => [[group, x, z, far, wall = true], ...]; it goes on after each `yield` when there is time. Everything in these groups is made anew each time and shared with nobody; shapes that others use as well, such as the model of a tree, are told to `lasting` and stay.
 // on: { add(group, x, z, far), take(group) }: who shows the groups, and hides each when it is further off than its `far`
 // if needed: in: p => true    is one in the middle of it? Whoever jumps there waits until it stands (else: within 300 m of a spot)
@@ -23,7 +23,7 @@ export class Areas {
   // regions; physics; touch; warm, afar: see there; woods: the far woods (cells.js), or null
   constructor(o) { Object.assign(this, o, { list: [] }); }
   add(d) {
-    const { regions, physics, touch } = this, gap = p => Math.max(0, Math.min(...d.spots.map(([x, z, far]) => Math.hypot(p.x - x, p.z - z) - far))), here = d.in || (p => d.spots.some(([x, z]) => Math.hypot(p.x - x, p.z - z) < 300)); let groups = [], hard = 0, mb = 0;      // hard: how many of its pieces are solid already
+    const { regions, physics, touch } = this, from = (p, [x, z, , w = 0, h = 0]) => Math.hypot(Math.max(0, Math.abs(p.x - x) - w), Math.max(0, Math.abs(p.z - z) - h)), gap = p => Math.max(0, Math.min(...d.spots.map(s => from(p, s) - s[2]))), here = d.in || (p => d.spots.some(s => from(p, s) < (s[3] ? 1 : 300))); let groups = [], hard = 0, mb = 0;      // hard: how many of its pieces are solid already
     const load = async job => {
       const work = d.make(); let r = work.next(); while (!r.done) { await job.rest(); r = work.next(); } await job.rest(); const made = r.value;
       for (const [g] of made) {      // what everything goes through that is built before the start (main.js)

@@ -25,7 +25,7 @@ import { SHUTTLE_BEDS, SHUTTLE_WALKS } from './rocket-center/shuttlepark.js';
 import { look } from './rocket-center/detail.js';
 import { ENTRY_WALK, ENTRY_TREES, inEntry } from './rocket-center/rocketentry.js';
 import { frontGone, driveKerbs, newDrive, DRIVE } from './rocket-center/frontpieces.js';
-import { realTrees } from './realtrees.js';
+import { treesBit } from './realtrees.js';
 import { wornDecks } from './sparkman.js';
 import { ROCKET_PLACES, ROCKET_ROWS } from './rocket-center/rocketcenter.js';
 import { straighten, middleWall, FIFTH } from './middlewall.js';
@@ -168,7 +168,7 @@ export function buildWest(terrain, world, o, U, touch, grass) {
   out.userData.areas = [{ name: 'west', title: 'the town', on: { add, take }, in: p => p.x < -250 && p.z > 300, spots: [[-850, 800, 1500], [-350, 980, 1100], [-1500, 700, 1300], [-700, 1250, 1300]], at: { load: [400], unload: [Infinity] }, *make() {
     const L = [[wornDecks(bridges(terrain)), -350, 980, 1100]]; yield; L.push([exitIslands(terrain, [SOUTH_MEDIAN]), -350, 960, 700], [bridgeWalks(terrain), -335, 1040, 700]); yield; L.push([paintSouth(terrain), -340, 1100, 900, false]); yield; L.push([yield* furniture(terrain, world, o), -850, 800, 1500]); yield; L.push([yield* paint(terrain, world, o), -850, 800, 1300, false]); yield;
     L.push(...middleWall(terrain, touch)); yield; L.push(...(yield* buildTown(terrain, o, touch))); yield;
-    const woods = treeBlocks(mine.filter(t => !inLanding(t) && !apart(t)), terrain, U, touch, [150, 150]); for (const l of woods.children) l.addLevel(new THREE.Object3D(), touch ? 420 : 760); L.push([woods, -850, 800, Infinity, false]); yield; L.push([realTrees(mine.filter(apart), y, U, touch), -970, 1320, Infinity, false]); return L.filter(q => q[0]);
+    const woods = treeBlocks(mine.filter(t => !inLanding(t) && !apart(t)), terrain, U, touch, [150, 150]); for (const l of woods.children) l.addLevel(new THREE.Object3D(), touch ? 420 : 760); L.push([woods, -850, 800, Infinity, false]); yield; L.push([yield* treesBit(mine.filter(apart), y, U, touch), -970, 1320, Infinity, false]); return L.filter(q => q[0]);
   } }, { name: 'landing', title: 'Huntsville Landing', on: { add, take }, in: p => Math.hypot(p.x + 1400, p.z - 940) < 330, spots: [[-1396, 930, 1150]], *make() {
     const L = yield* buildLanding(terrain, o, touch, U); yield; L.push([yield* landingTrees(mine.filter(t => inLanding(t) && !EVERGREENS.some(e => Math.hypot(e[0] - t[0], e[1] - t[1]) < .2)), terrain, U, touch), -1400, 950, Infinity, false]); yield; L.push([landingEvergreens(EVERGREENS, terrain, U, touch), -1450, 930, touch ? 260 : 480, false]); return L;
   } }];
