@@ -3,6 +3,13 @@
 
 // ---- the exhibits. is: how one calls it; fact, more: what somebody who knows would say; ask, tell: a child's question and the answer it gets; like: what a fan says
 export const EXHIBITS = {
+  hypership: { is: 'the HyperShip', fact: 'You sit in the capsule and watch a film, and the capsule tilts with it.', more: 'The door swings up like a wing.', ask: 'Does it really fly?', tell: 'Only in the film. The rest is tilting.', like: 'I would live in something shaped like that.' },
+  vr: { is: 'the seats with goggles', fact: 'You put on goggles, and wherever you turn your head, there is something to see.', more: 'Hold on to the seat. It helps.', ask: 'Can I look behind me?', tell: 'You can. Everybody does.', like: 'I turned my head so much that my neck is on another planet.' },
+  rings: { is: 'the Multi-Axis Trainer', fact: 'Three rings, one within another, and each turns about its own axis.', more: 'The Mercury astronauts practised stopping a tumbling spacecraft in a machine with three such rings, in 1960.', ask: 'Do you get dizzy?', tell: 'Let us eat after it, not before.', like: 'I am brave. I will watch.' },
+  maxflight: { is: 'MaxFlight', fact: 'The cabin can turn all the way over while you fly in the picture before you.', more: 'So you hang upside down when the picture does.', ask: 'Upside down? Really upside down?', tell: 'Really. Empty your pockets first.', like: 'Upside down, on purpose. People are wonderful.' },
+  science: { is: 'the control room', fact: 'It is modelled on the room at the Marshall Space Flight Center, a few miles from here, that looks after the science on the space station.', more: 'Its teams have worked with the crews in orbit day and night since 2001.', ask: 'Can they see us from up there?', tell: 'Wave, just in case.', like: 'Somebody is on shift there right now.' },
+  cockpit: { is: 'the flight simulator', fact: 'A seat, a stick and a large picture: you fly, and nobody gets hurt.', more: 'Landing is the hard part. It always is.', ask: 'Can I crash it?', tell: 'You can. You just start again.', like: 'I landed it. On the third try. On grass.' },
+  dive: { is: 'the dive in goggles', fact: 'With the goggles on, it looks as if you were under water.', more: 'And you stay dry.', ask: 'Do I need my swimsuit?', tell: 'No. Leave your shoes on.', like: 'All of the fish, none of the water.' },
   engines: { is: 'the F-1 engines', fact: 'Five F-1 engines. Each one is almost 19 feet long and pushed with about 1.5 million pounds.', more: 'Together they burned some 13 tons of kerosene and liquid oxygen a second, for about two and a half minutes.', ask: 'Could I fit in there?', tell: 'Easily. You and your whole class.', like: 'I could stand under these bells all day.' },
   stage1: { is: 'the first stage', fact: 'This is the first stage: 138 feet long and 33 feet across.', more: 'The front tank held liquid oxygen, the rear one kerosene. This very rocket never flew. It was shaken in a test stand to learn how a Saturn V bends.', ask: 'Did they shake the whole rocket?', tell: 'They did, in 1966 and 1967, right here in Huntsville.', like: 'You walk and walk, and it is still the same rocket.' },
   stage2: { is: 'the second stage', fact: 'The second stage: five J-2 engines, on liquid hydrogen and liquid oxygen, for about six minutes.', more: 'Its two tanks share one insulated wall between them. That saved tons of weight.', ask: 'Is it cold in there?', tell: 'It was: the hydrogen was 423 degrees below zero.', like: 'One wall between two tanks. That is such a neat idea.' },
@@ -103,10 +110,10 @@ export const KINDS_ = {
 
 // ---- who comes together. at: how often in each area; with: the kinds in the group, the first leads
 export const PARTIES = [
-  { with: ['parent', 'child'], hall: 2, park: 4, front: 2 }, { with: ['parent', 'parent', 'child'], hall: 1, park: 3, front: 2 }, { with: ['parent', 'child', 'child'], hall: 1, park: 3, front: 1 },
-  { with: ['expert', 'stargazer'], hall: 3, park: 1, front: 1 }, { with: ['expert'], hall: 2, park: 1, front: 1 }, { with: ['scientist'], hall: 4, park: 2, front: 1 }, { with: ['stargazer'], hall: 1, park: 1, front: 2 },
-  { with: ['rocketeer'], hall: 3, park: 3, front: 1 }, { with: ['rocketeer', 'stargazer'], hall: 1, park: 1, front: 1 }, { with: ['tourist', 'tourist'], hall: 1, park: 2, front: 4 }, { with: ['tourist'], hall: 1, park: 2, front: 3 },
-  { with: ['retired'], hall: 3, park: 2, front: 1 }, { with: ['trainee', 'trainee'], hall: 1, park: 2, front: 1 },
+  { with: ['parent', 'child'], hall: 2, park: 4, front: 2, sims: 3 }, { with: ['parent', 'parent', 'child'], hall: 1, park: 3, front: 2, sims: 3 }, { with: ['parent', 'child', 'child'], hall: 1, park: 3, front: 1, sims: 3 },
+  { with: ['expert', 'stargazer'], hall: 3, park: 1, front: 1, sims: 1 }, { with: ['expert'], hall: 2, park: 1, front: 1, sims: 1 }, { with: ['scientist'], hall: 4, park: 2, front: 1, sims: 1 }, { with: ['stargazer'], hall: 1, park: 1, front: 2, sims: 1 },
+  { with: ['rocketeer'], hall: 3, park: 3, front: 1, sims: 1 }, { with: ['rocketeer', 'stargazer'], hall: 1, park: 1, front: 1, sims: 1 }, { with: ['tourist', 'tourist'], hall: 1, park: 2, front: 4, sims: 2 }, { with: ['tourist'], hall: 1, park: 2, front: 3, sims: 2 },
+  { with: ['retired'], hall: 3, park: 2, front: 1, sims: 1 }, { with: ['trainee', 'trainee'], hall: 1, park: 2, front: 1, sims: 2 },
 ];
 
 // ---- short talks between two who stand together. The first who speaks is of the first kind. {is}, {fact}, {more}, {ask}, {tell}, {like}: the words of the exhibit they stand at

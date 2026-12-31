@@ -63,6 +63,10 @@ export function gymHouse(shell) {
 }
 const aim = (h, e) => { h.c.forEach((c, i) => { a.subVectors(c, e); b.subVectors(h.c[(i + 1) % 4], e); a.cross(b); const L = a.length() || 1; a.divideScalar(L); b.subVectors(h.s.center, e); if (a.dot(b) < 0) a.negate(); h.planes[i].set(a.x, a.y, a.z, -a.dot(e)); }); if (Math.abs(h.n.dot(b.subVectors(h.c[0], e))) < .35) for (const p of h.planes) p.set(0, 0, 0, 1); };
 
+// Whoever stands right before an opening with the back to it sees nothing through it: no line of sight goes through its plane.
+const rays = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => ({ x, y, v: new THREE.Vector3() })), looks = c => { for (const r of rays) r.v.set(r.x, r.y, .5).applyMatrix4(c.projectionMatrixInverse).transformDirection(c.matrixWorld); };
+const away = (h, e) => { const s = h.n.dot(b.subVectors(e, h.c[0])); return Math.abs(s) > .02 && rays.every(r => h.n.dot(r.v) * s >= 0); };
+
 export class Outlook {
   // o: renderer, camera, sun, touch, inside(eye) for the café, houses: the others; `into`: the house whose rooms are also looked into from outside
   constructor(o) { Object.assign(this, o); this.into = o.houses?.[0]; this.houses = [{ holes: HOLES, inside: o.inside, home, dark: true, own: o.own }, ...o.houses || []]; this.n = 0; this.was = false; this.off = false; this.peek = null; this.asked = new Asked(o.renderer); this.list = []; this.loose = []; this.left = []; this.age = this.turn = 0; for (const h of this.houses) for (const g of h.own || []) g.traverse(q => { q.indoor_ = true; }); }
@@ -71,18 +75,18 @@ export class Outlook {
   // Just before the picture is drawn, and just after.
   before() {
     const { camera, renderer, touch } = this, S = renderer.shadowMap; on = this.peek = null; shut = false; this.list = []; e.copy(camera.position); const H = this.off ? null : this.houses.find(h => h.inside(e)), I = H || (this.off || this.into?.near(e) ? null : this.into); if (!H?.dark) this.was = false; if (!I) return;
-    view.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); open.length = 0; for (const h of I.holes) if (plain.call(view, h.s)) open.push(h);
+    view.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); open.length = 0; looks(camera); for (const h of I.holes) if (plain.call(view, h.s) && !(H && away(h, e))) open.push(h);
     if (H) { this.list = open.slice(); const seen = this.asked.sift(this.list, e); open.length = 0; open.push(...seen); shut = !open.length; } for (const h of open) { aim(h, e); if (h.next) { h.beyond = h.next.holes.filter(q => q !== h.same && plain.call(view, q.s)); for (const q of h.beyond) aim(q, e); } }
     if (shut) { if (!(this.age++ % 240)) { this.loose = []; this.scene.traverse(o => { if (o.isInstancedMesh && !o.frustumCulled && !o.indoor_) this.loose.push([o, 0]); }); } for (const q of this.loose) { q[1] = q[0].layers.mask; q[0].layers.mask = 0; } }      // things without a place of their own, such as the traffic
-    if (H?.spare) this.leave();
-    shade = this.sun.shadow.getFrustum(); if (!H) { this.peek = I; return; } on = H; if (!H.dark) { if (shut) { if (this.n++ % 6) S.needsUpdate = false; } else if (this.blind) S.needsUpdate = true; this.blind = shut; return; }      // with no opening in sight the sun reaches nothing you see: its shadows are only kept roughly up to date
+    if (H?.spare) this.leave(H.spare);
+    shade = this.sun.shadow.getFrustum(); if (!H) { this.peek = I; return; } on = H; if (!H.dark) { if (shut) { if (this.n++ % 6) S.needsUpdate = false; } else if (this.blind) S.needsUpdate = true; else if (H.spare && this.n++ % 3) S.needsUpdate = false; this.blind = shut; return; }      // with no opening in sight the sun reaches nothing you see: its shadows are only kept roughly up to date; from a house with `spare` they are drawn anew for every third picture
     
     const some = open.length > 0; if (touch) { if (!some) S.needsUpdate = false; else if (!this.was) S.needsUpdate = true; } else { S.autoUpdate = false; S.needsUpdate = some && (!this.was || this.n++ % 2 === 0); } this.was = some;
   }
-  // A house may do without what costs much and is hardly to be seen from it (`spare`, on phones): the painted lines of the campus, each one large piece, and the grass unless an opening is close.
-  leave() {
-    if (!(this.turn++ % 240)) { this.lines = []; this.blades = []; this.scene.traverse(o => { if (!o.isMesh || o.indoor_) return; if (o.name === 'bay lines' || o.name === 'street lines west') this.lines.push(o); else if (o.geometry.isInstancedBufferGeometry && o.geometry.attributes.r) this.blades.push(o); }); }
-    const near = open.some(h => h.s.distanceToPoint(e) < 8); for (const o of near ? this.lines : [...this.lines, ...this.blades]) { this.left.push([o, o.layers.mask]); o.layers.mask = 0; }
+  // A house may do without what costs much and is hardly to be seen from it (`spare`): the painted lines of the campus, each one large piece, and the blades of grass unless one stands right at an opening; on phones (2) also there the fine ones.
+  leave(much) {
+    if (!(this.turn++ % 240)) { this.lines = []; this.blades = []; this.tufts = []; this.scene.traverse(o => { if (!o.isMesh || o.indoor_) return; if (o.name === 'bay lines' || o.name === 'street lines west') this.lines.push(o); else if (o.geometry.isInstancedBufferGeometry && o.geometry.attributes.r) (o.geometry.index?.count > 3 || o.geometry.attributes.position.count > 3 ? this.tufts : this.blades).push(o); }); }
+    const at = open.some(h => h.s.distanceToPoint(e) <= 0 && Math.abs(h.n.dot(b.subVectors(h.c[0], e))) < 3); for (const o of [...this.lines, ...at ? [] : this.blades, ...at && much < 2 ? [] : this.tufts]) { this.left.push([o, o.layers.mask]); o.layers.mask = 0; }
   }
   after() { for (const [o, m] of this.left) o.layers.mask = m; this.left.length = 0; this.peek = null; if (!on) return; if (shut) for (const [o, m] of this.loose) o.layers.mask = m; const wait = this.list; const { dark } = on; on = null; shut = false; this.asked.after(wait, this.camera, e); if (dark && !this.touch) this.renderer.shadowMap.autoUpdate = true; }
 }

@@ -8,6 +8,8 @@ const slant = (p0, p1, q0, q1) => [askew(p0, q0), askew(p1, q0), askew(p1, q1), 
 const HALL0 = 5.4, WALL = 5;
 // The dining room: outer walls from the mapped outline. The restrooms stand between it and the passage, and one walks past them along the wall, as the same map has it; the restrooms' size is a guess.
 export const DINER = [[-1.8, 24.6], [5, 24.6], [5, 27.6], [1.5, 27.6], [1.5, 59.1], [-9.5, 59.1], [-9.5, 53.1], [-20.2, 53.1], [-20.2, 39.7], [-12.4, 39.7], [-12.4, 32.6], [-1.8, 32.6]];
+// its windows: from, to, lower and upper edge
+export const DINER_GLASS = [[[-20.2, 52.7], [-20.2, 46.4], .12, 3.9], [[-20.2, 45.6], [-20.2, 40.1], .12, 2.9], [[-10, 53.1], [-19.8, 53.1], .12, 3.9], [[-9.5, 58.7], [-9.5, 53.5], .12, 3.9], [[1, 59.1], [-9.1, 59.1], .12, 3.9]];
 export const DOME = { a: 48.9, b: 46.6, r: 12.2 };
 // Everything beyond the tunnel lies a little higher than the tickets, for the tunnel climbs gently; three steps lead down again to the floor in the middle of the great hall.
 // By how much is a guess: as many steps as there are, 15 cm each.
