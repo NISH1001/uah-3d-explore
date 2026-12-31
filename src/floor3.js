@@ -4,6 +4,7 @@ import { UP, WELLS } from './upper.js';
 import { C4, F4 } from './floor4.js';
 import { KITCHEN } from './kitchen3.js';
 import { hubRoom } from './hub.js';
+import { placed, rebuilt } from './cut.js';
 export const UP3 = 10.2, TOP3 = 12.95;                      // floor and ceiling above the building's zero
 const { min, max, abs, round, hypot, sign: sgn } = Math, RISE = 4.95 / 30, SLAB = .2;
 const HALF = round((UP3 - UP) / RISE / 2), R3 = (UP3 - UP) / HALF / 2;      // steps in each of the two flights, and one step
@@ -22,12 +23,14 @@ export function openWells(D, D3) {
 // The model of the building is solid between its outside walls: take out what stands in this floor's rooms. The outside walls stay as they are. Before the physics are made.
 export function openShell(root, D, D3) {
   const [ox, oz, th] = D.origin, K = D.k, c = Math.cos(th), s = Math.sin(th), m = 1.6, y0 = UP3 - .12 + D.base, y1 = TOP3 + .1 + D.base, B = D3.flat.map(r => [r[0] - m, r[1] - m, r[2] + (r[2] > 432 && r[1] > 490 && r[3] < 616 ? 0 : m), r[3] + m, y0, y1]); for (const { r } of WELLS) B.push([...r, 8.7 + D.base, y1]);
-  const X0 = min(...B.map(b => b[0])), X1 = max(...B.map(b => b[2])), Z0 = min(...B.map(b => b[1])), Z1 = max(...B.map(b => b[3])), P = new THREE.Vector3(), plan = P => { const a = P.x - ox, b = P.z - oz; return [(a * c + b * s) / K + D.px[0], (b * c - a * s) / K + D.px[1], P.y]; }; let cuts = 0; root.updateMatrixWorld(true);
+  const X0 = min(...B.map(b => b[0])), X1 = max(...B.map(b => b[2])), Z0 = min(...B.map(b => b[1])), Z1 = max(...B.map(b => b[3])), Y0 = 8.6 + D.base; let cuts = 0; root.updateMatrixWorld(true);
   root.traverse(o => {
-    if (!o.isMesh || o.isInstancedMesh) return; const G = o.geometry, names = Object.keys(G.attributes), pos = G.attributes.position, idx = G.index, n = idx ? idx.count : pos.count, size = names.map(k => G.attributes[k].itemSize), all = Array.from({ length: pos.count }, (_, i) => plan(P.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld))), keep = [], more = []; let hit = 0;
+    if (!o.isMesh || o.isInstancedMesh) return; const G = o.geometry, names = Object.keys(G.attributes), pos = G.attributes.position, idx = G.index, n = idx ? idx.count : pos.count, size = names.map(k => G.attributes[k].itemSize), W = placed(o), keep = [], more = []; let hit = 0;
+    // in plan units, and on which side of all the rooms each point is: a triangle that is wholly on one side stays as it is
+    const far = new Uint8Array(pos.count); for (let k = 0, i = 0; k < W.length; k += 3, i++) { const a = W[k] - ox, b = W[k + 2] - oz, y = W[k + 1], u = (a * c + b * s) / K + D.px[0], v = (b * c - a * s) / K + D.px[1]; W[k] = u; W[k + 1] = v; W[k + 2] = y; far[i] = (y < Y0) | (y > y1) << 1 | (u < X0) << 2 | (u > X1) << 3 | (v < Z0) << 4 | (v > Z1) << 5; }
     for (let t = 0; t < n; t += 3) {
-      const I = [0, 1, 2].map(k => idx ? idx.getX(t + k) : t + k), L = I.map(i => all[i]), lo = [0, 1, 2].map(a => min(L[0][a], L[1][a], L[2][a])), hi = [0, 1, 2].map(a => max(L[0][a], L[1][a], L[2][a]));
-      if (hi[2] < 8.6 + D.base || lo[2] > y1 || hi[0] < X0 || lo[0] > X1 || hi[1] < Z0 || lo[1] > Z1) { keep.push(...I); continue; }
+      const i0 = idx ? idx.getX(t) : t, i1 = idx ? idx.getX(t + 1) : t + 1, i2 = idx ? idx.getX(t + 2) : t + 2; if (far[i0] & far[i1] & far[i2]) { keep.push(i0, i1, i2); continue; }
+      const I = [i0, i1, i2], L = I.map(i => [W[i * 3], W[i * 3 + 1], W[i * 3 + 2]]), lo = [0, 1, 2].map(a => min(L[0][a], L[1][a], L[2][a])), hi = [0, 1, 2].map(a => max(L[0][a], L[1][a], L[2][a]));
       const boxes = B.filter(b => hi[0] > b[0] + 1e-4 && lo[0] < b[2] - 1e-4 && hi[1] > b[1] + 1e-4 && lo[1] < b[3] - 1e-4 && hi[2] > b[4] + 1e-4 && lo[2] < b[5] - 1e-4); if (!boxes.length) { keep.push(...I); continue; }
       let parts = [I.map((i, k) => ({ l: L[k], a: names.map((q, j) => Array.from({ length: size[j] }, (_, e) => G.attributes[q].getComponent(i, e))) }))], touched = false;
       for (const b of boxes) parts = parts.flatMap(poly => {
@@ -35,7 +38,7 @@ export function openShell(root, D, D3) {
         if (rest.length < 3) return [poly]; touched = true; return out; });
       if (!touched) { keep.push(...I); continue; } hit++; for (const p of parts) for (let k = 1; k < p.length - 1; k++) more.push(p[0], p[k], p[k + 1]);
     }
-    if (!hit) return; cuts += hit; const g = new THREE.BufferGeometry(); names.forEach((q, j) => { const A = [], S = G.attributes[q]; for (const i of keep) for (let e = 0; e < size[j]; e++) A.push(S.getComponent(i, e)); for (const p of more) A.push(...p.a[j]); g.setAttribute(q, new THREE.Float32BufferAttribute(A, size[j])); }); o.geometry = g;
+    if (!hit) return; cuts += hit; o.geometry = rebuilt(G, names, size, keep, more);
   });
   return cuts;
 }
