@@ -12,7 +12,7 @@ import { RULES } from './regionrules.js';
 //   busy: () => true                somebody is in it, or it is being seen: never taken away
 //   ready: () => true               is it fit to be seen by whoever arrives (light fetched ...)
 //   far: on => {}                   shows its simple far version, or hides it: that one is always there
-// `load` works in pieces: `await job.rest()` between any two of them; `await job.draw(f)` has f done inside a picture, one a picture; `await job.until(f)` waits without holding up others.
+// `load` works in pieces: `await job.rest()` between any two of them; `await job.draw(f)` has f done inside a picture, one a picture; `await job.until(f)` and `await job.wait(promise)` wait, for something to be true or to be fetched, without holding up others.
 // If it is let go meanwhile, the next of these throws GONE and `unload` tidies up what is there: it has to cope with half a region.
 export const GONE = new Error('let go');
 class Job {
@@ -22,6 +22,7 @@ class Job {
   go() { this.t = this.R.now(); this.check(); }
   async rest() { this.check(); if (this.R.now() - this.t < this.R.rules.slice) return; this.stop(); await this.R.pause(); this.go(); }
   async draw(f) { this.check(); this.stop(); await new Promise((yes, no) => this.R.draws.push(() => { if (!this.gone) try { f(); } catch (e) { no(e); } yes(); })); this.go(); }
+  async wait(p) { this.check(); this.stop(); this.idle = true; let v; try { v = await p; } finally { this.idle = false; } this.go(); return v; }
   async until(f) { this.check(); this.stop(); this.idle = true; try { while (!f() && !this.gone) await this.R.pause(); } finally { this.idle = false; } this.go(); }
 }
 const frame = () => new Promise(r => { const c = new MessageChannel(); requestAnimationFrame(() => { c.port1.onmessage = r; c.port2.postMessage(0); }); });

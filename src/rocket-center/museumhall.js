@@ -4,7 +4,7 @@ import { solids } from './museumsolid.js';
 
 // Inside the main building, for src/rocket-center/rockethall.js. The whole is only what one bumps into, for all rooms at once: guide and visitors find their way also through rooms that are not made.
 // The rooms themselves are its units (museumstate.js says which they are, and which are needed where); each is a region of its own (src/regions.js). Only those are drawn that one can see from where one is.
-export const MB = { shop: [27, 17], tickets: [32, 20], way: [14, 9], tunnel: [25, 12], craze: [22, 14], great: [80, 50], mars: [26, 17], weather: [24, 15], lab: [50, 32], station: [60, 38], planetarium: [30, 19] };      // pictures and shapes: computer, phone
+export const MB = { shop: [27, 17], tickets: [32, 20], way: [14, 9], tunnel: [25, 12], craze: [22, 14], great: [80, 50], mars: [26, 17], weather: [24, 15], lab: [50, 32], station: [60, 38], flags: [15, 10], dining: [20, 13], planetarium: [30, 19] };      // pictures and shapes: computer, phone
 export async function build(rest, touch) {
   const all = new THREE.Group(), eye = new THREE.Vector3(24, 1.6, 12), units = {};
   return { all, units, solid: solids(), eye, get dots() { return Object.values(units).reduce((s, u) => s + u.dots, 0); },
@@ -14,7 +14,7 @@ export async function build(rest, touch) {
 }
 // One unit into a hall. `draw` gives one shape to the graphics chip.
 export async function make(hall, name, job, draw, touch) {
-  const u = await (await UNITS[name].load()).build(() => job.rest(), touch); job.check(); u.made = null;      // the kit with its plain lists of numbers, 120 MB for all units: only the tools read it (tools/museum_units.mjs)
+  const u = await (await job.wait(UNITS[name].load())).build(() => job.rest(), touch); job.check(); u.made = null;      // the kit with its plain lists of numbers, 120 MB for all units: only the tools read it (tools/museum_units.mjs)
   u.all.name = 'unit ' + name; u.all.visible = false; u.all.still_ = true; u.all.traverse(o => { o.indoor_ = o.whole_ = true; }); u.up = false; hall.units[name] = u; hall.all.add(u.all);
   const G = new Set(); u.all.traverse(o => { if (o.isMesh) G.add(o); }); const seen = new Set(); for (const o of G) if (!seen.has(o.geometry)) { seen.add(o.geometry); await job.draw(() => draw(o)); } u.up = true; u.since = performance.now();
 }

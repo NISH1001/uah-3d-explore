@@ -27,7 +27,7 @@ export function states(a, b, less = false) {
   for (const n of Object.keys(UNITS)) { const d = D[n]; out[n] = LINES.some(l => l[0] === n && on(l.slice(1), a, b)) ? 3 : u ? seen.has(n) || d < 14 ? 3 : d < 30 * k ? 2 : d < 48 * k ? 1 : 0 : d < 42 * k ? 3 : d < 60 * k ? 2 : d < 80 * k ? 1 : 0; } return out;
 }
 // Which units have to be there (2), may stay (1) or go (0) for somebody at (a, b): what is drawn or near by states(), and what will be seen from the units that one can have reached in a moment. AHEAD: so many metres on foot, about what one runs while a unit is made; it stays until twice as far.
-export const AHEAD = 7;
+export const AHEAD = 12;
 const asked = [];
 export function needs(a, b, less = false) {
   const old = asked.find(q => q.less === less && Math.abs(q.a - a) + Math.abs(q.b - b) < .3); if (old) return old.out;

@@ -111,7 +111,7 @@ class Inside {
   get state() { return this.region.state; } get fed() { return this.region.state === 2; }
   // Made and let go when src/regions.js says so. Its shapes are given to the graphics chip one in each picture, not all in the one in which it appears.
   async make(job) {
-    const { build } = await this.load(), hall = await build(() => job.rest(), this.touch); job.check(); this.hall = hall;
+    const { build } = await job.wait(this.load()), hall = await build(() => job.rest(), this.touch); job.check(); this.hall = hall;
     const R = RAPIER, w = this.physics.world, half = this.turn / 2, q = a => ({ x: 0, y: Math.sin(half + a / 2), z: 0, w: Math.cos(half + a / 2) }); for (const b of hall.solid) { const top = b.h + (Math.abs((b.y || 0) - RAISE) < .03 ? 0 : b.y || 0); if (top > .3 && top < .62) b.h += .62 - top;      // a bench: high enough for the way-finding, which feels at half a metre, to go round it
       const [x, z] = this.at(b.x, b.z), y = this.floor + (b.y || 0) + b.h / 2; this.cols.push(w.createCollider((b.r ? R.ColliderDesc.cylinder(b.h / 2, b.r) : R.ColliderDesc.cuboid(b.w / 2, b.h / 2, b.d / 2).setRotation(q(b.turn))).setTranslation(x, y, z).setFriction(.8))); await job.rest(); }
     w.updateSceneQueries?.(); this.guide.cells = null; hall.all.visible = false; hall.all.still_ = true; hall.all.traverse(o => { o.indoor_ = o.whole_ = true; }); this.scene.add(hall.all); this.hide?.push(hall.all);
