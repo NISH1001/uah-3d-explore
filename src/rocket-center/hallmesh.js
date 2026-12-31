@@ -7,7 +7,7 @@ import { LIGHT, CANS, lightUniforms } from './halllight.js';
 // Shapes and light for the insides of the Rocket Center: the Davidson Center (room 0) and the front of the main building (room 1). Everything in there is drawn with one program: what a surface is made of comes with its corners.
 // Places are in the hall's own measure: x along it from the west, y over its floor, z across it from the north, all in metres.
 export const AXIS = [8.5, 15.7];      // the middle of the lying rocket: height (measured, within .1), place across
-// what it is made of: kind, gloss, metal or glow, ribs (times four, once round or along the whole length). A print is plain from behind; on CLOTH it shows through
+// what it is made of: kind, gloss, metal or glow, ribs (times four, once round or along the whole length). A print is plain from behind; on CLOTH it shows through. A glowing one that follows the daylight: litroom.js
 export const MATT = [0, 25, 0, 0], PAINT = [0, 130, 0, 0], METAL = [1, 150, 255, 0], DULL = [1, 60, 150, 0], RIB = n => [2, 90, 0, n], PRINT = [3, 60, 0, 0], CLOTH = [3, 60, 0, 1], FOIL = [4, 160, 255, 0], GROUND = [5, 220, 0, 0], GLOW = [6, 0, 255, 0], TUBES = n => [7, 110, 170, n], CLEAR = [8, 255, 0, 0], VEIL = [9, 0, 0, 0], CARPET = [10, 0, 0, 0], ROCKS = [11, 70, 0, 0], PANORAMA = [12, 20, 0, 0], CONCRETE = [13, 20, 0, 0], PANELS = [13, 20, 0, 1], STONE = [14, 215, 0, 0], SCREEN = [15, 0, 0, 0], MIRRORS = [20, 0, 0, 0];
 // the case of the capsule: its middle, corner radius, the heights of its mirroring floor and ceiling, and of the capsule's lowest point
 export const CASE = { x: 8.1, z: 21, R: 2.85, floor: .44, top: 4.36, base: .86 };

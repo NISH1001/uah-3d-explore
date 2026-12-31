@@ -8,7 +8,7 @@ import { CORNER_GLASS } from './museumrooms.js';
 // Measure as in flagroom.js: x along the training hall, z across it, y from the corridor's floor.
 export const END = 66.9, OPEN = 56.4, NEAR = 27.62, GLASS = [37, 57.4], SILL = .75, TOP = 4.95, EAST = 3.9;
 const STEPS = [62.95, 65.35, 5, .3], WALL = 1.15, BACK = [38.9, 44.9], WEST = [36.4, 49.6];
-const POLISHED = [25, 205, 0, 0], DECK = [26, 60, 0, 0], SKY = [6, 0, 54, 0], ALU = 0xd2d5d6, DARK = 0x15161a, BLACK = 0x1b1c1f, TAN = 0xa89878, BLUE = 0x1f4fae, RED = 0xc32a2f, YELLOW = 0xd9a81e, PALE = 0xe4e1d6;
+const POLISHED = [25, 205, 0, 0], DECK = [26, 60, 0, 0], SKY = [6, 0, 54, 18], ALU = 0xd2d5d6, DARK = 0x15161a, BLACK = 0x1b1c1f, TAN = 0xa89878, BLUE = 0x1f4fae, RED = 0xc32a2f, YELLOW = 0xd9a81e, PALE = 0xe4e1d6;
 // a rail of blue tube through some points, with posts at each of them
 const rail = (M, l, h = 1, bars = [.5, 1]) => { for (const [x, y, z] of l) M.tube([x, y, z], [x, y + h, z], .024, BLUE, PAINT, 8); for (let i = 1; i < l.length; i++) for (const b of bars) M.tube([l[i - 1][0], l[i - 1][1] + b * h, l[i - 1][2]], [l[i][0], l[i][1] + b * h, l[i][2]], .024, BLUE, PAINT, 8); };
 export function campCorner(M, { S, T }, H, Q1) {
@@ -19,7 +19,7 @@ export function campCorner(M, { S, T }, H, Q1) {
   // the dining hall: floor, black ceiling, walls, bright windows far back
   const [w0, w1] = WEST, [z1, z2] = BACK, foot = Q1 + .1, head = foot + STEPS[2] * STEPS[3]; for (const [a, b, c, d] of [[w0, STEPS[0], Q1 + .25, z1], [STEPS[0], END, head, z1], [w1, END, z1, z2]]) floor(M, a, b, c, d, SILL, 0x8b7d63, POLISHED); floor(M, w0, END, Q1, z1, H, BLACK, DECK, -1); floor(M, w1, END, z1, z2, H, BLACK, DECK, -1);
   side(M, [END, z2], [w1, z2], H, TAN, MATT); side(M, [w1, z2], [w1, z1], H, 0x6f7478, MATT); side(M, [w1, z1], [w0, z1], H, TAN, MATT); side(M, [w0, z1], [w0, Q1], H, 0x6f7478, MATT);
-  for (let p = w1 + 1.2; p < END - 2; p += 3.3) { M.box(2.7, 2.1, .05, p + 1.35, SILL + .9, z2 - .05, 0xcfe6da, SKY); for (const u of [0, .9, 1.8, 2.7]) M.box(.06, 2.1, .06, p + u, SILL + .9, z2 - .09, ALU, PAINT); } for (let p = w0 + 1.6; p < w1 - 3; p += 4.2) M.box(3, 1.9, .05, p + 1.5, SILL + .9, z1 - .05, 0xcfe6f4, SKY); for (let z = 37; z < z2 - 2; z += 2.6) M.box(.05, 2.1, 2.1, END - .05, SILL + .9, z + 1, 0xcfe6da, SKY);
+  for (let p = w1 + 1.2; p < END - 2; p += 3.3) { M.box(2.7, 2.1, .05, p + 1.35, SILL + .9, z2 - .05, 0xcfe9e2, SKY); for (const u of [0, .9, 1.8, 2.7]) M.box(.06, 2.1, .06, p + u, SILL + .9, z2 - .09, ALU, PAINT); } for (let p = w0 + 1.6; p < w1 - 3; p += 4.2) M.box(3, 1.9, .05, p + 1.5, SILL + .9, z1 - .05, 0xcfe9fd, SKY); for (let z = 37; z < z2 - 2; z += 2.6) M.box(.05, 2.1, 2.1, END - .05, SILL + .9, z + 1, 0xcfe9e2, SKY);
   // the low black wall, on it a blue rail with four boards, one red with words
   const a = GLASS[1], b = STEPS[0]; M.box(b - a, WALL, .25, (a + b) / 2, 0, Q1 + .125, BLACK, PAINT); M.box(b - a + .04, .05, .33, (a + b) / 2, WALL, Q1 + .125, DARK, PAINT); M.box(.15, WALL, head - Q1 - .25, b - .075, 0, (Q1 + .25 + head) / 2, BLACK, PAINT);
   { const mark = f => S.put(180, 180, (q, w, h) => { q.fillStyle = '#1f4fae'; q.fillRect(0, 0, w, h); q.strokeStyle = q.fillStyle = '#f4f6f8'; q.lineWidth = 5; q.translate(w / 2, h / 2); f(q); }), cards = [

@@ -11,8 +11,8 @@ import { TURN, side, floor, frame, pane, ribs, up, night } from './roomparts.js'
 export const P0 = 14.4, P1 = END, Q0 = 28, Q1 = 33, H = 5.4;
 const DECK = [26, 60, 0, 0], POLISHED = [25, 205, 0, 0], FLAG = [3, 20, 0, 0], ALU = 0xd2d5d6, DARK = 0x15161a, TAN = 0xb49f78, WHITE = 0xe4e1d6, BLUE = 0x1f4fae, YELLOW = 0xd9a81e, WARM = [1, .92, .8];
 const LAMPS = [17, 22, 27, 32, 37, 42, 47, 52, 57, 60.6, 64.4], HALL = [33, 54], LOOK = [.9, 5.1];
-// what the polished floor mirrors: the windows to the east by day, the bright ones at the back of the dining hall, the blue pictures, the lamps
-const MIRROR = [[P1 - .05, 30.4, .1, 3.9, 1.9, [5, 6, 7], 1], [58.4, 44.5, 1.7, 3.7, 4, [1.5, 1.8, 1.6]], [20.4, Q0 + .1, .5, 3.3, .8, [.25, .6, 2]], [17, Q1 - .1, .5, 3.3, .8, [.25, .6, 2]], ...LAMPS.map(p => [p, 30.5, H - .4, H - .3, .4, [8, 7.3, 6.3]])].map(([p, q, y0, y1, ...l]) => [...askew(p, q), y0 + RAISE, y1 + RAISE, ...l]);
+// what the polished floor mirrors: the windows to the east and the painted ones at the back of the dining hall, both by day, the blue pictures, the lamps
+const MIRROR = [[P1 - .05, 30.4, .1, 3.9, 1.9, [5, 6, 7], 1], [58.4, 44.5, 1.7, 3.7, 4, [2.7, 3.2, 2.9], 1], [20.4, Q0 + .1, .5, 3.3, .8, [.25, .6, 2]], [17, Q1 - .1, .5, 3.3, .8, [.25, .6, 2]], ...LAMPS.map(p => [p, 30.5, H - .4, H - .3, .4, [8, 7.3, 6.3]])].map(([p, q, y0, y1, ...l]) => [...askew(p, q), y0 + RAISE, y1 + RAISE, ...l]);
 export const FLAGS = { name: 'flags', deep: 1.25, mirror: { k: .55, things: MIRROR }, box: [[askew(P0, Q0)[0], RAISE, askew(P1, Q0)[1]], [askew(P1, Q1)[0], RAISE + H, askew(P0, Q1)[1]]], mid: up(38, 1.7, 30.5), bright: 1.4, wall: 1,
   lamps: () => [...LAMPS.map(p => [up(p, H - .5, 30.5), up(p, 0, 30.5), 260, 90, .3, WARM]), ...LIGHTS.map(([p, q]) => [up(p, H - .1, q), up(p, 0, q), 230, 110, .4, WARM])],
   glow: [{ at: up(49, SILL + .8, 36.2), size: [22, 5], to: up(49, 3, 36.2), watts: 200, color: [1, .94, .82] }, { at: up(58.4, 2.6, 44.6), size: [15, 2], to: up(58.4, 2, 40), watts: 260, color: [.86, 1, .94] }], day: { sky: 4.4, color: [.78, .89, 1], ground: .3 },

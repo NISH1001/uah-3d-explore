@@ -30,6 +30,7 @@ vec3 seen(vec3 o,vec3 d,float lod){vec3 k=1./(abs(d)+1e-4)*sign(d+1e-6),m=max((u
 // A polished floor (kind 25) mirrors: about object `mirror: { k: how strongly (1 is a waxed floor), things: [[a, b, y0, y1, half its width, [r, g, b]], ...] }` (half the width below 0: a flat thing that faces along b, not seen from the side), up to MANY bright upright things of the room, heights like those of its box. A 1 after the colour: the thing is daylight, a window or an open door; its colour is multiplied by the daylight (uSky), so at night it is gone from the floor.
 // They are not drawn again: each is a pillar of light, and the floor's pixel only asks how near its mirrored ray passes it. The farther away, the softer, more so upwards than sideways, which gives the long upright streaks, brightest at a thing's foot. The rest comes from the round picture, there very soft: it is taken from the middle of the room, so a thing in it would lie beside its own streak.
 // What stands in between is not known here: a thing behind a wall or a fin still shows in the floor. Name only what is seen from nearly everywhere.
+// A glowing surface (kind 6) whose fourth number is above 0 is a painted window: it follows the daylight, times a tenth of that number; 12.8 times the room's `bright` gives in the morning what 0 gives at any hour. Only in rooms with `day`, else it is black.
 // `deep`: above 1 dark places get darker and bright ones brighter than they were baked.
 const MANY = 16;
 const frag = `uniform float uWax,uDeep;uniform int uMany;uniform vec4 uThing[${MANY}],uTone[${MANY}];
@@ -49,7 +50,7 @@ ${seen}void main(){
     vec2 g=vec2(P.x,P.y)/.044;g.x+=.5*mod(floor(g.y),2.);vec2 id=floor(g),r=vec2(h1(id),h1(id+17.))-.5;float k=clamp(1.5-px*22.,0.,1.),m=smoothstep(.5,.5-min(.4,px*20.+.04),length(fract(g)-.5));vec3 t=normalize(vec3(r*.62,-1.)),R=reflect(I,t);vec3 s=vec3(0.);
     float x=(P.x-uMin.x)/(uMax.x-uMin.x);vec3 hue=mix(mix(vec3(.62,.3,1.),vec3(.16,.34,1.),smoothstep(.02,.2,x)),vec3(.08,.7,.95),smoothstep(.5,.72,x));float a=h1(id+41.);hue=mix(hue,vec3(.72,.4,1.),step(.82,a));hue=mix(hue,vec3(1.),step(.93,a));
     float q=max(0.,dot(R,normalize(vec3(uMid.x,4.6,uMid.z+1.5)-P)));s=hue*(pow(q,22.)*2.6+pow(q,4.)*.3)+vec3(.035,.04,.045);c=mix(hue*.15+.02,s*m,k)*mix(.25,1.,uOn);}
-  else if(kind==6)c=col*vK.z/60.;
+  else if(kind==6)c=col*vK.z/60.*(vK.w>.5?uSky*vK.w*.1:vec3(1.));
   else{
     vec3 L=vB;if(vL.x<=.9999){if(uSky.r>0.){vec3 a=texture2D(uLit,vL*vec2(1.,.5)).rgb,b=texture2D(uLit,vL*vec2(1.,.5)+vec2(0.,.5)).rgb;L=(a*a+b*b*uSky)*${f(TOP)};}else{L=texture2D(uLit,vL).rgb;L=L*L*${f(TOP)};}}if(uDeep!=1.)L*=min(1.8,pow(max(dot(L,vec3(.33)),1e-4)/.3,uDeep-1.));L=mix(vec3(.3,.26,.21)*(.7+.2*abs(n.x)+.35*max(n.y,0.)),L,uOn);
     if(kind==3){vec4 t=texture2D(uSheet,vU);col=mix(col,pow(t.rgb/max(t.a,.01),vec3(2.2)),t.a);}
