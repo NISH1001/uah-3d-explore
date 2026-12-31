@@ -168,5 +168,5 @@ export function buildWest(terrain, world, o, U, touch, grass) {
   // grass, made when one first comes near
   const lawns = terrain.more.filter(T => T.west).map(T => ({ T, m: null })), before = grass.userData.update; let tick = 0, seen = { x: 0, z: 0 }; const see = v => { seen = { x: v.x, z: v.z }; for (const [g, x, z, far] of things) g.visible = Math.hypot(v.x - x, v.z - z) < far; look(v); };
   grass.userData.update = v => { before(v); for (const l of lawns) { const on = l.T.on(v.x, v.z, -18); if (on && !l.m) { l.m = buildGrass(l.T, U, touch ? 26000 : 70000); l.T.dry?.(l.m); out.add(l.m); } if (l.m) { l.m.visible = on; if (on) l.m.userData.update(v); } } if (!(tick++ % 12) || Math.hypot(v.x - seen.x, v.z - seen.z) > 20) see(v); };      // at once after a jump: else one stands before a building that is not there yet see({ x: 0, z: 0 });
-  out.userData.solid = solid; out.add(solid); out.userData.west = o; out.userData.add = (g, x, z, far) => { things.push([g, x, z, far]); out.add(g); }; return out;
+  out.userData.solid = solid; out.userData.see = see; out.add(solid); out.userData.west = o; out.userData.add = (g, x, z, far) => { things.push([g, x, z, far]); out.add(g); }; return out;
 }
