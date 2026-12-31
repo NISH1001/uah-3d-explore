@@ -33,7 +33,9 @@ export const inLower = (x, z, y = 6) => y > LOW - 1 && y < 7.8 && within(LF, x, 
 export const DOWN = [[-1124.2, 1372.3], polar(212, 6.6), polar(180, 5.6), polar(145, 5.5), polar(112, 5.4), polar(96, 5.4), polar(74, 5.4), polar(50, 5.4), polar(26, 5.4), polar(3, 5.4), polar(-16, 6)];
 // The ground under all this: below the lower floor under house and terrace, and as flat outside as the plaza is, where the coarse heights run up to the terrace like a hill.
 const PLAZA = [[-1131, 1351.5], [-1124, 1345], [-1112, 1340], [-1074, 1340], [-1074, 1372], [-1084, 1374], [-1086, 1366], [-1100, 1372], [-1127, 1362]];
+const ALL = (l => [Math.min(...l.map(p => p[0])), Math.max(...l.map(p => p[0])), Math.min(...l.map(p => p[1])), Math.max(...l.map(p => p[1]))])([...TER, ...ROOF, ...LF, ...PLAZA]);
 export function lobbyGround(x, z, h, cell) {
+  if (x < ALL[0] - cell || x > ALL[1] + cell || z < ALL[2] - cell || z > ALL[3] + cell) return h;      // most of the map is nowhere near
   const near = l => [[0, 0], [cell, 0], [-cell, 0], [0, cell], [0, -cell], [cell, cell], [-cell, -cell], [cell, -cell], [-cell, cell]].some(([a, b]) => within(l, x + a, z + b)); if (within(TER, x, z) && x > -1138 || within(ROOF, x, z) || near(LF)) return Math.min(h, LOW - .08); return within(PLAZA, x, z) ? Math.min(h, 5.05) : h;
 }
 // no grass below the lower floor and the long hall, and pavement from the door to the red plaza
