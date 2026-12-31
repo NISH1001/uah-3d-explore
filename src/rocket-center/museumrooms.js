@@ -21,6 +21,8 @@ export const SIMS_GLASS = [[[-2, 86.27], [-4.2, 86.22], .42, 2.55], [[-5.6, 85.6
 export const DOME = { a: 48.9, b: 46.6, r: 12.2 };
 // Everything beyond the tunnel lies a little higher than the tickets, for the tunnel climbs gently; three steps lead down again to the floor in the middle of the great hall.
 // By how much is a guess: as many steps as there are, 15 cm each.
+// The windows before the planetarium, which go back in steps along the north-east corner: sides of the lobby's outline, their foot and head over its floor, the edge between the white grid and the open iron above it; and the one that closes the end of the long hall [a, b from, b to].
+export const LOBBY_GLASS = { sides: [0, 1, 2, 3, 4, 5, 6, 7], foot: .65, grid: 3.6, head: 4.12, end: [21.9, 26.55, 29.4] };
 export const RAISE = .45, LOW = ['west', 'out', 'lobby', 'dome', 'planets', 'orbit'];
 // the inflated room on that lower floor, which one walks into by a ramp from the north: its middle, half the width of its floor, foot and head of the ramp, its far end
 export const POD = { a: -18.4, w: .75, b0: 60.4, b1: 64.05, b2: 67.4 };
@@ -79,7 +81,7 @@ export const GAPS = [
   { p: askew(EXIT.side, 7.1), q: askew(WALL, 7.1), h: 3.88, bare: true }, { p: askew(EXIT.to + .2, 28), q: askew(EXIT.to + .2, EXIT.end), h: 5.4, bare: true },      // from the simulators into the exit hall, and from there into the corridor, all open
   { p: askew(-4.3, 33.2), q: askew(1.3, 33.2), h: 3.1 }, { p: askew(59, 27.8), q: askew(62, 27.8), h: 3, mute: true },      // into the dining room; at the corridor's far end into the training hall
   { p: [SOUTH.a0, 76.05], q: [SOUTH.a1, 76.05], h: SOUTH.h },      // out of the sunken middle of the hall to the head of the ramp from the park
-  { p: [22.15, 30.4], q: [22.15, 34.2], h: 2.9 }, { p: [36.6, 44.8], q: [36.6, 48.4], h: 2.7 },
+  { p: [22.15, 29.9], q: [22.15, 34.4], h: 3 }, { p: [36.6, 44.8], q: [36.6, 48.4], h: 2.7 },
 ];
 // The training hall, in its own measure (p along, q across). Order and turns are those of a walk through it in April 2026, sizes are estimates.
 // One comes in on a level with the simulators, on an upper floor: past the control room to the diving tank, there left up a ramp into the station's first cabin, on into the joint under the cupola, right through the laboratory, and out onto a dark walkway along the hall's right side, with a round bay in its rail. At its end a ramp leads down into the light, where the corridor of flags begins.

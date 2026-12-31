@@ -23,7 +23,7 @@ const far = (u, a, b) => { const D = Object.fromEntries(Object.keys(UNITS).map(n
 const LINKED = Object.fromEntries(Object.keys(UNITS).map(n => [n, new Set(DOORS.filter(d => d[1] && (d[0] === n || d[1] === n)).map(d => d[0] === n ? d[1] : d[0]))]));
 // 0 may go, 1 stays if there, 2 is fetched, 3 is fetched and drawn; `less`: phones
 export function states(a, b, less = false) {
-  const u = unitAt(a, b), D = far(u, a, b), by = u ? DOORS.filter(d => d[1] && Math.hypot(d[2] - a, d[3] - b) < 3.5).flatMap(d => [d[0], d[1]]) : [], seen = new Set([u, ...by].flatMap(n => n ? [n, ...LINKED[n], ...SEEN[n]] : [])), k = less ? .7 : 1, out = {}; if (!u) { const g = Math.hypot(Math.max(0, WING[0] - a, a - WING[1]), Math.max(0, WING[2] - b, b - WING[3])); D.shop = Math.min(D.shop, g); D.tickets = Math.min(D.tickets, g + 14); }
+  const u = unitAt(a, b), D = far(u, a, b), by = u ? DOORS.filter(d => d[1] && Math.hypot(d[2] - a, d[3] - b) < 3.5).flatMap(d => [d[0], d[1]]) : [], seen = new Set([u, ...by].flatMap(n => n ? [n, ...LINKED[n], ...SEEN[n]] : [])), k = less ? .7 : 1, out = {}; if (!u) { const g = Math.hypot(Math.max(0, WING[0] - a, a - WING[1]), Math.max(0, WING[2] - b, b - WING[3])); D.shop = Math.min(D.shop, g); D.tickets = Math.min(D.tickets, g + 14); if (a > 21.5 && b < 44) { const w = Math.hypot(a - 27, b - 32); for (const n of ['way', 'planetarium']) D[n] = Math.min(D[n], w); } }
   for (const n of Object.keys(UNITS)) { const d = D[n]; out[n] = LINES.some(l => l[0] === n && on(l.slice(1), a, b)) ? 3 : u ? seen.has(n) || d < 14 ? 3 : d < 30 * k ? 2 : d < 48 * k ? 1 : 0 : d < 42 * k ? 3 : d < 60 * k ? 2 : d < 80 * k ? 1 : 0; } return out;
 }
 let last = [NaN, NaN, 0], now = null;      // the same answer for all units in one picture

@@ -3,7 +3,7 @@ import { hour } from '../fitlight.js';
 import * as THREE from 'three';
 import { hole } from '../outlook.js';
 import * as F from './museum.js';
-import { RAISE, GATES, PORCH, SOUTH, park, askew, DINER_GLASS, SIMS_GLASS } from './museumrooms.js';
+import { RAISE, GATES, PORCH, SOUTH, park, askew, DINER_GLASS, SIMS_GLASS, LOBBY_GLASS } from './museumrooms.js';
 import { inLower, inUpper, onTerrace, YARDDOOR, EAST_, DOWN, SUIT, stairY, WIN, EASTDOOR, C, RD, WA, WB, P0, P1, LOW, arc } from './lobbyplan.js';
 import { SuitPhoto } from './suitphoto.js';
 import { TimeDoors } from './timedoors.js';
@@ -93,7 +93,7 @@ export function centerHouses(room, front) {
 // and the front of the main building: all the glass of the wing, the doors, and the foot of the stair to the restrooms
 function frontHouse(room) {
   const V = (a, h, b) => { const [x, z] = F.at(a, b); return new THREE.Vector3(x, F.FLOOR + h, z); }, q = (a0, b0, a1, b1, h0, h1) => hole([V(a0, h0, b0), V(a1, h0, b1), V(a1, h1, b1), V(a0, h1, b0)]), { NORTH: n } = F;
-  return { own: [], spare: room.touch ? 2 : 1, holes: [q(-.2, 0, 13.4, 0, .7, 5.9), q(13.4, 0, 27.1, 0, .7, 5.9), q(26.9, -.2, 26.9, 8.2, .5, 5.9), q(26.9, 17.4, 26.9, 25.6, .5, 5.9), q(24.3, 8.2, 26.9, 8.2, -.7, 4.8), q(24.3, 17.4, 26.9, 17.4, -.7, 4.8), q(24.3, 8.2, 24.3, 17.4, -.7, 4.8), q(0, -.2, 0, 6.9, .7, 5.9), q(n.a - n.w / 2 - .2, 0, n.a + n.w / 2 + .2, 0, -.7, n.h), q(-9, 72.9, -9, 76.5, -3.1, -.2), ...SOUTH.glass.map(([a, c, b, h0, h1], i) => q(a, b + .1, c, b + .1, i ? h0 : -.3, h1)), q(...park(3.8, PORCH.t), ...park(16.6, PORCH.t), .2, 4.4), q(-.9, 86.4, 5.6, 98, .6, 3.2), q(5.6, 98, 10, 95.7, .6, 3.2), ...SIMS_GLASS.map(([u, v, y0, y1]) => q(...v, ...u, RAISE + y0, RAISE + y1)), ...DINER_GLASS.map(([u, v, y0, y1]) => q(...askew(...u), ...askew(...v), RAISE + y0, RAISE + y1))],
+  return { own: [], spare: room.touch ? 2 : 1, holes: [q(-.2, 0, 13.4, 0, .7, 5.9), q(13.4, 0, 27.1, 0, .7, 5.9), q(26.9, -.2, 26.9, 8.2, .5, 5.9), q(26.9, 17.4, 26.9, 25.6, .5, 5.9), q(24.3, 8.2, 26.9, 8.2, -.7, 4.8), q(24.3, 17.4, 26.9, 17.4, -.7, 4.8), q(24.3, 8.2, 24.3, 17.4, -.7, 4.8), q(0, -.2, 0, 6.9, .7, 5.9), q(n.a - n.w / 2 - .2, 0, n.a + n.w / 2 + .2, 0, -.7, n.h), q(-9, 72.9, -9, 76.5, -3.1, -.2), ...SOUTH.glass.map(([a, c, b, h0, h1], i) => q(a, b + .1, c, b + .1, i ? h0 : -.3, h1)), q(...park(3.8, PORCH.t), ...park(16.6, PORCH.t), .2, 4.4), q(-.9, 86.4, 5.6, 98, .6, 3.2), q(5.6, 98, 10, 95.7, .6, 3.2), ...[[22.2, 26.4], [22.2, 29.48], [24.04, 29.48], [31.55, 35.4], [31.55, 39.3]].flatMap((c, i, l) => i ? [q(...l[i - 1], ...c, LOBBY_GLASS.foot - .1, LOBBY_GLASS.head + .2)] : []), ...SIMS_GLASS.map(([u, v, y0, y1]) => q(...v, ...u, RAISE + y0, RAISE + y1)), ...DINER_GLASS.map(([u, v, y0, y1]) => q(...askew(...u), ...askew(...v), RAISE + y0, RAISE + y1))],
     inside: p => { if (room.state !== 2 || !room.hall.all.visible || p.y > F.FLOOR + 11) return false; const [a, b] = F.back(p.x, p.z); if (p.y < F.FLOOR - (F.onStair(a, b) ? 3.2 : .7)) return false; return F.inMuseum(p.x, p.z) && a < (b < 25 ? 26 : 90) && b > .9 && b < 78.6 + (a > -9 ? 75 : 0) && (b > 24 || p.y < F.FLOOR + 4.4); },
     home: s => { const [a, b] = F.back(s.center.x, s.center.z), i = Math.max(-54.6 - a, 0, a - 90), j = Math.max(-1 - b, 0, b - 150), k = Math.max(F.FLOOR - 2 - s.center.y, 0, s.center.y - F.FLOOR - 13); return i * i + j * j + k * k <= s.radius * s.radius; } };
 }
