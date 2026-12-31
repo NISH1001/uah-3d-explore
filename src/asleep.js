@@ -31,7 +31,7 @@ export class Asleep {
   thing(key, kind) { let q = this.things.get(key); if (!q) this.things.set(key, q = { key, kind, asleep: false, last: this.clock, need: true, round: 0 }); return q; }
   // Once through everything there is, a little in each picture: who is needed?
   *look() {
-    const round = this.round = (this.round || 0) + 1, E = this.eyes().map(p => ({ x: p.x, y: p.y || 0, z: p.z })), wake = this.rules.asleep.wake[this.k], sleep = this.rules.asleep.sleep[this.k], stack = [...this.scene.children]; let n = 0;
+    const round = this.round = (this.round || 0) + 1, E = [...this.eyes(), ...this.goal ? [this.goal] : []], wake = this.rules.asleep.wake[this.k], sleep = this.rules.asleep.sleep[this.k], stack = [...this.scene.children]; let n = 0;
     const fixed = new Set([this.scene.background, this.scene.environment]), use = (key, kind, need, d) => { const q = this.thing(key, kind); if (q.round !== round) { q.round = round; q.need = false; } if (!q.need && (need || d < (q.asleep ? wake : sleep))) q.need = true; return q; };
     while (stack.length) {
       const o = stack.pop(); for (const c of o.children) stack.push(c); if (!(++n % 40)) yield; if (!o.material) continue; const g = o.geometry, need = shown(o); let d = 0;
@@ -46,7 +46,7 @@ export class Asleep {
   }
   // ---- every picture
   step(dt) {
-    this.clock += dt; const fast = this.hurry(), end = this.now() + (fast ? 8 : 1.5); if (!this.work.length) { this.sweep ||= this.look(); while (this.now() < end) if (this.sweep.next().done) { this.sweep = null; this.done = this.clock; break; } }
+    this.clock += dt; const fast = this.hurry(), end = this.now() + (fast ? 8 : 1.5); if (!this.work.length) { this.sweep ||= this.look(); while (this.now() < end) if (this.sweep.next().done) { this.sweep = null; if (this.goal) this.set = true; if (!fast && this.work.every(q => !q.up)) this.goal = null; break; } }
     while (this.work.length && this.now() < end) { const q = this.work.shift(); if (!this.things.has(q.key)) continue; if (q.up) this.wake(q); else if (q.kind === 'picture') this.away(q); else { if (this.busy < 4) this.put(q); else { this.work.push(q); break; } } }
   }
   sent(t) { return !!this.renderer.properties.get(t).__webglTexture; }
@@ -70,6 +70,9 @@ export class Asleep {
     if (!q.asleep) return; q.asleep = false; this.stat.woke++; this.stat.chip -= q.mb; if (q.kind === 'picture') { if (!this.sent(q.key)) this.renderer.initTexture(q.key); return; }
     for (const a of lists(q.key)) if (packed.has(a)) { const v = a.array; this.stat.late--; a.array = v; }
   }
-  // Is everything awake that one would see from there? Asked before somebody arrives.
-  ready() { return !this.work.some(q => q.asleep && q.up); }
+  // Is everything awake that one would see from p? Asked again and again before somebody arrives there: the first time it starts to look anew, with p among the eyes.
+  ready(p) {
+    if (!this.goal || Math.hypot(p.x - this.goal.x, p.z - this.goal.z) > 1) { this.goal = { x: p.x, z: p.z }; this.sweep = null; this.work = this.work.filter(q => q.up); this.set = false; this.from = this.round || 0; }
+    return !!this.set && !this.work.some(q => q.asleep && q.up);
+  }
 }

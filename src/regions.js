@@ -66,7 +66,8 @@ export class Regions {
     if (r.state !== 2) return; r.state = 0; r.idle = 0; this.unloads++; r.far?.(true); try { r.unload(); } catch (e) { this.warn('A region was not tidied up', r.name, e); }      // the picture goes on all the same
   }
   // ---- whoever wants to go somewhere asks first: is everything there that one sees on arriving at p?
-  ready(p) { return this.list.every(r => { if (r.within && this.get(r.within).state !== 2) return true; const w = this.look(r, p); return !w.seen || r.state === 2 && r.ready?.() !== false; }); }
+  // also: p => true, somebody else who has something to get ready (src/asleep.js)
+  ready(p) { const more = this.also?.(p) ?? true; return more && this.list.every(r => { if (r.within && this.get(r.within).state !== 2) return true; const w = this.look(r, p); return !w.seen || r.state === 2 && r.ready?.() !== false; }); }
   // Before the game runs: the pieces of the map around p, at once (whoever goes on where he was last time).
   async bring(p) { this.fast = true; for (const r of this.list) if (r.area && !r.state && r.in(p)) { let on = true; this.load(r).finally(() => { on = false; }); while (on) { this.draws.shift()?.(); await this.pause(); } } }
   // What somebody who arrives at p waits for: its title, or nothing.
