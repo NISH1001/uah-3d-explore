@@ -88,7 +88,7 @@ export function train(M, { walls, moved, lift, slab, block, solid, T, S }) {
     const B = X.booth, [, U1, , U2] = X.upper, stone = 0x6e6559, skirt = (x, z, w, h, fx, fz) => M.board(x, 0, z, w, h, fx, fz, [0, 0, 1, 1], 0x17181c, PAINT), OPEN = { y: R, hard: GUARD };
     for (let i = 0; i < 2; i++) quad4([[P0 + (U1 - P0) * i / 2, Q0], [P0 + (U1 - P0) * (i + 1) / 2, Q0], [P0 + (U1 - P0) * (i + 1) / 2, U2], [P0 + (U1 - P0) * i / 2, U2]], R + .003, stone, FLOOR_); skirt(U1, (Q0 + U2) / 2, U2 - Q0, R, 1, 0); skirt((P0 + U1) / 2, U2, U1 - P0, R, 0, 1);
     // over the glass beside the way in black cloth, up to the roof; between it and the glass, which stands a little further out, a strip of floor and of ceiling
-    lay(4.9, P0, Q0, 15.3, R + .006, stone, FLOOR_); quad4([[4.9, 15.2], [P0, 15.2], [7.95, 17.1], [7.1, 17.35]], R + .001, stone, FLOOR_); lay(4.9, P0 + .03, Q0, 15.4, R + 3.09, 0x0d0e11, CLOTH, -1);
+    lay(4.9, P0, Q0, 15.3, R + .003, stone, FLOOR_); quad4([[4.9, 15.2], [P0, 15.2], [7.95, 17.1], [7.1, 17.35]], R + .001, stone, FLOOR_); lay(4.9, P0 + .03, Q0, 15.4, R + 3.09, 0x0d0e11, CLOTH, -1);
     M.quad([P0 + .02, H, 15.3], [P0 + .02, H, Q0], [P0 + .02, R + 3.08, Q0], [P0 + .02, R + 3.08, 15.3], 0x0d0e11, CLOTH);
     // on the left a rail before the closed row of modules, and at the tank and round the floor's edge
     fence([[8.72, Q0 + .1], [8.72, B[2] - .08]], OPEN); fence([[U1 - .06, 14.42], [U1 - .06, U2 - .06], [10.6, U2 - .06]], OPEN);
