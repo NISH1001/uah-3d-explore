@@ -9,7 +9,7 @@ const F0 = 6, F1 = 10.6, FRONT = .42;      // you stand this far in front of the
 const P = a => [[0, cos(a), sin(a)], [0, sin(a), -cos(a)]], A = .075, S = -FRONT, flat = (x, z, toe = [0, 0, -1]) => ({ p: [x, A, z], toe, up: [0, 1, 0] }), both = f => [f(-1), f(1)];
 const FEET = both(s => flat(s * .08, S)), FRONTKNEE = [[0, 0, -1], [0, 0, -1]], SIDE = both(s => ({ d: [s * .16, -1, -.04], pole: [s * .4, 0, 1] })), UP = both(s => ({ d: [s * .12, 1, -.06], pole: [s, 0, -.2] })), FLOOR = both(s => ({ p: [s * .18, .055, -.57], f: [0, 0, -1], n: [0, -1, 0], pole: [s * .35, 0, 1] }));
 // hip: the middle of the hips; pel, chest, head: trunk; feet, knee, arms: left, right.
-const POSES = {
+export const POSES = {
   mountain: { hip: [0, .89, S], pel: P(0), chest: P(0), head: P(0), feet: FEET, knee: FRONTKNEE, arms: SIDE },
   prayer: { hip: [0, .89, S], pel: P(0), chest: P(0), head: P(-.12), feet: FEET, knee: FRONTKNEE, arms: both(s => ({ c: [s * .03, -.13, -.2], f: [0, 1, -.12], n: [-s, 0, 0], pole: [s, -.45, .1] })) },
   salute: { hip: [0, .885, S - .02], pel: P(.05), chest: P(.13), head: P(.4), feet: FEET, knee: FRONTKNEE, arms: UP },

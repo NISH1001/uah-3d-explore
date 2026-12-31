@@ -9,6 +9,9 @@ const near = (l, q) => Math.hypot(q.x - l.x, q.z - l.z) < 2.6 && Math.abs(q.y - 
 export const gap = (l, P) => near(l, P) ? off(l, P, l.on === false ? l.side : l.was).r : 9;
 // You: P are your feet, physics moves them with all walls in mind.
 export function aside(l, P, physics, dt, near_ = .32) {
-  let on = true; if (near(l, P)) { let o = off(l, P); if (o.r < near_) { if (l.on !== false) l.side = l.was || o.s; o = off(l, P, l.side); physics.move(P, { x: o.X * Math.min(near_ + .02 - o.r, 2.6 * dt), y: 0, z: o.Z * Math.min(near_ + .02 - o.r, 2.6 * dt) }, true); on = off(l, P, l.side).r > near_; } else l.was = o.s; }
+  let on = true; if (near(l, P)) { let o = off(l, P); if (o.r < near_) { if (l.on !== false) l.side = l.was || o.s; o = off(l, P, l.side);
+    // Wedged between it and a wall, nothing gives: then it is tried again only when you or the leaf have moved, or after a moment.
+    const s = l.stuck; if (!s || Math.abs(s.x - P.x) + Math.abs(s.z - P.z) + Math.abs(s.u - l.u) + Math.abs(s.v - l.v) > 1e-3 || --s.n < 0) { const x = P.x, z = P.z; physics.move(P, { x: o.X * Math.min(near_ + .02 - o.r, 2.6 * dt), y: 0, z: o.Z * Math.min(near_ + .02 - o.r, 2.6 * dt) }, true); l.stuck = Math.abs(P.x - x) + Math.abs(P.z - z) < 1e-4 ? { x: P.x, z: P.z, u: l.u, v: l.v, n: 10 } : null; }
+    on = off(l, P, l.side).r > near_; } else l.was = o.s; }
   if (on !== (l.on ?? true)) { l.on = on; l.col.setEnabled(on); }
 }

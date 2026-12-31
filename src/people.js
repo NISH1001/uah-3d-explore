@@ -3,6 +3,7 @@ import { hand, tapping } from './hands.js';
 import { Scooter } from './scoot.js';
 import { RACK } from './okt.js';
 import * as THREE from 'three';
+import { turnOf } from './unseen.js';
 import { loadModel } from './models.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import RAPIER from '@dimforge/rapier3d-compat';
@@ -423,6 +424,6 @@ export class People {
   drop(p) { const { a, b, s } = this.spot(), L = Math.hypot(b.x - a.x, b.z - a.z) || 1; p.pos.set(a.x + (b.x - a.x) / L * s, 0, a.z + (b.z - a.z) / L * s); p.pos.y = this.ground(p.pos.x, p.pos.z); p.h = Math.atan2(a.x - b.x, a.z - b.z); p.fresh = true; p.decide(); if (p.route[0]?.cross) p.route.shift(); }
   // 0 hides everyone; otherwise the cast plus this many people out walking.
   setCount(n) { this.count = n; while (this.list.length - this.cast.length < n) this.addWalker(); this.list.forEach((p, i) => p.show(n > 0 && i < this.cast.length + n)); this.passing?.setCount(n); this.all = [...this.list, ...this.passing?.on || []]; }
-  update(dt, player, camera, time) { this.now += dt; this.eye.copy(camera.position); this.converse(dt, player); this.social(dt); for (const p of this.list) if (p.on) p.update(dt, player, time); this.passing?.update(dt, player, camera, time); this.traffic.crossing = [...this.all, ...this.others || []].filter(p => p.on && p.crossing);
+  update(dt, player, camera, time) { this.now += dt; this.eye.copy(camera.position); this.converse(dt, player); this.social(dt); for (const p of this.list) if (p.on) { const t = turnOf(p, dt); if (t) p.update(t, player, time); } this.passing?.update(dt, player, camera, time); this.traffic.crossing = [...this.all, ...this.others || []].filter(p => p.on && p.crossing);
     const c = this.cast[0]; this.display.visible = this.count > 0; for (const k in this.onTable) this.onTable[k].visible = !(c.held.visible && c.cast_ === k); }
 }
