@@ -29,6 +29,9 @@ vec3 seen(vec3 o,vec3 d,float lod){vec3 k=1./(abs(d)+1e-4)*sign(d+1e-6),m=max((u
 const frag = `uniform vec3 uLamp,eye,uMin,uMax,uMid;uniform float uOn,uWall;uniform sampler2D uSheet,uLit,uProbe,uPic;varying vec3 vP,vN,vC,vB;varying vec2 vU,vL;flat varying vec4 vK;
 float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),g=fract(p);g=g*g*(3.-2.*g);return mix(mix(h1(i),h1(i+vec2(1.,0.)),g.x),mix(h1(i+vec2(0.,1.)),h1(i+1.),g.x),g.y);}
+// the same without a repeat, for fine grain: h1 comes round again after 50 cells, which shows on a floor
+float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float vf(vec2 p){p=mat2(.8,.6,-.6,.8)*p;vec2 i=floor(p),g=fract(p);g=g*g*(3.-2.*g);return mix(mix(h2(i),h2(i+vec2(1.,0.)),g.x),mix(h2(i+vec2(0.,1.)),h2(i+1.),g.x),g.y);}
 float fb(vec2 p){return vn(p)*.5+vn(p*2.03+7.)*.27+vn(p*4.1+3.)*.15+vn(p*8.3)*.08;}
 ${seen}void main(){
   int kind=int(vK.x+.5);float gloss=vK.y/255.,metal=kind==6?0.:vK.z/255.,px=length(fwidth(vP));vec3 P=vP,I=normalize(P-eye),n=normalize(vN),gn=normalize(cross(dFdx(vP),dFdy(vP)));if(dot(gn,I)>0.)gn=-gn;if(dot(n,gn)<0.)n=-n;vec3 col=pow(vC,vec3(2.2)),c;
@@ -49,7 +52,7 @@ ${seen}void main(){
       float k=clamp(1.5-px*150.,0.,1.),k2=clamp(1.5-px*40.,0.,1.);col*=mix(1.,.62+.76*vn(P.xz*230.),k)*mix(1.,.74+.52*vn(P.xz*74.+9.),k2)*(.84+.32*fb(P.xz*2.1));col*=mix(vec3(1.),vec3(1.12,1.,.86),.7*(vn(P.xz*130.+5.)-.5)*k2);
       if(vK.w>.5){vec2 t=floor(P.xz/vec2(.5,1.)+vec2(0.,.5*mod(floor(P.x/.5),2.)));vec2 q=mod(t.x+t.y,2.)<1.?P.xz:P.zx;col*=(.92+.15*h1(t))*(1.-.16*smoothstep(.6,.78,vn(q*vec2(1.7,46.)+t*3.))*clamp(1.4-px*30.,0.,1.));}}
     else if(kind==25){      // ground and polished concrete: small stones, clouds, a few hair cracks
-      float k=clamp(1.4-px*70.,0.,1.),a=vn(P.xz*95.),b=vn(P.xz*61.+20.),cl=fb(P.xz*.55);col*=(.72+.5*cl)*(1.+k*(.3*smoothstep(.66,.8,a)-.34*smoothstep(.68,.82,b)));float cr=abs(vn(P.xz*.9+3.*vn(P.xz*.6))-.5);col*=1.-.35*smoothstep(.006,.001,cr)*clamp(1.3-px*60.,0.,1.);gloss*=.86+.14*cl;}
+      float k=clamp(1.4-px*70.,0.,1.),a=vf(P.xz*95.),b=vf(P.zx*61.+20.),cl=fb(P.xz*.55);col*=(.72+.5*cl)*(1.+k*(.3*smoothstep(.66,.8,a)-.34*smoothstep(.68,.82,b)));float cr=abs(vn(P.xz*.9+3.*vn(P.xz*.6))-.5);col*=1.-.35*smoothstep(.006,.001,cr)*clamp(1.3-px*60.,0.,1.);gloss*=.86+.14*cl;}
     else if(kind==24){      // chequered steel: short raised bars, turned by turns
       vec2 q=P.xz/.05,id=floor(q),g=fract(q)-.5;if(mod(id.x+id.y,2.)>.5)g=g.yx;g=mat2(.707,.707,-.707,.707)*g;float k=clamp(1.4-px*45.,0.,1.),d=length(vec2(max(0.,abs(g.x)-.26),g.y)),m=smoothstep(.13,.07,d);col*=mix(1.,.8+.4*m,k);if(abs(gn.y)>.6)n=normalize(n+k*.5*smoothstep(.02,.1,d)*m*vec3(g.x,0.,g.y)*3.);}
     else if(kind==23){      // birch: long pale grain, a little cloud
@@ -58,8 +61,8 @@ ${seen}void main(){
     else if(kind==12)col=pow(texture2D(uPic,vec2(vU.x,vU.y*(uWall-.002))).rgb,vec3(2.2));
     else if(kind==26){      // a deck of folded steel: broad ribs, narrow dark valleys
       float q=P.z/.152,w=fwidth(q),k=clamp(1.5-w*2.2,0.,1.),g=abs(fract(q)-.5)*2.;col*=mix(.84,mix(1.02,.42,smoothstep(.66,.8,g)),k)*(.96+.08*vn(P.xz*vec2(.5,3.)));n=normalize(n+vec3(0.,0.,k*.5*smoothstep(.5,.66,g)*(1.-smoothstep(.72,.86,g))*sign(fract(q)-.5)));}
-    else if(kind==27){      // pebbles set in concrete
-      vec2 q=vec2(abs(gn.x)>.5?P.z:P.x,P.y)*42.,id=floor(q);float k=clamp(1.5-px*36.,0.,1.),d=9.,h=0.;for(int i=0;i<9;i++){vec2 c=id+vec2(float(i%3-1),float(i/3-1)),o=c+.5+.7*(vec2(h1(c),h1(c+9.))-.5);float e=length(q-o);if(e<d){d=e;h=h1(c+23.);}}col*=mix(.92,mix(.45,.6+.75*h,smoothstep(.62,.36,d)),k)*mix(vec3(1.),mix(vec3(.9,.95,1.05),vec3(1.12,1.,.84),fract(h*7.)),k);}
+    else if(kind==27){      // pebbles set in concrete; vK.w: how many to a metre, 42 if it says nothing
+      vec2 q=vec2(abs(gn.x)>.5?P.z:P.x,P.y)*(vK.w>.5?vK.w:42.),id=floor(q);float k=clamp(1.5-px*(vK.w>.5?vK.w:42.)*.86,0.,1.),d=9.,h=0.;for(int i=0;i<9;i++){vec2 c=id+vec2(float(i%3-1),float(i/3-1)),o=c+.5+.7*(vec2(h2(c),h2(c+9.))-.5);float e=length(q-o);if(e<d){d=e;h=h2(c+23.);}}col*=mix(.92,mix(.45,.6+.75*h,smoothstep(.62,.36,d)),k)*mix(vec3(1.),mix(vec3(.9,.95,1.05),vec3(1.12,1.,.84),fract(h*7.)),k);}
     else if(kind==13){      // poured between boards: grey, light and dark clouds, small pits; of the boards only faint edges, and joints farther apart
       bool under=abs(gn.y)>.6,xw=abs(gn.x)>.5;vec2 q=under?(uMax.x>uMin.x?P.zx:P.xz):vec2(xw?P.z:P.x,P.y);float b=q.y/.145,id=floor(b),k=clamp(1.3-px*20.,0.,1.),k2=clamp(1.3-px*90.,0.,1.),t=fract(b);col=mix(col,vec3(dot(col,vec3(.3,.55,.15)))*vec3(1.01,1.,.97),.7);
       col*=(.74+.5*fb(q*.75+3.*vn(q*.4)))*(.94+.12*vn(q*5.))*(1.+k*(.05*(h1(vec2(id,3.))-.5)-.11*smoothstep(.95,1.,t)));vec2 g=q*46.,c=floor(g);float o=h1(c),z=.16+.3*h1(c+7.);col*=1.-k2*.45*step(.955,o)*smoothstep(z,z*.5,length(fract(g)-.5));n=normalize(n+.035*k*(vec3(vn(q*9.),vn(q*9.+5.),vn(q*9.+9.))-.5));}

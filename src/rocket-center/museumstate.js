@@ -1,18 +1,18 @@
 import { WING, LINK, TICKETS, HALL, NORTH, FLOOR, TURN, at, back, inMuseum } from './museum.js';
-import { roomAt, SOUTH, WELL, PORCH, park } from './museumrooms.js';
+import { roomAt, SOUTH, WELL, PORCH, park, askew } from './museumrooms.js';
 
 // Which rooms of the main building are there, and when. A unit is one room or a few that belong together, each with a file of its own; it comes when one is a room away from it and goes when one is several away.
 // has: its rooms in museumrooms.js. Ways on foot are measured from doorway to doorway, not through the walls.
 export const UNITS = {
   shop: { load: () => import('./shoproom.js') }, tickets: { load: () => import('./ticketsroom.js'), has: ['planets'] }, way: { load: () => import('./wayroom.js') }, tunnel: { load: () => import('./tunnelroom.js'), has: ['west', 'bend'] },
   craze: { load: () => import('./crazeroom.js'), has: ['craze'] }, great: { load: () => import('./greathall.js'), has: ['great', 'walk', 'out', 'theater'] }, mars: { load: () => import('./marsroom.js'), has: ['mars'] }, weather: { load: () => import('./weatherroom.js'), has: ['weather'] },
-  lab: { load: () => import('./labroom.js'), has: ['spark', 'lab', 'hyper'] }, station: { load: () => import('./stationroom.js'), has: ['sims', 'orbit'] }, planetarium: { load: () => import('./planetariumroom.js'), has: ['lobby', 'dome'] },
+  lab: { load: () => import('./labroom.js'), has: ['spark', 'lab', 'hyper'] }, station: { load: () => import('./stationroom.js'), has: ['sims', 'orbit'] }, flags: { load: () => import('./flagroom.js'), has: ['flags'] }, dining: { load: () => import('./diningroom.js'), has: ['dining'] }, planetarium: { load: () => import('./planetariumroom.js'), has: ['lobby', 'dome'] },
 };
 // doorways: two units and the place between them; with one unit it leads outside
 const DOORS = [['shop', 'tickets', LINK[0], 10.4], ['tickets', 'tunnel', -30.7, 23.75], ['tickets', 'way', -12.3, 24.1], ['way', 'great', -12.35, 34.7], ['way', 'planetarium', 22.15, 32.3], ['tunnel', 'craze', -37.3, 36.6], ['craze', 'great', -37.3, 44.5], ['great', 'mars', -37.3, 57.4], ['great', 'weather', -35.1, 65.8], ['great', 'lab', 3.7, 40.4], ['great', 'lab', 3.7, 50], ['great', 'lab', 3.7, 60.2], ['great', 'lab', 3.7, 72], ['great', 'station', 1.6, 77.1],
-  ['shop', null, 25.5, 12.8], ['shop', null, NORTH.a, 0], ['great', null, WELL.end, 74.7], ['great', null, (SOUTH.a0 + SOUTH.a1) / 2, 76], ['station', null, ...park(10.2, PORCH.t)]];
+  ['shop', null, 25.5, 12.8], ['shop', null, NORTH.a, 0], ['great', null, WELL.end, 74.7], ['great', null, (SOUTH.a0 + SOUTH.a1) / 2, 76], ['station', 'flags', ...askew(0, 7.1)], ['flags', 'dining', ...askew(1.6, 24.4)], ['flags', null, ...park(10.2, PORCH.t)]];
 // what one sees through two doorways in a row, from anywhere in a unit or only from some of its places [a0, a1, b0, b1]
-const SEEN = { shop: ['tunnel'], tickets: ['great', 'station'], way: ['weather'], tunnel: ['great'], craze: ['lab', 'station'], great: ['tickets'], mars: ['lab'], weather: ['lab', 'way'], lab: ['way', 'craze', 'mars', 'weather', 'station'], station: ['mars', 'way', 'lab'], planetarium: [] };
+const SEEN = { shop: ['tunnel'], tickets: ['great', 'station'], way: ['weather'], tunnel: ['great'], craze: ['lab', 'station'], great: ['tickets'], mars: ['lab'], weather: ['lab', 'way'], lab: ['way', 'craze', 'mars', 'weather', 'station'], station: ['mars', 'way', 'lab'], planetarium: [], flags: ['great'], dining: ['station'] };
 const LINES = [['shop', -20, -8, 24, 56], ['tickets', 22, 33, 28, 36], ['great', 22, 33, 28, 36]];
 const on = ([a0, a1, b0, b1], a, b) => a >= a0 && a <= a1 && b >= b0 && b <= b1, OF = Object.fromEntries(Object.entries(UNITS).flatMap(([n, u]) => (u.has || []).map(r => [r, n])));
 const one = (a, b) => { const r = roomAt(a, b); return r ? OF[r.id] : on(WING, a, b) || on(LINK, a, b) ? 'shop' : on(TICKETS, a, b) ? 'tickets' : on(HALL, a, b) ? 'way' : null; };
