@@ -7,7 +7,8 @@ import { moonWay } from './hallmoon.js';
 import { rocket, cradles, f1, h1 } from './hallrocket.js';
 import { back, BAYS, NORTH, PASS, PORTAL, FLOOR, LEN } from './davidson.js';
 import { lobbyRooms } from './lobbyrooms.js';
-import { windowSide } from './hallmore.js';
+import { windowSide, pillar } from './hallmore.js';
+import { backSide } from './hallback.js';
 
 // Everything inside the Davidson Center. This file is fetched when one comes near the hall, and the shapes are made then, a piece per picture, so that nothing stands still.
 // What stands where: the museum's plan, visitors' and Commons photographs up to September 2025. Places along the walls are true within some five metres.
@@ -89,6 +90,7 @@ export async function build(rest, touch) {
     { const p = S.put(700, 260, (q, a, b) => { const g = q.createLinearGradient(0, 0, 0, b); g.addColorStop(0, '#2a1838'); g.addColorStop(.55, '#a5512c'); g.addColorStop(1, '#7c3017'); q.fillStyle = g; q.fillRect(0, 0, a, b); q.fillStyle = '#8f3d1d'; q.beginPath(); q.moveTo(0, 190); for (let i = 0; i <= 14; i++) q.lineTo(i * 50, 165 + (i * 47 % 40)); q.lineTo(a, b); q.lineTo(0, b); q.fill(); q.fillStyle = '#f6efe0'; q.font = '700 74px Arial'; q.textAlign = 'center'; q.fillText('KidSpace', a / 2, 92); }); slab(M, 11, 3.8, .3, 104.4, 0, 28.8, 0x2a1838, PAINT); M.board(104.4, .2, 28.62, 10.6, 3.5, 0, -1, p); for (const [x, c] of [[100.4, 0xc4642e], [104.4, 0x3a7f8c], [108.4, 0xc99b36]]) { M.lathe([[0, 1.1], [.5, 1.1, c], [.5, .001, c]], { seg: 24, k: PAINT, x, z: 26.6 }); solid.push({ r: 1.1, h: .5, x, z: 26.6 }); } M.lathe([[.5, .7], [1.4, .6, W], [2.1, .001, W]], { seg: 20, k: PAINT, x: 104.4, z: 26.6 }); rail(M, [[98.8, 24.4], [102.8, 24.4]], .8); rail(M, [[106, 24.4], [110, 24.4]], .8); }
     // the lander, the car, the trailer, Skylab and the board of the voyage: src/rocket-center/hallmoon.js
     moon_ = moonWay(M, S, { solid, block, stop, T, panes, touch });
+    backSide(M, { S, solid, block, slab, rail, label, panes, poster, tall, moon, T, put, touch, pillar_: pillar });
     // the wall of the parachutes: from the board of the voyage slanting out towards the capsule. Where its west end is, no picture shows
     { const P = [[21.35, 25.1], [19.1, 23.2], [17.8, 22.2], [16.4, 20.85]], q = S.put(400, 260, (q, a, b) => { q.fillStyle = '#24436e'; q.fillRect(0, 0, a, b); for (let i = 0; i < 2; i++) { q.fillStyle = ['#d9d3c4', '#6a8fae'][i]; q.fillRect(28 + i * 188, 104, 156, 118); for (let k = 0; k < 8; k++) { q.fillStyle = k & 1 ? '#efe9dc' : '#cf5a30'; q.beginPath(); q.moveTo(106 + i * 188, 168); q.arc(106 + i * 188, 168, 46, Math.PI * (1 + k / 8), Math.PI * (1 + (k + 1) / 8)); q.fill(); } q.fillStyle = '#6e5a42'; q.beginPath(); q.moveTo(98 + i * 188, 194); q.lineTo(114 + i * 188, 194); q.lineTo(122 + i * 188, 214); q.lineTo(90 + i * 188, 214); q.fill(); } q.fillStyle = '#eef0ee'; q.font = '400 28px Arial'; q.fillText('Three parachutes, and home', 26, 62); }); let L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
       for (let i = 1; i < P.length; i++) { const [a, b] = P[i - 1], [c, d] = P[i], l = L[i] - L[i - 1], turn = -Math.atan2(b - d, a - c), X = (a + c) / 2, Z = (b + d) / 2, u = f => q[0] + (q[2] - q[0]) * f / L.at(-1); M.move(X, 0, Z, turn, () => { M.box(l + .06, 4.4, .3, 0, 0, .15, 0x1c2f52, PAINT); M.board(0, 0, -.012, l, 4.4, 0, -1, [u(L[i - 1]), q[1], u(L[i]), q[3]], 0x24436e); }); block(l, 4.4, .3, X + Math.sin(turn) * .15, 0, Z + Math.cos(turn) * .15, turn); }
