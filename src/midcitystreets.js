@@ -122,7 +122,7 @@ export function keepRows(terrain) { const tar = (x, z) => terrain.tar(x, z);
 
 export function* buildStreets(K, terrain, world, data) {
   const { T, N } = K, y = (x, z) => terrain.floorAt(x, z), g = new THREE.Group(), solid = new THREE.Group(), WH = [], YE = [], tar = (x, z) => terrain.tar(x, z), on = (x, z) => terrain.inside(x, z, 1), seg = (L, a, b, w = .06) => L.push([a[0], a[1], b[0], b[1], w]);
-  solid.add(bridges(terrain));
+  { const B = bridges(terrain); g.add(B); solid.add(B.clone()); }      // seen, and stood on: what is only solid is never drawn
   // an arrow for turning: where, which way one drives, which side it turns to (1 right, -1 left)
   const arrow = (x, z, ux, uz, t) => { const p = (u, v) => [x + ux * u - uz * v * t, z + uz * u + ux * v * t], P = [[-1.3, -.5], [-.3, -.5], [.35, -.2], [.65, .35]].map(a => p(...a)); for (let i = 1; i < P.length; i++) seg(WH, P[i - 1], P[i], .11); for (const e of [-1, 1]) for (const k of [.25, .55, .85]) seg(WH, p(.7 + .02 * k, 1.05), p(.65 + e * .5 * k, .35), .07); };
   // University Drive
