@@ -72,7 +72,7 @@ R = A['ROUND']; w, tall = R['w'], R['tall']; EYES = [(s, R['h'], R['t']) for s i
 def around(q):
     eye.location = spot(q); sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = w * 2, tall * 2, 100; keep = cy.samples; cy.samples = min(160, max(48, int(rays))); cy.use_denoising = True; sc.view_settings.view_transform = 'Raw'; sc.render.image_settings.file_format = 'OPEN_EXR'; tmp = src + '/round.exr'; sc.render.filepath = tmp; bpy.ops.render.render(write_still=True)
     i = bpy.data.images.load(tmp); a = np.empty(w * tall * 16, np.float32); i.pixels.foreach_get(a); bpy.data.images.remove(i); cy.samples = keep; cy.use_denoising = False; return np.minimum(a.reshape(tall * 2, w * 2, 4)[::-1, :, :3], 40).reshape(tall, 2, w, 2, 3).mean((1, 3))
-def all_(): r = [around(q) for q in EYES]; say('seen all round'); return bake(hall, W, H, 1, 4), bake(sails, SW, SH).reshape(-1, 3)[:m].reshape(-1, 6, 3), r
+def all_(): r = [around(q) for q in EYES]; say('seen all round'); return bake(hall, W, H, 1, 2), bake(sails, SW, SH).reshape(-1, 3)[:m].reshape(-1, 6, 3), r
 lamps = all_()
 for o in list(sc.objects):
     if o.type == 'LIGHT': o.hide_render = True
