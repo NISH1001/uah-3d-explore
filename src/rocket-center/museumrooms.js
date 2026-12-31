@@ -60,7 +60,7 @@ export const GAPS = [
 // The training hall, in its own measure (p along, q across). One comes in on a level with the simulators, on an upper floor that ends in a slanting edge, as on the museum's maps; the control room stands on it too, and through a glass front beside it one looks at the diving tank.
 // From there two ways lead on over the lower floor, which is for the camp's crews: on the left a ramp into the station's front modules, which one walks through, and between them and the control room a raised walkway to the cockpit, with a round bay to look out from.
 export const TRAIN = { edge: q => 28.6 - .33 * q, booth: [16, 23, .6, 8.75], front: 17.1, cabin: [24.4, 28, 46, 2.42, 4.38], high: .95, way: [21.4, 24, 24.1, 14.4, 17.1], along: [24, 54, 14.4, 17.2], bay: [49.2, 14.4, 2.2], walk: .7 };
-const slide = f => Math.min(1, Math.max(0, f)), ascent = p => RAISE + (TRAIN.high - RAISE) * slide((p - TRAIN.cabin[0]) / (TRAIN.cabin[1] - TRAIN.cabin[0])), way = p => RAISE + (TRAIN.walk - RAISE) * slide((p - TRAIN.way[0]) / (TRAIN.way[1] - TRAIN.way[0]));
+const slide = f => Math.min(1, Math.max(0, f)); export const ascent = p => RAISE + (TRAIN.high - RAISE) * slide((p - TRAIN.cabin[0]) / (TRAIN.cabin[1] - TRAIN.cabin[0])), way = p => RAISE + (TRAIN.walk - RAISE) * slide((p - TRAIN.way[0]) / (TRAIN.way[1] - TRAIN.way[0]));
 export function hallY(p, q) {
   const T = TRAIN, [c0, , c1, q0, q1] = T.cabin, [w0, , w1, v0, v1] = T.way, [x, z, r] = T.bay; if (p > c0 && p < c1 && q > q0 && q < q1) return ascent(p); if (p > w0 && p < w1 && q > v0 && q < v1) return way(p);
   if (q < v1 && p <= (q < v0 ? T.edge(q) : T.way[1])) return RAISE; return on(T.along, p, q) || q <= z && Math.hypot(p - x, q - z) < r ? T.walk : 0;
