@@ -11,12 +11,15 @@ export const COLORS = { silver: paint(0x82868a, 'gloss'), dark: paint(0x24272b),
 const P = COLORS;
 
 // Kits hold materials or paints. This melts all paints of one kind into one mesh.
-export function bake(kit, kinds, shadow = false) {
-  const g = new THREE.Group(), by = new Map(); for (const [m, list] of kit.parts) {
+const whole = w => { let r = w.next(); while (!r.done) r = w.next(); return r.value; };
+export const bake = (...a) => whole(baking(...a));
+// The same bit by bit.
+export function* baking(kit, kinds, shadow = false) {
+  let k_ = 0; const g = new THREE.Group(), by = new Map(); for (const [m, list] of kit.parts) {
     const k = m.isMaterial ? m : kinds[m.k]; if (!by.has(k)) by.set(k, []);
-    for (const q of list) { const n = q.attributes.position.count; if (!m.isMaterial) { if (!q.attributes.color) { const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) m.c.toArray(a, i * 3); q.setAttribute('color', new THREE.BufferAttribute(a, 3)); } q.deleteAttribute('uv'); } for (const a of Object.keys(q.attributes)) if (!['position', 'normal', m.isMaterial ? 'uv' : 'color'].includes(a)) q.deleteAttribute(a); by.get(k).push(q); }
+    for (const q of list) { if (!(++k_ % 100)) yield; const n = q.attributes.position.count; if (!m.isMaterial) { if (!q.attributes.color) { const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) m.c.toArray(a, i * 3); q.setAttribute('color', new THREE.BufferAttribute(a, 3)); } q.deleteAttribute('uv'); } for (const a of Object.keys(q.attributes)) if (!['position', 'normal', m.isMaterial ? 'uv' : 'color'].includes(a)) q.deleteAttribute(a); by.get(k).push(q); }
   }
-  for (const [m, list] of by) { const o = new THREE.Mesh(mergeGeometries(list), m); o.receiveShadow = !m.isMeshBasicMaterial; o.castShadow = shadow; if (m.transparent) o.renderOrder = 4; g.add(o); } return g;
+  for (const [m, all] of by) { yield; let list = all; while (list.length > 400) { const l = []; for (let i = 0; i < list.length; i += 200) { l.push(mergeGeometries(list.slice(i, i + 200))); yield; } list = l; } const o = new THREE.Mesh(mergeGeometries(list), m); o.receiveShadow = !m.isMeshBasicMaterial; o.castShadow = shadow; if (m.transparent) o.renderOrder = 4; g.add(o); } return g;
 }
 
 const ROUND = new Set([P.pad, P.shroud, P.stack, P.dark]), LED = paint(0x7dff6a, 'glow', .5), LCD = paint(0x9fd4ea, 'glow', .3), PRINT = paint(0x8d9296);
@@ -71,13 +74,14 @@ function seat(t, y = .46, back = true) { t.rod(P.silver, [0, .05, .05], [0, y, .
 // How much room each takes: width, height, depth, for the walls that cannot be seen.
 const ROOM = { amt: [.65, 1.6, 1.8], ellip: [.6, 1.5, 1.9], mill: [.86, 1.5, 2], bike: [.45, 1.1, 1.1], press: [.8, 1.8, 1.7], lat: [.8, 2, 1.6], leg: [.75, 1.6, 1.6], plated: [1.3, 1.4, 1.7], cables: [2.4, 2.2, .7], rack: [1.6, 2.4, 1.5], bench: [.4, .48, 1.3], incline: [.45, 1, 1.3], bells: [2.5, 1.2, .5], bells7: [2.15, 1.2, .5], tree: [.6, 1.2, .5], fold: [.42, .8, .45], roman: [.5, .9, 1.2], couch: [.72, .64, 1.9], chair: [.4, .8, .45], table: [.8, .74, .8], locker: [.4, 2, .46], fan: null };
 
-// All machines of one part of the building. add(kind, x, y, z, turn), then build(). Close by they are drawn in full, further off with fewer sides and without the small parts.
+// All machines of one part of the building. add(kind, x, y, z, turn), then build(), or pieces() bit by bit. Close by they are drawn in full, further off with fewer sides and without the small parts.
 export class Gear {
   constructor(solid) { this.solid = solid; this.sets = new Map(); this.kinds = []; }
   add(kind, x, y, z, h = 0, free) { if (!this.sets.has(kind)) this.sets.set(kind, []); this.sets.get(kind).push([x, y, z, h]); const r = ROOM[kind]; if (r && !free) this.solid.box(0, x, y, z, r[0], r[1], r[2], h); return this; }
-  build(paints) {
-    const g = new THREE.Group(), O = new THREE.Object3D(); for (const [kind, list] of this.sets) { const mats = list.map(([x, y, z, h]) => { O.position.set(x, y, z); O.rotation.y = h; O.updateMatrix(); return O.matrix.clone(); }), make = low => { const t = tool(low); MAKE[kind](t); return bake(t.K, paints).children.map(m => { const q = new THREE.InstancedMesh(m.geometry, m.material, list.length); mats.forEach((M, i) => q.setMatrixAt(i, M)); q.receiveShadow = true; q.computeBoundingSphere(); q.name = 'gear ' + kind; q.visible = false; g.add(q); return q; }); };
-      this.kinds.push({ list, mats, full: make(false), low: make(true) }); } return g;
+  build(paints) { return whole(this.pieces(paints)); }
+  * pieces(paints) {
+    const g = new THREE.Group(), O = new THREE.Object3D(); for (const [kind, list] of this.sets) { yield; const mats = list.map(([x, y, z, h]) => { O.position.set(x, y, z); O.rotation.y = h; O.updateMatrix(); return O.matrix.clone(); }), make = function* (low) { const t = tool(low); MAKE[kind](t); yield; return (yield* baking(t.K, paints)).children.map(m => { const q = new THREE.InstancedMesh(m.geometry, m.material, list.length); mats.forEach((M, i) => q.setMatrixAt(i, M)); q.receiveShadow = true; q.computeBoundingSphere(); q.name = 'gear ' + kind; q.visible = false; g.add(q); return q; }); };
+      this.kinds.push({ list, mats, full: yield* make(false), low: yield* make(true) }); } return g;
   }
   // which are near enough for the full shape; looked at again after a few steps
   see(e, on, touch) {
