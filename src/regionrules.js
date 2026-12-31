@@ -5,6 +5,7 @@ export const RULES = {
   least: [350, 150, 600],         // so much the regions may always have, however much is fixed: else the campus alone, over the budget as it is, would push out every region at once
   outside: { load: [250, 250], unload: [400, 400] },      // pieces of the map
   inside: { load: [110, 70], unload: [260, 220] },        // the insides of buildings: only seen from close by, so whoever drives past on the road does not fetch them. At least 150 m between the two
+  asleep: { wake: [200, 160], sleep: [300, 240] },        // hidden shapes and pictures, wherever they are (src/asleep.js): metres from each of them
   away: 60,        // so long nobody has needed it before it goes
   spare: 12,       // over the budget: so long at least, or a step to and fro at a border would fetch it anew each time
   every: .25,      // so often it is asked who needs what

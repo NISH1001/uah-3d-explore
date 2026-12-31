@@ -1,0 +1,75 @@
+// Whatever is hidden and far away for a while leaves the graphics chip, wherever in the world it is. Nobody has to tell this file about a building: it looks at everything there is, and
+// what a place is called or where it stands is nowhere in here. So a new building only has to do what every building does anyway: hide its inside while nobody is near (`group.visible = false`).
+//   Shapes are kept here, pressed small, and pictures in ordinary memory or as the function that paints them (`later` in src/letgo.js).
+//   Both come back when one gets near, some in each picture, before their building shows them. Should one be late, it is unpacked in the picture that needs it: that takes a moment, but nothing is ever missing.
+// It never touches what is not hidden, what moves in sets, and pictures that could not be sent again.
+// Only the drawing sleeps. What is solid, where people walk and what they do is kept elsewhere and goes on.
+import * as THREE from 'three';
+import { inflateSync } from 'three/addons/libs/fflate.module.js';
+import { RULES } from './regionrules.js';
+import { packed, afresh } from './spare.js';
+
+const at = new THREE.Vector3(), SMALL = 4096;
+const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+export const pictures = m => [...Object.values(m), ...Object.values(m.uniforms || {}).map(u => u?.value)].flat().filter(v => v?.isTexture);
+// Can it be sent again? Not what was emptied after it was sent, and not what lives on the chip alone. Signs painted on demand would paint themselves if asked for their image, so they are not asked.
+export const again = t => !t.isRenderTargetTexture && !t.isVideoTexture && !t.isCompressedTexture && (!!t.userData.later || t.source.dataReady !== false && (t.image?.width || 0) > 1 && (!t.isDataTexture || !!t.image.data));
+const room = t => { const [w, h] = t.userData.later || [t.image?.width || 0, t.image?.height || 0]; return w * h * (t.format === THREE.RedFormat ? 1 : 4) * (t.generateMipmaps ? 4 / 3 : 1); };
+const lists = g => [...new Set([...Object.values(g.attributes), g.index])].filter(a => a?.isBufferAttribute && !a.isInterleavedBufferAttribute);
+
+// Lists of numbers press far better when the first bytes of all numbers stand together, then the second ones, and so on.
+export const sort = a => { const n = a.BYTES_PER_ELEMENT, b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength), c = new Uint8Array(b.length), l = a.length; for (let k = 0; k < n; k++) for (let i = 0, j = k, o = k * l; i < l; i++, j += n) c[o + i] = b[j]; return c; };
+export const unsort = (c, Kind, l) => { const a = new Kind(l), n = a.BYTES_PER_ELEMENT, b = new Uint8Array(a.buffer); for (let k = 0; k < n; k++) for (let i = 0, j = k, o = k * l; i < l; i++, j += n) b[j] = c[o + i]; return a; };
+const press = async b => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+
+export class Asleep {
+  // eyes: () => places from which things are seen or soon will be; hurry: () => does somebody wait to arrive?; kind: 0 computer, 1 phone
+  constructor({ scene, renderer, eyes, hurry = () => false, kind = 0, rules = RULES, pack = press, now = () => performance.now() }) {
+    Object.assign(this, { scene, renderer, eyes, hurry, rules, pack, now, k: kind === 1 ? 1 : 0, clock: 0, things: new Map(), work: [], sweep: null, busy: 0, stat: { slept: 0, woke: 0, late: 0, chip: 0, here: 0 } });
+    this.can = pack !== press || typeof CompressionStream !== 'undefined';
+  }
+  thing(key, kind) { let q = this.things.get(key); if (!q) this.things.set(key, q = { key, kind, asleep: false, last: this.clock, need: true, round: 0 }); return q; }
+  // Once through everything there is, a little in each picture: who is needed?
+  *look() {
+    const round = this.round = (this.round || 0) + 1, E = this.eyes().map(p => ({ x: p.x, y: p.y || 0, z: p.z })), wake = this.rules.asleep.wake[this.k], sleep = this.rules.asleep.sleep[this.k], stack = [...this.scene.children]; let n = 0;
+    const fixed = new Set([this.scene.background, this.scene.environment]), use = (key, kind, need, d) => { const q = this.thing(key, kind); if (q.round !== round) { q.round = round; q.need = false; } if (!q.need && (need || d < (q.asleep ? wake : sleep))) q.need = true; return q; };
+    while (stack.length) {
+      const o = stack.pop(); for (const c of o.children) stack.push(c); if (!(++n % 40)) yield; if (!o.material) continue; const g = o.geometry, need = shown(o); let d = 0;
+      if (!need) { let s = null; if (o.isInstancedMesh) s = o.boundingSphere; else if (g) { if (!g.boundingSphere) g.computeBoundingSphere(); s = g.boundingSphere; } if (s && s.radius >= 0) { at.copy(s.center).applyMatrix4(o.matrixWorld); const r = s.radius * o.matrixWorld.getMaxScaleOnAxis(); d = Math.min(...E.map(p => Math.hypot(p.x - at.x, p.z - at.z))) - r; } }
+      if (g && o.isMesh) use(g, 'shape', need || o.isSkinnedMesh || o.isInstancedMesh, d);
+      for (const m of [o.material].flat()) if (m) for (const t of pictures(m)) if (!fixed.has(t)) use(t, 'picture', need, d);
+    }
+    yield; const by = new Map(), L = [...this.things.values()]; for (const q of L) if (q.round !== round) this.things.delete(q.key);      // no longer in the world
+    for (const q of L) if (q.kind === 'shape') for (const a of lists(q.key)) { const l = by.get(a); if (l) l.push(q); else by.set(a, [q]); }
+    yield; for (const l of by.values()) if (l.length > 1 && l.some(q => q.need)) for (const q of l) q.stay = round;      // shapes that share a list go together or not at all
+    for (const q of this.things.values()) { const need = q.need || q.stay === round; if (need) { q.last = this.clock; if (q.asleep) this.work.push(q); } else if (!q.asleep && !q.never && this.clock - q.last > this.rules.away) this.work.push(q); q.up = need; }
+  }
+  // ---- every picture
+  step(dt) {
+    this.clock += dt; const fast = this.hurry(), end = this.now() + (fast ? 8 : 1.5); if (!this.work.length) { this.sweep ||= this.look(); while (this.now() < end) if (this.sweep.next().done) { this.sweep = null; this.done = this.clock; break; } }
+    while (this.work.length && this.now() < end) { const q = this.work.shift(); if (!this.things.has(q.key)) continue; if (q.up) this.wake(q); else if (q.kind === 'picture') this.away(q); else { if (this.busy < 4) this.put(q); else { this.work.push(q); break; } } }
+  }
+  sent(t) { return !!this.renderer.properties.get(t).__webglTexture; }
+  away(q) { const t = q.key; if (!this.sent(t)) { return; } if (!again(t)) { q.never = true; return; } t.dispose(); q.asleep = true; q.mb = room(t) / 1e6; this.stat.slept++; this.stat.chip += q.mb; }
+  // A shape: pressed beside the game, then given up here and on the chip.
+  async put(q) {
+    const g = q.key; if (!this.can) { q.never = true; return; } if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); q.busy = true; this.busy++;
+    try {
+      const L = []; for (const a of lists(g)) { if (packed.has(a) || a.usage !== THREE.StaticDrawUsage) continue; const list = a.array; if (list.byteLength < SMALL) continue; const v = a.version, b = await this.pack(sort(list)); L.push([a, list.constructor, list.length, v, b]); }
+      if (q.up || L.some(([a, , , v]) => a.version !== v)) return;
+      let mb = 0; for (const [a, Kind, n, , b] of L) { mb += n * Kind.BYTES_PER_ELEMENT / 1e6; this.stat.here += b.length / 1e6; packed.add(a); afresh(a); this.lay(a, Kind, n, b); }
+      g.dispose(); q.asleep = true; q.mb = mb; this.stat.slept++; this.stat.chip += mb;
+    } catch (e) { q.never = true; console.warn('A shape could not be put away', e); } finally { q.busy = false; this.busy--; }
+  }
+  // From now on whoever asks for the list gets it unpacked. It is held as long as somebody needs it, and until the chip has it again.
+  lay(a, Kind, n, b) {
+    let ref = null; const S = this.stat; Object.defineProperty(a, 'array', { configurable: true, enumerable: true, set(v) { packed.delete(a); Object.defineProperty(a, 'array', { value: v, writable: true, configurable: true, enumerable: true }); },
+      get() { const old = ref?.deref(); if (old) return old; const v = unsort(inflateSync(b, { out: new Uint8Array(n * Kind.BYTES_PER_ELEMENT) }), Kind, n); if (packed.has(a)) S.late++; ref = new WeakRef(v); return v; } });
+  }
+  wake(q) {
+    if (!q.asleep) return; q.asleep = false; this.stat.woke++; this.stat.chip -= q.mb; if (q.kind === 'picture') { if (!this.sent(q.key)) this.renderer.initTexture(q.key); return; }
+    for (const a of lists(q.key)) if (packed.has(a)) { const v = a.array; this.stat.late--; a.array = v; }
+  }
+  // Is everything awake that one would see from there? Asked before somebody arrives.
+  ready() { return !this.work.some(q => q.asleep && q.up); }
+}
