@@ -16,6 +16,8 @@ const EXITS = [[EXIT.side, 7.1], [WALL, 7.1], DOOR[0], ...arc(POOL.exit, 26), [E
 export const DINER = [[-12.4, 33.4], [1.5, 33.4], [1.5, 59.1], [-9.5, 59.1], [-9.5, 53.1], [-20.2, 53.1], [-20.2, 39.7], [-12.4, 39.7]];
 // its windows: from, to, lower and upper edge
 export const DINER_GLASS = [[[-20.2, 52.7], [-20.2, 46.4], .12, 3.9], [[-20.2, 45.6], [-20.2, 40.1], .12, 2.9], [[-10, 53.1], [-19.8, 53.1], .12, 3.9], [[-9.5, 58.7], [-9.5, 53.5], .12, 3.9], [[1, 59.1], [-9.1, 59.1], .12, 3.9]];
+// three windows where one comes into the simulators, a red plate over each: from, to, lower and upper edge
+export const SIMS_GLASS = [[[-2, 86.27], [-4.2, 86.22], .42, 2.55], [[-5.6, 85.63], [-6.9, 84.17], .42, 2.55], [[-7.4, 82.8], [-7.4, 80.5], .42, 2.55]];
 export const DOME = { a: 48.9, b: 46.6, r: 12.2 };
 // Everything beyond the tunnel lies a little higher than the tickets, for the tunnel climbs gently; three steps lead down again to the floor in the middle of the great hall.
 // By how much is a guess: as many steps as there are, 15 cm each.
@@ -49,7 +51,7 @@ export const ROOMS = [
   { id: 'weather', name: 'How We Know the Weather', poly: [[-50.9, 66], [-33.3, 66], [-33.3, 71.8], [-37.5, 71.8], [-37.5, 76.8], [-50.9, 76.8]], h: 5.6, wall: 0x6d6a72, floor: 0x5a5850 },
   { id: 'lab', name: 'Spark!Lab', poly: [[3.9, 45.9], [8.2, 45.9], [8.2, 47.7], [10.6, 47.7], [10.6, 65], [3.9, 65]], h: 3.9, wall: 0xdedbd2, floor: 0x5c5b5a },
   { id: 'hyper', name: 'HyperShip', poly: box(3.9, 8.2, 67.5, 76.6), h: 3.9, wall: 0x59637a, floor: 0x6c6e75 },
-  { id: 'sims', name: 'Simulators', poly: [[-.4, 77.3], [11.8, 77.3], [13.1, 79.6], [18.4, 76.6], [20, 79.4], [25.2, 76.4], [26.8, 79.1], [32, 76.1], [32.8, 77.8], askew(WALL, -.75), askew(WALL, 7.1), askew(EXIT.side, 7.1), askew(EXIT.side, 3.02), park(-.25, -.25), [5.55, 97.8], [-.9, 86.3], [-5.1, 86.2], [-7.4, 83.6], [-7.4, 79.8], [-.4, 79.8]], h: 3.9, wall: 0x54708f, floor: 0x74767c, glass: [13, 14] },      // glass: which of its walls are
+  { id: 'sims', name: 'Simulators', poly: [[-.4, 77.3], [11.8, 77.3], [13.1, 79.6], [18.4, 76.6], [20, 79.4], [25.2, 76.4], [26.8, 79.1], [32, 76.1], [32.8, 77.8], askew(WALL, -.75), askew(WALL, 7.1), askew(EXIT.side, 7.1), askew(EXIT.side, 3.02), park(-.25, -.25), [5.55, 97.8], [-.9, 86.3], [-5.1, 86.2], [-7.4, 83.6], [-7.4, 79.8], [-.4, 79.8]], h: 3.9, wall: 0x54708f, floor: 0x74767c, glass: [13, 14, 15, 16, 17] },      // glass: which of its walls are
   // behind the simulators: the exit hall, the corridor with the flags round its corner, and the dining room
   { id: 'exit', name: 'Rocket Park', poly: EXITS.map(q => askew(...q)), h: 5.6, wall: 0xb9b2a4, floor: 0x77736b },
   { id: 'flags', name: '', poly: slant(14.4, 62, 28, 33), h: 5.4, wall: 0xb9a98c, floor: 0x9a8f79 },
