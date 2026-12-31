@@ -117,6 +117,16 @@ Measure it yourself with `tools/benchmark.mjs`; `AGENTS.md` says what else to te
 - The rooms inside NSSTC are a simplified version for the game, not an accurate plan of the building.
 - `tools/`: Blender and Python scripts that generated the models and map data. Some of their source data, such as the lidar scan, is not in this repo; it is only needed to regenerate the map, not to build or run the game.
 
+## License
+
+- **Code:** [GNU AGPL 3.0](LICENSE). Use it, learn from it and change it; if you publish or host a changed version, share its source under the same license.
+- **Models and pictures:** [CC BY-NC-SA 4.0](LICENSE-ASSETS). Give credit, no commercial use, share changes under the same license.
+- **Music:** all rights reserved.
+
+Map data and other people's software keep their own licenses; see [LICENSE-ASSETS](LICENSE-ASSETS) and the credits below.
+
+Copyright (C) 2026 NISH1001
+
 ## Credits
 
 The Linux system in `public/vm/` is other people's free software (unkernel, Linux, BusyBox, Alpine Linux) under its own licences, listed with links to the source code in `public/vm/LICENSES.txt`.
