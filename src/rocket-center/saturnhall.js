@@ -1,3 +1,4 @@
+import { postBenches, benchShadows } from './postbenches.js';
 import { GUARD } from './guard.js';
 import * as THREE from 'three';
 import { Shape, Sheet, materials, MATT, PAINT, METAL, DULL, RIB, PRINT, GROUND, GLOW, CLEAR, VEIL } from './hallmesh.js';
@@ -5,7 +6,7 @@ import { fetchTail, saturnTail, floorMaps } from './saturntail.js';
 import { roof, walls } from './hallroof.js';
 import { moonWay } from './hallmoon.js';
 import { rocket, cradles } from './hallrocket.js';
-import { back, BAYS, NORTH, PASS, PORTAL, FLOOR, LEN } from './davidson.js';
+import { A as AT_, U as ALONG, N as OVER, back, BAYS, NORTH, PASS, PORTAL, FLOOR, LEN } from './davidson.js';
 import { lobbyRooms, blaze } from './lobbyrooms.js';
 import { windowSide, pillar } from './hallmore.js';
 import { backSide } from './hallback.js';
@@ -45,7 +46,7 @@ export async function build(rest, touch) {
     walls(M, LEN, TN, TS);
     const o = [[PORTAL.t - PORTAL.w / 2, PORTAL.t + PORTAL.w / 2, 0, PORTAL.h], [7.3, 25.1, 0, 15.1], [PASS.t - PASS.w / 2, PASS.t + PASS.w / 2, 0, PASS.h]]; hole(o, TN, TS, 19.6, (a, b, y0, y1) => M.quad([LEN - .15, y1, b], [LEN - .15, y1, a], [LEN - .15, y0, a], [LEN - .15, y0, b], WALL, MATT));
   }); await rest(); add('roof', M => roof(M, LEN, TN, TS, touch)); await rest();
-  for (const f of [rocket, cradles]) { add('rocket', M => f === rocket ? rocket(M, S, model) : cradles(M, solid, model)); await rest(); }
+  for (const f of [rocket, cradles]) { add('rocket', M => { if (f === rocket) rocket(M, S, model); else { cradles(M, solid, model); postBenches(M, block); } }); await rest(); }
 
   // ---- things used often
   // nobody gets over a rail: what stops one stands higher than the rail that is seen, and `ends` leads it on, unseen, to the wall or the exhibit
@@ -96,5 +97,6 @@ export async function build(rest, touch) {
   // the glare of the day in the windows, seen from inside
   const veil = new Shape(), v = (a, b, c, d) => veil.quad(a, b, c, d, 0xffffff, VEIL), z = TN - .2; for (const [i, [a, b]] of BAYS.entries()) { const e = i ? b : 33; v([e, 15.1, z], [a, 15.1, z], [a, i ? 2.9 : 3.1, z], [e, i ? 2.9 : 3.1, z]); } { const x = LEN - .1, p = PORTAL, a = p.t - p.w / 2, b = p.t + p.w / 2; v([x, 15.1, 7.3], [x, 15.1, a], [x, 0, a], [x, 0, 7.3]); v([x, 15.1, a], [x, 15.1, b], [x, p.h, b], [x, p.h, a]); v([x, 15.1, b], [x, 15.1, 23.4], [x, 0, 23.4], [x, 0, b]); v([x, 15.1, 23.4], [x, 15.1, 25.1], [x, PASS.h, 25.1], [x, PASS.h, 23.4]); }
   const M = materials(S.texture(), undefined, 0, touch), all = new THREE.Group(); let dots = 0; for (const [name, s] of parts) { dots += s.n; for (const m of name === 'floor' ? [s.mesh(M.of('floor'))] : sides(s.mesh(M.of('hall')), M.of('lobby'))) { m.name = 'hall ' + name; all.add(m); } s.P = s.N = s.C = s.K = s.U = s.I = null; await rest(); } floorMaps(M.uniforms, touch); const glass = panes.mesh(M.of('glass')), glare = veil.mesh(M.of('glass')); if (model) { M.uniforms.uNear.value = model[1]; M.uniforms.uTail.value = 1; all.add(await saturnTail(model, M.of('rocket'), touch, rest)); } glass.renderOrder = 4; glare.renderOrder = 3; all.add(glass, glare);
+  all.add(benchShadows((x, y, z) => [AT_[0] + ALONG[0] * x + OVER[0] * z, FLOOR + y, AT_[1] + ALONG[1] * x + OVER[1] * z]));
   const lit = new HallLight(M.uniforms, touch); return { all, glare, solid, eye: M.eye, sun: M.sun, sunC: M.sunC, dots, step: r => { if (BAKED_LIGHT || globalThis.__baked) lit.step(r); }, baked: () => lit.on };
 }
