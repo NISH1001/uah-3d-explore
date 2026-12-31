@@ -68,7 +68,7 @@ export function train(M, { walls, moved, lift, slab, block, solid, T, S }) {
   const cradle = (p, q, l, r, y = .5 + r, col = 0x1f62a4) => { for (const e of [.16, .5, .84]) { const x = p + l * e; for (const f of [-1, 1]) { M.bar([x, 0, q + f * r * .8], [x, y - r * .62, q + f * r * .74], .13, .1, col, PAINT); M.bar([x, .1, q + f * r * .8], [x, y - r + .02, q], .1, .08, col, PAINT); } M.box(.15, .14, r * 1.9, x, 0, q, col, PAINT); } M.box(l * .72, .12, .12, p + l / 2, .02, q + r * .8, col, PAINT); };
 
   // ---- the shell: black cloth with stars, polished floor below, the pale stone of the way in above it
-  linings(M, 'orbit'); { const r = ROOMS.find(q => q.id === 'orbit'), e = .012; walls(M, { ...r, poly: [[P0 + e, Q0 + e], [P1 - e, Q0 + e], [P1 - e, Q1 - e], [P0 + e, Q1 - e]].map(q => askew(...q)) }, 0, 0x0d0e11, CLOTH, false); }
+  linings(M, 'orbit'); { const r = ROOMS.find(q => q.id === 'orbit'); walls(M, r, 0, 0x0d0e11, CLOTH, false); }
   moved(M, T0[0], T0[1], TURN, () => {
     for (let i = 0; i < 4; i++) lay(P0 + (P1 - P0) * i / 4, P0 + (P1 - P0) * (i + 1) / 4, Q0, Q1, .003, 0x8d8a84, FLOOR_); roof(0x1c1e23, 0x8b8e92, 0x53565b, BELLS); stars(1500, 3);
     const edge = X.edge, quad4 = (l, y, col, k, u = 1) => { const c = l.map(([p, q, v = y]) => [p, v, q]); M.quad(...(u > 0 ? c : [c[3], c[2], c[1], c[0]]), col, k); };
