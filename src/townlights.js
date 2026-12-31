@@ -12,12 +12,12 @@ export const TOWN = {
   middle: { off: 50, area: [[-1080.5, 1079.7], [-1051.3, 1079.7], [-1048, 1090], [-1046, 1104], [-1080, 1116], [-1083.1, 1111.2], [-1086.3, 1100]] },
   west: { off: 3, area: [[-1537, 1097], [-1509, 1097], [-1509, 1125], [-1537, 1125]] },
 };
-const lamps = new Map(), COLOR = { red: [0x300505, 0xff2010], yellow: [0x302305, 0xffb010], green: [0x052a10, 0x00e060] };
+const lamps = new Map(); let town = null; const hang = ({ name, way, m }) => town.lamps.push({ at: town[name + 'Light'], way, m }), COLOR = { red: [0x300505, 0xff2010], yellow: [0x302305, 0xffb010], green: [0x052a10, 0x00e060] };
 // The three lenses for a head at junction `name` that looks towards (a, b): green, yellow, red, from below.
 export function lenses(name, [a, b]) {
-  const way = Math.abs(b) > .7 ? 'main' : 'side', key = name + way; if (!lamps.has(key)) lamps.set(key, { name, way, m: Object.fromEntries(Object.entries(COLOR).map(([k, [color, emissive]]) => [k, new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity: .03, roughness: .5, name: 'nocollide' })])) });
+  const way = Math.abs(b) > .7 ? 'main' : 'side', key = name + way; if (!lamps.has(key)) lamps.set(key, { name, way, m: Object.fromEntries(Object.entries(COLOR).map(([k, [color, emissive]]) => [k, new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity: .03, roughness: .5, name: 'nocollide' })])) }), town && hang(lamps.get(key));      // the lights may be built after the traffic (src/areas.js)
   const { m } = lamps.get(key); return [m.green, m.yellow, m.red];
 }
-export function runTownLights(traffic) { for (const k in TOWN) traffic[k + 'Light'] = new Signal(traffic, TOWN[k].off); for (const { name, way, m } of lamps.values()) traffic.lamps.push({ at: traffic[name + 'Light'], way, m }); }
+export function runTownLights(traffic) { for (const k in TOWN) traffic[k + 'Light'] = new Signal(traffic, TOWN[k].off); town = traffic; for (const l of lamps.values()) hang(l); }
 export const townStops = T => Object.entries(TOWN).filter(([k]) => T[k + 'Light']).map(([k, { area }]) => { const s = T[k + 'Light'], xs = area.map(p => p[0]), zs = area.map(p => p[1]); return { name: k, area, box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], main: () => s.main, side: () => s.side, ped: () => false, wait: () => {} }; });
 export const inArea = (l, x, z) => { let c = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if ((l[i][1] > z) !== (l[j][1] > z) && x < (l[j][0] - l[i][0]) * (z - l[i][1]) / (l[j][1] - l[i][1]) + l[i][0]) c = !c; return c; };

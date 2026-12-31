@@ -67,6 +67,10 @@ export class Regions {
   }
   // ---- whoever wants to go somewhere asks first: is everything there that one sees on arriving at p?
   ready(p) { return this.list.every(r => { if (r.within && this.get(r.within).state !== 2) return true; const w = this.look(r, p); return !w.seen || r.state === 2 && r.ready?.() !== false; }); }
+  // Before the game runs: the pieces of the map around p, at once (whoever goes on where he was last time).
+  async bring(p) { this.fast = true; for (const r of this.list) if (r.area && !r.state && r.in(p)) { let on = true; this.load(r).finally(() => { on = false; }); while (on) { this.draws.shift()?.(); await this.pause(); } } }
+  // What somebody who arrives at p waits for: its title, or nothing.
+  title(p) { return this.list.find(r => r.area && r.title && r.state !== 2 && r.in(p))?.title; }
   // for tests and for tools/check.js
   table() { return this.list.map(r => ({ region: r.name, state: ['not there', 'loading', 'there'][r.state], need: r.need, seen: r.seen, held: r.hold, 'unused s': Math.round(r.idle), MB: r.state === 2 ? Math.round(r.size()) : 0 })); }
 }
@@ -74,5 +78,5 @@ export class Regions {
 const none = new Float32Array(0);
 export function drop(group, gone) {
   group.removeFromParent();
-  group.traverse(o => { const g = o.geometry; if (!g) return; for (const a of [...Object.values(g.attributes), g.index]) if (a) a.array = none; /* emptied first: else the lists would be read back from the chip (spare.js) */ g.dispose(); for (const m of [o.material].flat()) for (const v of [...Object.values(m || {}), ...Object.values(m?.uniforms || {}).map(u => u?.value)].flat()) if (v?.isTexture) { gone?.(v); v.dispose(); } });
+  group.traverse(o => { const g = o.geometry; if (!g) return; for (const a of [...Object.values(g.attributes), g.index]) if (a) a.array = none; /* emptied first: else the lists would be read back from the chip (spare.js) */ g.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material].flat()) for (const v of [...Object.values(m || {}), ...Object.values(m?.uniforms || {}).map(u => u?.value)].flat()) if (v?.isTexture) { gone?.(v); v.dispose(); } });
 }

@@ -181,15 +181,15 @@ function plant(terrain, o, U, touch) {
   const g = new THREE.Group(); g.add(leafBlocks(leafy, terrain, U, touch), pineBlocks([...firs, ...young], terrain, U, touch), scrub(low, terrain, U, touch)); return { g, solid: [...leafy, ...firs, ...young] };
 }
 
-export function buildSparkman(terrain, world, o, U, touch, town) {
+// The two older bridges of the road west get the same worn top.
+export const wornDecks = g => { g.traverse(m => { if (m.isMesh && m.material.color?.getHex?.() === 0x5d5d5b && !m.material.map) { m.material.color.set(0xffffff); m.material.onBeforeCompile = worn; m.material.customProgramCacheKey = () => 'worn deck'; m.material.needsUpdate = true; } }); return g; };
+export function buildSparkman(terrain, world, o, U, touch) {
   const out = new THREE.Group(), solid = new THREE.Group(), L = looks(), K = new Kit(L), plates = [], S = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .9, side: THREE.DoubleSide, ...o }); out.name = 'Sparkman Drive south';
   Object.assign(L, { steel: zinc(0x8d9193, 'pole'), thin: zinc(0x8f9496), post: zinc(0x7f8486), iron: zinc(0x84898a), wood: S(0x54402c, { name: 'nocollide' }), track: S(0x6b5546, { roughness: .55, metalness: .5, name: 'nocollide' }), sleeper: S(0x433930, { name: 'nocollide' }), plate: S(0x8c9092, { roughness: .5, metalness: .5, name: 'nocollide' }) });
   { const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d'); q.strokeStyle = '#8f9596'; q.lineWidth = 5; q.beginPath(); q.moveTo(0, 32); q.lineTo(32, 0); q.lineTo(64, 32); q.lineTo(32, 64); q.closePath(); q.stroke(); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(9, 9); t.colorSpace = THREE.SRGBColorSpace; L.mesh = new THREE.MeshStandardMaterial({ map: t, transparent: true, opacity: .85, depthWrite: false, side: THREE.DoubleSide, roughness: .6, metalness: .3, name: 'nocollide' }); }
   const floor = (x, z) => terrain.floorAt(x, z); solid.add(bridges(terrain, o, K, L)); gantries(terrain, K, L, plates); const F = furniture(terrain, o, K, L, plates); solid.add(K.build([L.track, L.sleeper, L.mesh, L.under]));
   const beam = F.beam.mesh(zinc(0x7d817f, 'rail')), wall = F.wall.mesh(concrete({ color: 0xa9a396, every: 6, stain: .3, name: 'wall' })); beam.castShadow = wall.castShadow = true; solid.add(beam, wall); out.add(platesOf([...plates, ...F.stripes], L));
   const k = kerbs(o.T, o, floor).mesh(concrete({ color: 0x8b8272, stain: .8 })); out.add(k, north(terrain), islands(o.T, o), concreteLanes(floor, concrete({ color: 0x8f8574, every: 40, stain: .75 })), paint(terrain, o).mesh(1)); const W = plant(terrain, o, U, touch); out.add(W.g); world.trees.push(...W.solid);
-  // the two older bridges of the road west get the same worn top
-  if (town) town.traverse(m => { if (m.isMesh && m.material.color?.getHex?.() === 0x5d5d5b && !m.material.map) { m.material.color.set(0xffffff); m.material.onBeforeCompile = worn; m.material.customProgramCacheKey = () => 'worn deck'; m.material.needsUpdate = true; } });
   out.userData.solid = solid; out.add(solid); const c = [20, 880]; out.userData.update = p => { const d = Math.max(0, Math.abs(p.x - 42) - 300, Math.abs(p.z - 876) - 276); out.visible = d < (touch ? 380 : 600); void c; }; return still(out);
 }
 
