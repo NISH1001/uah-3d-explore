@@ -9,11 +9,15 @@ import { back, BAYS, NORTH, PASS, PORTAL, FLOOR, LEN } from './davidson.js';
 import { lobbyRooms, blaze } from './lobbyrooms.js';
 import { windowSide, pillar } from './hallmore.js';
 import { backSide } from './hallback.js';
+import { darkWall } from './hallwall.js';
 import { capsuleCorner } from './casper.js';
 import { westEnd } from './hallwest.js';
+import { HallLight } from './halllight.js';
 
 // Everything inside the Davidson Center. This file is fetched when one comes near the hall, and the shapes are made then, a piece per picture, so that nothing stands still.
 // What stands where: the museum's plan, visitors' and Commons photographs up to September 2025. Places along the walls are true within some five metres.
+// the light reckoned beforehand (halllight.js): off until its pictures are final
+const BAKED_LIGHT = false;
 const TAU = Math.PI * 2, BLACK = 0x121316, WALL = 0x1b1c1f, W = 0xe9e8e3, SILVER = 0xc9cccd, BLUE = 0x4d9adb, NAVY = 0x1c2a4a, RED = 0xb52a24, GOLD = 0xd9a23a, TN = 2, TS = 29.4;
 
 // The hall and the lobby each have a light of their own. What stands beyond the hall's east wall becomes a second mesh with the lobby's, on the same corners.
@@ -66,11 +70,9 @@ export async function build(rest, touch) {
   let moon_; add('south', M => {
     // the blue front of the theatre with its yellow-green slots
     { const c = BLUE, P = [[144.6, 28], [138.4, 26.6], [127, 25.4], [114, 25.4], [112.6, 29.3]], H = [8.6, 10.6, 12.2, 11, 9]; for (let i = 1; i < P.length; i++) { const [a, b] = P[i - 1], [p, q] = P[i]; M.quad([a, H[i - 1], b], [p, H[i], q], [p, 0, q], [a, 0, b], c, MATT); const l = Math.hypot(p - a, q - b); block(l, 9, .3, (a + p) / 2, 0, (b + q) / 2 + .12, -Math.atan2(q - b, p - a)); } for (const [x, y, w, h] of [[136, 6.4, 3.4, .8], [131, 4.4, 4, .8], [124, 7.2, 4.4, .8], [118.6, 5, 3.6, .8]]) { const z = 25.4 + Math.max(0, x - 127) * .105 - .07; M.box(w, h, .1, x, y, z, 0xb9c45e, MATT, .1 * (x > 127 ? -1 : 0)); M.box(w, .1, .5, x, y + h, z - .2, 0x1a5fa6, MATT); } for (const x of [123, 119]) { M.box(2.2, 2.5, .1, x, 0, 25.32, 0x3a3d42, METAL); M.box(.04, 2.5, .13, x, 0, 25.3, BLACK); } put(M, T('Theater', 70, '#f4f2ea'), 121, 2.95, 25.3, .85, 0, -1, c); slab(M, 5.4, 1.05, .9, 133, 0, 23.8, 0x2c2f34, PAINT); M.box(5.6, .06, 1.05, 133, 1.05, 23.8, 0xc9c6bd, PAINT); }
-    // the play corner about Mars
-    { const p = S.less(.75, 700, 260, (q, a, b) => { const g = q.createLinearGradient(0, 0, 0, b); g.addColorStop(0, '#2a1838'); g.addColorStop(.55, '#a5512c'); g.addColorStop(1, '#7c3017'); q.fillStyle = g; q.fillRect(0, 0, a, b); q.fillStyle = '#8f3d1d'; q.beginPath(); q.moveTo(0, 190); for (let i = 0; i <= 14; i++) q.lineTo(i * 50, 165 + (i * 47 % 40)); q.lineTo(a, b); q.lineTo(0, b); q.fill(); q.fillStyle = '#f6efe0'; q.font = '700 74px Arial'; q.textAlign = 'center'; q.fillText('KidSpace', a / 2, 92); }); slab(M, 11, 3.8, .3, 104.4, 0, 28.8, 0x2a1838, PAINT); M.board(104.4, .2, 28.62, 10.6, 3.5, 0, -1, p); for (const [x, c] of [[100.4, 0xc4642e], [104.4, 0x3a7f8c], [108.4, 0xc99b36]]) { M.lathe([[0, 1.1], [.5, 1.1, c], [.5, .001, c]], { seg: 24, k: PAINT, x, z: 26.6 }); solid.push({ r: 1.1, h: .5, x, z: 26.6 }); } M.lathe([[.5, .7], [1.4, .6, W], [2.1, .001, W]], { seg: 20, k: PAINT, x: 104.4, z: 26.6 }); rail(M, [[98.8, 24.4], [102.8, 24.4]], .8); rail(M, [[106, 24.4], [110, 24.4]], .8); }
     // the lander, the car, the trailer, Skylab and the board of the voyage: src/rocket-center/hallmoon.js
-    moon_ = moonWay(M, S, { solid, block, stop, T, panes, touch });
-    backSide(M, { S, solid, block, slab, rail, label, panes, poster, tall, moon, T, put, touch, pillar_: pillar });
+    moon_ = moonWay(M, S, { solid, block, stop, T, panes, poster, moon, touch });
+    backSide(M, { S, solid, block, slab, rail, label, panes, poster, tall, moon, T, put, touch, pillar_: pillar }); darkWall(M, { S, solid, block, slab, rail, label, panes, poster, tall, moon, T, put, touch, pillar_: pillar });
   }); await rest(); for (const f of moon_) { f(); await rest(); }
 
   // ---- the floor picture under the tip of the rocket (two public pictures of 2025): the Moon, on the rocket's axis, round it the words of the first step. Nothing stands on it
@@ -86,7 +88,7 @@ export async function build(rest, touch) {
   // ---- Apollo 16 at the west end: the capsule in its eight-sided case and all that stands round it (casper.js)
   add('west', M => {
     for (const [a, b, c, d] of [[.8, 16.2, .8, 26], [.8, 28.8, 12.6, 28.8]]) { const l = Math.hypot(c - a, d - b); M.move((a + c) / 2, 0, (b + d) / 2, -Math.atan2(d - b, c - a), () => { M.box(l, 5, .4, 0, 0, 0, a === c ? 0x15161a : NAVY, PAINT); M.box(l + .1, 1.1, .7, 0, 3.4, 0, a === c ? 0x1b1c21 : 0x1f2a3d, PAINT); }); block(l, 5, .7, (a + c) / 2, 0, (b + d) / 2, -Math.atan2(d - b, c - a)); }
-    for (const [x, z, a, b, n] of [[142.6, 19.6, -1, 0, 'F-1 engines'], [116.4, 12.6, 0, 1, 'First stage'], [82.6, 12, 0, 1, 'Second stage'], [60.6, 21.4, 0, -1, 'Third stage'], [74.6, 11.6, 0, 1, 'Instrument unit'], [21.6, 9.4, 0, 1, 'Spacecraft']]) label(M, x, z, -a, -b, poster(256, 150, '#1c2f55', n, tall));
+    for (const [x, z, a, b, n] of [[142.6, 19.6, -1, 0, 'F-1 engines'], [82.6, 12, 0, 1, 'Second stage'], [60.6, 21.4, 0, -1, 'Third stage'], [74.6, 11.6, 0, 1, 'Instrument unit'], [21.6, 9.4, 0, 1, 'Spacecraft']]) label(M, x, z, -a, -b, poster(256, 150, '#1c2f55', n, tall));
   }, corner); await rest();
 
   // ---- the lobby in front, on two floors: src/rocket-center/lobbyrooms.js
@@ -94,5 +96,5 @@ export async function build(rest, touch) {
   // the glare of the day in the windows, seen from inside
   const veil = new Shape(), v = (a, b, c, d) => veil.quad(a, b, c, d, 0xffffff, VEIL), z = TN - .2; for (const [i, [a, b]] of BAYS.entries()) { const e = i ? b : 33; v([e, 15.1, z], [a, 15.1, z], [a, i ? 2.9 : 3.1, z], [e, i ? 2.9 : 3.1, z]); } { const x = LEN - .1, p = PORTAL, a = p.t - p.w / 2, b = p.t + p.w / 2; v([x, 15.1, 7.3], [x, 15.1, a], [x, 0, a], [x, 0, 7.3]); v([x, 15.1, a], [x, 15.1, b], [x, p.h, b], [x, p.h, a]); v([x, 15.1, b], [x, 15.1, 23.4], [x, 0, 23.4], [x, 0, b]); v([x, 15.1, 23.4], [x, 15.1, 25.1], [x, PASS.h, 25.1], [x, PASS.h, 23.4]); }
   const M = materials(S.texture(), undefined, 0, touch), all = new THREE.Group(); let dots = 0; for (const [name, s] of parts) { dots += s.n; for (const m of name === 'floor' ? [s.mesh(M.of('floor'))] : sides(s.mesh(M.of('hall')), M.of('lobby'))) { m.name = 'hall ' + name; all.add(m); } s.P = s.N = s.C = s.K = s.U = s.I = null; await rest(); } floorMaps(M.uniforms, touch); const glass = panes.mesh(M.of('glass')), glare = veil.mesh(M.of('glass')); if (model) { M.uniforms.uNear.value = model[1]; M.uniforms.uTail.value = 1; all.add(await saturnTail(model, M.of('rocket'), touch, rest)); } glass.renderOrder = 4; glare.renderOrder = 3; all.add(glass, glare);
-  return { all, glare, solid, eye: M.eye, sun: M.sun, sunC: M.sunC, dots };
+  const lit = new HallLight(M.uniforms, touch); return { all, glare, solid, eye: M.eye, sun: M.sun, sunC: M.sunC, dots, step: r => { if (BAKED_LIGHT || globalThis.__baked) lit.step(r); }, baked: () => lit.on };
 }

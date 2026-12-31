@@ -2,6 +2,7 @@ import { WORN } from './concrete.js';
 import * as THREE from 'three';
 import { light } from '../fitlight.js';
 import { A, U, N, FLOOR, LEN } from './davidson.js';
+import { LIGHT, CANS, lightUniforms } from './halllight.js';
 
 // Shapes and light for the insides of the Rocket Center: the Davidson Center (room 0) and the front of the main building (room 1). Everything in there is drawn with one program: what a surface is made of comes with its corners.
 // Places are in the hall's own measure: x along it from the west, y over its floor, z across it from the north, all in metres.
@@ -80,6 +81,7 @@ float body(float s){return s<14.4?0.:s<20.?.4:s<24.5?1.2:s<29.?1.95:s<37.4?2.7:s
 #if HALL||H8
 vec2 hull(float s,float w){float k=smoothstep(s-w,s+w,39.),m=smoothstep(s-w,s+w,61.);return vec2(mix(mix(5.03,3.3,m),mix(.4,2.7,clamp((s-14.4)/23.,0.,1.)),k),clamp(smoothstep(14.4-w,14.4+w,s)-smoothstep(37.4-w,37.4+w,s)+smoothstep(43.5-w,43.5+w,s)-smoothstep(56.5-w,56.5+w,s)+smoothstep(66.-w,66.+w,s)-.75*(smoothstep(88.5-w,88.5+w,s)-smoothstep(95.5-w,95.5+w,s))-smoothstep(133.-w,133.+w,s),0.,1.));}
 #endif
+${LIGHT}
 float gBare=0.;      // 1 where the soft shadows of the rocket come from a picture
 #if HALL
 float pass(vec3 p,vec3 q){if(gBare>.99)return 1.;vec2 a=p.yz-AX,d=(q-p).yz;float k=clamp(-dot(a,d)/max(dot(d,d),.001),0.,1.);vec2 h=hull(mix(p.x,q.x,k),1.6);return mix(mix(1.,mix(.12,1.,smoothstep(h.x*.45,h.x*1.12,length(a+d*k))),h.y),1.,gBare);}
@@ -110,18 +112,20 @@ float frames(float x,float n,float v){float f=abs(fract(x/n)-.5)*n;return 1.-min
 #endif
 #if H5
 vec3 polish(vec3 o,vec3 d,vec3 c){
-  vec3 k=1./(abs(d)+1e-4)*sign(d+1e-6);vec3 far=vec3(.035)*uLamp+uDay*vec3(.09,.12,.155)*(.55+.45*smoothstep(45.,95.,o.x));c=far;
+  vec3 k=1./(abs(d)+1e-4)*sign(d+1e-6);vec3 far=vec3(.035)*uLamp+uDay*vec3(.09,.12,.155)*(.55+.45*smoothstep(45.,95.,o.x));if(uBaked>0.)far=mix(far,min(all_(o,d,3.2),uDay*.5+uLamp*.5),uBaked);c=far;
   if(d.z<0.){float t=(TN-o.z)*k.z;vec3 e=o+d*t;float v=.30+.075*t,y=.9+.26*t;c+=uDay*vec3(1.55,2.0,2.65)*max(max(edge(e.x,112.1,140.1,v),edge(e.x,79.1,107.1,v)),edge(e.x,46.1,74.1,v))*edge(e.y,2.9,15.1,y)*frames(mod(e.x-13.1,33.),3.11,v)*frames(e.y,1.52,y);}
   if(d.x>0.){float t=(LEN-o.x)*k.x;vec3 e=o+d*t;float v=.30+.075*t,y=.9+.26*t;c+=uDay*vec3(1.45,1.9,2.5)*edge(e.z,7.3,25.1,v)*edge(e.y,.4,15.1,y)*frames(e.z-7.3,2.96,v)*frames(e.y,1.52,y);}
-  {float t=(16.2-o.y)*k.y;vec3 q=o+d*t;float w=.05+.05*t;vec2 a=d.xz/(length(d.xz)+1e-4);float x0=(floor(q.x/8.)+.5)*8.,g=0.;for(int i=0;i<6;i++){vec2 e=q.xz-vec2(x0+8.*float(i/2-1),i%2==0?5.:26.5);float u=dot(e,a),v=e.x*a.y-e.y*a.x;g+=exp(-v*v/(.05+w*w)-u*u/(.2+min(w*w*14.,9.)));}c+=uLamp*vec3(28.,23.,16.)*g*min(1.,.2/(.06+w*w*1.4));}      // drawn out towards whoever looks
-  vec2 f=o.yz-AX,g=d.yz;float A=max(dot(g,g),1e-4),h=max(0.,-dot(f,g)/A),b=.7+.16*h;vec2 m=f+g*h,hu=hull(o.x+d.x*h,.8+.2*h);c=mix(c,uDay*vec3(.34,.38,.41)*(.5+.5*smoothstep(32.,72.,o.x))+uLamp*.15,hu.y*(1.-smoothstep(hu.x-b*1.6,hu.x+b,length(m)))*.72);
+  if(uBaked<1.){float t=(16.2-o.y)*k.y;vec3 q=o+d*t;float w=.05+.05*t;vec2 a=d.xz/(length(d.xz)+1e-4);float x0=(floor(q.x/8.)+.5)*8.,g=0.;for(int i=0;i<6;i++){vec2 e=q.xz-vec2(x0+8.*float(i/2-1),i%2==0?5.:26.5);float u=dot(e,a),v=e.x*a.y-e.y*a.x;g+=exp(-v*v/(.05+w*w)-u*u/(.2+min(w*w*14.,9.)));}c+=uLamp*vec3(28.,23.,16.)*g*min(1.,.2/(.06+w*w*1.4));}
+  if(uBaked>0.){float t=(${CANS.h.toFixed(1)}-o.y)*k.y;vec3 q=o+d*t;float w=.05+.045*t;vec2 a=d.xz/(length(d.xz)+1e-4);float x0=clamp(floor((q.x-${CANS.from.toFixed(1)})/${CANS.step.toFixed(1)}+.5),0.,${(CANS.n-1).toFixed(1)}),g=0.;for(int i=0;i<18;i++){int j=i%6;float z=j<3?(j==0?${CANS.t[0].toFixed(1)}:j==1?${CANS.t[1].toFixed(1)}:${CANS.t[2].toFixed(1)}):j==3?${CANS.t[3].toFixed(1)}:j==4?${CANS.t[4].toFixed(1)}:${CANS.t[5].toFixed(1)};vec2 e=q.xz-vec2(${CANS.from.toFixed(1)}+${CANS.step.toFixed(1)}*(x0+float(i/6-1)),z);float u=dot(e,a),v=e.x*a.y-e.y*a.x;g+=exp(-v*v/(.03+w*w)-u*u/(.1+min(w*w*14.,9.)));}c+=uBaked*uLamp*vec3(12.,10.,7.4)*g*min(1.,.14/(.05+w*w*1.4));}      // drawn out towards whoever looks
+  vec2 f=o.yz-AX,g=d.yz;float A=max(dot(g,g),1e-4),h=max(0.,-dot(f,g)/A),b=.7+.16*h;vec2 m=f+g*h,hu=hull(o.x+d.x*h,.8+.2*h);vec3 skin=uDay*vec3(.34,.38,.41)*(.5+.5*smoothstep(32.,72.,o.x))+uLamp*.15;if(uBaked>0.&&hu.y>.01){vec2 u=g/sqrt(A),n=normalize(m-u*sqrt(max(.05,hu.x*hu.x-dot(m,m))));skin=mix(skin,.75*air(vec3(o.x+d.x*h,AX+n*(hu.x+.5)),vec3(0.,n)),uBaked);}c=mix(c,skin,hu.y*(1.-smoothstep(hu.x-b*1.6,hu.x+b,length(m)))*.72);
   return c;}
 #endif
 #if H5&&FINE
 // what stands on the floor, from a small map seen from above (its colour, and in alpha its height in 5 m): some steps along the mirrored look, each longer than the last and each read over its whole length, so that no edge falls between two of them
 vec3 stand(vec3 o,vec3 d,vec3 c){
-  vec2 g=d.xz;float l=length(g)+1e-4,s=d.y/l,a=0.,h=.10,in_=smoothstep(.0,.12,textureLod(uStand,(o.xz-vec2(0.,2.))/vec2(145.25,27.5),0.).a);if(in_>.99)return c*.12;g/=l;vec3 e=vec3(0.);
-  for(int i=0;i<21;i++){float w=max(.13,h*.195),y=s*h,b=.05+.11*h;if(y>5.||a>.97)break;vec4 t=textureGrad(uStand,(o.xz+g*h-vec2(0.,2.))/vec2(145.25,27.5),g*w*1.9/vec2(145.25,27.5),vec2(-g.y,g.x)*(.08+.10*w)/vec2(145.25,27.5));float v=smoothstep(y-b,y+b,t.a*5.)*smoothstep(0.,.05,t.a)*(1.-a);e+=t.rgb*t.rgb*v;a+=v;h+=w;}
+  vec2 g=d.xz;float l=length(g)+1e-4,s=d.y/l,a=0.,h=.10,in_=smoothstep(.0,.12,textureLod(uStand,(o.xz-vec2(0.,2.))/vec2(145.25,27.5),0.).a);if(in_>.99)return c*.12;g/=l;vec3 e=vec3(0.);float m=0.;
+  for(int i=0;i<21;i++){float w=max(.13,h*.195),y=s*h,b=.05+.11*h;if(y>5.||a>.97)break;vec4 t=textureGrad(uStand,(o.xz+g*h-vec2(0.,2.))/vec2(145.25,27.5),g*w*1.9/vec2(145.25,27.5),vec2(-g.y,g.x)*(.08+.10*w)/vec2(145.25,27.5));float v=smoothstep(y-b,y+b,t.a*5.)*smoothstep(0.,.05,t.a)*(1.-a);e+=t.rgb*t.rgb*v;a+=v;m+=v*h;h+=w;}
+  if(a>=.01&&uBaked>0.){m/=a;vec3 l=air(o+d*max(0.,m-.45),normalize(vec3(-g.x,.35,-g.y)));return mix(c,e/a*l*1.15,a*.9)*(1.-.88*in_);}
   return a<.01?c*(1.-.88*in_):mix(c,e/a*(uDay*vec3(.34,.40,.46)*(.55+.45*smoothstep(32.,72.,o.x))+uLamp*.42)*1.8,a*.88)*(1.-.88*in_);}
 #endif
 #if H5
@@ -201,13 +205,15 @@ vec3 caseSeen(vec3 o,vec3 d,float w){
   return c;}
 #endif
 #if LOB_
+vec3 sunny(vec3 P,vec3 n){vec2 c=P.xz-RO;float r=length(c);if(uSun.y>.03){float t=(5.05-P.y)/uSun.y,u=(6.15-P.y)/uSun.y,e=.05+.006*u;vec2 q=c+uSun.xz*u;float m=1.-smoothstep(2.95-e,2.95+e,length(q));if(t>0.){vec2 p=c+uSun.xz*t;m*=(1.-smoothstep(2.95-e,2.95+e,length(p)))*smoothstep(.17-e,.17+e,abs(dot(p,vec2(.674,.738))))*smoothstep(.17-e,.17+e,abs(dot(p,vec2(-.738,.674))));}float a=abs(fract(atan(q.y,q.x)*1.9099)-.5)*length(q)*.52;m*=.55+.45*smoothstep(.03,.03+e,a);if(P.y<-.6&&r>9.3)m=0.;return uSunC*m*max(0.,dot(n,uSun));}return vec3(0.);}
+#endif
+#if LOB_
 vec3 inLobby(vec3 P,vec3 n,float up){
   vec2 c=P.xz-RO,b=BO-P.xz;float r=length(c),l=length(b),sky=exp(-r*r/36.);b/=l;vec3 L;
   if(P.y<-.6){float d=max(0.,l-47.6),f=1./(1.+d*d/34.);L=uDay*(f*(.17+.8*max(0.,dot(n.xz,b))+.42*max(0.,n.y)+.14*max(0.,-n.y))+sky*(.07+.34*max(0.,n.y)))+uLamp*(.26+.24*max(0.,n.y)+.08*up);}
   else if(P.y>5.02&&r<3.1)L=uDay*(1.+.3*n.y);
   else L=uDay*(.2+.5*max(0.,dot(n.xz,WD))+.16*max(0.,-n.y)+sky*.55*max(0.,n.y))*smoothstep(-20.,-6.,-r)+uLamp*(.3+.2*up);
-  if(uSun.y>.03){float t=(5.05-P.y)/uSun.y,u=(6.15-P.y)/uSun.y,e=.05+.006*u;vec2 q=c+uSun.xz*u;float m=1.-smoothstep(2.95-e,2.95+e,length(q));if(t>0.){vec2 p=c+uSun.xz*t;m*=(1.-smoothstep(2.95-e,2.95+e,length(p)))*smoothstep(.17-e,.17+e,abs(dot(p,vec2(.674,.738))))*smoothstep(.17-e,.17+e,abs(dot(p,vec2(-.738,.674))));}float a=abs(fract(atan(q.y,q.x)*1.9099)-.5)*length(q)*.52;m*=.55+.45*smoothstep(.03,.03+e,a);if(P.y<-.6&&r>9.3)m=0.;L+=uSunC*m*max(0.,dot(n,uSun));}
-  return L;}
+  return L+sunny(P,n);}
 #endif
 #if LOB_||H8
 vec3 seenLobby(vec3 o,vec3 d,float w){
@@ -297,13 +303,14 @@ void main(){
 #if MUS
   L=inFront(P,n,up);
 #elif LOB_
-  L=inLobby(P,n,up);
+  L=inLobby(P,n,up);if(uBaked>0.)L=mix(L,airL(P+n*.3,n)+sunny(P,n),uBaked);
 #elif HALL
-  {float w=north(P,n,112.1,140.1)+north(P,n,79.1,107.1)+north(P,n,46.1,74.1)+.4*north(P,n,14.,33.),e=east(P,n);vec2 v=AX-P.yz;vec2 hu=hull(P.x,1.6);float d=length(v),o=hu.y*clamp(hu.x/max(d,.1),0.,1.),shut=1.-.62*o*o*max(0.,dot(n.yz,v/max(d,.1)));
+  if(uBaked<1.){float w=north(P,n,112.1,140.1)+north(P,n,79.1,107.1)+north(P,n,46.1,74.1)+.4*north(P,n,14.,33.),e=east(P,n);vec2 v=AX-P.yz;vec2 hu=hull(P.x,1.6);float d=length(v),o=hu.y*clamp(hu.x/max(d,.1),0.,1.),shut=1.-.62*o*o*max(0.,dot(n.yz,v/max(d,.1)));
     float open=.65+.35*smoothstep(12.,90.,P.x);float far=(1.-smoothstep(12.,55.,P.x))*(K5?.8:1.);L=uDay*((1.35*w+1.1*e)*near.r+open*(.035+.055*(1.-up))*shut*near.b)+uLamp*((1.05+1.1*far)*lamps(P,n)*near.g+(.085+.05*(1.-up)+far*(.07+.05*(1.-up)))*shut*near.b);L*=1.22;if(K3&&P.y<4.8)L+=uLamp*.26;if(K5)L*=mix(.62,1.,gBare);if(P.y>12.2&&P.y<16.4&&abs(n.x)>.8){float x=(fract((P.x-4.)/8.)-.5)*8.,g=0.;for(int i=0;i<2;i++){vec3 d=vec3(-x,16.1-P.y,(i==0?5.:26.5)-P.z);float r=length(d);g+=max(0.,dot(n,d/r)+.15)/(1.+r*r*.16);}L+=uLamp*vec3(1.1,.95,.72)*1.5*g*(.45+1.1*vn(vec2(P.z*11.,P.y*.5+P.x)));}{vec2 z=P.xz-vec2(${CASE.x.toFixed(2)},${CASE.z.toFixed(2)});if(P.y<4.6&&P.y>.27&&dot(z,z)<8.4)L+=uLamp*(.7+.9*max(0.,dot(n,normalize(vec3(-z.x,4.6-P.y,-z.y+.01))))+.3*max(0.,.6-P.y*.2));}if(P.y<4.)L*=.82+.18*smoothstep(0.,1.5,P.y+max(0.,n.y)*2.);}
+  if(uBaked>0.){vec3 B=K5||P.y<.05&&n.y>.7?ground(P):air(P+n*.34,n);B+=(uDay*.045+uLamp*(.02*LAMPK))*(.75+.25*n.y);if(K3&&P.y<4.8)B+=uLamp*.3;L=mix(L,B,uBaked);}
 #endif
 #if H4&&HALL
-  if(K4){L=L+uLamp*.05+uDay*.035;float x=(fract((P.x-4.)/8.)-.5)*8.;for(int i=0;i<2;i++){vec3 d=vec3(-x,-2.9,(i==0?5.:26.5)-P.z);float r=length(d);d/=r;L+=uLamp*2.6*max(0.,dot(n,d))/(1.+r*r*.3);col+=vec3(1.,.93,.80)*uLamp*pow(max(0.,dot(normalize(d-I),n)),26.)*1.7/(1.+r*r*.16);}}
+  if(K4&&uBaked<.5){L=L+uLamp*.05+uDay*.035;float x=(fract((P.x-4.)/8.)-.5)*8.;for(int i=0;i<2;i++){vec3 d=vec3(-x,-2.9,(i==0?5.:26.5)-P.z);float r=length(d);d/=r;L+=uLamp*2.6*max(0.,dot(n,d))/(1.+r*r*.3);col+=vec3(1.,.93,.80)*uLamp*pow(max(0.,dot(normalize(d-I),n)),26.)*1.7/(1.+r*r*.16);}}
 #endif
   L*=mix(.12,1.,open_);float c=max(0.,-dot(n,I)),F=pow(1.-c,5.)*(K5?1.2*wear:K14?.38+.3*vn(P.xz*vec2(.9,2.3)):1.),rough=1.-gloss;vec3 r=reflect(I,n),E=L*.25;
 #if MUS
@@ -315,12 +322,18 @@ void main(){
 #if HALL||H8
   if(gloss>.15&&!LOB)E=seen(P+n*.02,r,K4?.8:.07+rough*.55);
 #endif
+#if H8
+  if(!LOB&&uBaked>0.)E=mix(E,all_(P+n*.02,r,1.),uBaked);
+#endif
 #if H5
   if(K5&&!LOB&&MUS==0){E=polish(P,r,E);if(uTail>.5&&P.x>100.)E=mix(E,tail(P,r,E),smoothstep(100.,110.,P.x));
 #if FINE
     if(uMaps.y>.5)E=stand(P,r,E);
 #endif
   }
+#endif
+#if HALL&&!H5||LOB_
+  if(uBaked>0.&&gloss>.15){vec3 e=all_(P+n*.02,r,.6+rough*4.4);e*=min(1.,.2+3.*dot(L,vec3(.33)));E=mix(E,e,uBaked);}
 #endif
   E*=mix(.25,1.,open_)*mix(1.,near.b,.6);
   if(false);
@@ -339,7 +352,7 @@ const frag = (zone, lite) => { const Z = ZONES[zone], yes = b => b ? 1 : 0; retu
   + `#define FINE ${yes(zone === 'floor' && !lite)}\n#define MUS ${yes(zone === 'museum')}\n#define LOB_ ${yes(zone === 'lobby')}\n#define HALL ${yes(['hall', 'floor', 'rocket'].includes(zone))}\n#define LOB ${zone === 'lobby' ? 'true' : zone === 'glass' ? '(P.x>LEN+.2)' : 'false'}\n` + body_; };
 // one material for each zone, made when it is asked for; `of(zone)`
 export function materials(sheet, [A_, U_, , F_] = [A, U, N, FLOOR], room = 0, lite = false) {
-  const uniforms = { uFrom: { value: new THREE.Vector3(A_[0], F_, A_[1]) }, uAlong: { value: new THREE.Vector2(...U_) }, uDay: light.uDay, uLamp: light.uLamp, uSheet: { value: sheet }, uNear: { value: null }, uTail: { value: 0 }, uFeet: { value: null }, uStand: { value: null }, uMaps: { value: new THREE.Vector2() }, eye: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3(0, -1, 0) }, uSunC: { value: new THREE.Color(0, 0, 0) } }, made = {};
+  const uniforms = { uFrom: { value: new THREE.Vector3(A_[0], F_, A_[1]) }, uAlong: { value: new THREE.Vector2(...U_) }, uDay: light.uDay, uLamp: light.uLamp, uSheet: { value: sheet }, uNear: { value: null }, uTail: { value: 0 }, uFeet: { value: null }, uStand: { value: null }, uMaps: { value: new THREE.Vector2() }, eye: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3(0, -1, 0) }, uSunC: { value: new THREE.Color(0, 0, 0) }, ...lightUniforms() }, made = {};
   const of = z => made[z] ??= new THREE.ShaderMaterial({ uniforms, vertexShader: vert, fragmentShader: frag(z, lite), side: THREE.DoubleSide, name: 'nocollide', ...z === 'glass' ? { transparent: true, depthWrite: false, forceSinglePass: true } : {} });
   return { of, solid: of(room ? 'museum' : 'hall'), uniforms, eye: uniforms.eye.value, sun: uniforms.uSun.value, sunC: uniforms.uSunC.value };
 }
