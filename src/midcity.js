@@ -18,6 +18,9 @@ import { buildBakery, BAKERY_DOOR, bakeryTree } from './touslesjours.js';
 import { buildJoes, joesTree, JOES_DOOR } from './traderjoes.js';
 import { buildTesla } from './tesla.js';
 import { tidy, settle } from './tidyland.js';
+import { lotTree } from './midcitylots.js';
+import { golfTree } from './golffield.js';
+import { courtTree } from './fitcourt.js';
 import { openRoadside, buildRoadside, roadsideTree, roadsidePlaces } from './roadside.js';
 import { buildParts, partTree } from './midcityparts.js';
 import { SPOTS } from './traffic.js';
@@ -33,7 +36,7 @@ export async function openMidcity(world, d) {
   for (const r of d.roads) r.lines = true; for (const r of d.roads) if (r.id === 659440056) for (const q of r.pts) if (q[1] < -1575 && q[1] > -1720) q[0] -= 1.5;      // the map has this street a little east of its middle between the parked cars
   world.roads.push(...d.roads);      // their paint is in midcitystreets.js
   openRoadside(d); SPOTS.push(...d.cars || []);
-  d.wood = d.trees.filter(t => !mine(t[0], t[1]) && !roadsideTree(t) && !partTree(t)).map(t => Object.assign([...t], { own: true })); world.trees.push(...d.wood);
+  d.wood = d.trees.filter(t => !mine(t[0], t[1]) && !roadsideTree(t) && !partTree(t) && !lotTree(t) && !golfTree(t) && !courtTree(t)).map(t => Object.assign([...t], { own: true })); world.trees.push(...d.wood);
   for (const w of d.water) world.water.push({ level: w.y, pts: w.pts, small: true, name: w.id === 1014427446 ? "Joe's Tradin' Pond" : '' });
   openStreets(world, d);
 }

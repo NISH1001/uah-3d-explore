@@ -4,7 +4,7 @@ Nose towards +Y in Blender, which is -Z in the game. One object per material: <m
 import bpy, bmesh, math, json
 from pathlib import Path
 from mathutils import Vector
-ROOT = Path(__file__).resolve().parent.parent; OUT = ROOT/'models'   # then: npm run models
+ROOT = Path(__file__).resolve().parent.parent; OUT = ROOT/'models'   # then: node tools/build_sports.mjs (puts the Porsche and the Corvette back in), npm run models
 MATS = ['Paint', 'Glass', 'Dark', 'Head', 'Tail', 'Chrome', 'Plate', 'Trim', 'Livery', 'Red', 'Blue', 'Amber']
 def ip(p, x):
     if x <= p[0][0]: return p[0][1]

@@ -5,8 +5,9 @@ import * as mcstrip from './mcstrip.js';
 import * as mcwest from './mcwest.js';
 import * as mcsouth from './mcsouth.js';
 import * as mceast from './mceast.js';
+import * as mcbrook from './mcbrook.js';
 
-const PARTS = [mccorner, mcstrip, mcwest, mcsouth, mceast];
+const PARTS = [mccorner, mcstrip, mcwest, mcsouth, mceast, mcbrook];
 export const partTree = t => PARTS.some(p => p.drop(t));
 export const paintParts = q => { for (const p of PARTS) { q.save(); p.paint(q); q.restore(); } };
 // a part may tell where its middle is and how far off it is still drawn (userData.at, userData.far), and take show(P, eye, height of the window) and people(people)
