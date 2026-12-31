@@ -6,13 +6,22 @@ import { TRAIN, T0, E1, askew } from './museumrooms.js';
 // The inside of the station's front modules in the training hall (trainroom.js), a white corridor with slanted corners between racks of equipment: a first cabin with a large lit picture, open shelves and a table of samples; through a round blue opening a small room with a sleeping cabin and the cupola overhead; the laboratory with glove boxes and a robot behind glass; an arched blue opening into one more room, where a barrier ends the way.
 // The first cabin, the sleeping cabin, the laboratory and the letters over the openings are after pictures, NASA's own among them; that the rooms follow each other like this, and that the cupola is over the small one, is a guess. Labels are only lines, logos are left out.
 // Its light was worked out by itself (tools/bake_room.mjs cabin), and it is drawn only for those who are near. x runs inwards from the laboratory's beginning, z to the right, heights over its own floor.
-const TAU = Math.PI * 2, D90 = Math.PI / 2, WHITE = 0xd9d8cf, DARK = 0x15161a, BLUE = 0x1f4fb0, STEEL = 0xb9bdc0, FACE = [3, 90, 0, 0], GLOSS = [0, 225, 0, 0], F = TRAIN.high, X0 = 27.2, MID = 3.4, W = .98, TALL = 2.12, CUT = .3, TURN = Math.atan2(-E1[1], E1[0]);
+const TAU = Math.PI * 2, D90 = Math.PI / 2, WHITE = 0xd9d8cf, DARK = 0x15161a, BLUE = 0x1f4fb0, STEEL = 0xb9bdc0, FACE = [3, 90, 0, 0], GLOSS = [0, 225, 0, 0], F = TRAIN.high, X0 = 38.2, MID = 3.4, W = .98, TALL = 2.12, CUT = .3, TURN = Math.atan2(-E1[1], E1[0]);
 const FIRST = [-9.02, -3.3], SMALL = [-2.9, -.3], LAB = [0, 6.2], LAST = [6.5, 7.8], CUPOLA = -1.6, GLASS = [.16, 1.5], BAY = .5;
 const up = (x, y, z) => { const [a, b] = askew(X0 + x, MID + z); return [a, F + y, b]; }, m4 = () => new THREE.Matrix4();
 export const CABIN = { name: 'cabin', near: 16, box: (() => { const c = [[-9.2, -1.5], [7.8, -1.5], [7.8, 1.5], [-9.2, 1.5]].map(([x, z]) => up(x, 0, z)), a = c.map(q => q[0]), b = c.map(q => q[2]); return [[Math.min(...a), F, Math.min(...b)], [Math.max(...a), F + TALL, Math.max(...b)]]; })(), mid: up(2.6, 1.35, 0), bright: 2, wall: 1, air: .05,
   panes: [[up(GLASS[0], 2, W - .01), up(GLASS[1], 2, W - .01), up(GLASS[1], .1, W - .01), up(GLASS[0], .1, W - .01)]],
   lamps: () => [[up(CUPOLA, 2.2, 0), up(CUPOLA, 3.2, 0), 5, 60, .1, [.6, .85, 1]], [up(.83, 1.95, 1.28), up(.83, .7, 1.25), 12, 70, .1, [.72, .82, 1]], [up(-4.2, 1.7, -1.1), up(-4.2, .6, -1.15), 5, 70, .08, [1, .96, .88]]],
   glow: [[-7.6, 1], [-5, 1], [-2.4, .45], [-.8, .45], [1.6, 1], [4.6, 1], [7.1, .35]].flatMap(([x, k]) => [{ at: up(x, 1.98, 0), size: [k > .9 ? 1.7 : .5, 1.2], to: up(x, 0, 0), watts: 12 * k, color: [1, .95, .86] }, { at: up(x, .06, 0), size: [k > .9 ? 1.7 : .5, 1.2], to: up(x, 2, 0), watts: 3.5 * k, color: [1, .94, .84] }]) };
+
+// What one bumps into in there, for trainroom.js, which writes the row down eleven metres further out: the ceiling with its slanted corners in steps behind them, and round each opening what is over and beside it.
+// Beside an opening stands a round post as thick as the wall, so that nobody who walks along the side is held by an edge.
+export function shut(mid, block, solid) {
+  const at = 27.2, [a, b] = [FIRST[0], LAST[1]], bar = (x0, x1, y, h, z0, z1) => block(x1 - x0, h, z1 - z0, at + (x0 + x1) / 2, y, mid + (z0 + z1) / 2);
+  for (const [u, v] of [[a, CUPOLA - .7], [CUPOLA + .7, b]]) bar(u, v, TALL, .25, -1.1, 1.1); bar(CUPOLA - .7, CUPOLA + .7, TALL + .72, .2, -1.1, 1.1);
+  for (const e of [-1, 1]) { for (const [z, y] of [[.755, 2.045], [.83, 1.97], [.905, 1.895]]) bar(a, b, y, .3, ...[e * z, e * 1.1].sort((p, q) => p - q)); bar(CUPOLA - .7, CUPOLA + .7, TALL, .8, ...[e * .7, e * 1.1].sort((p, q) => p - q)); }
+  for (const [x0, x1, top] of [[-9.2, -9.02, 2.95], [FIRST[1] - .05, SMALL[0], TALL], [SMALL[1] - .05, LAB[0], TALL], [LAB[1] - .05, LAST[0], TALL]]) { bar(x0, x1, 1.81, top - 1.81, -1.1, 1.1); for (const e of [-1, 1]) { bar(x0, x1, 1.66, .2, ...[e * .47, e * 1.1].sort((p, q) => p - q)); solid.push({ r: .175, h: 1.9, x: at + (x0 + x1) / 2, y: 0, z: mid + e * .805 }); } }
+}
 
 export function cabin(M, { moved, lift, block, T, S }) {
   const quad = (l, col, k = PAINT, s) => M.quad(...l, col, k, s);
