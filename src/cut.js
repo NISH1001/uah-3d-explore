@@ -20,18 +20,19 @@ export function rebuilt(G, names, size, keep, more) {
 export function cut(root, { at: [ox, oz], u: [ux, uz], w, y0, y1, near, far }) {
   root.updateMatrixWorld(true); const planes = [[0, -w / 2, -1], [0, w / 2, 1], [1, y0, -1], [1, y1, 1], [2, near, -1], [2, far, 1]], P = new THREE.Vector3(); let cuts = 0;
   root.traverse(o => {
-    if (!o.isMesh || o.isInstancedMesh) return; const G = o.geometry, names = Object.keys(G.attributes), pos = G.attributes.position, idx = G.index, n = idx ? idx.count : pos.count, size = names.map(k => G.attributes[k].itemSize), keep = [], more = [];
+    if (!o.isMesh || o.isInstancedMesh) return; const G = o.geometry, names = Object.keys(G.attributes), pos = G.attributes.position, idx = G.index, n = idx ? idx.count : pos.count, size = names.map(k => G.attributes[k].itemSize), more = [];
     const box = boxOf(G, pos); if (box && planes.some(([a, v, s]) => { for (let c = 0; c < 8; c++) { P.set(box[c & 1 ? 'max' : 'min'].x, box[c & 2 ? 'max' : 'min'].y, box[c & 4 ? 'max' : 'min'].z).applyMatrix4(o.matrixWorld); const x = P.x - ox, z = P.z - oz; if (((a === 0 ? x * ux + z * uz : a === 1 ? P.y : z * ux - x * uz) - v) * s < 1e-4) return false; } return true; })) return;      // nowhere near
     // every point along the wall, in height and across it, and beyond which of the six planes it lies: a triangle with all three beyond the same one stays as it is
-    const W = placed(o), out_ = new Uint8Array(pos.count); for (let k = 0, i = 0; k < W.length; k += 3, i++) { const x = W[k] - ox, z = W[k + 2] - oz; W[k] = x * ux + z * uz; W[k + 2] = z * ux - x * uz; for (let q = 0; q < 6; q++) if ((W[k + planes[q][0]] - planes[q][1]) * planes[q][2] >= -1e-5) out_[i] |= 1 << q; }
-    const ix = idx && !idx.normalized ? idx.array : null, at = t => ix ? ix[t] : idx ? idx.getX(t) : t;
+    const W = placed(o), out_ = new Uint8Array(pos.count), a0 = -w / 2, a1 = w / 2; for (let k = 0, i = 0; k < W.length; k += 3, i++) { const x = W[k] - ox, z = W[k + 2] - oz; const a = W[k] = x * ux + z * uz, b = W[k + 1], c = W[k + 2] = z * ux - x * uz; out_[i] = (-(a - a0) >= -1e-5 ? 1 : 0) | (a - a1 >= -1e-5 ? 2 : 0) | (-(b - y0) >= -1e-5 ? 4 : 0) | (b - y1 >= -1e-5 ? 8 : 0) | (-(c - near) >= -1e-5 ? 16 : 0) | (c - far >= -1e-5 ? 32 : 0); }
+    const ix = idx && !idx.normalized ? idx.array : null, at = t => ix ? ix[t] : idx ? idx.getX(t) : t; let first = 0; while (first < n && out_[at(first)] & out_[at(first + 1)] & out_[at(first + 2)]) first += 3; if (first >= n) return;      // nothing to cut
+    const keep = new Uint32Array(n); let kept = 0;
     for (let t = 0; t < n; t += 3) {
-      const i0 = at(t), i1 = at(t + 1), i2 = at(t + 2); if (out_[i0] & out_[i1] & out_[i2]) { keep.push(i0, i1, i2); continue; } const I = [i0, i1, i2], L = I.map(i => [W[i * 3], W[i * 3 + 1], W[i * 3 + 2]]);
+      const i0 = at(t), i1 = at(t + 1), i2 = at(t + 2); if (out_[i0] & out_[i1] & out_[i2]) { keep[kept++] = i0; keep[kept++] = i1; keep[kept++] = i2; continue; } const I = [i0, i1, i2], L = I.map(i => [W[i * 3], W[i * 3 + 1], W[i * 3 + 2]]);
       let poly = I.map((i, k) => ({ l: L[k], a: names.map((q, j) => Array.from({ length: size[j] }, (_, c) => G.attributes[q].getComponent(i, c))) })); const out = [];
       for (const [a, v, s] of planes) { if (poly.length < 3) break; const f = p => (p.l[a] - v) * s, x = [], r = []; for (let k = 0; k < poly.length; k++) { const p = poly[k], q = poly[(k + 1) % poly.length], g = f(p), h = f(q); (g > 0 ? x : r).push(p); if (g > 0 !== h > 0) { const m = g / (g - h), mix = (A, B) => A.map((e, c) => e + (B[c] - e) * m), z = { l: mix(p.l, q.l), a: p.a.map((A, j) => mix(A, q.a[j])) }; x.push(z); r.push(z); } } if (x.length > 2) out.push(x); poly = r; }
-      if (poly.length < 3) { keep.push(...I); continue; } cuts++; for (const p of out) for (let k = 1; k < p.length - 1; k++) more.push(p[0], p[k], p[k + 1]);
+      if (poly.length < 3) { for (const i of I) keep[kept++] = i; continue; } cuts++; for (const p of out) for (let k = 1; k < p.length - 1; k++) more.push(p[0], p[k], p[k + 1]);
     }
-    if (keep.length === n) return; o.geometry = rebuilt(G, names, size, keep, more);
+    if (kept === n) return; o.geometry = rebuilt(G, names, size, keep.subarray(0, kept), more);
   });
   return cuts;
 }
