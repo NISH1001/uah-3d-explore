@@ -11,10 +11,10 @@ import { RAISE } from './museumrooms.js';
 const TAU = Math.PI * 2, D90 = Math.PI / 2, X0 = 3.9, X1 = 8.2, Z0 = 67.5, Z1 = 76.6, H = 6.9, ALU = 0xd2d5d6, STEEL = 0x8f9397, BLACK = 0x15161a, WHITE = 0xe9e8e3, SILVER = 0xd6d7da, BLUE = 0xb0b9ec, WALL = 0x9a948a, BIRCH_ = [23, 95, 0, 0], m4 = () => new THREE.Matrix4(), up = (a, y, b) => [a, y + RAISE, b], COLD = [[4.3, 69.4], [4.3, 72.2], [4.3, 75.2]];
 // the capsule: from its tail in the north to its nose in the south, the middle of its axis, half its width and height
 const TAIL = 70.1, NOSE = 75.7, AX = 6.55, AY = 2.02;
-export const HYPER = { name: 'hyper', soon: true, box: [up(X0, 0, Z0), up(X1, H, Z1)], mid: up(4.5, 1.7, 70.4), bright: 1.9, wall: 1, air: .01,
-  lamps: () => [...COLD.map(([a, b]) => [up(a, 3.45, b), up(6.4, 2.2, b + .3), 150, 60, .12, [1, .97, .92]]), ...[[4.9, 68.4], [6.9, 68.6]].map(([a, b]) => [up(a, 3.5, b), up(a, 0, b), 110, 70, .15, [1, .93, .82]]),
-    ...[71.2, 72.8, 74.4].flatMap(b => [[up(5.15, .3, b), up(6.2, 1.5, b), 60, 130, .12, [.1, .2, 1]], [up(7.9, .3, b), up(6.9, 1.5, b), 30, 130, .12, [.1, .2, 1]]]), ...[69.2, 72.4, 75.4].map(b => [up(7.9, 2.9, b), up(6.6, 3.9, b), 45, 140, .1, [.12, .22, 1]])],
-  glow: [{ at: up(4.7, 3.5, 72), size: [1.2, 8], to: up(4.7, 0, 72), watts: 60, color: [1, .95, .88] }, { at: up(4.6, .3, 72), size: [1.2, 8], to: up(4.6, 3, 72), watts: 45, color: [1, .94, .87] }] };
+export const HYPER = { name: 'hyper', box: [up(X0, 0, Z0), up(X1, H, Z1)], mid: up(4.5, 1.7, 70.4), bright: 2.6, wall: 1, air: .01,
+  lamps: () => [...COLD.map(([a, b]) => [up(a, 3.45, b), up(6.4, 2.2, b + .3), 70, 60, .12, [1, .97, .92]]), ...[[4.9, 68.4], [6.9, 68.6]].map(([a, b]) => [up(a, 3.5, b), up(a, 0, b), 80, 60, .1, [1, .93, .82]]),
+    ...[71.2, 72.8, 74.4].flatMap(b => [[up(5.15, .3, b), up(6.2, 1.5, b), 60, 130, .12, [.1, .2, 1]], [up(7.9, .3, b), up(6.9, 1.5, b), 30, 130, .12, [.1, .2, 1]]]), ...[69.2, 72.4, 75.4].map(b => [up(7.9, 2.9, b), up(6.6, 3.9, b), 45, 140, .1, [.12, .22, 1]]), ...[69.6, 73.6].map(b => [up(5.4, 5, b), up(5.6, 6.8, b), 60, 120, .1, [.1, .18, 1]])],
+  glow: [{ at: up(4.7, 3.5, 72), size: [1.2, 8], to: up(4.7, 0, 72), watts: 20, color: [1, .9, .78] }, { at: up(4.6, .3, 72), size: [1.2, 8], to: up(4.6, 3, 72), watts: 15, color: [1, .9, .78] }] };
 export function hyper(M, { shell, block, solid, S, moved, rail: fence }) {
   const lay = (x0, x1, z0, z1, y, col, k, u = 1) => u > 0 ? M.quad([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], col, k) : M.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], col, k);
   linings(M, 'hyper', RAISE); shell(M, 'hyper', WALL, CONCRETE, .01); lay(X0, X1, Z0, Z1, .003, 0x35363a, [20, 6, 0, 0]); lay(X0, X1, Z0, Z1, H - .01, 0x36332f, CONCRETE, -1); for (let z = 68; z < Z1; z += .92) M.box(X1 - X0, .42, .13, (X0 + X1) / 2, H - .43, z, 0x4b4742, CONCRETE);

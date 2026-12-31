@@ -22,7 +22,10 @@ const HEADS = [
   [0, .97, [-3.2, 3.4, 41.3], 1300, 20, WARM], [1, .3, [-24.6, 0, 60.6], 900, 26, WARM], [0, 1, [-4, 0, 45], 1100, 32, WARM], [1, 1, [-4, 0, 62], 1100, 32, WARM], [1, .9, [-9.5, 0, 72], 1300, 26, WARM], [1, .95, [-4.4, 1, 41.3], 1100, 22, WARM], [1, .05, [-37, 2.2, 57.4], 900, 22, WARM] ];
 const BEAMS = [46.3, 64.2];
 const head = ([f, s]) => { const [p, q, h] = FRAMES[f]; return [p[0] + (q[0] - p[0]) * s, h - .42, p[1] + (q[1] - p[1]) * s]; };
-export const DARE = { name: 'dare', box: [[-37.1, 0, 34.9], [-.8, RAISE + H, 75.9]], mid: up(-22.4, 1.6, 51.5), bright: 2, wall: 1, air: .012,
+export const DARE = { name: 'dare', box: [[-37.1, 0, 34.9], [-.8, RAISE + H, 75.9]], mid: up(-22.4, 1.6, 51.5), bright: 2, wall: 1, air: .012, deep: 1.3,
+  // what the polished floor mirrors: the big rocket with its boosters, two more, the engines, the inflated room, screens, the globe, some of the lamps
+  mirror: { k: 1, things: [[-24.6, 57.3, 1.1, 8, .43, [1, .3, .05]], [-25.24, 57.3, .6, 6.2, .2, [1, 1, .96]], [-23.96, 57.3, .6, 6.2, .2, [1, 1, .96]], [-10.9, 58.5, .4, 6.6, .34, [1, .95, .92]], [-12.3, 54, .3, 5, .4, [1, 1, .97]], [-18.4, 52, .3, 2.4, .6, [.5, .48, .45]], [-19.1, 55.5, .3, 2.6, .7, [.4, .37, .33]],
+    [-18.4, 64.6, .5, 3.3, 1.5, [.9, .93, 1]], [-16.2, 39.1, 2.6, 5, -2.1, [.9, .06, .09]], [-36.22, 62.1, 1.4, 3.1, .8, [2.4, 1, .16]], ...[[-27.2, 48.6], [-12.8, 48.6], [-27.2, 63], [-13.3, 63], [-21.5, 58.2]].map(([a, b]) => [a, b, 7.9, 8.4, .12, [9, 8, 6.6]])] },
   day: { sky: 4.4, color: [.78, .89, 1], ground: .24, roof: [[-24.5, 4.2, 76.2], [-14.5, 4.2, 88.9]] }, panes: SOUTH.glass.map(([a, c, b, h0, h1]) => [[a, h0, b + .12], [c, h0, b + .12], [c, h1, b + .12], [a, h1, b + .12]]),
   lamps: () => [...HEADS.map(h => [up(...head(h)), up(...h[2]), h[3], h[4], .05, h[5]]),
     // blue on the wall behind, a little rose on one of the fins
@@ -55,7 +58,7 @@ export function dare(M, { slab, block, solid, put, moved, T, S }) {
     // black cloth in folds before the wall
     const cloth = (p, q, y0, y1, side) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.round(l / .09), u = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], G = [y1, (y0 + y1) / 2, y0].map((y, j) => Array.from({ length: n + 1 }, (_, i) => { const s = i / n * l, d = .12 + (.045 + j * .012) * Math.sin(s * 14 + 1.3 * Math.sin(s * 2.1)) * side; return [p[0] + u[0] * s - u[1] * d, y, p[1] + u[1] * s + u[0] * d]; })); M.sheet(side < 0 ? G : G.map(r => [...r].reverse()), 0x25272c, CLOTH); M.tube([p[0] - u[1] * .12, y1, p[1] + u[0] * .12], [q[0] - u[1] * .12, y1, q[1] + u[0] * .12], .025, 0x2b2d33, PAINT, 8); }; cloth([SOUTH.a0 - .3, 75.9], [-32.9, 75.9], Y, 4.7, 1); cloth([-.8, 50.2], [-.8, 53.2], .01, 4.4, 1); cloth([-.8, 62.3], [-.8, 66.8], .01, 4.4, 1); }
   // ---- floors, and the linings of the ways out
-  { for (const [x0, x1, z0, z1, y] of [[...PIT, Y], [...NOOK, Y], [-37.1, PIT[0], 38.5, 65.6, 0], [-28.5, -.8, 34.9, PIT[2], 0], [PIT[1], -.8, PIT[2], 72.4, 0], [NOOK[1], PIT[1], PIT[3], 72.4, 0]]) lay(x0, x1, z0, z1, y, 0x6b5d4a, POLISHED);
+  { for (const [x0, x1, z0, z1, y] of [[...PIT, Y], [...NOOK, Y], [-37.1, PIT[0], 38.5, 65.6, 0], [-28.5, -.8, 34.9, PIT[2], 0], [PIT[1], -.8, PIT[2], 72.4, 0], [NOOK[1], PIT[1], PIT[3], 72.4, 0]]) lay(x0, x1, z0, z1, y, 0x57493a, POLISHED);
     for (const g of GAPS) { const [p, q] = [g.p, g.q], m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; if (p[0] === -.6 && p[1] < 72) { lay(-1.12, -.93, p[1], q[1], .004, 0x74695a, POLISHED); continue; } if (!(p[0] === -37.3 && p[1] > 40 || p[1] === 65.8)) continue; const e = p[0] === q[0]; lay(...(e ? [p[0] - .5, p[0] + .5, p[1], q[1]] : [p[0], q[0], p[1] - .5, p[1] + .5]), .004, 0x74695a, POLISHED); } }
   const [a0, a1, b0, b1] = PIT, n0 = NOOK[1], n1 = NOOK[3], y = Y, side = (p, q) => M.quad([p[0], 0, p[1]], [q[0], 0, q[1]], [q[0], y, q[1]], [p[0], y, p[1]], 0x7d776d, CONCRETE);
   side([a0, b0], [a1, b0]); side([a1, b0], [a1, b1]); side([a1, b1], [n0, b1]); side([n0, b1], [n0, n1]); side([n0, n1], [SOUTH.a1, n1]); side([SOUTH.a0, n1], [a0, n1]); side([a0, n1], [a0, b0]);
