@@ -19,7 +19,7 @@ export class Physics {
     for (const s of solids) { s.updateMatrixWorld(true); s.traverse(o => this.firm(o)); }
     for (const [x, z, h] of trees) { const c = w.createCollider(R.ColliderDesc.cylinder(h * .25, trunkRadius(h)).setTranslation(x, terrain.heightAt(x, z) + h * .25 - .2, z)); this.soft.add(c.handle); }
     this.body = w.createRigidBody(R.RigidBodyDesc.kinematicPositionBased()); this.capsule = w.createCollider(R.ColliderDesc.capsule(.5, .3).setCollisionGroups(0x0001ffff), this.body);
-    const c = this.ctl = w.createCharacterController(.02); c.enableAutostep(.32, .2, false); c.setMaxSlopeClimbAngle(.87); c.setMinSlopeSlideAngle(.96); this.ray = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });
+    const c = this.ctl = w.createCharacterController(.02); c.enableAutostep(.32, .2, false); this.high = .32; c.setMaxSlopeClimbAngle(.87); c.setMinSlopeSlideAngle(.96); this.ray = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });
     w.step();
   }
   // One thing that does not move: whatever one can bump into, as it stands in the world.
@@ -38,7 +38,7 @@ export class Physics {
   lakeAt(x, z) { return this.lakes.find(l => l.depthAt(x, z) > 0); }
   // Move the walker's feet; returns the distance really covered after sliding along walls.
   // Between furniture one turns sideways: a narrower body of the same height, for small rooms, that steps over what lies about below the knee.
-  slim(on, low) { const r = on ? .17 : .3; this.capsule.setRadius(r); this.capsule.setHalfHeight(FEET - r); this.ctl.enableAutostep(on && !low ? .5 : .32, on ? .08 : .2, false); }
+  slim(on, low) { const r = on ? .17 : .3; this.high = on && !low ? .5 : .32; this.capsule.setRadius(r); this.capsule.setHalfHeight(FEET - r); this.ctl.enableAutostep(on && !low ? .5 : .32, on ? .08 : .2, false); }
   move(feet, d, snap) {
     if (this.load > .01) { const k = 1 - .6 * this.load; d = { x: d.x * k, y: d.y, z: d.z * k }; }      // something heavy in front of you slows you down
     this.body.setTranslation({ x: feet.x, y: feet.y + FEET, z: feet.z }, true); this.world.propagateModifiedBodyPositionsToColliders();
@@ -58,9 +58,11 @@ export class Physics {
       if (m.x * tx + m.z * tz < old.x * tx + old.z * tz) m = old; break;
     }
     // Caught on something that sticks out a little, a door frame or a corner: if there is room within a hand's width to one side, slip round it.
-    if (snap && !met && ask > .01 && m.x * d.x + m.z * d.z < ask * ask * .25) {
-      const at = this.body.translation(), go = (x, y, z, mx, my, mz) => { this.body.setTranslation({ x, y, z }, true); this.world.propagateModifiedBodyPositionsToColliders(); this.ctl.computeColliderMovement(this.capsule, { x: mx, y: my, z: mz }, R.QueryFilterFlags.EXCLUDE_DYNAMIC, undefined, c => !this.folk.has(c.handle)); const r = this.ctl.computedMovement(); return { x: r.x, y: r.y, z: r.z }; }, u = d.x / ask, w = d.z / ask, { x, y, z } = at;
-      for (const s of this.slip < 0 ? [-1, 1] : [1, -1]) { const px = -w * s, pz = u * s, a = go(x, y, z, px * .14, 0, pz * .14); if (a.x * px + a.z * pz < .12) continue; const b = go(x + a.x, y + a.y, z + a.z, u * .2, 0, w * .2); if (b.x * u + b.z * w < .15) continue; this.slip = s; m = go(x, y, z, px * ask * .7, d.y, pz * ask * .7); break; }
+    if (snap && !met && ask > .003 && m.x * d.x + m.z * d.z < ask * ask * .25) {
+      const at = this.body.translation(), go = (x, y, z, mx, my, mz) => { this.body.setTranslation({ x, y, z }, true); this.world.propagateModifiedBodyPositionsToColliders(); this.ctl.computeColliderMovement(this.capsule, { x: mx, y: my, z: mz }, R.QueryFilterFlags.EXCLUDE_DYNAMIC, undefined, c => !this.folk.has(c.handle)); const r = this.ctl.computedMovement(); return { x: r.x, y: r.y, z: r.z }; }, u = d.x / ask, w = d.z / ask, { x, y, z } = at; let up = false;
+      // At a low step the solver slips back off the edge in every picture, most of all when one walks slowly. If there is a flat top ahead, no higher than a step may be, and room to stand on it, step up by hand.
+      const a = go(x, y, z, 0, this.high, 0); if (a.y > .03) { const b = go(x, y + a.y, z, u * .3, 0, w * .3); if (b.x * u + b.z * w > .28) { const c = go(x + b.x, y + a.y, z + b.z, 0, -a.y - .05, 0), rise = a.y + c.y; let flat = false; for (let i = 0; i < this.ctl.numComputedCollisions(); i++) if (Math.abs(this.ctl.computedCollision(i).normal1.y) > .9) flat = true; if (flat && rise > .02 && rise < this.high) { const f = Math.max(ask, .035); m = { x: u * f, y: rise + .005, z: w * f }; up = true; } } }
+      if (!up && ask > .01) for (const s of this.slip < 0 ? [-1, 1] : [1, -1]) { const px = -w * s, pz = u * s, a = go(x, y, z, px * .14, 0, pz * .14); if (a.x * px + a.z * pz < .12) continue; const b = go(x + a.x, y + a.y, z + a.z, u * .2, 0, w * .2); if (b.x * u + b.z * w < .15) continue; this.slip = s; m = go(x, y, z, px * ask * .7, d.y, pz * ask * .7); break; }
     }
     feet.x += m.x; feet.y += m.y; feet.z += m.z; if (!met || ask < .008 || !this.mark || Math.hypot(feet.x - this.mark.x, feet.z - this.mark.z) > .3) { this.jam = 0; this.mark = { x: feet.x, z: feet.z }; } else this.jam++; if (this.jam > 45) { this.jam = 0; this.squeeze = 50; } let wall = false; for (let i = 0; i < this.ctl.numComputedCollisions(); i++) if (Math.abs(this.ctl.computedCollision(i).normal1.y) < .55) wall = true;
     return { m, wall, grounded: this.ctl.computedGrounded() };
