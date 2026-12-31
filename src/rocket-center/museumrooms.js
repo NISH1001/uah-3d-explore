@@ -85,6 +85,8 @@ const slide = f => Math.min(1, Math.max(0, f)), sloping = (p0, p1, y0, y1) => p 
 export const ascent = sloping(TRAIN.ramp[0], TRAIN.ramp[1], RAISE, TRAIN.high), descent = sloping(TRAIN.down[0], TRAIN.down[1], TRAIN.high, RAISE);
 export function hallY(p, q) {
   const T = TRAIN, [x, z, n] = T.node, [u, v, r] = T.bay; if (on(T.ramp, p, q)) return ascent(p); if (on(T.down, p, q)) return descent(p); if (on(T.head, p, q) || on(T.food, p, q) || on(T.lab, p, q) || on(T.along, p, q) || Math.abs(p - x) < n && Math.abs(q - z) < n || q <= v && Math.hypot(p - u, q - v) < r) return T.high;
+  // the tank's own ground counts as high: the exit hall's floor has its corners on that circle, and one low corner would make it slope
+  if (Math.hypot(p - POOL.p, q - POOL.q) < POOL.r + .03) return RAISE;
   return p < T.upper[1] && q < T.upper[3] || p > T.light[0] && q > T.light[2] ? RAISE : 0;
 }
 const own = f => (a, b) => f(...along(a, b)), aslant = ([p0, p1, q0, q1]) => slant(p0, p1, q0, q1), NODE = TRAIN.node;
