@@ -15,10 +15,10 @@ export function buildGrass(terrain, U, count = 70000, size = 34) {
   const { x0, z0, nx, nz, cell } = terrain.g, h = new THREE.DataTexture(terrain.h, nx, nz, THREE.RedFormat, THREE.FloatType); h.minFilter = h.magFilter = THREE.LinearFilter; h.needsUpdate = true;
   // The ground's own picture: some lawns are planted much later, when its canvas is long empty.
   let mask = terrain.drawn; if (terrain.bare) { mask = small(letgo(new THREE.CanvasTexture(terrain.bare))); mask.flipY = false; mask.generateMipmaps = false; mask.minFilter = THREE.LinearFilter; }
-  const none = new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat); none.needsUpdate = true; const rooms = { t: { value: none }, x: { value: new THREE.Vector3() }, y: { value: new THREE.Vector3() } }, c = { value: new THREE.Vector3() }, m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .9 });
+  const none = new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat); none.needsUpdate = true; const dry = { tint: { value: new THREE.Vector3(1, 1, 1) }, box: { value: new THREE.Vector4() } }, rooms = { t: { value: none }, x: { value: new THREE.Vector3() }, y: { value: new THREE.Vector3() } }, c = { value: new THREE.Vector3() }, m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .9 });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uTime: U.uTime, uC: c, tH: { value: h }, tM: { value: mask }, uG: { value: new THREE.Vector4(x0, z0, cell, 0) }, uN: { value: new THREE.Vector2(nx, nz) }, uLv: U.wet, tR: rooms.t, uRx: rooms.x, uRy: rooms.y });
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 r;uniform float uTime;uniform vec3 uC;uniform sampler2D tH,tM,tR;uniform vec3 uRx,uRy;uniform vec4 uG;uniform vec2 uN;varying vec3 vG;${noise}
+    Object.assign(s.uniforms, { uTime: U.uTime, uC: c, tH: { value: h }, tM: { value: mask }, uG: { value: new THREE.Vector4(x0, z0, cell, 0) }, uN: { value: new THREE.Vector2(nx, nz) }, uLv: U.wet, tR: rooms.t, uRx: rooms.x, uRy: rooms.y, uTint: dry.tint, uDry: dry.box });
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 r;uniform float uTime;uniform vec3 uC;uniform sampler2D tH,tM,tR;uniform vec3 uRx,uRy;uniform vec4 uG,uDry;uniform vec3 uTint;uniform vec2 uN;varying vec3 vG;${noise}
 vec2 root(){vec2 w=r.xy*${size.toFixed(1)};return uC.xz+mod(w-uC.xz,${size.toFixed(1)})-${(size / 2).toFixed(1)};}`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=normalize(vec3(sin(r.z*6.28)*.35,1.,cos(r.z*6.28)*.35));')
       .replace('#include <begin_vertex>', `vec2 w=root();vec2 gp=(w-uG.xy)/uG.z;float y=texture2D(tH,(gp+.5)/uN).r;vec2 mk=texture2D(tM,gp/(uN-1.)).rg;
@@ -27,7 +27,7 @@ vec3 w1=vec3(w,1.);k*=step(0.,gp.x)*step(0.,gp.y)*step(gp.x,uN.x-1.)*step(gp.y,u
 float ht=(k<.02?0.:1.)*(.055+.085*r.w)*(.65+.8*vn(w*.5))*k;float a=r.z*6.283;float lean=position.y*position.y*(.035+.03*sin(uTime*1.8+w.x*.6+w.y*.4));
 vec3 transformed=vec3(w.x+cos(a)*position.x*.0055+sin(a)*lean,y+position.y*ht-.004,w.y+sin(a)*position.x*.0055+cos(a)*lean);
 if(k<.02)transformed.y-=60.;
-vG=mix(vec3(.05,.075,.014),mix(vec3(.15,.19,.038),vec3(.24,.24,.09),step(.86,r.w)),position.y);`);
+vG=mix(vec3(.05,.075,.014),mix(vec3(.15,.19,.038),vec3(.24,.24,.09),step(.86,r.w)),position.y)*mix(vec3(1.),uTint,step(uDry.x,w.x)*step(w.x,uDry.z)*step(uDry.y,w.y)*step(w.y,uDry.w)*smoothstep(.12,.55,vn(w*.17)));`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;').replace('#include <color_fragment>', 'diffuseColor.rgb=vG;').replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;');
   };
   const mesh = new THREE.Mesh(g, m), rest = new THREE.Mesh(far, m), ball = new THREE.Sphere(new THREE.Vector3(), size / Q * .71 + 1.6), half = size / 2; mesh.add(rest);
@@ -35,6 +35,8 @@ vG=mix(vec3(.05,.075,.014),mix(vec3(.15,.19,.038),vec3(.24,.24,.09),step(.86,r.w
     const e = c.value, l = []; for (let q = 0; q < Q * Q; q++) { const w = (k, p) => { const t = (k + .5) * size / Q - p; return t - Math.floor(t / size) * size - half; }, x = w(q % Q, e.x), z = w(Math.floor(q / Q), e.z); if (Math.hypot(x, z) < 11 !== close) continue;      // beside the eye, or not; those cut in two at the rim lie on both sides
       for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const s = half - size / Q / 2; if (i && Math.abs(x) < s || j && Math.abs(z) < s) continue; ball.center.set(e.x + x - (i ? Math.sign(x) * size : 0), e.y, e.z + z - (j ? Math.sign(z) * size : 0)); if (F.intersectsSphere(ball)) { l.push(q); break; } } }
     if (l.length !== n || l.some((q, i) => has[i] !== q)) { let k = 0; n = l.length; l.forEach((q, i) => { has[i] = q; const s = r.subarray(first[q] * 4, first[q + 1] * 4); a.array.set(s, k); k += s.length; }); a.clearUpdateRanges(); a.addUpdateRange(0, k); a.needsUpdate = true; G.instanceCount = k / 4; } return n > 0; }; }
+  // straw-coloured in patches inside a box: [x0, z0, x1, z1]
+  mesh.userData.dry = (tint, box) => { dry.tint.value.set(...tint); dry.box.value.set(...box); };
   mesh.userData.update = v => c.value.copy(v); mesh.userData.rooms = r => { for (const k in r) rooms[k].value = r[k]; }; return mesh;
 }
 

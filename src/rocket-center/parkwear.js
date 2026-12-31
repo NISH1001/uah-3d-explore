@@ -43,17 +43,17 @@ asphalt=mix(asphalt,a,park);}`;
 const STONE = `vec3 conc=vec3(.43,.41,.37)*(.8+.16*n3+.22*w1.a);if(park>.001){vec3 k=vec3(.43,.36,.275)*(.62+.5*w1.r+.3*w0.r)*(.9+.2*n3);k*=1.-.28*smoothstep(.52,.70,w1.a*.6+w2.a*.4);k=mix(k,vec3(.25,.16,.09),.28*smoothstep(.56,.7,w0.a*.5+w2.r*.5));k*=1.-.4*smoothstep(.7,.92,w1.b)*step(.5,w0.r);conc=mix(conc,k,park);}`;
 
 // Straw-coloured, patchy grass, thin on the slopes; brown earth shows along the kerbs and on the bank by the crater. Greener under the trees by the road, where something creeping grows.
-const DRY = `vec4 t0=texture2D(uWear,wp/83.),t1=texture2D(uWear,wp/14.3);vec2 fc=vec2(vW.x+1016.8,vW.z-1427.8);float cd=length(fc),bank=smoothstep(24.6,25.6,cd)*(1.-smoothstep(31.,36.,cd))*smoothstep(-6.,-14.,fc.y)*smoothstep(-17.,-13.,fc.x),isle=1.-smoothstep(.8,1.1,length((vW.xz-vec2(-992.,1388.))/vec2(15.,8.5)));
+const DRY = `vec4 t0=texture2D(uWear,wp/83.),t1=texture2D(uWear,wp/14.3);vec2 fc=vec2(vW.x+1016.8,vW.z-1427.8);float cd=length(fc),bank=smoothstep(24.6,25.6,cd)*(1.-smoothstep(31.,36.,cd))*smoothstep(-6.,-14.,fc.y)*smoothstep(-17.,-13.,fc.x),isle=1.-smoothstep(.62,1.2,length((vW.xz-vec2(-992.,1388.))/vec2(15.,8.5))+.7*(t0.r-.5));
 float straw=max(smoothstep(.32,.56,t1.r*.6+t0.a*.4),bank*.8)*(1.-isle);`;
-const LAWN = `if(park>.001){${DRY}float g3=n2*.55+n3*.45;vec3 l=mix(vec3(.125,.142,.032),vec3(.335,.245,.070),straw*.9)*(.42+1.15*g3);l=mix(l,vec3(.085,.17,.03)*(.5+g3),isle);l=mix(l,vec3(.06,.10,.026)*(.5+g3),.4*(1.-bank)*smoothstep(.54,.74,t1.a+.16*(n2-.5)));
+const LAWN = `if(park>.001){${DRY}float g3=n2*.55+n3*.45;vec3 l=mix(vec3(.125,.142,.032),vec3(.335,.245,.070),straw*.9)*(.42+1.15*g3);l=mix(l,vec3(.092,.138,.034)*(.5+g3),isle);l=mix(l,vec3(.06,.10,.026)*(.5+g3),.4*(1.-bank)*smoothstep(.54,.74,t1.a+.16*(n2-.5)));
 float bare=max(smoothstep(.62,.72,w2.r*.55+t0.r*.45+.10*(n2-.5)),bank*smoothstep(.40,.62,w2.a*.6+n2*.4)*.8);
 #ifdef FINE
 vec3 near=texture2D(uMask,g,3.4).rgb;bare=max(bare,smoothstep(.02,.35,max(near.r,near.g)+.25*(t1.a-.5)));
 #endif
 l=mix(l,vec3(.185,.105,.055)*(.55+.9*g3),.75*bare*(1.-isle));vec2 mb=vW.xz-vec2(-1045.,1355.);float mulchy=smoothstep(10.6,9.6,abs(dot(mb,vec2(.97,-.242))))*smoothstep(3.2,2.6,abs(dot(mb,vec2(.242,.97)))+.5*(n2-.5));l=mix(l,vec3(.15,.07,.042)*(.45+1.1*g3),mulchy);grass=mix(grass,l,park);}
 `;
-// the blades take the same colours as the ground they stand on, and there are fewer of them where it is dry
-const dryBlades = blades => { const m = blades.material, old = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { old(s, r); s.uniforms.uWear = { value: wearSheet() }; const a = 'if(k<.02)transformed.y-=60.;'; if (!s.vertexShader.includes(a)) throw new Error('worn park: the grass shader has changed'); s.vertexShader = s.vertexShader.replace('uniform float uTime;', 'uniform float uTime;uniform sampler2D uWear;').replace(a, `vec3 vW=vec3(w.x,0.,w.y),dryG=vec3(1.);if(vW.x>${BOX[0]}.&&vW.x<${BOX[2]}.&&vW.z>${BOX[1]}.&&vW.z<${BOX[3]}.){vec2 wp=w-vec2(-1000.,1400.);${DRY}dryG=mix(vec3(1.15,1.02,.9),vec3(2.4,1.42,1.6),straw);if(r.z<straw*.55)k=0.;}${a}`).replace(/vG=mix\((.*)position\.y\);/, 'vG=dryG*mix($1position.y);'); }; m.customProgramCacheKey = () => 'dry lawn'; m.needsUpdate = true; };
+// the blades are straw-coloured there too
+const dryBlades = blades => blades.userData.dry([2.3, 1.4, 1.6], BOX);
 // the trees by the road and by the walk to the Saturn V hall stand close to the walker: with stems, limbs and gaps between the leaves (realtrees.js)
 export const inPark = ([x, z]) => x > -1016 && x < -925 && z > 1352 && z < 1414 || x > -1096 && x < -1030 && z > 1326 && z < 1372;
 export function wearPark(terrain, touch) {
