@@ -49,7 +49,7 @@ export class Physics {
     if (snap && !S) this.ctl.enableSnapToGround(.35); else this.ctl.disableSnapToGround();
     // People are soft: you slide round them and get eased apart, so nobody can lock together.
     // In a narrow hall two of them can fill the whole width: after most of a second of getting nowhere, they let you squeeze past.
-    const ask = Math.hypot(d.x, d.z); let met = false; if (this.squeeze > 0) this.squeeze--; else for (const q of this.folk.values()) { if (!q.on || (q.hidden && !q.inn) || Math.abs(q.pos.y - feet.y) > 1.5) continue; let x = feet.x - q.pos.x, z = feet.z - q.pos.z, r = Math.hypot(x, z); if (r > .6) continue; met = true; if (r < .01) { x = .01; z = 0; r = .01; } x /= r; z /= r;
+    const ask = Math.hypot(d.x, d.z); let met = false; if (this.squeeze > 0) this.squeeze--; else for (const q of this.folk.values()) { if (!q.on || q.coming || (q.hidden && !q.inn) || Math.abs(q.pos.y - feet.y) > 1.5) continue; let x = feet.x - q.pos.x, z = feet.z - q.pos.z, r = Math.hypot(x, z); if (r > .6) continue; met = true; if (r < .01) { x = .01; z = 0; r = .01; } x /= r; z /= r;
       const into = Math.min(0, d.x * x + d.z * z), side = d.x * -z + d.z * x < 0 ? -1 : 1, out = Math.min(.03, Math.max(0, .57 - r) * .15); d = { x: d.x + x * (out - into) + z * into * side * .45, y: d.y, z: d.z + z * (out - into) - x * into * side * .45 }; }
     this.ctl.computeColliderMovement(this.capsule, d, R.QueryFilterFlags.EXCLUDE_DYNAMIC, undefined, c => !this.folk.has(c.handle)); let m = this.ctl.computedMovement();
     // Pressed against a wall or a handrail, above all on a slope, the solver loses most of the way along it. Then ask again for just the part that runs along the wall.
