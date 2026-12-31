@@ -81,7 +81,7 @@ export async function build(rest, touch) {
 
   // ---- Apollo 16 at the west end: the capsule in its eight-sided case and all that stands round it (casper.js)
   add('west', M => {
-    for (const [a, b, c, d] of [[.8, 14.8, .8, 26], [.8, 28.8, 12.6, 28.8]]) { const l = Math.hypot(c - a, d - b); M.move((a + c) / 2, 0, (b + d) / 2, -Math.atan2(d - b, c - a), () => { M.box(l, 5, .4, 0, 0, 0, NAVY, PAINT); M.box(l + .1, 1.1, .7, 0, 3.4, 0, 0x22345c, PAINT); }); block(l, 5, .7, (a + c) / 2, 0, (b + d) / 2, -Math.atan2(d - b, c - a)); }
+    for (const [a, b, c, d] of [[.8, 16.2, .8, 26], [.8, 28.8, 12.6, 28.8]]) { const l = Math.hypot(c - a, d - b); M.move((a + c) / 2, 0, (b + d) / 2, -Math.atan2(d - b, c - a), () => { M.box(l, 5, .4, 0, 0, 0, a === c ? 0x15161a : NAVY, PAINT); M.box(l + .1, 1.1, .7, 0, 3.4, 0, a === c ? 0x1b1c21 : 0x1f2a3d, PAINT); }); block(l, 5, .7, (a + c) / 2, 0, (b + d) / 2, -Math.atan2(d - b, c - a)); }
     for (const [x, z, a, b, n] of [[142.6, 19.6, -1, 0, 'F-1 engines'], [116.4, 12.6, 0, 1, 'First stage'], [82.6, 12, 0, 1, 'Second stage'], [60.6, 21.4, 0, -1, 'Third stage'], [74.6, 11.6, 0, 1, 'Instrument unit'], [21.6, 9.4, 0, 1, 'Spacecraft']]) label(M, x, z, -a, -b, poster(256, 150, '#1c2f55', n, tall));
   }, corner); await rest();
 
