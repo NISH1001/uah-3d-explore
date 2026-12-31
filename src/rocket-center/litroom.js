@@ -28,7 +28,7 @@ const seen = `uniform vec3 uSky;
 vec3 seen(vec3 o,vec3 d,float lod){vec3 k=1./(abs(d)+1e-4)*sign(d+1e-6),m=max((uMin-o)*k,(uMax-o)*k);vec3 q=normalize(o+d*max(0.,min(m.x,min(m.y,m.z)))-uMid);vec2 h=vec2(atan(q.x,q.z)*.1591549+.5,acos(clamp(q.y,-1.,1.))*.3183099);if(uSky.r>0.){float e=min(.4,exp2(lod)/256.);h.y=clamp(h.y,e,1.-e)*.5;vec3 a=textureLod(uProbe,h,lod).rgb,b=textureLod(uProbe,h+vec2(0.,.5),lod).rgb;return (a*a+b*b*uSky)*${f(SHINE)};}vec3 t=textureLod(uProbe,h,lod).rgb;return t*t*${f(SHINE)};}
 `;
 // A polished floor (kind 25) mirrors: about object `mirror: { k: how strongly (1 is a waxed floor), things: [[a, b, y0, y1, half its width, [r, g, b]], ...] }` (half the width below 0: a flat thing that faces along b, not seen from the side), up to MANY bright upright things of the room, heights like those of its box. A 1 after the colour: the thing is daylight, a window or an open door; its colour is multiplied by the daylight (uSky), so at night it is gone from the floor.
-// They are not drawn again: each is a pillar of light, and the floor's pixel only asks how near its mirrored ray passes it. The farther away, the softer, more so upwards than sideways, which gives the long upright streaks, brightest at a thing's foot. The rest comes from the round picture.
+// They are not drawn again: each is a pillar of light, and the floor's pixel only asks how near its mirrored ray passes it. The farther away, the softer, more so upwards than sideways, which gives the long upright streaks, brightest at a thing's foot. The rest comes from the round picture, there very soft: it is taken from the middle of the room, so a thing in it would lie beside its own streak.
 // What stands in between is not known here: a thing behind a wall or a fin still shows in the floor. Name only what is seen from nearly everywhere.
 // `deep`: above 1 dark places get darker and bright ones brighter than they were baked.
 const MANY = 16;
@@ -76,7 +76,7 @@ ${seen}void main(){
       col*=(.74+.5*fb(q*.75+3.*vn(q*.4)))*(.94+.12*vn(q*5.))*(1.+k*(.05*(h1(vec2(id,3.))-.5)-.11*smoothstep(.95,1.,t)));vec2 g=q*46.,c=floor(g);float o=h1(c),z=.16+.3*h1(c+7.);col*=1.-k2*.45*step(.955,o)*smoothstep(z,z*.5,length(fract(g)-.5));n=normalize(n+.035*k*(vec3(vn(q*9.),vn(q*9.+5.),vn(q*9.+9.))-.5));}
     else if(kind==4){vec3 q=vec3(vn(P.xy*31.+P.z*17.),vn(P.yz*29.+P.x*13.),vn(P.zx*33.+P.y*19.))-.5;n=normalize(n+q*.9);col*=.8+.5*vn(P.xy*23.+P.z*31.);}
     else col*=.95+.1*fb(P.xz*2.3+P.y*3.1)-.05*metal*vn(P.xy*21.+P.z*13.);
-    float cs=max(0.,-dot(n,I)),F=pow(1.-cs,5.),rough=1.-gloss;vec3 f0=mix(vec3(.04),min(col*1.25+.04,vec3(1.)),metal),G=f0+(1.-f0)*F*gloss*gloss;vec3 E=seen(P,reflect(I,n),1.+rough*4.6)*uOn;if(kind==25&&uWax>0.&&n.y>.8){vec3 R=reflect(I,n);R.xz+=.01*(vec2(vn(P.xz*2.3),vn(P.zx*2.3+4.))-.5);E=(E+pillars(P,R)*uOn)*uWax;G=vec3(.05+.95*pow(1.-cs,3.6))*(.8+.2*gloss);}else E*=min(1.,.25+1.6*dot(L,vec3(.33)));
+    float cs=max(0.,-dot(n,I)),F=pow(1.-cs,5.),rough=1.-gloss;vec3 f0=mix(vec3(.04),min(col*1.25+.04,vec3(1.)),metal),G=f0+(1.-f0)*F*gloss*gloss;bool wax=kind==25&&uWax>0.&&n.y>.8;vec3 E=seen(P,reflect(I,n),wax?4.4:1.+rough*4.6)*uOn;if(wax){vec3 R=reflect(I,n);R.xz+=.01*(vec2(vn(P.xz*2.3),vn(P.zx*2.3+4.))-.5);E=(E+pillars(P,R)*uOn)*uWax;G=vec3(.05+.95*pow(1.-cs,3.6))*(.8+.2*gloss);}else E*=min(1.,.25+1.6*dot(L,vec3(.33)));
     c=col*L*(1.-metal*.75)+E*G*(kind==10||kind==20?.1:kind==11?.25:1.);}
   gl_FragColor=vec4(c*uLamp,1.);
   #include <tonemapping_fragment>
