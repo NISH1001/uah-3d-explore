@@ -24,12 +24,12 @@ def mesh(name, tri, tone, glow, uv=None):
     if uv is not None: u = m.uv_layers.new(name='light'); q = uv[used][idx.ravel()]; u.data.foreach_set('uv', np.stack([q[:, 0], 1 - q[:, 1]], 1).astype(np.float32).ravel())
     o = bpy.data.objects.new(name, m); m.materials.append(material(name)); sc.collection.objects.link(o); return o
 kind = K[:, 0]; tone = lin(C); glow = np.zeros_like(tone); tone[kind == 1] *= 1.12
-COOL, ARC, COVE, HOLE, WARM = np.array([.215, .57, .88]), 21, 26, 2.4, np.array([1.15, .68, .33])      # the lamps' colour and their strengths; the three lights are followed apart and mixed at the end
+COOL, ARC, COVE, HOLE, WARM = np.array([.07, .35, .92]), 18, 8, 3.2, np.array([1.15, .68, .33])      # the lamps' colour and their strengths; the three lights are followed apart and mixed at the end
 s = kind == LIGHT; lamp = np.zeros_like(tone); lamp[s] = np.where(K[s, 1:2] > 180, ARC, COVE); tone[s] = .5; s = kind == PICTURE; hole = np.zeros_like(tone); hole[s] = lin(C[s]) * HOLE; tone[s] = .1
 k3 = kind[I[:, 0]]; own = ~np.isin(k3, [LIGHT, SMALL, PICTURE]); room = mesh('room', I[own], tone, glow, L); mesh('rest', I[~own], tone, glow)
 # warm light from the tickets falls in at the mouth, and a little from the next room
 warm = []
-for name, loc, size, rot, col, power in (('mouth', (A['x0'], -(A['z0'] - .5), 2.2), (3.4, 2.4), (np.radians(80), 0, np.pi), (1, .60, .32), 15), ('next', (A['a0'] - .5, -36.6, 1.8), (2, 2), (0, np.radians(-90), 0), (1, .8, .6), 3)):
+for name, loc, size, rot, col, power in (('mouth', (A['x0'], -(A['z0'] - .5), 2.2), (3.4, 2.4), (np.radians(80), 0, np.pi), (1, .60, .32), 6), ('next', (A['a0'] - .5, -36.6, 1.8), (2, 2), (0, np.radians(-90), 0), (1, .8, .6), 3)):
     l = bpy.data.lights.new(name, 'AREA'); l.shape = 'RECTANGLE'; l.size, l.size_y = size; l.color = col; l.energy = power; o = bpy.data.objects.new(name, l); o.location = loc; o.rotation_euler = rot; sc.collection.objects.link(o); warm.append(o)
 img = bpy.data.images.new('light', SIZE, SIZE, float_buffer=True, is_data=True); t = room.data.materials[0].node_tree; n = t.nodes.new('ShaderNodeTexImage'); n.image = img; t.nodes.active = n; bpy.context.view_layer.objects.active = room; room.select_set(True)
 def bake(**k): t0 = time.time(); bpy.ops.object.bake(margin=4, margin_type='EXTEND', use_clear=True, **k); a = np.empty(SIZE * SIZE * 4, np.float32); img.pixels.foreach_get(a); print('BAKE', k, round(time.time() - t0, 1), 's'); return a.reshape(SIZE, SIZE, 4)[::-1, :, :3].copy()

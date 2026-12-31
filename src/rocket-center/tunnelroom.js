@@ -1,8 +1,9 @@
+import { bitmap } from './picture.js';
 import * as THREE from 'three';
 import { light } from '../fitlight.js';
 import { O, N, FLOOR } from './museum.js';
 import { unit } from './museumkit.js';
-import { tunnelShape, CHART, SIZE, X0, R, UP, Z0, Z1, A0, A1, B0, BM, BR, BUP, BH, DOOR, LEN, BLEN, RISE } from './tunnelshape.js';
+import { tunnelShape, CHART, SIZE, X0, R, UP, Z0, Z1, A0, A1, B0, BM, BR, BUP, BH, DOOR, LEN, BLEN, RISE, FRAME } from './tunnelshape.js';
 
 // The tunnel from the tickets to the portholes, as it looks: its light was worked out once in Blender (tools/bake_tunnel.mjs) and lies on a picture. What shines in floor and metal is followed to the wall it comes from and read there from a second, small picture.
 // Everything printed here is made up for this place.
@@ -20,6 +21,8 @@ function prints(low) {
   // six figures: grey is how bright; the colour comes with the porthole
   const cell = (i, g) => { const x = i * 256; clip(x, 700, 256, 256, () => { q.fillStyle = '#1b1b1b'; q.fillRect(x, 700, 256, 256); const r = q.createRadialGradient(x + 128, 716, 6, x + 128, 780, 190); r.addColorStop(0, '#8c8c8c'); r.addColorStop(.35, '#444'); r.addColorStop(1, '#161616'); q.fillStyle = r; q.fillRect(x, 700, 256, 256); q.translate(x + 128, 828); q.fillStyle = q.strokeStyle = '#fff'; q.shadowColor = '#fff'; q.shadowBlur = 16; g(); }); };
   cell(0, () => { q.rotate(.32); q.beginPath(); q.moveTo(-84, 14); q.lineTo(-92, -52); q.lineTo(-68, -52); q.lineTo(-34, -13); q.lineTo(48, -14); q.quadraticCurveTo(84, -6, 88, 14); q.quadraticCurveTo(60, 27, -10, 27); q.lineTo(-52, 44); q.lineTo(-40, 25); q.fill(); }); cell(1, () => { q.rotate(.16); man(1.15); }); cell(2, () => { q.beginPath(); q.arc(0, 0, 66, 0, TAU); q.fill(); q.shadowBlur = 0; q.fillStyle = '#777'; for (const [x, y, r] of [[-22, -20, 17], [24, 8, 22], [-14, 32, 11], [20, -38, 9], [-44, 10, 8]]) { q.beginPath(); q.arc(x, y, r, 0, TAU); q.fill(); } }); cell(3, () => { q.scale(-1, 1); q.rotate(.5); man(1.1); }); cell(4, () => { q.beginPath(); q.arc(0, 0, 42, 0, TAU); q.fill(); q.lineWidth = 12; q.beginPath(); q.ellipse(0, 0, 88, 24, -.35, 0, TAU); q.stroke(); }); cell(5, () => { q.rotate(-.55); q.beginPath(); q.moveTo(0, -86); q.quadraticCurveTo(34, -36, 22, 34); q.lineTo(46, 72); q.lineTo(16, 56); q.lineTo(-16, 56); q.lineTo(-46, 72); q.lineTo(-22, 34); q.quadraticCurveTo(-34, -36, 0, -86); q.fill(); });
+  // the half-round picture over the way out of the vault: a rocket of our own among the stars, seen from its red engine
+  clip(1536, 700, 256, 256, () => { q.fillStyle = grad(1536, 700, 1792, 956, '#0a1030', '#1c1450', '#0a1030'); q.fillRect(1536, 700, 256, 256); stars(1536, 700, 256, 256, 90); ball(1590, 930, 46, '#8fb0e8', '#1a2c66'); q.translate(1664, 832); q.scale(1, 2.2); q.fillStyle = '#c9ced6'; q.fillRect(-20, -46, 40, 58); q.fillStyle = '#6d7480'; q.fillRect(-46, -40, 12, 66); q.fillRect(34, -40, 12, 66); q.fillStyle = '#d8b44a'; q.fillRect(-20, -14, 40, 5); ball(0, 26, 22, '#ff9a5a', '#a81d18'); q.fillStyle = '#3a0c0c'; q.beginPath(); q.arc(0, 28, 9, 0, TAU); q.fill(); });
   return c;
 }
 
@@ -50,13 +53,13 @@ vec3 seen(vec3 o,vec3 d,float w){
 void main(){
   int kind=int(vK.x+.5);float gloss=vK.y/255.,metal=vK.z/255.,px=length(fwidth(vP));vec3 I=normalize(vP-eye),n=normalize(vN);if(dot(n,I)>0.)n=-n;vec3 col=pow(vC,vec3(2.2)),c;
   if(kind==3){float e=.62+.38*smoothstep(0.,.18,vU.x)*(1.-smoothstep(.82,1.,vU.x));vec2 h=fract(vec2(vU.x*6.,vU.y*54.))-.5;float dots=clamp(1.3-px*90.,0.,1.);c=mix(vec3(.4,.88,1.),vec3(1.),.25)*vK.y/255.*2.4*e*(1.-.25*dots*smoothstep(.2,.34,length(h)));}
-  else if(kind==8){vec2 u=vec2(vK.w*256.,700.)/vec2(2048.,1024.)+(.04+.92*vU)*vec2(.125,.25);float v=texture2D(uPrint,u).r;c=mix(col*v*.9,mix(col,vec3(1.),.4)*1.7,smoothstep(.55,1.,v));}
+  else if(kind==8){vec2 u=vec2(vK.w*256.,700.)/vec2(2048.,1024.)+(.04+.92*vU)*vec2(.125,.25);float v=texture2D(uPrint,u).r;c=mix(col*v*.02,mix(col,vec3(1.),.2)*1.3,smoothstep(.55,1.,v));}
   else if(kind==7){float F=pow(1.-abs(dot(n,I)),3.);vec3 r=reflect(I,n);float edge=length(vP.xz-vec2(X0,26.4+3.*floor((vP.z-24.9)/3.)));float rim=smoothstep(.485,.5,edge);c=seen(vP+n*.02,r,.04)*(.1+.7*F)+vec3(.22,.74,1.)*(rim*.55+.02);gl_FragColor=vec4(c*uLamp*2.6,.05+.4*F+.5*rim);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     return;}
   else{
-    vec3 L;if(kind==6)L=vec3(.13,.38,.52)*(.55+.45*n.y);else{vec3 t=texture2D(uLit,vL).rgb;L=mix(vec3(.12,.32,.44),t*t*4.,uOn);}
+    vec3 L;if(kind==6)L=vec3(.05,.2,.48)*(.55+.45*n.y);else{vec3 t=texture2D(uLit,vL).rgb;L=mix(vec3(.05,.19,.29)*(.62+.38*dot(n,vec3(.42,.78,-.46))),t*t*4.,uOn);}
     float rough=1.-gloss,wide=.05+rough*.55;vec3 f0=mix(vec3(.04),vec3(.72,.76,.78),metal);
     if(kind==1){bool flat_=vK.w>.5;
       // thin sheet is never quite even; crimps where it is bent, screws in the straight parts
@@ -84,6 +87,8 @@ void main(){
 }`;
 
 const blank = () => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; return t; };
+// true as long as the shape is newer than its light: then the light is even, and nothing is fetched
+const SOON = false;
 export class Tunnel {
   constructor(touch, eye, s = tunnelShape({ low: touch })) {
     const g = new THREE.BufferGeometry(), U16 = s.count > 65535 ? Uint32Array : Uint16Array; this.touch = touch; this.dots = s.count; g.setIndex(new THREE.BufferAttribute(new U16(s.I), 1)); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(s.P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(s.N, x => Math.round(x * 127)), 3, true)); g.setAttribute('tint', new THREE.BufferAttribute(new Uint8Array(s.C), 3, true)); g.setAttribute('make', new THREE.BufferAttribute(new Uint8Array(s.K), 4)); g.setAttribute('lit', new THREE.BufferAttribute(Uint16Array.from(s.L, x => Math.round(x * 65535)), 2, true)); g.setAttribute('spot', new THREE.BufferAttribute(new Float32Array(s.S), 2));
@@ -92,11 +97,11 @@ export class Tunnel {
     this.mesh = new THREE.Mesh(g, mat); this.mesh.name = 'museum tunnel'; this.mesh.renderOrder = -1; g.computeBoundingSphere(); g.computeBoundingBox();
   }
   // its pictures are fetched when it is asked for the first time
-  step(renderer) { this.u.uLamp.value.setScalar(light.uLamp.value.r); if (this.asked) return; this.asked = true; const get = async (name, mips) => { const r = await fetch(`data/${name}.webp`); if (!r.ok) throw new Error(name); const t = new THREE.Texture(await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = mips; t.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; renderer.initTexture(t); t.image.close?.(); return t; };
+  step(renderer) { this.u.uLamp.value.setScalar(light.uLamp.value.r); if (this.asked || SOON) return; this.asked = true; const get = async (name, mips) => { const t = new THREE.Texture(await bitmap(name, () => this.gone)); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = mips; t.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; renderer.initTexture(t); t.image.close?.(); return t; };
     Promise.all([get(this.touch ? 'tunnel_light_small' : 'tunnel_light', true), get('tunnel_seen', true)]).then(([a, b]) => { const u = this.u; if (this.gone) { a.dispose(); b.dispose(); return; } u.uLit.value.dispose(); u.uSeen.value.dispose(); u.uLit.value = a; u.uSeen.value = b; u.uOn.value = 1; }).catch(e => { console.warn('The light of the tunnel did not load', e); setTimeout(() => { this.asked = false; }, 2e4); }); }
   free() { this.gone = this.asked = true; for (const k of ['uLit', 'uSeen', 'uPrint']) this.u[k].value.dispose(); }
 }
 export const build = unit(async (K, rest) => {
-  K.plain(['west', 'bend']); const s = tunnelShape({ low: K.touch }); await rest(); const t = new Tunnel(K.touch, K.eye, s); t.mesh.position.set(O[0], FLOOR, O[1]); t.mesh.rotation.y = Math.atan2(N[0], N[1]);
+  K.plain(['west', 'bend']); const s = tunnelShape({ low: K.touch }); await rest(); const t = new Tunnel(K.touch, K.eye, s); t.mesh.position.set(O[0], FLOOR, O[1]); t.mesh.rotation.y = Math.atan2(N[0], N[1]); for (const e of [-1, 1]) K.block(.24, 2.5, .24, FRAME, RISE, BM + e * 1.46);
   K.show(t.mesh, R => t.step(R), () => t.free());
 }, [16, 1]);

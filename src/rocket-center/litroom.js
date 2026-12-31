@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { light } from '../fitlight.js';
 import { O, U, FLOOR } from './museum.js';
+import { bitmap } from './picture.js';
 
 // Rooms of the museum whose light was worked out once in Blender (tools/bake_room.mjs). A room is a Shape as everywhere; what is flat and large has a place on a picture of the light,
 // every other corner has one dot on a second one, and what shines sees a small picture of the whole room. The pictures lie in public/data: <room>_light, _dots, _probe, and where something is printed _picture, with _picture_small for phones.
@@ -20,30 +21,39 @@ export function places(s) {
 export const SOIL = [48.4, 17, -52.95, 5];
 
 const f = x => { const s = (+x).toFixed(4); return x < 0 ? `(${s})` : s; };
-const vert = `attribute vec4 side,tint,make;attribute vec2 spot,lit;uniform highp sampler2D uDots;uniform vec3 uFrom,uSky;uniform float uRows;uniform vec2 uAlong;varying vec3 vP,vN,vC,vB;varying vec2 vU,vL;flat varying vec4 vK;
+// The light is read at the middle of what a pixel covers (centroid): at the edges of a surface it would else be read beyond its end, which shows as dark dashes that shimmer when one walks.
+const vert = `attribute vec4 side,tint,make;attribute vec2 spot,lit;uniform highp sampler2D uDots;uniform vec3 uFrom,uSky;uniform float uRows;uniform vec2 uAlong;varying vec3 vP,vN,vC;centroid varying vec3 vB;varying vec2 vU;centroid varying vec2 vL;flat varying vec4 vK;
 void main(){vec3 q=position-uFrom;vP=vec3(dot(q.xz,uAlong),q.y,dot(q.xz,vec2(-uAlong.y,uAlong.x)));vN=side.xyz;vC=tint.rgb;vU=spot;vL=lit;vK=make;vB=vec3(0.);if(lit.x>.9999){vec3 t=texelFetch(uDots,ivec2(gl_VertexID%${ROW},gl_VertexID/${ROW}),0).rgb;if(uSky.r>0.){vec3 d=texelFetch(uDots,ivec2(gl_VertexID%${ROW},gl_VertexID/${ROW}+int(uRows+.5)),0).rgb;t=sqrt(t*t+d*d*uSky);}vB=t*t*${f(TOP)};}gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`;
 const seen = `uniform vec3 uSky;
 // what is seen from o along d, blurred: followed to the wall of the room, and from its middle looked up in the round picture
 vec3 seen(vec3 o,vec3 d,float lod){vec3 k=1./(abs(d)+1e-4)*sign(d+1e-6),m=max((uMin-o)*k,(uMax-o)*k);vec3 q=normalize(o+d*max(0.,min(m.x,min(m.y,m.z)))-uMid);vec2 h=vec2(atan(q.x,q.z)*.1591549+.5,acos(clamp(q.y,-1.,1.))*.3183099);if(uSky.r>0.){float e=min(.4,exp2(lod)/256.);h.y=clamp(h.y,e,1.-e)*.5;vec3 a=textureLod(uProbe,h,lod).rgb,b=textureLod(uProbe,h+vec2(0.,.5),lod).rgb;return (a*a+b*b*uSky)*${f(SHINE)};}vec3 t=textureLod(uProbe,h,lod).rgb;return t*t*${f(SHINE)};}
 `;
-const frag = `uniform vec3 uLamp,eye,uMin,uMax,uMid;uniform float uOn,uWall;uniform sampler2D uSheet,uLit,uProbe,uPic;varying vec3 vP,vN,vC,vB;varying vec2 vU,vL;flat varying vec4 vK;
+// A polished floor (kind 25) mirrors: about object `mirror: { k: how strongly (1 is a waxed floor), things: [[a, b, y0, y1, half its width, [r, g, b]], ...] }` (half the width below 0: a flat thing that faces along b, not seen from the side), up to MANY bright upright things of the room, heights like those of its box. A 1 after the colour: the thing is daylight, a window or an open door; its colour is multiplied by the daylight (uSky), so at night it is gone from the floor.
+// They are not drawn again: each is a pillar of light, and the floor's pixel only asks how near its mirrored ray passes it. The farther away, the softer, more so upwards than sideways, which gives the long upright streaks, brightest at a thing's foot. The rest comes from the round picture, there very soft: it is taken from the middle of the room, so a thing in it would lie beside its own streak.
+// What stands in between is not known here: a thing behind a wall or a fin still shows in the floor. Name only what is seen from nearly everywhere.
+// A glowing surface (kind 6) whose fourth number is above 0 is a painted window: it follows the daylight, times a tenth of that number; 12.8 times the room's `bright` gives in the morning what 0 gives at any hour. Only in rooms with `day`, else it is black.
+// `deep`: above 1 dark places get darker and bright ones brighter than they were baked.
+const MANY = 16;
+const frag = `uniform float uWax,uDeep;uniform int uMany;uniform vec4 uThing[${MANY}],uTone[${MANY}];
+uniform vec3 uLamp,eye,uMin,uMax,uMid;uniform float uOn,uWall,uPrint;uniform sampler2D uSheet,uLit,uProbe,uPic;varying vec3 vP,vN,vC;centroid varying vec3 vB;varying vec2 vU;centroid varying vec2 vL;flat varying vec4 vK;
 float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),g=fract(p);g=g*g*(3.-2.*g);return mix(mix(h1(i),h1(i+vec2(1.,0.)),g.x),mix(h1(i+vec2(0.,1.)),h1(i+1.),g.x),g.y);}
 // the same without a repeat, for fine grain: h1 comes round again after 50 cells, which shows on a floor
 float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float vf(vec2 p){p=mat2(.8,.6,-.6,.8)*p;vec2 i=floor(p),g=fract(p);g=g*g*(3.-2.*g);return mix(mix(h2(i),h2(i+vec2(1.,0.)),g.x),mix(h2(i+vec2(0.,1.)),h2(i+1.),g.x),g.y);}
+vec3 pillars(vec3 P,vec3 R){float l=length(R.xz)+1e-4;vec2 h=R.xz/l;float s=R.y/l;vec3 e=vec3(0.);float g=.62+.55*vn(P.xz*3.1)+.22*(vn(P.xz*17.)-.5);for(int i=0;i<${MANY};i++){if(i>=uMany)break;vec4 q=uThing[i];vec2 d=q.xy-P.xz;float t=dot(d,h);if(t<=0.)continue;float r=abs(uTone[i].w),w=.03+.02*t,v=.12+.09*t,y=P.y+t*s;e+=uTone[i].rgb*smoothstep(r+w,max(0.,r-w),abs(d.x*h.y-d.y*h.x))*min(1.,r/w)*smoothstep(q.z-v,q.z+v,y)*smoothstep(q.w+v*1.6,q.w-v,y)/((1.+.03*t)*(1.+.3*max(0.,y-q.z)))*(uTone[i].w<0.?smoothstep(.55,.9,abs(h.y)):1.);}return e*g;}
 float fb(vec2 p){return vn(p)*.5+vn(p*2.03+7.)*.27+vn(p*4.1+3.)*.15+vn(p*8.3)*.08;}
 ${seen}void main(){
   int kind=int(vK.x+.5);float gloss=vK.y/255.,metal=kind==6?0.:vK.z/255.,px=length(fwidth(vP));vec3 P=vP,I=normalize(P-eye),n=normalize(vN),gn=normalize(cross(dFdx(vP),dFdy(vP)));if(dot(gn,I)>0.)gn=-gn;if(dot(n,gn)<0.)n=-n;vec3 col=pow(vC,vec3(2.2)),c;
   if(kind==15){vec4 t=texture2D(uSheet,vU);c=pow(mix(vC,t.rgb/max(t.a,.01),t.a),vec3(2.2))*1.1;}
-  else if(kind==21)c=mix(col,pow(texture2D(uPic,vU).rgb,vec3(2.2)),uOn)*vK.y/100.;
+  else if(kind==21)c=mix(col,pow(texture2D(uPic,vU).rgb,vec3(2.2)),uPrint)*vK.y/100.;
   else if(kind==22){      // small discs on hooks, each a little turned: they throw back the coloured lamps
     vec2 g=vec2(P.x,P.y)/.044;g.x+=.5*mod(floor(g.y),2.);vec2 id=floor(g),r=vec2(h1(id),h1(id+17.))-.5;float k=clamp(1.5-px*22.,0.,1.),m=smoothstep(.5,.5-min(.4,px*20.+.04),length(fract(g)-.5));vec3 t=normalize(vec3(r*.62,-1.)),R=reflect(I,t);vec3 s=vec3(0.);
-    float x=(P.x-uMin.x)/(uMax.x-uMin.x);vec3 hue=mix(mix(vec3(.62,.3,1.),vec3(.1,.95,.36),smoothstep(.02,.2,x)),vec3(.08,.7,.95),smoothstep(.5,.72,x));float a=h1(id+41.);hue=mix(hue,vec3(.72,.4,1.),step(.82,a));hue=mix(hue,vec3(1.),step(.93,a));
+    float x=(P.x-uMin.x)/(uMax.x-uMin.x);vec3 hue=mix(mix(vec3(.62,.3,1.),vec3(.16,.34,1.),smoothstep(.02,.2,x)),vec3(.08,.7,.95),smoothstep(.5,.72,x));float a=h1(id+41.);hue=mix(hue,vec3(.72,.4,1.),step(.82,a));hue=mix(hue,vec3(1.),step(.93,a));
     float q=max(0.,dot(R,normalize(vec3(uMid.x,4.6,uMid.z+1.5)-P)));s=hue*(pow(q,22.)*2.6+pow(q,4.)*.3)+vec3(.035,.04,.045);c=mix(hue*.15+.02,s*m,k)*mix(.25,1.,uOn);}
-  else if(kind==6)c=col*vK.z/60.;
+  else if(kind==6)c=col*vK.z/60.*(vK.w>.5?uSky*vK.w*.1:vec3(1.));
   else{
-    vec3 L=vB;if(vL.x<=.9999){if(uSky.r>0.){vec3 a=texture2D(uLit,vL*vec2(1.,.5)).rgb,b=texture2D(uLit,vL*vec2(1.,.5)+vec2(0.,.5)).rgb;L=(a*a+b*b*uSky)*${f(TOP)};}else{L=texture2D(uLit,vL).rgb;L=L*L*${f(TOP)};}}L=mix(vec3(.3,.26,.21)*(.7+.2*abs(n.x)+.35*max(n.y,0.)),L,uOn);
+    vec3 L=vB;if(vL.x<=.9999){if(uSky.r>0.){vec3 a=texture2D(uLit,vL*vec2(1.,.5)).rgb,b=texture2D(uLit,vL*vec2(1.,.5)+vec2(0.,.5)).rgb;L=(a*a+b*b*uSky)*${f(TOP)};}else{L=texture2D(uLit,vL).rgb;L=L*L*${f(TOP)};}}if(uDeep!=1.)L*=min(1.8,pow(max(dot(L,vec3(.33)),1e-4)/.3,uDeep-1.));L=mix(vec3(.3,.26,.21)*(.7+.2*abs(n.x)+.35*max(n.y,0.)),L,uOn);
     if(kind==3){vec4 t=texture2D(uSheet,vU);col=mix(col,pow(t.rgb/max(t.a,.01),vec3(2.2)),t.a);}
     else if(kind==2){float x=vU.x*vK.w*4.,w=fwidth(x),k=clamp(1.4-w*2.5,0.,1.),a=x*6.2832;col*=1.+k*.3*cos(a);}
     else if(kind==10){      // looped threads in small waves; by patches of a few centimetres some of them pale, so that dashes stand in rows
@@ -68,7 +78,7 @@ ${seen}void main(){
       col*=(.74+.5*fb(q*.75+3.*vn(q*.4)))*(.94+.12*vn(q*5.))*(1.+k*(.05*(h1(vec2(id,3.))-.5)-.11*smoothstep(.95,1.,t)));vec2 g=q*46.,c=floor(g);float o=h1(c),z=.16+.3*h1(c+7.);col*=1.-k2*.45*step(.955,o)*smoothstep(z,z*.5,length(fract(g)-.5));n=normalize(n+.035*k*(vec3(vn(q*9.),vn(q*9.+5.),vn(q*9.+9.))-.5));}
     else if(kind==4){vec3 q=vec3(vn(P.xy*31.+P.z*17.),vn(P.yz*29.+P.x*13.),vn(P.zx*33.+P.y*19.))-.5;n=normalize(n+q*.9);col*=.8+.5*vn(P.xy*23.+P.z*31.);}
     else col*=.95+.1*fb(P.xz*2.3+P.y*3.1)-.05*metal*vn(P.xy*21.+P.z*13.);
-    float cs=max(0.,-dot(n,I)),F=pow(1.-cs,5.),rough=1.-gloss;vec3 f0=mix(vec3(.04),min(col*1.25+.04,vec3(1.)),metal),G=f0+(1.-f0)*F*gloss*gloss;vec3 E=seen(P,reflect(I,n),1.+rough*4.6)*uOn;E*=min(1.,.25+1.6*dot(L,vec3(.33)));
+    float cs=max(0.,-dot(n,I)),F=pow(1.-cs,5.),rough=1.-gloss;vec3 f0=mix(vec3(.04),min(col*1.25+.04,vec3(1.)),metal),G=f0+(1.-f0)*F*gloss*gloss;bool wax=kind==25&&uWax>0.&&n.y>.8;vec3 E=seen(P,reflect(I,n),wax?4.4:1.+rough*4.6)*uOn;if(wax){vec3 R=reflect(I,n);R.xz+=.01*(vec2(vn(P.xz*2.3),vn(P.zx*2.3+4.))-.5);E=(E+pillars(P,R)*uOn)*uWax;G=vec3(.05+.95*pow(1.-cs,3.6))*(.8+.2*gloss);}else E*=min(1.,.25+1.6*dot(L,vec3(.33)));
     c=col*L*(1.-metal*.75)+E*G*(kind==10||kind==20?.1:kind==11?.25:1.);}
   gl_FragColor=vec4(c*uLamp,1.);
   #include <tonemapping_fragment>
@@ -87,19 +97,19 @@ const GONE = new Error('let go');
 // Leave the window open in the room's shape: the baker lets the sky in there. In the game this light follows the hour, the lamps keep theirs. It doubles the three pictures.
 export class LitRoom {
   // box: the room from corner to corner [a, height, b], mid: from where its round picture was taken; bright: how bright its lamps look; picture: which part of the picture's height is the wall's
-  constructor(shape, sheet, eye, { name, box, mid, bright = 1, wall = 1, picture = false, panes = [], extra = null, day = null, soon = false }, touch) {
+  constructor(shape, sheet, eye, { name, box, mid, bright = 1, wall = 1, picture = false, panes = [], extra = null, day = null, soon = false, mirror = null, deep = 1 }, touch) {
     const s = shape, { L } = s.spots || places(s), g = new THREE.BufferGeometry(), A = (n, a, k, norm) => g.setAttribute(n, new THREE.BufferAttribute(a, k, norm)); Object.assign(this, { name, box, picture, touch, extra, dots: s.n }); g.setIndex(new THREE.BufferAttribute(s.n > 65535 ? new Uint32Array(s.I) : new Uint16Array(s.I), 1));
     A('position', new Float32Array(s.P), 3); A('side', new Int8Array(s.N), 4, true); A('tint', new Uint8Array(s.C), 4, true); A('make', new Uint8Array(s.K), 4); A('spot', new Uint16Array(s.U), 2, true); A('lit', Uint16Array.from(L, v => v < 0 ? 65535 : Math.min(65440, Math.round(v * 65535))), 2, true); g.computeBoundingSphere(); g.computeBoundingBox();
-    const V = l => new THREE.Vector3(...l), u = this.u = { uFrom: { value: new THREE.Vector3(O[0], FLOOR, O[1]) }, uAlong: { value: new THREE.Vector2(...U) }, uLamp: { value: new THREE.Color() }, eye: { value: eye }, uMin: { value: V(box[0]) }, uMax: { value: V(box[1]) }, uMid: { value: V(mid) }, uOn: { value: 0 }, uWall: { value: wall }, uSheet: { value: sheet }, uLit: { value: dot() }, uDots: { value: dot() }, uProbe: { value: dot() }, uPic: { value: dot() }, uSky: { value: new THREE.Vector3() }, uRows: { value: Math.ceil(s.n / ROW) } }; this.day = day; this.got = []; this.asked = soon;      /* soon: its light is not worked out yet */
+    const V = l => new THREE.Vector3(...l), u = this.u = { uFrom: { value: new THREE.Vector3(O[0], FLOOR, O[1]) }, uAlong: { value: new THREE.Vector2(...U) }, uLamp: { value: new THREE.Color() }, eye: { value: eye }, uMin: { value: V(box[0]) }, uMax: { value: V(box[1]) }, uMid: { value: V(mid) }, uOn: { value: 0 }, uWall: { value: wall }, uPrint: { value: 0 }, uSheet: { value: sheet }, uLit: { value: dot() }, uDots: { value: dot() }, uProbe: { value: dot() }, uPic: { value: dot() }, uWax: { value: mirror ? mirror.k ?? 1 : 0 }, uDeep: { value: deep }, uMany: { value: Math.min(MANY, mirror?.things?.length || 0) }, uThing: { value: Array.from({ length: MANY }, (_, i) => { const t = mirror?.things?.[i]; return t ? new THREE.Vector4(t[0], t[1], t[2], t[3]) : new THREE.Vector4(); }) }, uTone: { value: Array.from({ length: MANY }, (_, i) => { const t = mirror?.things?.[i]; return t ? new THREE.Vector4(...t[5], t[4]) : new THREE.Vector4(); }) }, uSky: { value: new THREE.Vector3() }, uRows: { value: Math.ceil(s.n / ROW) } }; this.day = day; this.suns = (mirror?.things || []).slice(0, MANY).flatMap((t, i) => t[6] ? [[i, t[5]]] : []); this.got = []; this.soon = soon; this.asked = soon && !picture;      /* soon: its light is not worked out yet, only what is printed is fetched */
     this.bright = soon ? bright * 1.9 : bright; this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, vertexShader: vert, fragmentShader: frag, side: THREE.DoubleSide, name: 'nocollide' })); this.mesh.name = 'museum ' + name;
     if (panes.length) { const q = new THREE.BufferGeometry(), I = panes.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map(k => i * 4 + k)); q.setAttribute('position', new THREE.BufferAttribute(new Float32Array(panes.flat(2)), 3)); q.setIndex(I); const m = new THREE.Mesh(q, new THREE.ShaderMaterial({ uniforms: u, vertexShader: glassVert, fragmentShader: glassFrag, side: THREE.DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true, name: 'nocollide' })); q.boundingSphere = g.boundingSphere; q.boundingBox = g.boundingBox; m.name = 'museum glass ' + name; this.mesh.add(m); }
   }
   // its pictures are fetched when it is asked for the first time (museumstate.js says when), one after the other so that no frame has to wait
   step(renderer) {
-    this.u.uLamp.value.setScalar(light.uLamp.value.r * this.bright); if (this.day) { const d = light.uDay.value, k = 1 / (light.uLamp.value.r * this.bright); this.u.uSky.value.set(d.r * k, d.g * k, d.b * k); } if (this.asked) return; this.asked = true;
-    const get = async (part, { mips = false, near = false, round = false, srgb = false } = {}) => { const r = await fetch(`data/${this.name}_${part}.webp`); if (!r.ok) throw new Error(this.name + ' ' + part); const o = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }, blob = await r.blob(); const b = await createImageBitmap(blob, o);
+    this.u.uLamp.value.setScalar(light.uLamp.value.r * this.bright); if (this.day || this.suns.length) { const d = light.uDay.value, k = 1 / (light.uLamp.value.r * this.bright), x = d.r * k, y = d.g * k, z = d.b * k; if (this.day) this.u.uSky.value.set(x, y, z); for (const [i, c] of this.suns) { const t = this.u.uTone.value[i]; t.set(c[0] * x, c[1] * y, c[2] * z, t.w); } } if (this.asked) return; this.asked = true;
+    const get = async (part, { mips = false, near = false, round = false, srgb = false } = {}) => { const b = await bitmap(`${this.name}_${part}`, () => this.gone);
       const t = new THREE.Texture(b); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = mips; t.magFilter = near ? THREE.NearestFilter : THREE.LinearFilter; t.minFilter = near ? THREE.NearestFilter : mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; if (round) t.wrapS = THREE.RepeatWrapping; if (srgb) t.anisotropy = this.touch ? 2 : 8; t.needsUpdate = true; await new Promise(requestAnimationFrame); if (this.gone) { b.close(); throw GONE; } renderer.initTexture(t); b.close(); this.got.push(t); return t; };
-    (async () => { const u = this.u, set = (k, t) => { u[k].value.dispose(); u[k].value = t; }; const pic = this.picture ? await get(this.touch ? 'picture_small' : 'picture', { mips: true, srgb: true }) : null; const l = await get('light'), d_ = await get('dots', { near: true }), e = await get('probe', { mips: true, round: true }); if (pic) set('uPic', pic); set('uLit', l); set('uDots', d_); set('uProbe', e); u.uOn.value = 1; if (this.extra && !this.dressed && !this.gone) { await this.extra(this, get, seen); this.dressed = true; } })().catch(e => { if (this.gone) return; console.warn('The light of a room did not load', e); setTimeout(() => { this.asked = false; }, 2e4); });
+    (async () => { const u = this.u, set = (k, t) => { u[k].value.dispose(); u[k].value = t; }; const pic = this.picture ? await get(this.touch ? 'picture_small' : 'picture', { mips: true, srgb: true }) : null; if (pic) { set('uPic', pic); u.uPrint.value = 1; } if (this.soon) return; const l = await get('light'), d_ = await get('dots', { near: true }), e = await get('probe', { mips: true, round: true }); set('uLit', l); set('uDots', d_); set('uProbe', e); u.uOn.value = 1; if (this.extra && !this.dressed && !this.gone) { await this.extra(this, get, seen); this.dressed = true; } })().catch(e => { if (this.gone) return; console.warn('The light of a room did not load', e); setTimeout(() => { this.asked = false; }, 2e4); });
   }
   // lets its pictures go; those still on their way are dropped when they arrive
   free() { this.gone = this.asked = true; for (const t of this.got) t.dispose(); this.got.length = 0; for (const k of ['uLit', 'uDots', 'uProbe', 'uPic']) this.u[k].value.dispose(); }

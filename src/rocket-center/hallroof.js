@@ -1,25 +1,29 @@
 import { MATT, PAINT, METAL, RIB, FOIL, GLOW } from './hallmesh.js';
+import { CANS } from './halllight.js';
 
-// Roof and walls of the hall, after public pictures: black foil in cushions that shines round the lamps, girders with purlins and thin braces, rows of cloth boards against the echo, bell lamps, a truss of lights along the windows; on the walls corrugated sheet between columns, with black boards.
+// Roof and walls of the hall, after public pictures: black foil in cushions that shines round the lamps, girders with purlins and thin braces, a row of long black cloths hanging from each girder against the echo, bell lamps, a truss of lights along the windows; on the walls corrugated sheet between columns, with black boards.
 // Which board or brace sits where is made up in the manner of the real ones.
-const DARK = 0x212327, STEEL = 0x272a2f, FIRST = 4, STEP = 7.4, odd = (a, b) => { const v = Math.sin(a * 12.99 + b * 78.23) * 43758.55; return v - Math.floor(v); };
-export const LAMPS = { from: 8, step: 8, t: [5, 26.5] };
+const DARK = 0x212327, STEEL = 0x272a2f, FIRST = 5.2, STEP = 7.4, odd = (a, b) => { const v = Math.sin(a * 12.99 + b * 78.23) * 43758.55; return v - Math.floor(v); };
+const W = 0xe6e6e2;
+// the lit mouth of a can, seen from below
+const mouth = (M, n) => { const b = M.n, D = (x, z) => M.dot(x, .012, z, 0, -1, 0, 0xffe2b4, GLOW); D(0, 0); for (let i = 0; i <= n; i++) D(Math.cos(i / n * Math.PI * 2) * .1, Math.sin(i / n * Math.PI * 2) * .1); for (let i = 1; i <= n; i++) M.I.push(b, b + i, b + i + 1); };
 // a rolled beam between two points: a web and two flanges, h high and w wide
 const girder = (M, a, b, w, h, col) => { const f = .05; M.bar(a, b, .05, h, col); for (const e of [-1, 1]) { const y = e * (h - f) / 2; M.bar([a[0], a[1] + y, a[2]], [b[0], b[1] + y, b[2]], w, f, col); } };
 
 export function roof(M, LEN, TN, TS, touch) {
   // the foil: every cushion hangs a little
   const y = t => 19.5 - (t - TN) / (TS - TN) * .5, nx = touch ? 1 : 3, nz = touch ? 1 : 3, cs = Math.round(LEN / 1.85), ct = 18, S = cs * nx, Z = ct * nz, sag = q => 1 - Math.abs(q * 2 - 1) ** 2.4;
-  for (let c = 0; c < cs; c += 13) { const c1 = Math.min(cs, c + 13); M.sheet(Array.from({ length: Z + 1 }, (_, j) => Array.from({ length: (c1 - c) * nx + 1 }, (_, i) => { const s = .2 + (LEN - .2) * (c * nx + i) / S, t = TN + (TS - TN) * j / Z, a = i / nx % 1, b = j / nz % 1; return [s, y(t) - (nx > 1 ? .16 * sag(a) * sag(b) * (.5 + odd(c + Math.floor(i / nx), Math.floor(j / nz))) : 0), t]; })), 0x525356, FOIL); }
+  for (let c = 0; c < cs; c += 13) { const c1 = Math.min(cs, c + 13); M.sheet(Array.from({ length: Z + 1 }, (_, j) => Array.from({ length: (c1 - c) * nx + 1 }, (_, i) => { const s = .2 + (LEN - .2) * (c * nx + i) / S, t = TN + (TS - TN) * j / Z, a = i / nx % 1, b = j / nz % 1; return [s, y(t) - (nx > 1 ? .16 * sag(a) * sag(b) * (.5 + odd(c + Math.floor(i / nx), Math.floor(j / nz))) : 0), t]; })), 0x4e4f52, FOIL); }
   // girders across, purlins along, braces between them
   const G = []; for (let s = FIRST; s < LEN; s += STEP) G.push(s);
-  for (const s of G) { girder(M, [s, 18.62, TN], [s, 18.62, TS], .32, .86, DARK); for (const t of [TN + .45, TS - .45]) M.bar([s, 17.2, t], [s, 18.3, t + (t < 9 ? 1.5 : -1.5)], .12, .12, DARK); }
+  for (const s of G) { girder(M, [s, 16.86, TN], [s, 16.86, TS], .32, .86, DARK); for (const t of [TN + .45, TS - .45]) M.bar([s, 15.4, t], [s, 16.5, t + (t < 9 ? 1.5 : -1.5)], .12, .12, DARK); for (let t = 4.6; t < 29; t += 3.1) M.box(.08, 19.05 - 17.29, .08, s, 17.29, t, DARK); }
   for (let t = 4.6; t < 29; t += 1.55) M.box(LEN - 1, .2, .09, LEN / 2, y(t) - .42, t, DARK);
   if (!touch) G.forEach((s, i) => { if (i % 3 || i + 1 >= G.length) return; for (const [t0, t1] of [[TN + .5, 11], [20, TS - .5]]) { M.tube([s, 18.72, t0], [G[i + 1], 18.72, t1], .018, 0x26282b, PAINT, 5); M.tube([s, 18.72, t1], [G[i + 1], 18.72, t0], .018, 0x26282b, PAINT, 5); } });
-  // cloth boards hang in rows between the girders, their long side across the hall
-  G.forEach((s, i) => { for (const o of [2.45, 4.95]) for (const [k, t] of [5.2, 8.4, 11.6, 19.8, 23, 26.2].entries()) { if (s + o > LEN - 2 || odd(i + o, k) < .1) continue; const h = 16.95 + odd(k, i) * .12, turn = (odd(i, k + o) - .5) * .12; M.move(s + o, h, t, turn, () => { M.box(.09, 1.3, 2.35, 0, 0, 0, [0x34372e, 0x2d302a, 0x3a3d34][Math.floor(odd(k + o, i) * 3)]); for (const e of [-.95, .95]) M.tube([0, 1.3, e], [0, 18.95 - h, e], .012, 0x3a3c3f, METAL, 4); }); } });
-  // bell lamps, two pipes, the truss of lights along the windows
-  for (let s = LAMPS.from; s < LEN; s += LAMPS.step) for (const t of LAMPS.t) { M.tube([s, 18.62, t], [s, 19, t], .02, 0x55585c, METAL, 5); M.lathe([[18.15, .001], [18.17, .19, 0xfff2dc, GLOW], [18.16, .21, 0x6b6e72], [18.18, .21, 0xb9bcbf], [18.40, .12, 0xb9bcbf], [18.46, .08, 0x8d9094], [18.64, .07, 0x8d9094], [18.66, .001, 0x8d9094]], { seg: touch ? 8 : 14, k: PAINT, x: s, z: t }); }
+  // the cloths: a metre wide, four metres long, their flat side towards whoever looks along the hall. Rows, size and distance are worked out from a public picture of the west end; over the rocket's back there is no room for them
+  G.forEach((s, i) => { for (const [k, t] of [4.1, 6.35, 8.9, 10.55, 12.4, 14.2, 16.9, 18.8, 20.8, 22.7, 25.6, 27.6].entries()) { const R = s < 62 ? 3.6 : 5.4, q = Math.max(0, Math.abs(t - 15.7) - .55), y0 = 12.44 + odd(k, i) * .1; if (s > 30 && 8.5 + Math.sqrt(Math.max(0, R * R - q * q)) > y0 || odd(i + 3, k) < .05) continue;
+    const turn = (odd(i, k + 5) - .5) * .16, h = 16.42 - y0, c = [0x30312b, 0x2a2b28, 0x36372f][Math.floor(odd(k + 4, i) * 3)]; M.move(s, y0, t + (odd(k + 9, i) - .5) * .16, turn, () => { M.box(.03, h, 1.06, 0, 0, 0, c, PAINT); M.box(.05, .05, 1.1, 0, h - .05, 0, 0x3a3c3f, METAL); }); } });
+  // small white cans on short stems under the girders (halllight.js holds their places), two pipes, the truss of lights along the windows
+  for (let i = 0; i < CANS.n; i++) for (const [k, t] of CANS.t.entries()) { const s = CANS.from + i * CANS.step; M.tube([s, CANS.h + .2, t], [s, 16.45, t], .018, 0x55585c, METAL, 4); M.move(s, CANS.h, t, 0, () => { M.lathe([[0, .1], [.02, .115, W], [.2, .115, W], [.25, .07, 0xc9cac8], [.27, .001, 0xc9cac8]], { seg: touch ? 6 : 10, k: PAINT }); mouth(M, touch ? 6 : 10); }); }
   for (const t of [13.7, 14.1]) M.tube([1, 18.05, t], [LEN - 1, 18.05, t], .06, 0x26282b, PAINT, 7);
   const lo = 15.75, hi = 16.15, tt = [3.35, 3.75], C = 0x8f9296; for (const [h, t] of [[lo, tt[0]], [lo, tt[1]], [hi, tt[0]], [hi, tt[1]]]) M.tube([3, h, t], [LEN - 3, h, t], .026, C, METAL, 5);
   const n = Math.round((LEN - 6) / (touch ? 2.4 : .8)), d = (LEN - 6) / n; for (let i = 0; i < n; i++) { const a = 3 + i * d, up = i & 1; for (const t of tt) M.tube([a, up ? hi : lo, t], [a + d, up ? lo : hi, t], .012, C, METAL, 4); if (!touch) M.tube([a, lo, tt[up]], [a + d, lo, tt[1 - up]], .012, C, METAL, 4); }
