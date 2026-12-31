@@ -68,9 +68,11 @@ c=mix(c,vec3(.72),smoothstep(.4,.6,m.b)*smoothstep(.3,.6,max(m.r,m.g))*(.75+.25*
   }
   on(x, z, m = 0) { const g = this.g; return x >= g.x0 + m && z >= g.z0 + m && x <= g.x0 + this.w - m && z <= g.z0 + this.d - m; }
   // Is this on any of the ground, at least m from where all of it ends?
-  inside(x, z, m = 0) { if (this.on(x, z, m)) return true; if (!this.more) return false; for (const p of this.more) if (p.on(x, z, m)) return true; const any = (a, b) => this.on(a, b) || this.more.some(p => p.on(a, b)); return any(x, z) && (!m || any(x - m, z) && any(x + m, z) && any(x, z - m) && any(x, z + m) && any(x - m, z - m) && any(x + m, z - m) && any(x - m, z + m) && any(x + m, z + m)); }
+  inside(x, z, m = 0) { if (this.on(x, z, m)) return true; if (!this.more) return false; const l = this.near(x, z); if (l) for (let k = 0; k < l.length; k++) if (l[k].on(x, z, m)) return true; const any = (a, b) => this.on(a, b) || this.part(a, b) !== this; return any(x, z) && (!m || any(x - m, z) && any(x + m, z) && any(x, z - m) && any(x, z + m) && any(x - m, z - m) && any(x + m, z - m) && any(x - m, z + m) && any(x + m, z + m)); }
   // The part a spot is on.
-  part(x, z) { if (!this.more || this.on(x, z)) return this; const c = this.cells, i = Math.floor((x - c.x0) / c.C), j = Math.floor((z - c.z0) / c.C); if (i < 0 || j < 0 || i >= c.nx || j >= c.nz) return this; const l = c.l[j * c.nx + i]; if (l) for (let k = 0; k < l.length; k++) if (l[k].on(x, z)) return l[k]; return this; }
+  part(x, z) { if (!this.more || this.on(x, z)) return this; const l = this.near(x, z); if (l) for (let k = 0; k < l.length; k++) if (l[k].on(x, z)) return l[k]; return this; }
+  // The parts that reach into the square of a spot, or nothing.
+  near(x, z) { const c = this.cells, i = Math.floor((x - c.x0) / c.C), j = Math.floor((z - c.z0) / c.C); return i >= 0 && j >= 0 && i < c.nx && j < c.nz ? c.l[j * c.nx + i] : null; }
   // Black top, not a footpath and not grass.
   tar(x, z) { const p = this.part(x, z), i = Math.floor((x - p.g.x0) / p.w * 1024), j = Math.floor((z - p.g.z0) / p.d * 1024); return i >= 0 && j >= 0 && i < 1024 && j < 1024 && (p.surf.at(j * 1024 + i) & 1) === 1; }
   paved(x, z) { const q = this.part(x, z); if (q !== this) return q.paved(x, z); const i = Math.floor((x - this.g.x0) / this.w * 1024), j = Math.floor((z - this.g.z0) / this.d * 1024), k = j * 1024 + i; return i >= 0 && j >= 0 && i < 1024 && j < 1024 && this.surf.at(k) > 0; }
