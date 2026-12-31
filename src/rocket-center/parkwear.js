@@ -38,9 +38,16 @@ float cr=max(w1.b,w2.b),on=mix(1.,.0,warm*smoothstep(.52,.44,w0.r));vec3 fillc=m
 vec2 pc=mat2(.98,.199,-.199,.98)*wp/vec2(6.1,3.9),pi=floor(pc),pf=fract(pc);float ph=h21(pi+3.);if(ph>.88&&warm<.5){vec2 lo=vec2(.1)+.2*vec2(h21(pi+9.),h21(pi+21.)),hi=vec2(.6)+.3*vec2(h21(pi+31.),h21(pi+43.)),q=min(pf-lo,hi-pf)*vec2(6.1,3.9);float d=min(q.x,q.y)+.05*(n2-.5);a=mix(a,a*(ph>.94?1.3:.72),smoothstep(-.02,.03,d));a*=1.-.3*smoothstep(.05,.015,abs(d));}
 float kerb=texture2D(uMask,g,3.2).r;a=mix(a,vec3(.20,.135,.08)*(.6+.8*n2),.6*smoothstep(.93,.62,kerb+.3*(w1.a-.5)));
 #endif
+float slab=1.-smoothstep(.75,1.05,length((vW.xz-vec2(-996.,1401.4))/vec2(8.,3.6))+.35*(w1.a-.5)),yard=1.-smoothstep(5.,9.,length(vW.xz-vec2(-1071.,1457.))),fine=max(net,max(w2.b,w1.b));      // the crazed pale piece before the garden's stairs, and the old black top above the missile yard
+
+#ifdef FINE
+float dw=2.4*max(fwidth(wp.x),fwidth(wp.y));if(slab+yard>.01){vec2 q=wp*2.4+.45*sin(wp.yx*2.3)+.2*sin(wp.yx*6.7+1.)+.09*sin(wp.yx*17.+wp),c=floor(q);float d1=9.,d2=9.,k1=0.,k2=0.;for(int v=-1;v<2;v++)for(int u=-1;u<2;u++){vec2 o=c+vec2(u,v);float d=length(o+.1+.8*vec2(h21(o+5.),h21(o+17.))-q),k=h21(o+29.);if(d<d1){d2=d1;k2=k1;d1=d;k1=k;}else if(d<d2){d2=d;k2=k;}}
+fine=max(fine,(1.-smoothstep(.0,.035+1.2*dw,d2-d1))*step(.2,abs(k1-k2))*smoothstep(.40-.12*slab,.56-.12*slab,w1.g*.2+w0.r*.3+w3.r*.5)*min(1.,.075/max(dw,.01)));}
+#endif
+a=mix(a,vec3(.45,.43,.39)*(.78+.4*n2),.8*slab);a=mix(a,vec3(.075,.062,.05),.7*slab*(1.-far)*smoothstep(.1,.8,fine));a=mix(a,vec3(.27,.25,.21),.42*yard*(1.-far)*smoothstep(.15,.5,fine));
 float clay=smoothstep(1.1,.5,length((vW.xz-vec2(-1083.,1452.))/vec2(10.,8.))+.6*(w1.a-.5)+.25*(n2-.5));a=mix(a,vec3(.27,.125,.07)*(.62+.6*n2),.78*clay);      // red clay washed over the front of the missile yard
 asphalt=mix(asphalt,a,park);}`;
-const STONE = `vec3 conc=vec3(.43,.41,.37)*(.8+.16*n3+.22*w1.a);if(park>.001){vec3 k=vec3(.43,.36,.275)*(.62+.5*w1.r+.3*w0.r)*(.9+.2*n3);k*=1.-.28*smoothstep(.52,.70,w1.a*.6+w2.a*.4);k=mix(k,vec3(.25,.16,.09),.28*smoothstep(.56,.7,w0.a*.5+w2.r*.5));k*=1.-.4*smoothstep(.7,.92,w1.b)*step(.5,w0.r);conc=mix(conc,k,park);}`;
+const STONE = `vec3 conc=vec3(.43,.41,.37)*(.8+.16*n3+.22*w1.a);if(park>.001){vec3 k=vec3(.43,.36,.275)*(.62+.5*w1.r+.3*w0.r)*(.9+.2*n3);k*=1.-.28*smoothstep(.52,.70,w1.a*.6+w2.a*.4);k=mix(k,vec3(.25,.16,.09),.28*smoothstep(.56,.7,w0.a*.5+w2.r*.5));k*=1.-.4*smoothstep(.7,.92,w1.b)*step(.5,w0.r);conc=mix(conc,k,park);conc=mix(conc,asphalt,1.-smoothstep(4.6,5.2,length(vW.xz-vec2(-1075.5,1455.6))));}`;
 
 // Straw-coloured, patchy grass, thin on the slopes; brown earth shows along the kerbs and on the bank by the crater. Greener under the trees by the road, where something creeping grows.
 const DRY = `vec4 t0=texture2D(uWear,wp/83.),t1=texture2D(uWear,wp/14.3);vec2 fc=vec2(vW.x+1016.8,vW.z-1427.8);float cd=length(fc),bank=smoothstep(24.6,25.6,cd)*(1.-smoothstep(31.,36.,cd))*smoothstep(-6.,-14.,fc.y)*smoothstep(-17.,-13.,fc.x),isle=1.-smoothstep(.62,1.2,length((vW.xz-vec2(-992.,1388.))/vec2(15.,8.5))+.7*(t0.r-.5));
