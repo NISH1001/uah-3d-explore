@@ -136,3 +136,8 @@ Copyright (C) 2026 NISH1001
 The Linux system in `public/vm/` is other people's free software (unkernel, Linux, BusyBox, Alpine Linux) under its own licences, listed with links to the source code in `public/vm/LICENSES.txt`.
 
 Map © OpenStreetMap contributors (ODbL). Terrain and aerial imagery: USGS, USDA NAIP. Not affiliated with or endorsed by UAH.
+
+## Acknowledgements
+
+- To my friends, who motivated me to keep working on this lol, and who tolerated the flood of screenshots during development.
+- To Nessa, my cat, who supervised the whole development from the couch and my lap.
