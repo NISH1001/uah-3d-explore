@@ -1,3 +1,4 @@
+import { bitmap } from './picture.js';
 import * as THREE from 'three';
 import { light } from '../fitlight.js';
 import { O, N, FLOOR } from './museum.js';
@@ -96,7 +97,7 @@ export class Tunnel {
     this.mesh = new THREE.Mesh(g, mat); this.mesh.name = 'museum tunnel'; this.mesh.renderOrder = -1; g.computeBoundingSphere(); g.computeBoundingBox();
   }
   // its pictures are fetched when it is asked for the first time
-  step(renderer) { this.u.uLamp.value.setScalar(light.uLamp.value.r); if (this.asked || SOON) return; this.asked = true; const get = async (name, mips) => { const r = await fetch(`data/${name}.webp`); if (!r.ok) throw new Error(name); const t = new THREE.Texture(await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = mips; t.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; renderer.initTexture(t); t.image.close?.(); return t; };
+  step(renderer) { this.u.uLamp.value.setScalar(light.uLamp.value.r); if (this.asked || SOON) return; this.asked = true; const get = async (name, mips) => { const t = new THREE.Texture(await bitmap(name, () => this.gone)); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = mips; t.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; renderer.initTexture(t); t.image.close?.(); return t; };
     Promise.all([get(this.touch ? 'tunnel_light_small' : 'tunnel_light', true), get('tunnel_seen', true)]).then(([a, b]) => { const u = this.u; if (this.gone) { a.dispose(); b.dispose(); return; } u.uLit.value.dispose(); u.uSeen.value.dispose(); u.uLit.value = a; u.uSeen.value = b; u.uOn.value = 1; }).catch(e => { console.warn('The light of the tunnel did not load', e); setTimeout(() => { this.asked = false; }, 2e4); }); }
   free() { this.gone = this.asked = true; for (const k of ['uLit', 'uSeen', 'uPrint']) this.u[k].value.dispose(); }
 }

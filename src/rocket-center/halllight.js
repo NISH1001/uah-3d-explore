@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bitmap } from './picture.js';
 
 // The light of the Saturn V hall and of its lobby, worked out once in Blender (tools/bake_hall.mjs). Nothing in it belongs to one exhibit: it is known for places, not for surfaces.
 //   <room>_air    how much light comes from each of six sides, in blocks of about 75 cm, low ones thinner. What stands there reads it where it stands, whatever its shape, also the engines and what is moved later.
@@ -17,7 +18,7 @@ export const ROUND = { hall: [8, 32, 56, 80, 104, 132], t: 12, h: 2.5, lobby: [[
 // the lamps of the hall: white round cans on short stems below the girders
 export const CANS = { from: 5.2, step: 7.4, n: 19, t: [5.2, 9.7, 13.3, 18, 21.7, 26.6], h: 16 };
 
-const load = async (name, touch) => { const r = await fetch(`data/${name}${touch ? '_small' : ''}.webp`); if (!r.ok) throw new Error(name); return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); };
+const load = (name, touch) => bitmap(name + (touch ? '_small' : ''));
 const read = b => { const c = document.createElement('canvas'); c.width = b.width; c.height = b.height; const q = c.getContext('2d', { willReadFrequently: true }); q.drawImage(b, 0, 0); b.close(); return q.getImageData(0, 0, c.width, c.height); };
 // sixteen grey pictures, four beside each other and four below each other, each with its layers below one another: four blocks of colour
 async function air(room, touch, rest) {

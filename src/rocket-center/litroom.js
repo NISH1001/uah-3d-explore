@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { light } from '../fitlight.js';
 import { O, U, FLOOR } from './museum.js';
+import { bitmap } from './picture.js';
 
 // Rooms of the museum whose light was worked out once in Blender (tools/bake_room.mjs). A room is a Shape as everywhere; what is flat and large has a place on a picture of the light,
 // every other corner has one dot on a second one, and what shines sees a small picture of the whole room. The pictures lie in public/data: <room>_light, _dots, _probe, and where something is printed _picture, with _picture_small for phones.
@@ -106,7 +107,7 @@ export class LitRoom {
   // its pictures are fetched when it is asked for the first time (museumstate.js says when), one after the other so that no frame has to wait
   step(renderer) {
     this.u.uLamp.value.setScalar(light.uLamp.value.r * this.bright); if (this.day || this.suns.length) { const d = light.uDay.value, k = 1 / (light.uLamp.value.r * this.bright), x = d.r * k, y = d.g * k, z = d.b * k; if (this.day) this.u.uSky.value.set(x, y, z); for (const [i, c] of this.suns) { const t = this.u.uTone.value[i]; t.set(c[0] * x, c[1] * y, c[2] * z, t.w); } } if (this.asked) return; this.asked = true;
-    const get = async (part, { mips = false, near = false, round = false, srgb = false } = {}) => { const r = await fetch(`data/${this.name}_${part}.webp`); if (!r.ok) throw new Error(this.name + ' ' + part); const o = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }, blob = await r.blob(); const b = await createImageBitmap(blob, o);
+    const get = async (part, { mips = false, near = false, round = false, srgb = false } = {}) => { const b = await bitmap(`${this.name}_${part}`, () => this.gone);
       const t = new THREE.Texture(b); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = mips; t.magFilter = near ? THREE.NearestFilter : THREE.LinearFilter; t.minFilter = near ? THREE.NearestFilter : mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; if (round) t.wrapS = THREE.RepeatWrapping; if (srgb) t.anisotropy = this.touch ? 2 : 8; t.needsUpdate = true; await new Promise(requestAnimationFrame); if (this.gone) { b.close(); throw GONE; } renderer.initTexture(t); b.close(); this.got.push(t); return t; };
     (async () => { const u = this.u, set = (k, t) => { u[k].value.dispose(); u[k].value = t; }; const pic = this.picture ? await get(this.touch ? 'picture_small' : 'picture', { mips: true, srgb: true }) : null; if (pic) { set('uPic', pic); u.uPrint.value = 1; } if (this.soon) return; const l = await get('light'), d_ = await get('dots', { near: true }), e = await get('probe', { mips: true, round: true }); set('uLit', l); set('uDots', d_); set('uProbe', e); u.uOn.value = 1; if (this.extra && !this.dressed && !this.gone) { await this.extra(this, get, seen); this.dressed = true; } })().catch(e => { if (this.gone) return; console.warn('The light of a room did not load', e); setTimeout(() => { this.asked = false; }, 2e4); });
   }
