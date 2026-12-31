@@ -94,8 +94,14 @@ export class Kit {
     const glaze = (s0, s1, y0, y1, n, bars = [], o = .03, f = K.M.white, t = .07) => { face(K.M.glass, s0, s1, y0, y1, o); for (let i = 0; i <= n; i++) box(f, s0 + (s1 - s0) * i / n, y0, o + .03, t, y1 - y0, .1); for (const y of [y0, ...bars, y1 - .07]) box(f, (s0 + s1) / 2, y, o + .03, s1 - s0, t, .08); };
     return { L, at, face, box, glaze, turn, dir: [ux, uz] };
   }
-  build(noShadow = []) {
-    const g = new THREE.Group(); for (const [m, list] of this.parts) { const o = new THREE.Mesh(mergeGeometries(list.map(q => { for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); return q; })), m); o.castShadow = !noShadow.includes(m); o.receiveShadow = true; g.add(o); } return g;
+  build(noShadow = []) { const w = this.pieces(noShadow); let r = w.next(); while (!r.done) r = w.next(); return r.value; }
+  // The same bit by bit (src/areas.js): a few hundred shapes at a time.
+  * pieces(noShadow = []) {
+    const g = new THREE.Group(); for (const [m, list] of this.parts) {
+      let L = list; for (const q of L) for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k);
+      while (L.length > 400) { const l = []; for (let i = 0; i < L.length; i += 200) { l.push(mergeGeometries(L.slice(i, i + 200))); yield; } L = l; }
+      const o = new THREE.Mesh(mergeGeometries(L), m); o.castShadow = !noShadow.includes(m); o.receiveShadow = true; g.add(o); yield;
+    } return g;
   }
 }
 

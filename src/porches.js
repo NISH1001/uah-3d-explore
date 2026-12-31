@@ -45,9 +45,11 @@ function place(flat, t, put) {
   const f = t.back ? flat.balcony : flat.front, [nx, nz] = f.out, x = f.at[0] + nz * t.s + nx * t.o, z = f.at[1] - nx * t.s + nz * t.o, y = f.y + (t.y || 0), a = Math.atan2(nx, nz) + (t.turn || 0);
   make[t.kind](t, (m, g) => { if (t.tilt) g.rotateZ(t.tilt); g.rotateY(a); g.translate(x, y, z); put(m, g); }); if (!(t.kind in FIRM)) return null; const [w, h, d] = sizes(t); return { x, y, z, a, w, h: t.lie ? d : h, d: t.lie ? h : d };
 }
-export function dressPorches({ K, flats }) {
+export function* dressPorches({ K, flats }) {
   for (const flat of flats) {
-    const H = { flat, parts: [], firm: [], cols: [] }; HOMES.set(flat.id, H);
+    yield;
+    const H = { flat, parts: [], firm: [], cols: HOMES.get(flat.id)?.cols || [] };      // drawn anew it is as solid as it was
+    HOMES.set(flat.id, H);
     for (const t of LIST[flat.id] || chance(flat)) { if (!make[t.kind]) continue; const b = place(flat, t, (m, g) => { const L = K.parts.get(m) || [], from = L.reduce((n, q) => n + q.attributes.position.count, 0); K.put(m, g); H.parts.push([m, from, K.parts.get(m).at(-1).attributes.position.count]); }); if (b) H.firm.push(b); }
   }
 }

@@ -57,11 +57,12 @@ function shops(terrain) {
   const near = T.build([L.glass, L.lamp]); for (const e of extra) near.add(e); return [[D.build(), -1350, 1095, 1100], [near, -1350, 1095, 520]];
 }
 
-export function buildTown(terrain, o, touch) {
+// In pieces (src/areas.js).
+export function* buildTown(terrain, o, touch) {
   const sets = new Map(), of = (x, z) => { const k = `${Math.floor(x / 330)},${Math.floor(z / 330)}`; if (!sets.has(k)) sets.set(k, { P: new Plain(), n: 0, x: 0, z: 0 }); const s = sets.get(k); s.n++; s.x += x; s.z += z; return s.P; }, y = (x, z) => terrain.heightAt(x, z), SIDING = [0xd8d3c6, 0xb9a58a, 0x8d5a48, 0xc7c9c6, 0x7f5140, 0xa9b0b0, 0xe0ddd4, 0x9b6a55], TILES = [0x5d5550, 0x6d625a, 0x54555c, 0x4a4a50, 0x7a6d62, 0x6a6a6d];
-  for (const b of o.buildings) { if (HAND.has(b.id)) continue; const X = b.pts.reduce((s, p) => s + p[0], 0) / b.pts.length, Z = b.pts.reduce((s, p) => s + p[1], 0) / b.pts.length, [c, kind, fl = 4] = LOOK[b.id] || [0xa09a8e, 1, 3.6], P = of(X, Z), h = b.id === 119011053 ? 21.6 : b.h;
+  let k = 0; for (const b of o.buildings) { if (!(k++ % 8)) yield; if (HAND.has(b.id)) continue; const X = b.pts.reduce((s, p) => s + p[0], 0) / b.pts.length, Z = b.pts.reduce((s, p) => s + p[1], 0) / b.pts.length, [c, kind, fl = 4] = LOOK[b.id] || [0xa09a8e, 1, 3.6], P = of(X, Z), h = b.id === 119011053 ? 21.6 : b.h;
     if (PITCHED.has(b.id) && b.pts.length < 7) { let m = 0, t = 0, L = 0; b.pts.slice(1).forEach((q, i) => { const p = b.pts[i], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > m) { m = l; t = Math.atan2(q[1] - p[1], q[0] - p[0]); } }); const u = b.pts.map(p => (p[0] - X) * Math.cos(t) + (p[1] - Z) * Math.sin(t)), v = b.pts.map(p => -(p[0] - X) * Math.sin(t) + (p[1] - Z) * Math.cos(t)); L = Math.max(...u) - Math.min(...u); const cu = (Math.max(...u) + Math.min(...u)) / 2, cv = (Math.max(...v) + Math.min(...v)) / 2; P.gable(X + cu * Math.cos(t) - cv * Math.sin(t), Z + cu * Math.sin(t) + cv * Math.cos(t), L, Math.max(...v) - Math.min(...v), t, b.base, b.base + b.h - 1.2, b.base + Math.min(b.top, b.h + 1.4), c, kind, ROOFS[b.id] || 0x625a56, fl); } else P.block(b.pts, b.base, h, c, kind, fl, ROOFS[b.id] || 0x9c9a94); }
-  for (const [x, z, L, B, t, eave, ridge] of o.homes) { const n = Math.abs(Math.round(x * 7 + z * 3)); if (L * B < 24) continue; const g = y(x, z); of(x, z).gable(x, z, L, B, t, g, g + eave, g + Math.max(ridge, eave + .3), SIDING[n % 8], L * B > 60 ? 1 : 0, TILES[n % 6]); }
-  const mw = wallMat(), mr = skin(0xffffff, 'diffuseColor.rgb*=vColor.rgb*(.84+.3*fbm(vW*.4))*(1.-.12*clamp(1.-fwidth(vW.y)*4.,0.,1.)*step(.85,fract(vW.y/.3)));', { vertexColors: true, roughness: .95 }), out = []; for (const s of sets.values()) out.push([s.P.build(mw, mr), s.x / s.n, s.z / s.n, touch ? 700 : 1300]);
-  return [...out, ...shops(terrain), ...buildCorner(terrain)];
+  for (const [x, z, L, B, t, eave, ridge] of o.homes) { if (!(k++ % 8)) yield; const n = Math.abs(Math.round(x * 7 + z * 3)); if (L * B < 24) continue; const g = y(x, z); of(x, z).gable(x, z, L, B, t, g, g + eave, g + Math.max(ridge, eave + .3), SIDING[n % 8], L * B > 60 ? 1 : 0, TILES[n % 6]); }
+  const mw = wallMat(), mr = skin(0xffffff, 'diffuseColor.rgb*=vColor.rgb*(.84+.3*fbm(vW*.4))*(1.-.12*clamp(1.-fwidth(vW.y)*4.,0.,1.)*step(.85,fract(vW.y/.3)));', { vertexColors: true, roughness: .95 }), out = []; for (const s of sets.values()) { yield; out.push([s.P.build(mw, mr), s.x / s.n, s.z / s.n, touch ? 700 : 1300]); }
+  yield; out.push(...shops(terrain)); yield; out.push(...buildCorner(terrain)); return out;
 }

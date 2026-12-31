@@ -37,8 +37,9 @@ export class Grounds {
   // Is this a place that is not there yet? Then `f` is called as soon as it is. Only the last one who asks is remembered.
   // `goal`: where they will arrive, so that the rooms there are fetched meanwhile.
   // The same for any region that is not in memory (src/regions.js): whoever jumps right into it does so once it stands, or when patience ends.
-  wait(x, z, f, to = AT) { if (this.passed) return false; this.then = this.goal = null; this.late = this.state === 2 && !!this.regions && !this.regions.ready({ x, z }); if (this.state >= 2 && !this.late || !this.covers(x, z)) return false; this.limit = performance.now() + RULES.patience * 1000; this.then = f; this.goal = { x, z, to }; /* without a height, which nobody knows here: one of 0 would lie below every floor, and no room would think it was meant */ this.fast = true; this.say?.('Opening the Rocket Center …'); this.start(); return true; }
-  update(p, h) { if (this.state === 0) { if (this.covers(p.x, p.z)) this.start(); } else if (this.state === 2) { if (this.late && (this.regions.ready(this.goal) || performance.now() > this.limit)) { const f = this.then; this.then = this.goal = null; this.late = false; queueMicrotask(() => { this.passed = true; try { f(); } finally { this.passed = false; } }); } for (const q of this.parts) q.step(h.step, h.player, h.driving); } }
+  wait(x, z, f, to) { if (this.passed) return false; this.then = this.goal = null; const mine = this.covers(x, z), make = mine && this.state < 2, p = { x, z }; this.late = !make && !!this.regions && !this.regions.ready(p); if (!make && !this.late) return false; to ||= mine ? AT : [x, z]; this.what = !mine && this.regions.title(p) || 'the Rocket Center'; this.limit = performance.now() + RULES.patience * 1000; this.then = f; this.goal = { x, z, to }; /* without a height, which nobody knows here: one of 0 would lie below every floor, and no room would think it was meant */ this.fast ||= make; this.say?.(`Opening ${this.what} …`); if (make) this.start(); return true; }
+  update(p, h) { if (this.late && (this.regions.ready(this.goal) || performance.now() > this.limit)) this.arrive(); if (this.state === 0) { if (this.covers(p.x, p.z)) this.start(); } else if (this.state === 2) { for (const q of this.parts) q.step(h.step, h.player, h.driving); } }
+  arrive() { const f = this.then; this.then = this.goal = null; this.late = false; if (f) queueMicrotask(() => { this.passed = true; try { f(); } finally { this.passed = false; } }); }
   start() { if (this.state === 0) this.done = this.make().catch(e => { console.error('The Rocket Center could not be built', e); this.state = 3; const f = this.then; this.then = this.goal = null; f?.(); }); return this.done; }
   async make() {
     this.state = 1; const { terrain, town, physics, touch } = this, W = town.userData, next = () => new Promise(requestAnimationFrame), rest = rests(4), hurry = rests(14), breathe = () => (this.fast ? hurry : rest)();
@@ -52,7 +53,8 @@ export class Grounds {
     let points = 0; for (const e of groups) { W.add(...e); still(e[0]); if (this.fast) { e[0].traverse(o => { if (o.isMesh) points += 1000 + o.geometry.attributes.position.count; }); if (points < 60000) continue; points = 0; } await next(); }      // whoever waits to arrive gets several small ones a picture
     this.parts = [new CourtGate(this.scene, physics.world), new ParkRides(this.scene)]; [this.courtGate, this.parkRides] = this.parts; this.warm?.forget(this.far); this.afar.forget(this.far); drop(this.far); /* a plain dispose() would read it back from the chip first (src/spare.js) */ this.afar.age = 1e9; await next(); this.warm?.scan();
     if (this.lane?.on && this.goal) await this.programs(next);
-    this.state = 2; const f = this.then; this.then = this.goal = null; f?.();
+    this.state = 2; if (this.goal && this.regions && !this.regions.ready(this.goal)) { this.late = true; this.limit = performance.now() + RULES.patience * 1000; return; }      // the town round it, or a room
+    const f = this.then; this.then = this.goal = null; f?.();
   }
   // Where programs are made one after the other (src/onebyone.js): for some seconds those of what one will see on arriving, the largest things first. The others wear their plain dress until it is their turn.
   async programs(next) {
