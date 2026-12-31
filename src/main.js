@@ -17,6 +17,7 @@ import { Warm } from './warm.js';
 import { spare } from './spare.js';
 import { Regions } from './regions.js';
 import { Areas } from './areas.js';
+import { insides } from './insides.js';
 import { VisitorGate } from './rocket-center/visitorgate.js';
 import { Alternate } from './alternate.js';
 import { cells, tiles, strips, FarWoods } from './cells.js';
@@ -431,6 +432,7 @@ const fit = new FitRoom({ inner: fitInside, shell: fitShell, scene, renderer, ca
 const visitors = new VisitorGate({ people, scene, physics, player, touch, rocketHall, grounds }); Object.assign(rocketHall, { afar, visitors, people, nessa }); grounds.regions = regions;
 const areas = new Areas({ regions, physics, touch, warm, afar, woods: farwoods });      // what is built after the start (src/areas.js)
 for (const a of town.userData.areas) areas.add(a.name === 'landing' ? { ...a, solid: () => firmPorches(physics.world, RAPIER), busy: () => unlock.open } : a);
+for (const r of insides({ fit, cafe, physics, warm, guide, touch })) regions.add(r);
 if (store.last?.you) await regions.bring(store.last.you);
 const unseen = new Unseen({ camera, lakes, sun: U.sun.value, all: () => [people.all, office.list] });
 const hidden = new Hidden({ renderer, scene, camera, not: lakes.map(l => l.mesh) });
