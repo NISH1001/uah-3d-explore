@@ -212,8 +212,8 @@ export class Player {
       if (tight) {
         // Small rooms: it stays over your shoulder at one height and only slides nearer and back. With no room at all behind you, you look through your own eyes for that moment.
         const ball = (from, dir, far) => Math.min(this.physics.roam(from, dir, far, .11), I ? I.boom(from, dir, none, far) : far), side = new THREE.Vector3(1, 0, 0).applyEuler(camera.rotation), from = eye.clone(); from.y += Math.min(.1, ball(eye, aim.set(0, 1, 0), .1));
-        const s = ball(from, side, .26); this.shoulder = Math.min(s, (this.shoulder ?? s) + (s - (this.shoulder ?? s)) * (1 - Math.exp(-4 * dt))); from.addScaledVector(side, this.shoulder);
-        const r = ball(from, back, 1.45); let want = r; for (const a of [-.35, -.17, .17, .35]) want = Math.min(want, Math.max(r * .55, ball(from, aim.copy(back).applyAxisAngle(camera.up, a), 1.45)));
+        const far = Math.max(1.45, this.boom ?? 0), free = ball(from, back, far), wall = ball(from, side, .26); let s = 0; for (const f of [1, .75, .5, .25]) if (ball(from.clone().addScaledVector(side, wall * f), back, far) > free - .06) { s = wall * f; break; } this.shoulder = Math.min(wall, (this.shoulder ?? s) + (s - (this.shoulder ?? s)) * (1 - Math.exp(-(s < this.shoulder ? 14 : 4) * dt))); from.addScaledVector(side, this.shoulder);
+        const r = ball(from, back, far); let want = Math.min(r, 1.45); for (const a of [-.35, -.17, .17, .35]) want = Math.min(want, Math.max(r * .55, ball(from, aim.copy(back).applyAxisAngle(camera.up, a), 1.45)));
         this.boom ??= want; this.boom = Math.min(r, this.boom + (want - this.boom) * (1 - Math.exp(-(want < this.boom ? 9 : 2.2) * dt))); this.roomy = this.boom > .7 ? (this.roomy || 0) + dt : 0; this.within_ = this.within_ ? this.roomy < .5 : this.boom < .36;
         this.sunk = (this.sunk ?? 0) + ((this.within_ ? 1 : 0) - (this.sunk ?? 0)) * (1 - Math.exp(-6 * dt)); eye.lerp(from.addScaledVector(back, this.boom), 1 - this.sunk); this.far = 1.8; this.lift = this.back_ = undefined; this.over = (this.over || 0) * Math.exp(-8 * dt);
       } else if (inside && !this.bike && !this.intro) {
