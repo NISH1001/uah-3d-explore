@@ -3,8 +3,7 @@ import { FLAT } from './rocketpark.js';
 import { layTile } from './tile.js';
 import { openUnder, at4 } from './restrooms.js';
 import { openCourt } from './courtyard.js';
-import { drape } from '../outer.js';
-import { fleet, laid, make, skin, EARTH, STONE, TAR } from './fleetshape.js';
+import { fleet, make, EARTH, STONE } from './fleetshape.js';
 
 // The ground of the military side of the park, one height for every metre, from the 2024 lidar (public domain): the yard round the ride tower lies two metres lower than the grass south of it,
 // and the big crater is a round hole with a walk that climbs along its edge. The four metre grid of the west cannot show such banks, so this piece lies in it like a tile.
@@ -55,12 +54,4 @@ export function buildMoon(y, touch) {
   // the low concrete edge between the earth and the walk, with a gap where the park's wall begins
   const E = [[16.86, -.06], [16.88, .05], [17.1, .06], [17.12, -.06]]; for (const [from, to] of [[-3.05, .74], [.9, 2.65]]) { const n = Math.round((to - from) * 21), rows = E.map(([r, h]) => Array.from({ length: n + 1 }, (_, k) => { const a = from + k / n * (to - from), x = CRATER.x + Math.cos(a) * r, z = CRATER.z + Math.sin(a) * r; return [x, y(x, z) + h, z, .33, .31, .28, a * r, r]; })); G.add(grid(rows, make(STONE, .92, 0), fleet(), 'crater edge')); }
   return G;
-}
-// the black top round the crater, rolled in lanes that follow it, their seams sealed
-export function buildRound(terrain) {
-  const G = new THREE.Group(), at = (a, r) => [CRATER.x + Math.cos(a) * r, CRATER.z + Math.sin(a) * r], n = 40, w = 3.79 / n, EDGE = TILE.x0 + TILE.nx - 1, sides = [[], []], mat = skin({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, name: 'nocollide' });
-  // the fine ground ends at EDGE: no piece may lie on both grounds
-  const cut = (l, s) => l.flatMap((p, i) => { const q = l[(i + 1) % l.length], a = (p[0] - EDGE) * s, b = (q[0] - EDGE) * s, o = a >= 0 ? [p] : []; if (a >= 0 !== b >= 0) { const t = a / (a - b); o.push([EDGE, p[1] + (q[1] - p[1]) * t]); } return o; });
-  for (let k = 0; k < n; k++) { const a = -3.05 + k * w, l = [at(a, 17.1), at(a, 23.85), at(a + w, 23.85), at(a + w, 17.1)]; [-1, 1].forEach((s, i) => { const c = cut(l, s); if (c.length > 2) sides[i].push(c); }); }
-  sides.forEach((l, i) => { if (!l.length) return; const ground = terrain.part ? { part: (x, z) => terrain.part(x + (i ? .02 : -.02), z) } : terrain, m = laid(ground, drape, l, mat, make(TAR, .86, 0, 1.12), 0x5d5e60), p = m.geometry.attributes.position, u = m.geometry.attributes.run; for (let i = 0; i < p.count; i++) { const x = p.getX(i) - CRATER.x, z = p.getZ(i) - CRATER.z, t = Math.atan2(z, x); u.setXY(i, (t > 3 ? t - 2 * Math.PI : t) * 20.4, Math.hypot(x, z)); } m.renderOrder = 2; m.name = 'crater walk'; G.add(m); }); return G;
 }
