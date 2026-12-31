@@ -7,7 +7,7 @@ import { ROWS } from './traffic.js';
 import { PLAIN, METAL, STONE, lots } from './town.js';
 import { CONCRETE } from './stuff.js';
 import { paintStarbucks, atLane } from './starbucks.js';
-import { paintRoadside, paintIslands } from './roadside.js';
+import { paintRoadside, paintSpots, paintIslands } from './roadside.js';
 import { paintParts } from './midcityparts.js';
 import { paintTesla } from './tesla.js';
 import { kerbs, fine } from './kerbs.js';
@@ -84,7 +84,7 @@ export function paintGround(q) {
   const line = (l, w, c) => { q.strokeStyle = c; q.lineWidth = w; q.beginPath(); l.forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo'](x, z)); q.stroke(); }, area = (l, c) => { q.fillStyle = c; q.beginPath(); l.forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo'](x, z)); q.closePath(); q.fill(); };
   q.save(); q.lineCap = 'butt'; q.lineJoin = 'round'; paintIslands(q); for (const r of S.foot) line(r.pts, 1.8, '#0f0'); for (const r of S.roads) if (r.kind === 'service' && !r.bridge) line(r.pts, 4.6, '#f00'); for (const r of S.streets) line(r.pts, r.one ? 5 : 7.4, '#f00'); for (const r of S.under) line(r.pts, 9, '#f00');
   for (const P of [S.E, S.W]) { let run = []; const end = () => { if (run.length > 1) area([...run.map(p => at(p, p.o[0] - .4)), ...run.map(p => at(p, p.o[4] + .6)).reverse()], '#f00'); run = []; }; for (const p of P) if (p.x > -36 && p.x < 46) end(); else run.push(p); end(); }
-  for (const m of S.medians) area(m, '#0f0'); paintStarbucks(q); paintTesla(q); paintRoadside(q); paintParts(q); paintLots(q); paintGolf(q); paintCourt(q); q.restore();
+  for (const m of S.medians) area(m, '#0f0'); paintStarbucks(q); paintTesla(q); paintRoadside(q); paintParts(q); paintLots(q); paintGolf(q); paintCourt(q); paintSpots(q); q.restore();
 }
 
 // The bridges: a point on the line, which way it runs, from where to where along it, how far left and right, and the height every so often (metres along it from x = 0).
