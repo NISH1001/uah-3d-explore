@@ -34,8 +34,9 @@ export class Grounds {
   covers(x, z, r = NEAR) { return Math.hypot(x - AT[0], z - AT[1]) < r; }
   // Is this a place that is not there yet? Then `f` is called as soon as it is. Only the last one who asks is remembered.
   // `goal`: where they will arrive, so that the rooms there are fetched meanwhile.
-  wait(x, z, f) { this.then = this.goal = null; if (this.state >= 2 || !this.covers(x, z)) return false; this.then = f; this.goal = new THREE.Vector3(x, 0, z); this.fast = true; this.say?.('Opening the Rocket Center …'); this.start(); return true; }
-  update(p, h) { if (this.state === 0) { if (this.covers(p.x, p.z)) this.start(); } else if (this.state === 2) for (const q of this.parts) q.step(h.step, h.player, h.driving); }
+  // The same for a hall that was let go meanwhile (hallrest.js; `rooms`: rocketHall.rooms): whoever jumps right into it does so once it stands again, after 15 s at the latest.
+  wait(x, z, f) { this.then = this.goal = this.late = null; if (this.state >= 2) this.late = this.state === 2 && this.rooms?.find(r => r.left && !r.fed && r.inside({ x, z })) || null; if (this.state >= 2 && !this.late || !this.covers(x, z)) return false; this.limit = performance.now() + 15000; this.then = f; this.goal = new THREE.Vector3(x, 0, z); this.fast = true; this.say?.('Opening the Rocket Center …'); this.start(); return true; }
+  update(p, h) { if (this.state === 0) { if (this.covers(p.x, p.z)) this.start(); } else if (this.state === 2) { if (this.late && (this.late.fed || performance.now() > this.limit)) { const f = this.then; this.late.left = false; this.late = this.then = this.goal = null; queueMicrotask(f); } for (const q of this.parts) q.step(h.step, h.player, h.driving); } }
   start() { if (this.state === 0) this.done = this.make().catch(e => { console.error('The Rocket Center could not be built', e); this.state = 3; const f = this.then; this.then = this.goal = null; f?.(); }); return this.done; }
   async make() {
     this.state = 1; const { terrain, town, physics, touch } = this, W = town.userData, next = () => new Promise(requestAnimationFrame), rest = rests(4), hurry = rests(14), breathe = () => (this.fast ? hurry : rest)();

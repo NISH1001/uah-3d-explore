@@ -1,4 +1,5 @@
 import { WORN } from './concrete.js';
+import { letgo } from '../letgo.js';
 import * as THREE from 'three';
 import { light } from '../fitlight.js';
 import { A, U, N, FLOOR, LEN } from './davidson.js';
@@ -51,7 +52,8 @@ export class Sheet {
   put(w, h, draw) { const k = this.k, W = Math.round(w * k), H = Math.round(h * k); const w4 = W + 4, h4 = H + 4, F = this.free, b = F.filter(r => r[2] >= w4 && r[3] >= h4).sort((a, b) => Math.min(a[2] - w4, a[3] - h4) - Math.min(b[2] - w4, b[3] - h4))[0]; if (!b) throw new Error('hall sheet is full'); F.splice(F.indexOf(b), 1); const [X, Y, A, B] = b; if (A - w4 > B - h4) F.push([X + w4, Y, A - w4, B], [X, Y + h4, w4, B - h4]); else F.push([X, Y + h4, A, B - h4], [X + w4, Y, A - w4, h4]); const { q, S, H: V } = this, x = X + 2, y = Y + 2; q.save(); q.beginPath(); q.rect(x, y, W, H); q.clip(); q.translate(x, y); q.scale(k, k); draw(q, w, h); q.restore(); return [(x + .5) / S, (y + .5) / V, (x + W - .5) / S, (y + H - .5) / V]; }
   text(t, h, color, font = '700', w) { const { q } = this; q.font = `${font} ${h * .8}px Arial`; const L = t.split('\n'), W = w || Math.ceil(Math.max(...L.map(l => q.measureText(l).width)) + h * .3); return Object.assign(this.put(W, h * L.length, (q, a) => { q.font = `${font} ${h * .8}px Arial`; q.fillStyle = color; q.textAlign = 'center'; q.textBaseline = 'middle'; L.forEach((l, i) => q.fillText(l, a / 2, h * (i + .54))); }), { ratio: W / (h * L.length) }); }
   stack(t, color, s = 56) { return this.put(s, s * t.length, (q, a) => { q.font = `700 ${s * .98}px Arial`; q.fillStyle = color; q.textAlign = 'center'; q.textBaseline = 'middle'; [...t].forEach((c, i) => q.fillText(c, a / 2, s * (i + .55))); }); }
-  texture() { const t = new THREE.CanvasTexture(this.c); t.flipY = false; t.premultiplyAlpha = true; t.anisotropy = 4; t.colorSpace = THREE.NoColorSpace; return t; }
+  // the canvas is emptied once the chip has it
+  texture() { const t = letgo(new THREE.CanvasTexture(this.c)); t.flipY = false; t.premultiplyAlpha = true; t.anisotropy = 4; t.colorSpace = THREE.NoColorSpace; return t; }
 }
 
 const vert = `attribute vec4 side,tint,make;attribute vec2 spot;uniform vec3 uFrom;uniform vec2 uAlong;varying vec3 vP,vN;varying vec4 vT;varying vec2 vU;flat varying vec4 vK;
