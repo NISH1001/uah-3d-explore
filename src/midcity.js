@@ -21,7 +21,7 @@ import { tidy, settle } from './tidyland.js';
 import { lotTree } from './midcitylots.js';
 import { golfTree } from './golffield.js';
 import { courtTree } from './fitcourt.js';
-import { openRoadside, buildRoadside, roadsideTree, roadsidePlaces } from './roadside.js';
+import { openRoadside, buildRoadside, roadsideTree, roadsidePlaces, moreIslands } from './roadside.js';
 import { buildParts, partTree } from './midcityparts.js';
 import { SPOTS } from './traffic.js';
 import { openStreets, paintGround, walksBeside, EDGES, joinDecks, buildStreets } from './midcitystreets.js';
@@ -37,9 +37,13 @@ export async function openMidcity(world, d) {
   world.roads.push(...d.roads);      // their paint is in midcitystreets.js
   openRoadside(d); SPOTS.push(...d.cars || []);
   d.wood = d.trees.filter(t => !mine(t[0], t[1]) && !roadsideTree(t) && !partTree(t) && !lotTree(t) && !golfTree(t) && !courtTree(t) && !(t[0] > 736 && t[0] < 747 && t[1] > -1329 && t[1] < -1296 || t[0] === 688.5 && t[1] === -1296.5)      /* three in the lanes of University Drive */).map(t => Object.assign([...t], { own: true })); world.trees.push(...d.wood);
+  moreIslands(onTar(d.parts.filter(p => p.x0 < WEST), d.wood).filter(t => !bakeryTree(t) && !joesTree(t)));
   for (const w of d.water) world.water.push({ level: w.y, pts: w.pts, small: true, name: w.id === 1014427446 ? "Joe's Tradin' Pond" : '' });
   openStreets(world, d);
 }
+
+// The trees for which the picture from the scan shows black top at the trunk.
+const onTar = (parts, trees) => parts.flatMap(p => { const c = document.createElement('canvas'), w = c.width = p.image.width, h = c.height = p.image.height, q = c.getContext('2d'), W = (p.nx - 1) * 2, H = (p.nz - 1) * 2; q.drawImage(p.image, 0, 0); const D = q.getImageData(0, 0, w, h).data; return trees.filter(([x, z]) => { const i = Math.floor((x - p.x0) / W * w), j = Math.floor((z - p.z0) / H * h), k = (j * w + i) * 4; return i >= 0 && j >= 0 && i < w && j < h && D[k] > 110 && D[k] >= D[k + 1]; }); });
 
 function ground(world, d, p, dots) {
   const W = (p.nx - 1) * 2, H = (p.nz - 1) * 2, make = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })]; }, [land, q] = make(dots, dots);
