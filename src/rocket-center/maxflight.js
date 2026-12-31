@@ -1,17 +1,18 @@
 import { MATT, PAINT, METAL, SCREEN } from './hallmesh.js';
 
-// MaxFlight, the cabin that turns over with its riders, after a photograph of it in the museum: a closed cabin of glossy, very dark blue, its sides cut like a stone and its back round, three orange stripes that spread from one point beside the pivot over the whole body, held by an axle between two tall black pillars that grow narrower; on one of them a screen, at the other the desk with a screen and a red knob, black rails round it.
+// MaxFlight, the cabin that turns over with its riders: a closed, round cabin of glossy, very dark blue, three orange stripes that spread from one point beside the pivot over the whole body, held by an axle between two tall black pillars that grow narrower; on one of them a screen, at the other the desk with a screen and a red knob, black rails round it.
 // Its sizes are guessed. Drawn round (0, 0), the axle along x, the desk on the side of -x; what one bumps into is the maker's business.
-const NAVY = 0x0a1230, ORANGE = 0xe89a1c, BLACK = 0x121317, STEEL = 0x8f9397, GLOSS = [0, 238, 0, 0];
+const NAVY = 0x14225a, ORANGE = 0xe89a1c, BLACK = 0x121317, STEEL = 0x8f9397, GLOSS = [0, 238, 0, 0];
 export const FLIGHT = { w: 4.9, d: 3.5, y: 2.12 };
 export function maxflight(M, { S }) {
-  // its outline from the side, z forward: a blunt front with an edge, a round back; then the same narrower towards the pivots
+  // its outline from the side, z forward: a blunt front, a round back, the corners between the points rounded; and how wide it is from pivot to pivot
   const P = [[1.3, .12], [1.02, .74], [.42, .98], [-.2, 1], [-.72, .86], [-1.08, .55], [-1.25, .1], [-1.18, -.4], [-.86, -.8], [-.3, -1], [.4, -1.02], [1, -.62]].map(([z, y]) => [z * .98, y * .98]), t = .62, c = Math.cos(t), s = Math.sin(t), HX = .82, PX = 1.3, at = (x, z, y) => [x, FLIGHT.y + y * c + z * s, z * c - y * s], n = P.length;
-  P.forEach((p, i) => { const q = P[(i + 1) % n]; M.quad(at(-HX, ...p), at(-HX, ...q), at(HX, ...q), at(HX, ...p), NAVY, GLOSS); for (const e of [-1, 1]) { const k = .16, a = at(e * HX, ...p), b = at(e * HX, ...q), d = at(e * PX, p[0] * k, p[1] * k), f = at(e * PX, q[0] * k, q[1] * k); if (e > 0) M.quad(a, b, f, d, NAVY, GLOSS); else M.quad(b, a, d, f, NAVY, GLOSS); } });
-  // the stripes: narrow at the pivot, wide where they cross the edge, and on over the top
-  const run = u => { const i = Math.floor(u), f = u - i, a = P[i % n], b = P[(i + 1) % n]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; }, out = 1.006;
-  for (const [u0, u1] of [[1.55, 2.0], [2.5, 3.0], [3.55, 4.0]]) { const a = run(u0), b = run(u1), g = l => l.map(v => v * out), X = HX + .003; M.quad(at(-X, ...g(a)), at(-X, ...g(b)), at(X, ...g(b)), at(X, ...g(a)), ORANGE, GLOSS);
-    for (const e of [-1, 1]) { const k = .17, m = (u0 + u1) / 2, w = .06, p = run(m - w), q = run(m + w), A = at(e * X, ...g(a)), B = at(e * X, ...g(b)), C = at(e * (PX + .006), q[0] * k, q[1] * k), D = at(e * (PX + .006), p[0] * k, p[1] * k), o = v => [v[0] + e * .006, v[1], v[2]]; if (e > 0) M.quad(o(A), o(B), o(C), o(D), ORANGE, GLOSS); else M.quad(o(B), o(A), o(D), o(C), ORANGE, GLOSS); } }
+  const run = u => { const i = Math.floor(u), f = u - i, [a, b, d, e] = [-1, 0, 1, 2].map(k => P[(i + k + n) % n]); return [0, 1].map(k => .5 * (2 * b[k] + (d[k] - a[k]) * f + (2 * a[k] - 5 * b[k] + 4 * d[k] - e[k]) * f * f + (3 * b[k] - a[k] - 3 * d[k] + e[k]) * f * f * f)); };
+  const HALF = [[PX, .15], [1.25, .34], [1.17, .55], [1.06, .74], [.92, .89], [.76, .97], [.5, 1.01]], ACROSS = [...HALF, [0, 1.02], ...HALF.map(([x, k]) => [-x, k]).reverse()];
+  // a strip of the skin between two places of the outline (they may draw together towards the pivots), lifted by o
+  const strip = (from, to, m, col, o = 0) => M.sheet(ACROSS.map(([x, k]) => { const [u0, u1] = [from(k), to(k)]; return Array.from({ length: m + 1 }, (_, j) => { const p = run(u0 + (u1 - u0) * j / m), g = k + o; return at(x * (1 + o * .6), p[0] * g, p[1] * g); }); }), col, GLOSS);
+  strip(() => 9, () => 9 + n, 48, NAVY);
+  for (const [u0, u1] of [[1.55, 2], [2.5, 3], [3.55, 4]]) { const m = (u0 + u1) / 2, w = (u1 - u0) / 2, e = k => w * Math.min(1, .3 + .7 * k); strip(k => m - e(k), k => m + e(k), 5, ORANGE, .008); }
   // the seam of the hatch, hinges
   for (const e of [-1, 1]) { const f = run(.35), g = run(6.4); M.bar(at(e * (HX + .01), ...f), at(e * (PX - .02), f[0] * .2, f[1] * .2), .02, .02, BLACK, PAINT); M.bar(at(e * (HX + .01), ...g), at(e * (PX - .02), g[0] * .2, g[1] * .2), .02, .02, BLACK, PAINT); M.tube([e * PX * .98, FLIGHT.y, 0], [e * 1.8, FLIGHT.y, 0], .085, STEEL, METAL, 14); M.tube([e * (PX + .02), FLIGHT.y, 0], [e * (PX + .1), FLIGHT.y, 0], .2, BLACK, PAINT, 18); }
   // the pillars, narrower to the top; their fronts of pierced metal

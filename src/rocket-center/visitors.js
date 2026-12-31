@@ -56,7 +56,7 @@ function unbadge(g, src) {
 // Where the feet meet the floor: the soft dark spot of the rockets outside, one shape for all
 const spots = () => spots.made ||= contact([[0, 0, .5, .46, 0, .34], [0, -.03, .26, .27, 0, .42]], .012);
 // the rooms of the main building that belong to an area
-const UNITS = { front: ['shop', 'tickets', 'tunnel', 'craze', 'mars', 'weather'], great: ['great', 'lab', 'station'] };
+const UNITS = { front: ['shop', 'tickets', 'tunnel', 'craze', 'mars', 'weather'], great: ['great', 'lab', 'station'], sims: ['station', 'flags'] };
 // takes the place of somebody among those one bumps into, for as long as they let one through
 const THROUGH = { on: false };
 const AT = {};
@@ -157,7 +157,7 @@ class Party {
 }
 
 // Only the areas that have been walked through and checked; the ticket side and the park follow
-const OPEN = ['hall', 'front', 'park'];
+const OPEN = ['hall', 'front', 'park', 'sims'];
 export class Visitors {
   constructor({ people, scene, physics, player, touch, rocketHall, grounds }) {
     Object.assign(this, { people, scene, physics, player, touch, rocketHall, grounds, terrain: people.terrain, traffic: people.traffic, taken: new Set(), eye: new THREE.Vector3(), dir: new THREE.Vector3(), now: [], on_: [], count: 0, warm: false, made: [], freed: 0, n: 0 });
@@ -167,7 +167,7 @@ export class Visitors {
   net(area) { return area.graph ||= new Net(area.net); }
   chat() { return []; }
   setCount(n) { this.count = n; for (const a of this.areas) { const N = this.wanted(a), have = a.who.length + (a.plan?.reduce((s, q) => s + q.spec.with.length, 0) || 0); if (!n) this.letgo(a); else if (N < have) { while (a.plan?.length) a.plan.pop(); while (a.who.length > N && a.parties.length > 1) this.leave(a, a.parties.at(-1)); } else if (a.plan && N > have) this.invite(a, N - have); } this.list(); }
-  wanted() { return this.count ? Math.min(this.touch ? 5 : 14, Math.ceil(this.count * (this.touch ? .6 : .5))) : 0; }
+  wanted(a) { return this.count ? Math.min(this.touch ? 5 : a?.name === 'sims' ? 8 : 14, Math.ceil(this.count * (this.touch ? .6 : .5))) : 0; }
   // Who comes this time.
   invite(a, room) {
     a.plan ||= []; const K = a.name, two = this.touch ? .5 : 1; for (const s of a.who.length || a.plan.length ? [] : a.net.staff || []) if (room > 0) { a.plan.push({ spec: { with: [s.kind] }, post: s.at ? s : null }); room--; }
@@ -175,7 +175,7 @@ export class Visitors {
   }
   // The areas are long: whoever walks on finds people there too. The party furthest away goes, and another comes nearer by.
   follow(a, P) {
-    const less = this.wanted() - a.who.length; if (less > 0) { this.invite(a, less); return; }
+    const less = this.wanted(a) - a.who.length; if (less > 0) { this.invite(a, less); return; }
     if (a.who.filter(p => dist(p.pos, P) < 55).length >= Math.min(5, a.who.length * .5)) return; let best = null, m = 85; for (const q of a.parties) if (!q.post && q.ready) { const d = Math.min(...q.who.map(p => dist(p.pos, P))); if (d > m) { m = d; best = q; } }
     if (best) { const n = best.who.length; this.leave(a, best); this.invite(a, n); this.list(); }
   }
@@ -236,7 +236,7 @@ drawn() { if (this.n_at !== this.n) { this.n_at = this.n; const [a, b] = back(th
   update(dt, player, camera, time) {
     this.n++; this.player = player; this.eye.copy(camera.position); camera.getWorldDirection(this.dir); const P = player.pos;
     for (const a of this.areas) {
-      const on = this.wants(a, P); if (on !== a.awake) { a.awake = on; a.away = 0; a.look = 9; for (const p of a.who) p.show(on); if (on && !a.plan) this.invite(a, this.wanted() - a.who.length); this.list(); } if (!on) { if ((a.plan || a.who.length) && (a.away += dt) > AWAY) { this.letgo(a); this.list(); } continue; }
+      const on = this.wants(a, P); if (on !== a.awake) { a.awake = on; a.away = 0; a.look = 9; for (const p of a.who) p.show(on); if (on && !a.plan) this.invite(a, this.wanted(a) - a.who.length); this.list(); } if (!on) { if ((a.plan || a.who.length) && (a.away += dt) > AWAY) { this.letgo(a); this.list(); } continue; }
       if (!a.plan?.length && (a.look = (a.look ?? 9) - dt) < 0) { a.look = 7; a.settled = true; this.follow(a, P); }
       if (a.plan?.length && this.n % 3 === 0 && !this.built) { this.built = true; this.make(a); }
     } this.built = false;
