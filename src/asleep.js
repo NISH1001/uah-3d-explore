@@ -53,7 +53,7 @@ export class Asleep {
   away(q) { const t = q.key; if (!this.sent(t)) { return; } if (!again(t)) { q.never = true; return; } t.dispose(); q.asleep = true; q.mb = room(t) / 1e6; this.stat.slept++; this.stat.chip += q.mb; }
   // A shape: pressed beside the game, then given up here and on the chip.
   async put(q) {
-    const g = q.key; if (!this.can) { q.never = true; return; } if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); q.busy = true; this.busy++;
+    const g = q.key; if (!this.can) { q.never = true; return; } if (lists(g).some(a => a.array.length < a.count * a.itemSize)) { this.things.delete(g); return; } /* its region has gone since */ if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); q.busy = true; this.busy++;
     try {
       const L = []; for (const a of lists(g)) { if (packed.has(a) || a.usage !== THREE.StaticDrawUsage) continue; const list = a.array; if (list.byteLength < SMALL) continue; const v = a.version, b = await this.pack(sort(list)); L.push([a, list.constructor, list.length, v, b]); }
       if (q.up || L.some(([a, , , v]) => a.version !== v)) return;
