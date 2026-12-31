@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { reach } from './cells.js';
 const c = new THREE.Vector3(), DOTS = 750, HAZE = 1520;      // dots that one metre fills at one metre away
 
+const ball = o => { const g = o.isInstancedMesh ? o : o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere; };      // a shape that was changed since has to be measured again
 export class Afar {
   constructor(scene) { this.scene = scene; this.list = []; this.i = 0; this.age = 1e9; this.at = new THREE.Vector3(1e9, 0, 0); this.had = new WeakSet(); this.gone = new WeakMap(); }
   scan() {
@@ -14,12 +15,12 @@ export class Afar {
     });
   }
   look(q) {
-    const { o, e, flat, mist } = q, s = o.whole?.s || (o.isInstancedMesh ? o.boundingSphere : o.geometry.boundingSphere),      // a part of a larger set goes when the whole set would
+    const { o, e, flat, mist } = q, s = o.whole?.s || ball(o),      // a part of a larger set goes when the whole set would
       k = o.matrixWorld.getMaxScaleOnAxis(), r = s.radius * k, off = !o.layers.mask, n = (c.copy(s.center).applyMatrix4(o.matrixWorld).distanceTo(this.at) - r) * (off ? 1.05 : 1);
     const hide = n > 60 && (e ? n > 1250 || e * k * DOTS < n * 1.6 : r * DOTS < n * 2.5 || n > 1250 && r < 15) || mist && n * (off ? 1 / 1.05 : 1) > (off ? HAZE - 15 : HAZE) || o.whole && this.lost(o) || flat && this.behind(o); if (hide === off) return; if (hide) { q.mask = o.layers.mask; o.layers.mask = 0; } else o.layers.mask = q.mask ?? 1;      // back to the layer it was on
   }
   // Part of a large set, and as good as gone in the haze.
-  lost(o) { const s = o.boundingSphere; return c.copy(s.center).applyMatrix4(o.matrixWorld).distanceTo(this.at) - s.radius > (o.layers.mask ? 1400 : 1360); }
+  lost(o) { const s = ball(o); return c.copy(s.center).applyMatrix4(o.matrixWorld).distanceTo(this.at) - s.radius > (o.layers.mask ? 1400 : 1360); }
   // Sets whose pieces move about have no ball that holds them all, so they were drawn wherever one stood. One set a frame: how far off is its nearest piece?
   // An empty set costs nothing and stays awake: its first piece may turn up right beside you (a car, drawn in full from 14 m on), long before the next look at it.
   roam(p) {
