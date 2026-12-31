@@ -35,9 +35,9 @@ export class Regions {
   dist(r, k) { const v = r.at?.[k] || (r.inside ? this.rules.inside : this.rules.outside)[k]; return v[Math.min(this.kind === 1 ? 1 : 0, v.length - 1)]; }
   // What somebody at p needs of it.
   look(r, p) { if (r.wants) return r.within && this.get(r.within).state !== 2 ? { need: 0, seen: false, far: Infinity } : r.wants(p); const d = r.gap(p); return { need: d < this.dist(r, 'load') ? 2 : d < this.dist(r, 'unload') ? 1 : 0, seen: r.in ? r.in(p) : d === 0, far: d }; }
-  // ---- every picture
-  step(dt) { const f = this.draws.shift(); if (f) f(); this.clock += dt; if ((this.t += dt) < this.rules.every) return; const gone = this.t; this.t = 0; this.think(gone); }
-  think(dt) {
+  // ---- every picture. `paused`: nothing is drawn then, so nothing is made, but what is due still goes.
+  step(dt, paused = false) { const f = !paused && this.draws.shift(); if (f) f(); this.clock += dt; if ((this.t += dt) < this.rules.every) return; const gone = this.t; this.t = 0; this.think(gone, paused); }
+  think(dt, paused = false) {
     const E = this.eyes(), K = this.keep(), next = new Set();
     for (const r of this.list) {
       let need = 0, seen = false, away = Infinity; for (const p of E) { const w = this.look(r, p); need = Math.max(need, w.need); seen ||= w.seen; away = Math.min(away, w.far); }
@@ -46,7 +46,7 @@ export class Regions {
     for (const n of next) { const r = this.get(n); if (r) r.need = 2; }
     for (const r of this.list) { if (r.need === 2 || r.hold) r.last = this.clock; r.idle = r.need || r.hold ? 0 : r.idle + dt; }
     const out = this.over() || this.list.find(r => r.state && !r.job?.gone && r.idle > this.rules.away); if (out) this.unload(out);
-    if (this.list.some(r => r.job && !r.job.idle)) return; const l = this.list.filter(r => r.need === 2 && !r.state && !(r.wait > 0) && (!r.within || this.get(r.within).state === 2)).sort((a, b) => b.seen - a.seen || a.away - b.away); if (l[0]) this.load(l[0]);
+    if (paused || this.list.some(r => r.job && !r.job.idle)) return; const l = this.list.filter(r => r.need === 2 && !r.state && !(r.wait > 0) && (!r.within || this.get(r.within).state === 2)).sort((a, b) => b.seen - a.seen || a.away - b.away); if (l[0]) this.load(l[0]);
   }
   // ---- the budget
   get used() { return this.list.reduce((s, r) => s + (r.state === 2 ? r.size() : 0), 0); }
