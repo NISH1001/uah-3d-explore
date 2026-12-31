@@ -26,7 +26,7 @@ Object3D.prototype.updateMatrixWorld = function (force) {
     if (this.matrixWorldAutoUpdate === true) { if (up === null) this.matrixWorld.copy(this.matrix); else this.matrixWorld.multiplyMatrices(up.matrixWorld, this.matrix); }
     this.matrixWorldNeedsUpdate = false; force = true; this.under_ = up; W[k + 12] = 0; W[k + 10]++; if (up !== null && up.was_ !== undefined) W[k + 11] = W[up.was_ + 10];
   }
-  const c = this.children, only = this.only_ || 0; for (let i = 0, l = c.length; i < l; i++) { const o = c[i]; if (only && !(o.layers.mask & only)) continue; /* a scene of which just some layers are looked at */ if (o.still_ !== true || o.visible || o.was_ === undefined) o.updateMatrixWorld(force); }
+  const c = this.children, only = this.only_ || 0; for (let i = 0, l = c.length; i < l; i++) { const o = c[i]; if (o.quiet_ === true && !force) continue; /* clusters.js */ if (only && !(o.layers.mask & only)) continue; /* a scene of which just some layers are looked at */ if (o.still_ !== true || o.visible || o.was_ === undefined) o.updateMatrixWorld(force); }
 };
 // Of these groups, what is hidden is left alone until it is shown again; it then sees by itself that it or something above it has moved.
 export function still(...groups) { for (const g of groups) { g.updateMatrixWorld(true); g.traverse(o => { o.still_ = true; }); } }
