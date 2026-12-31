@@ -4,7 +4,7 @@ import { solids } from './museumsolid.js';
 
 // Inside the main building, for src/rocket-center/rockethall.js. The whole is only what one bumps into, for all rooms at once: guide and visitors find their way also through rooms that are not made.
 // The rooms themselves are its units (museumstate.js says which they are, and which are needed where); each is a region of its own (src/regions.js). Only those are drawn that one can see from where one is.
-export const MB = { shop: [27, 17], tickets: [32, 20], way: [14, 9], tunnel: [25, 12], craze: [22, 14], great: [80, 50], mars: [26, 17], weather: [24, 15], lab: [50, 32], station: [60, 38], flags: [15, 10], dining: [20, 13], planetarium: [30, 19] };      // pictures and shapes: computer, phone
+export const MB = { shop: [27, 17], tickets: [32, 20], way: [14, 9], tunnel: [25, 12], craze: [22, 14], great: [80, 50], mars: [26, 17], weather: [24, 15], lab: [50, 32], station: [60, 38], exit: [15, 10], flags: [15, 10], dining: [20, 13], planetarium: [30, 19] };      // pictures and shapes: computer, phone
 export async function build(rest, touch) {
   const all = new THREE.Group(), eye = new THREE.Vector3(24, 1.6, 12), units = {};
   return { all, units, solid: solids(), eye, get dots() { return Object.values(units).reduce((s, u) => s + u.dots, 0); },

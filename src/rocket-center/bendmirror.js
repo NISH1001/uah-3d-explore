@@ -6,7 +6,7 @@ import { RAISE } from './museumrooms.js';
 // The three bending mirrors of the play area (playroom.js), alive: while somebody stands near and looks at them, the room before them is drawn once more, as seen from behind the glass, into one picture for all three. The bending is only where each point of a glass looks in that picture:
 // the first makes tall and thin, the second waves, the third makes short and wide. From farther away their worked-out shine is enough.
 // The picture ends at the glass, so nothing between it and the eye behind can stand in the way; of the museum only the play area and the walkway are drawn, for the hall beyond stands its round picture, which its floor mirrors anyway.
-const A = 4.5, OFF = .078, MID = 43.47, Y0 = FLOOR + RAISE, B = [41.6, 45.1], H = 2.7, PANES = [42.35, 43.47, 44.59], NEAR = 7, W = .47, LOW = .28, HIGH = 2.2, ROOMS = ['museum play', 'museum walk'];
+const A = 4.5, OFF = .078, MID = 43.72, Y0 = FLOOR + RAISE, B = [41.85, 45.35], H = 2.7, PANES = [42.6, 43.72, 44.84], NEAR = 7, W = .47, LOW = .28, HIGH = 2.2, ROOMS = ['museum play', 'museum walk'];
 const vert = 'attribute vec4 spot;varying vec4 vS;void main(){vS=spot;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}';
 const frag = `uniform sampler2D tR;uniform float uK,uSide;uniform vec3 uEye,uFrom,uMin,uMax,uMid,uLamp;uniform sampler2D uProbe;varying vec4 vS;
 void main(){float u=vS.x,y=vS.y,i=vS.z,d=y-1.24,b;vec2 q;

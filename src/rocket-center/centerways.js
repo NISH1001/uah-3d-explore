@@ -1,9 +1,9 @@
-import { courtOpen, TABLES } from './courtyard.js';
+import { courtOpen, TABLES, DRUMS } from './courtyard.js';
 
 // How one is led in the Rocket Center. There are areas: the public ground, the ground inside the fence, and the houses; and links between them, each with a point on either side and sometimes points between.
 // The shortest chain of links is taken; a link that proves blocked is left out and the search begins again.
 // too low to be felt by the way-finding, at chest height: the round base of the standing Saturn V, the stools round the tables
-export const low = (x, z) => x > -1112 && x < -1066 && z > 1314 && z < 1369 && (Math.hypot(x + 1091, z - 1342) < 11.5 || TABLES.some(q => Math.hypot(x - q[0], z - q[1]) < 1.5));
+export const low = (x, z) => x > -1112 && x < -1066 && z > 1314 && z < 1369 && (Math.hypot(x + 1091, z - 1342) < 11.5 || [...TABLES, ...DRUMS].some(q => Math.hypot(x - q[0], z - q[1]) < 1.5));
 export const PUBLIC = 'public', COURT = 'court', d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export function chain(links, from, to, a, b, shut) {
   const N = links.flatMap((l, i) => shut.has(i) ? [] : [{ i, l, way: 1 }, { i, l, way: 0 }].filter(n => !l.timed || courtOpen() || n.way && !l.both).map(n => ({ ...n, src: n.way ? l.from : l.to, dst: n.way ? l.to : l.from, p: n.way ? l.a : l.b, q: n.way ? l.b : l.a, len: [n.l.a, ...(l.via || []), l.b].reduce((s, v, k, A) => k ? s + d(A[k - 1], v) : 0, 0) })));
