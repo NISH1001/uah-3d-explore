@@ -4,6 +4,7 @@
 // Its pictures go one in a frame, and so do new programs: a large picture takes up to 40 ms, the first use of a program up to 30.
 // Some browsers (Firefox) don't say when a program is there, and asking stops the picture until it is, 10 to 20 ms for each. There, and on phones, which have no room for pictures and shapes
 // nobody has seen yet, only the programs are made (`light`): one or two in a frame, and nobody asks for one before some frames have passed. Where the picture stands still after asking all the same (a first visit), there is a pause before the next.
+// On a first visit a computer does as phones do until all programs are there (`first`), and only then draws each thing once: doing both at the same time held up the picture while one walked.
 // All of this happens with only those few things in the scene, whether or not they are hidden just now.
 import * as THREE from 'three';
 import { asMirror, bare } from './ready.js';
@@ -55,7 +56,8 @@ export class Warm {
   // `wiped`: the shadows have to be drawn anew now, since those few things were drawn in their place.
   before(ms, shade) {
     this.wiped = false; if (this.n === 0 || this.n === 1500) this.scan(); this.n++; if (!this.todo.length && !this.ready.length) return;
-    const { renderer: R, scene } = this, t0 = performance.now(), lamps = this.lamps = []; scene.traverseVisible(o => { if (o.isLight) lamps.push(o); }); if (this.light) return ms > 5 || this.n % 2 ? this.programs(ms, ms > 5 ? 3 : 1) : undefined;
+    const { renderer: R, scene } = this, t0 = performance.now(), lamps = this.lamps = []; scene.traverseVisible(o => { if (o.isLight) lamps.push(o); }); if (this.first === undefined && this.gate.on && (this.first = this.gate.slow && !this.light)) { this.todo.push(...this.ready); this.ready = []; }
+    if (this.light || this.first) { if (ms > 5 || this.n % 2) this.programs(ms, ms > 5 ? 3 : 1); if (this.first && !this.todo.length && !this.ready.length) { this.first = false; this.seen.clear(); this.scan(); } return; }
     if (this.gate.busy && this.n % 4) return;      // what is in the picture and not there yet goes first
     this.nearest(); while (this.todo.length && this.gate.fly.size < (this.gate.slow ? this.gate.room : 2) && performance.now() < t0 + ms) { const e = this.todo.pop(), o = e.o; this.alone([o], e.mirror, c => R.compile(scene, c)); e.program = R.properties.get(e.m).currentProgram; if (!Object.hasOwn(o, 'onAfterRender') && o.layers.mask) this.ready.push(e); }
     // Those for the picture itself take turns with those for the mirrors.
