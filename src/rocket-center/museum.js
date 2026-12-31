@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Kit } from '../outer.js';
 import { pierced } from './davidson.js';
 import { nameNet } from './rocketentry.js';
-import { inRooms, roomY, FLOORS, HIGH, STEPS, RAISE, PIT, NOOK, PORCH, SIMS_GLASS, CORNER_GLASS, park, parkBack, porchY } from './museumrooms.js';
+import { inRooms, roomY, FLOORS, HIGH, TOP, STEPS, RAISE, PIT, NOOK, PORCH, SIMS_GLASS, CORNER_GLASS, park, parkBack, porchY } from './museumrooms.js';
 import { parkFront, parkRoof } from './parkfront.js';
 import { drumWall, redWall, paneWall } from './frontpieces.js';
 
@@ -67,7 +67,7 @@ export function buildMuseum(K, T, X, L, pts, y, say, extra) {
     F.box(L.metal, F.L / 2, head - .02, .06, F.L + .2, .42, .4); if (d) { for (const e of [0, .25, .5, .75, 1]) F2.box(L.steel, d[0] + (d[1] - d[0]) * e, SHOP, .02, e % 1 ? .06 : .12, e % 1 ? .02 : door[1].h, .14); F.box(L.steel, (d[0] + d[1]) / 2, d[3] - .05, .02, d[1] - d[0], .14, .16); } });
   const nook = [[26.9, REC.b1], [REC.a, REC.b1], [REC.a, REC.b0], [26.9, REC.b0]].map(q => at(...q)); K.slab(L.old, [...P.slice(0, 127), ...nook, ...P.slice(128)], base, [...HIGH, PORCH_S, [park(.06, -.06), park(PORCH.s - .06, -.06), park(PORCH.s - .06, PORCH.t), park(.06, PORCH.t)]].map(h => h.map(q => at(...q)))); front(P[126], P[128], nook);
   // what rises above it
-  up([at(.1, .1), at(26.8, .1), at(26.8, REC.b0), at(REC.a, REC.b0), at(REC.a, REC.b1), at(26.8, REC.b1), at(26.8, 24.4), at(.1, 24.4)], 14.78, L.metal, L.pale); up([.1, 27.4, .1, 24.4], 15.4, L.bin, L.pale, 14.76); up([-34.9, -9.3, 9, 25], 15.35); up([-36.9, -34.9, 9, 18.3], 15.35, L.upright); up([-9.4, .1, 7.3, 17.6], 15.35, L.metal, L.pale); up([-30.4, -15.4, 25, 36], 19.3, L.fluted, L.old, 13.68); up([-51.6, 8.4, 34.7, 77], 17.5, L.folded, null, 14.4); K.slab(L.old, rect([-51.6, 8.4, 34.7, 77]), 17.5, [HIGH[0].map(q => at(...q))]); up([-53.5, -44, 48.3, 65.6], 19.25, L.folded, L.old, 13.95); up([8.4, 11, 47.5, 66.1], 19.25, L.fluted, L.old, 13.7); up([0, 8.4, 47.5, 66.1], 19.25, L.fluted, L.old, 17.3); up([-44.4, -.4, 37.8, 77], 21.9, L.band, L.old, 17.4);
+  up([at(.1, .1), at(26.8, .1), at(26.8, REC.b0), at(REC.a, REC.b0), at(REC.a, REC.b1), at(26.8, REC.b1), at(26.8, 24.4), at(.1, 24.4)], 14.78, L.metal, L.pale); up([.1, 27.4, .1, 24.4], 15.4, L.bin, L.pale, 14.76); up([-34.9, -9.3, 9, 25], 15.35); up([-36.9, -34.9, 9, 18.3], 15.35, L.upright); up([-9.4, .1, 7.3, 17.6], 15.35, L.metal, L.pale); up([-30.4, -15.4, 25, 36], 19.3, L.fluted, L.old, 13.68); up([-51.6, 8.4, 34.7, 77], 17.5, L.folded, null, 14.4); K.slab(L.old, rect([-51.6, 8.4, 34.7, 77]), 17.5, [TOP.map(q => at(...q))]); up([-53.5, -44, 48.3, 65.6], 19.25, L.folded, L.old, 13.95); up([8.4, 11, 47.5, 66.1], 19.25, L.fluted, L.old, 13.7); up([0, 8.4, 47.5, 66.1], 19.25, L.fluted, L.old, 17.3); up([-44.4, -.4, 37.8, 77], 21.9, L.band, L.old, 17.4);
   // the heavy edge of the roof on them, paler than the wall, with a dark joint under it
   for (const [r, top] of [[[-51.6, 8.4, 34.7, 77], 17.5], [[-53.5, -44, 48.3, 65.6], 19.25], [[-29.2, -14.2, 76, 89], 19.25]]) { const p = rect(r); p.forEach((u, i) => { const k = K.side(p[(i + 1) % 4], u), o = k.at(0, 0, 1), c = at((r[0] + r[1]) / 2, (r[2] + r[3]) / 2), e = Math.hypot(o[0] - c[0], o[2] - c[1]) > Math.hypot(k.at(0, 0, -1)[0] - c[0], k.at(0, 0, -1)[2] - c[1]) ? 1 : -1; k.face(L.sand, 0, k.L, top - 1.15, top, .05 * e); k.face(L.shut, 0, k.L, top - 1.42, top - 1.15, .04 * e); }); }
   // the lowest strip of those walls, outside only, so that nothing hangs into the rooms under them
