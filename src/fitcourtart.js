@@ -66,12 +66,13 @@ export function paintLetters(q, W, H) {
 }
 
 // The tiles, 16 by 16 of about 61 cm: grey rubber with paler grain, drawn from left to right, fine black joints; small white marks show where to stand. z: metres from the wall
+// Painted a piece at a time (each `yield` ends one): there are 170 000 grains, a tenth of a second in one go.
 export const DEEP = 9.7;
-export function paintFloor(q, W, H) {
+export function* paintFloor(q, W, H) {
   const r = lots(12), S = W / WIDE, T = 16; q.fillStyle = '#9b9b96'; q.fillRect(0, 0, W, H);
   for (let i = 0; i < T; i++) for (let j = 0; j < 8; j++) { const v = r(); q.fillStyle = v < .5 ? `rgba(0,0,0,${v * .07})` : `rgba(255,255,255,${(v - .5) * .08})`; q.fillRect(i * W / T, j * H / 8, W / T, H / 8); }
-  for (let i = 0; i < 260; i++) { const x = r() * W, y = r() * H, a = 60 + r() * 260, b = 14 + r() * 60, g = q.createRadialGradient(0, 0, 0, 0, 0, 1), d = r() < .5; g.addColorStop(0, d ? '#5e61661c' : '#b9bcc020'); g.addColorStop(1, d ? '#5e616600' : '#b9bcc000'); q.save(); q.translate(x, y); q.scale(a, b); q.fillStyle = g; q.fillRect(-1, -1, 2, 2); q.restore(); }
-  for (let i = 0; i < 170000; i++) { const v = r(); q.fillStyle = v < .5 ? `rgba(40,42,46,${.05 + r() * .15})` : `rgba(214,217,220,${.05 + r() * .16})`; q.fillRect(r() * W, r() * H, 1 + r() * 2.4, 1 + r() * .8); }
+  for (let i = 0; i < 260; i++) { const x = r() * W, y = r() * H, a = 60 + r() * 260, b = 14 + r() * 60, g = q.createRadialGradient(0, 0, 0, 0, 0, 1), d = r() < .5; g.addColorStop(0, d ? '#5e61661c' : '#b9bcc020'); g.addColorStop(1, d ? '#5e616600' : '#b9bcc000'); q.save(); q.translate(x, y); q.scale(a, b); q.fillStyle = g; q.fillRect(-1, -1, 2, 2); q.restore(); } yield;
+  for (let i = 0; i < 170000; i++) { if (i && i % 10000 === 0) yield; const v = r(); q.fillStyle = v < .5 ? `rgba(40,42,46,${.05 + r() * .15})` : `rgba(214,217,220,${.05 + r() * .16})`; q.fillRect(r() * W, r() * H, 1 + r() * 2.4, 1 + r() * .8); }
   q.fillStyle = '#26282bb8'; for (let i = 1; i < T; i++) q.fillRect(i * W / T - 1, 0, 2, H); q.fillStyle = '#26282b58'; for (let j = 1; j < 8; j++) q.fillRect(0, j * H / 8, W, 1.5);
   const P = (x, z) => [(x + WIDE / 2) * S, z * S], spot = (x, z, a, b) => { q.fillStyle = '#d9dbdac8'; q.beginPath(); q.ellipse(...P(x, z), a * S, b * S, 0, 0, 6.3); q.fill(); };
   for (const [x, z] of [[2.52, 3.32], [2.7, 3.57], [2.92, 3.77], [2.48, 3.77], [2.3, 3.5], [2.48, 4.82], [2.69, 5.06], [2.48, 5.3], [2.9, 4.84], [2.9, 5.29]]) spot(x, z, .075, .045); q.fillStyle = '#d0d3d3c0'; for (const [x, z, n] of [[2.2, 1.8, 7], [3.05, 2.95, 13], [-.1, 8.9, 10], [-3.6, 2.4, 9]]) for (let i = 0; i < n; i++) q.fillRect(...P(x + i * .035, z + i * .006), .02 * S, .014 * S);

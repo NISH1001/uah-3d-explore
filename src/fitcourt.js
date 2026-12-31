@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Mould, stuff, OPEN, dusk } from './realstuff.js';
-import { letgo } from './letgo.js';
+import { letgo, soon } from './letgo.js';
 import { lots } from './town.js';
 import { paintArt, paintLetters, paintFloor, WIDE, LOW, HIGH, DEEP } from './fitcourtart.js';
 import { Trainees, Exercise } from './fitcourtmoves.js';
@@ -99,12 +99,14 @@ export class FitCourt {
   constructor(o) {
     Object.assign(this, o); const { terrain, physics, touch } = this; let top = level; if (top === null) { top = -1e9; for (let x = -H; x <= H; x += .7) for (let z = -.3; z <= DEEP; z += .7) top = Math.max(top, terrain.heightAt(...world(x, z))); } this.y = top + .06;
     const g = this.g = new THREE.Group(); g.name = 'fitness court'; g.position.set(O[0], this.y, O[1]); g.rotation.y = TURN; const M = new Mould(), N = new Mould(); build(M, N); tufts(N); const V = new Float32Array(M.hard.length * 3); g.updateMatrixWorld(true); M.hard.forEach((p, i) => p.clone().applyMatrix4(g.matrixWorld).toArray(V, i * 3)); physics.world.createCollider(RAPIER.ColliderDesc.trimesh(V, Uint32Array.from({ length: V.length / 3 }, (_, i) => i)).setFriction(.8));
-    this.big = M.build(); this.small = N.build(); for (const m of this.small.children) m.castShadow = !touch; g.add(this.big, this.small, contact()); const base = stuff('paint'), pic = (w, h, draw, rough) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = letgo(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.MeshStandardMaterial({ map: t, roughness: rough, name: 'nocollide' }); m.onBeforeCompile = base.onBeforeCompile; m.customProgramCacheKey = base.customProgramCacheKey; return m; }, put = (o, m) => { const q = new THREE.Mesh(o, m); q.castShadow = q.receiveShadow = true; this.big.add(q); return q; };
+    this.big = M.build(); this.small = N.build(); for (const m of this.small.children) m.castShadow = !touch; g.add(this.big, this.small, contact()); const base = stuff('paint'), todo = [], pic = (w, h, draw, rough) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.version = 0; /* nothing to hand to the chip yet */ todo.push([c, t, draw]); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.MeshStandardMaterial({ map: t, roughness: rough, name: 'nocollide' }); m.onBeforeCompile = base.onBeforeCompile; m.customProgramCacheKey = base.customProgramCacheKey; return m; }, put = (o, m) => { const q = new THREE.Mesh(o, m); q.castShadow = q.receiveShadow = true; this.big.add(q); return q; };
     const k = touch ? 2048 : 4096; put(painted(), pic(k, Math.round(k * .0837), paintArt, .48)).material.shadowSide = THREE.DoubleSide; /* the near faces throw the shade too, or it starts a hand away from the box and the box seems to float */ const l = put(new THREE.PlaneGeometry(WIDE, LOW).translate(0, LOW / 2, .006), pic(k >> 1, Math.round(k * .051), paintLetters, .5)); l.castShadow = false; const f = put(new THREE.PlaneGeometry(WIDE, DEEP + .3).rotateX(-PI / 2).translate(0, 0, DEEP / 2 - .15), pic(touch ? 1024 : 2048, touch ? 1044 : 2088, paintFloor, .9)); f.castShadow = false;
+    // The three pictures (40 million dots, a fifth of a second) are painted when somebody comes within sight of the court, a piece in each frame, and go to the chip in quiet frames (letgo.js) before the court is shown.
+    this.paint = (function* () { for (const [c, t, draw] of todo) { const r = draw(c.getContext('2d'), c.width, c.height); if (r?.next) yield* r; t.source.wide = c.width * c.height; t.needsUpdate = true; soon(letgo(t)); yield; } })();
     this.scene.add(g); this.people_ = new Trainees(this, touch ? 1 : 2); this.move = new Exercise(this); this.acts.add(p => this.move.menu(p));
   }
   // Is somebody of the guests on this bar?
   busy(b) { return !!b.guest && this.people_.on; }
   pose(t) { this.move.pose(t); }
-  update(dt) { const P = this.eye(), d = Math.hypot(P.x - O[0], P.z - O[1]); this.g.visible = d < (this.touch ? 260 : 620); this.small.visible = d < (this.touch ? 45 : 100); this.people_.update(dt, d, dusk(OPEN.eye)); this.move.update(dt); }
+  update(dt) { const P = this.eye(), d = Math.hypot(P.x - O[0], P.z - O[1]); this.g.visible = d < (this.touch ? 260 : 620); if (this.paint && d < (this.touch ? 420 : 900)) do { if (this.paint.next().done) this.paint = null; } while (this.paint && this.g.visible);      /* whoever arrives all at once gets them at once */ this.small.visible = d < (this.touch ? 45 : 100); this.people_.update(dt, d, dusk(OPEN.eye)); this.move.update(dt); }
 }
