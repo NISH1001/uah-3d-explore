@@ -140,13 +140,14 @@ If a number gets clearly worse, fix that first, or say in the pull request why i
 
 ### The benchmark
 
-`tools/benchmark.mjs` takes the numbers of the table "How heavy it is" in the README: loading time, download, frames and the memory of the whole browser page. The first lines of the file say how to start it.
+`tools/benchmark.mjs` takes the numbers of the table "How heavy it is" in the README: loading time, download, frames and the memory that the page and the graphics process really hold. The first lines of the file say how to start it.
 
 - Run it on `main` and on your branch before every pull request that touches `src/`, `public/` or `index.html`, two or three times each, and put both results in the pull request.
-- Compare only runs from the same computer with nothing else busy. The page's memory can differ by 1 GB between two runs of the same version, so go by the script heap first, and call the page's memory worse only when every run says so.
+- Compare only runs from the same computer with nothing else busy. The memory of the two processes can still differ by 0.2 GB between two runs, so go by the script heap first, and call the others worse only when every run says so.
 - A new area must not change the numbers of the campus. If it does, something of it is loaded too early.
 - With every release, bring the README's table up to date, with the version and the computer.
-- The page needs 1.3 to 2.5 GB now. That is a lot for a phone, so bringing it down is welcome.
+- The memory is the footprint that macOS counts (`tools/footprint.mjs`); other systems have no such number yet, and the table says so. Until v0.13.2 it came from `ps`, which counted 0.4 GB of Chrome's own program code into the page, left out most of the graphics memory and jumped by 1 GB whenever the system packed memory away. Don't compare old and new numbers.
+- In v0.13.2 the page and the graphics process together hold about 3.6 GB on the campus and 4.0 to 4.5 GB after a visit to the Rocket Center. That is a lot for a phone, so bringing it down is welcome.
 
 For reference, v0.13.0 against v0.12.1: 50.1 MB in total (43.5 before), 3.02 MB of start code compressed (2.86 before), 60 frames a second with 0.5 to 0.9 million triangles in the Rocket Center.
 Going to the museum and away four times, Chrome's `heapMB` was 1140, 1167, 1156 and 1176 there, and shaders and textures stayed the same from the second round on. `heapMB` jumps a little between two looks, because the browser cleans up when it likes.

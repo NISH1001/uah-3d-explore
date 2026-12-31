@@ -100,10 +100,10 @@ Measured with v0.13.0 on an Apple M3 Max with 36 GB, in Chrome at 1280 x 720 wit
 | Downloaded after 17 seconds | 16.5 MB | 17.5 MB | 16.5 MB |
 | Frames a second | 60 | 60 | 60 |
 | Memory of the game's own data (script heap) | 180 MB | 321 MB | 160 MB |
-| Memory of the whole browser page | 1.3 to 2.1 GB | 2.2 to 2.5 GB | 1.8 GB |
-| Memory for graphics | 0.7 to 0.8 GB | 0.9 GB | 0.5 GB |
+| Memory the page really holds | to be measured | to be measured | to be measured |
+| Memory the graphics process really holds | to be measured | to be measured | to be measured |
 
-The whole game is 50 MB on the server; areas are fetched when you come near them. "Phone size" is a phone's screen on the same computer, not a phone's slower chip. The memory of the whole page changes a lot from one run to the next.
+The whole game is 50 MB on the server; areas are fetched when you come near them. "Phone size" is a phone's screen on the same computer, not a phone's slower chip. The two memory numbers are what macOS counts as really held (`tools/footprint.mjs`). Earlier versions of this table showed another count, which left out most of the graphics, so they can't be compared.
 
 Measure it yourself with `tools/benchmark.mjs`; `AGENTS.md` says what else to test before a pull request.
 
