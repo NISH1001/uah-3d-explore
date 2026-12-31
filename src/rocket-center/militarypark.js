@@ -4,7 +4,7 @@ import { merge, paintMat } from './rocketshape.js';
 import { Piece } from './shapes.js';
 import { buildShrubs } from '../shrubs.js';
 import { board, clods, flag, lamp, lander } from './lunar.js';
-import { BANK, buildMoon, buildRound, moonY, CRATER, SMALL, TOWER } from './parkground.js';
+import { BANK, buildMoon, moonY, CRATER, SMALL, TOWER } from './parkground.js';
 import { chinook, huey, heliMarks } from './helicopters.js';
 import { ARMY, make, mesh, pieces, shade, whole } from './fleetshape.js';
 import { detail } from './detail.js';
@@ -56,7 +56,7 @@ export function buildMilitary(terrain, L, touch) {
   const m = (l, o) => { const q = new THREE.Mesh(merge(l), paintMat(o)); q.castShadow = q.receiveShadow = true; return q; }, S = new THREE.Group(), D = new THREE.Group(); S.name = 'military park'; S.add(moon, ...T.build().children); for (const q of X.build().children) { q.castShadow = q.receiveShadow = false; S.add(q); } S.add(shut(walls, L.no)); D.add(m(fine, { name: 'nocollide' }));
   { const old = terrain.padAt; terrain.padAt = (x, z) => old?.(x, z) ?? (x > -1038 && x < -1000 && z > 1411 && z < 1454 ? moonY(x, z, y) : undefined); }
   // round the crater: its black top, board, lamps and bushes; from close by the clods, the stars and every strut
-  const near = mesh(whole([], ...LAMPS.map(([x, z, two, t]) => lamp(x, z, y(x, z), 5.4, two, t)), board(BOARD[0], BOARD[1], y(BOARD[0], BOARD[1]), BOARD[2])), 'crater lamps'), cloth = mesh(whole(FL, flag(1)), 'crater flag'); D.add(near, cloth, buildRound(terrain)); D.add(shade([...LAMPS.map(([x, z]) => [x, z, .4, .4, 0, .6]), [BOARD[0], BOARD[1], .6, .3, BOARD[2], .5]], y, contact));
+  const near = mesh(whole([], ...LAMPS.map(([x, z, two, t]) => lamp(x, z, y(x, z), 5.4, two, t)), board(BOARD[0], BOARD[1], y(BOARD[0], BOARD[1]), BOARD[2])), 'crater lamps'), cloth = mesh(whole(FL, flag(1)), 'crater flag'); D.add(near, cloth); D.add(shade([...LAMPS.map(([x, z]) => [x, z, .4, .4, 0, .6]), [BOARD[0], BOARD[1], .6, .3, BOARD[2], .5]], y, contact));
   const h = (x, z) => moonY(x, z, y) ?? y(x, z), STREWN = [[-1010.3, 1422.3, 3.8, 110, .1], [-1007.6, 1431, 3, 110, .13], [-1016.9, 1437.3, 3.2, 70, .09], [-1026, 1436, 4.5, 120, .12], [-1016, 1430, 12, 170, .08], [-1027, 1421.5, 4, 70, .1], [-1030, 1446, 5.5, 90, .1]]; stage.add(shade([[LM[0], LM[2], 3, 3, LM[3], .62]], h, contact)); out.push([stage, LM[0], LM[2], 620, false], [buildShrubs(green, (x, z) => y(x, z) + (z < 1390 ? 0 : .3), touch, 60), CRATER.x, CRATER.z - 20, touch ? 110 : 200]);
   if (!touch) out.push([detail(craft, LM[0], LM[2], 60, rest => pieces(new THREE.Group(), rest, LM, lander(1))), LM[0], LM[2], 100, false], [detail(null, CRATER.x, CRATER.z, 45, rest => pieces(new THREE.Group(), rest, [], clods(STREWN, h))), CRATER.x, CRATER.z, 85, false]);
   return [...out, [S, TOWER.x + 30, 1425, 900], [southWood(y), TOWER.x + 30, 1490, 1100], [D, TOWER.x + 30, 1432, 190]];

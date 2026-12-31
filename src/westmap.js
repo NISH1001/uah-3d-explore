@@ -18,6 +18,7 @@ import { HALL_PLACES } from './rocket-center/rockethall.js';
 import { davidsonGround } from './rocket-center/davidson.js';
 import { LOBBY_PAVED } from './rocket-center/lobbyplan.js';
 import { museumGround } from './rocket-center/museum.js';
+import { wearPark } from './rocket-center/parkwear.js';
 import { parkGround, FLAT as PLATFORM, PARK_BEDS, PARK_ROAD, PARK_EDGE, PARK_ISLE, PARK_WALKS } from './rocket-center/rocketpark.js';
 import { openTile, BLOCKS } from './rocket-center/parkground.js';
 import { SHUTTLE_BEDS, SHUTTLE_WALKS } from './rocket-center/shuttlepark.js';
@@ -99,7 +100,7 @@ export function joinWest(terrain, world, o, touch) {
   const known = new Map(), each = (T, f) => { const { nx, nz, x0, z0, cell } = T.g; for (let i = 0; i < nx; i++) for (const j of [0, nz - 1]) f(j * nx + i, x0 + i * cell, z0 + j * cell); for (let j = 1; j < nz - 1; j++) for (const i of [0, nx - 1]) f(j * nx + i, x0 + i * cell, z0 + j * cell); };
   for (const T of [terrain, ...parts]) { const n = T.mesh.geometry.attributes.normal; each(T, (k, x, z) => { const key = x * 4096 + z, v = known.get(key); if (v) n.setXYZ(k, ...v); else known.set(key, [n.getX(k), n.getY(k), n.getZ(k)]); }); }
   terrain.join([...(terrain.more || []), ...parts]);
-  southLook(terrain); spans = o.decks.map(d => ({ ...d, y: at(d) })); const D = terrain.deck, old = D.heightAt.bind(D); D.heightAt = (x, z) => x < -300 && z > 870 ? deckAt(x, z) : old(x, z);
+  southLook(terrain); wearPark(terrain, touch); spans = o.decks.map(d => ({ ...d, y: at(d) })); const D = terrain.deck, old = D.heightAt.bind(D); D.heightAt = (x, z) => x < -300 && z > 870 ? deckAt(x, z) : old(x, z);
   for (const k of ['tar', 'paved']) { const f = terrain[k].bind(terrain); terrain[k] = (x, z) => deckAt(x, z) !== undefined || f(x, z); }
   // lanes for turning left, beside the median, before Wynn Drive and at both ends of it
   const lane = (l, way) => addTurnLane(world, l.map(p => p.slice(0, 2)), l.map(p => p.slice(2)), way); lane([[-856, 494, -853.5, 497.4], [-800, 482.6, -799.2, 486], [-760, 473.6, -759.2, 477]], [-.97, .2]); pikePockets((a, b, way) => addTurnLane(world, a, b, way));
