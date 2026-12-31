@@ -9,6 +9,7 @@ import { back, BAYS, NORTH, PASS, PORTAL, FLOOR, LEN } from './davidson.js';
 import { lobbyRooms, blaze } from './lobbyrooms.js';
 import { windowSide, pillar } from './hallmore.js';
 import { backSide } from './hallback.js';
+import { darkWall } from './hallwall.js';
 import { capsuleCorner } from './casper.js';
 import { westEnd } from './hallwest.js';
 
@@ -66,11 +67,9 @@ export async function build(rest, touch) {
   let moon_; add('south', M => {
     // the blue front of the theatre with its yellow-green slots
     { const c = BLUE, P = [[144.6, 28], [138.4, 26.6], [127, 25.4], [114, 25.4], [112.6, 29.3]], H = [8.6, 10.6, 12.2, 11, 9]; for (let i = 1; i < P.length; i++) { const [a, b] = P[i - 1], [p, q] = P[i]; M.quad([a, H[i - 1], b], [p, H[i], q], [p, 0, q], [a, 0, b], c, MATT); const l = Math.hypot(p - a, q - b); block(l, 9, .3, (a + p) / 2, 0, (b + q) / 2 + .12, -Math.atan2(q - b, p - a)); } for (const [x, y, w, h] of [[136, 6.4, 3.4, .8], [131, 4.4, 4, .8], [124, 7.2, 4.4, .8], [118.6, 5, 3.6, .8]]) { const z = 25.4 + Math.max(0, x - 127) * .105 - .07; M.box(w, h, .1, x, y, z, 0xb9c45e, MATT, .1 * (x > 127 ? -1 : 0)); M.box(w, .1, .5, x, y + h, z - .2, 0x1a5fa6, MATT); } for (const x of [123, 119]) { M.box(2.2, 2.5, .1, x, 0, 25.32, 0x3a3d42, METAL); M.box(.04, 2.5, .13, x, 0, 25.3, BLACK); } put(M, T('Theater', 70, '#f4f2ea'), 121, 2.95, 25.3, .85, 0, -1, c); slab(M, 5.4, 1.05, .9, 133, 0, 23.8, 0x2c2f34, PAINT); M.box(5.6, .06, 1.05, 133, 1.05, 23.8, 0xc9c6bd, PAINT); }
-    // the play corner about Mars
-    { const p = S.less(.75, 700, 260, (q, a, b) => { const g = q.createLinearGradient(0, 0, 0, b); g.addColorStop(0, '#2a1838'); g.addColorStop(.55, '#a5512c'); g.addColorStop(1, '#7c3017'); q.fillStyle = g; q.fillRect(0, 0, a, b); q.fillStyle = '#8f3d1d'; q.beginPath(); q.moveTo(0, 190); for (let i = 0; i <= 14; i++) q.lineTo(i * 50, 165 + (i * 47 % 40)); q.lineTo(a, b); q.lineTo(0, b); q.fill(); q.fillStyle = '#f6efe0'; q.font = '700 74px Arial'; q.textAlign = 'center'; q.fillText('KidSpace', a / 2, 92); }); slab(M, 11, 3.8, .3, 104.4, 0, 28.8, 0x2a1838, PAINT); M.board(104.4, .2, 28.62, 10.6, 3.5, 0, -1, p); for (const [x, c] of [[100.4, 0xc4642e], [104.4, 0x3a7f8c], [108.4, 0xc99b36]]) { M.lathe([[0, 1.1], [.5, 1.1, c], [.5, .001, c]], { seg: 24, k: PAINT, x, z: 26.6 }); solid.push({ r: 1.1, h: .5, x, z: 26.6 }); } M.lathe([[.5, .7], [1.4, .6, W], [2.1, .001, W]], { seg: 20, k: PAINT, x: 104.4, z: 26.6 }); rail(M, [[98.8, 24.4], [102.8, 24.4]], .8); rail(M, [[106, 24.4], [110, 24.4]], .8); }
     // the lander, the car, the trailer, Skylab and the board of the voyage: src/rocket-center/hallmoon.js
     moon_ = moonWay(M, S, { solid, block, stop, T, panes, poster, moon, touch });
-    backSide(M, { S, solid, block, slab, rail, label, panes, poster, tall, moon, T, put, touch, pillar_: pillar });
+    backSide(M, { S, solid, block, slab, rail, label, panes, poster, tall, moon, T, put, touch, pillar_: pillar }); darkWall(M, { S, solid, block, slab, rail, label, panes, poster, tall, moon, T, put, touch, pillar_: pillar });
   }); await rest(); for (const f of moon_) { f(); await rest(); }
 
   // ---- the floor picture under the tip of the rocket (two public pictures of 2025): the Moon, on the rocket's axis, round it the words of the first step. Nothing stands on it

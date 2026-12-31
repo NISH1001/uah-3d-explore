@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { MATT, PAINT, METAL, DULL, PRINT, GLOW, CLEAR } from './hallmesh.js';
+import { MATT, PAINT, METAL, DULL, PRINT, GLOW, CLEAR, AXIS } from './hallmesh.js';
 import { GUARD } from './guard.js';
 import { DECK } from './hallback.js';
+import { GAP } from './saturntail.js';
 
 // The way to the Moon on the dark side of the Saturn V hall, as a walk of spring 2026 shows it: the board with the round opening into a capsule's cabin, a case with an engine before it, the black practice capsule on the deck, the trainer with its open back. Sizes within some tenths, the second opening and the hidden sides are made up.
 const TAU = Math.PI * 2, BLACK = 0x121316, SILVER = 0xc9cccd, CREAM = 0xd8c8a2, OLIVE = 0x5b6346, GOLD = 0xb98a3a;
@@ -24,6 +25,12 @@ export function cabin(M, H, earth, front) {
   for (const e of [-1, 1]) { M.move(e * .72, 0, front + 1.05, -e * 1.32, () => { M.box(.34, .24, .03, 0, 1.0, 0, 0x7a3a30, PAINT); M.box(.26, .16, .035, 0, 1.04, -.002, 0xd98ea0, PAINT); }); M.box(.17, .15, .04, e * .34, 1.42, front + 1.62, 0x4a4442, PAINT); M.box(.11, .09, .045, e * .34, 1.45, front + 1.615, 0xe8dccb, PAINT); }
   M.at(new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(0, 1.3, front + deep - .01), () => M.lathe([[0, .13], [.03, .12, 0x9a9591], [.03, .001, 0x1c1d20]], { seg: 14, k: PAINT })); M.box(.5, .025, .05, 0, 1.86, front + .14, 0xfff2dc, GLOW);
   return [[-1.32, .9, .5, .1], [-.98, .6, .5, 1.6], [.98, .6, .5, 1.6], [0, 1.6, front + 1.1, .3]];
+}
+
+// ---- the two faces of the gap between the rocket's command module and its service module
+export function gap(M, touch) {
+  const seg = touch ? 24 : 48, at = (s, turn, f) => M.at(new THREE.Matrix4().makeRotationZ(turn).setPosition(s, AXIS[0], AXIS[1]), f);
+  at(GAP[0] + .03, Math.PI / 2, () => M.lathe([[-.03, 1.93], [0, 1.9, 0xc4c5c1], [.015, .001, 0xaeb0ad]], { seg, k: DULL })); at(23.94 - GAP[1], -Math.PI / 2, () => M.lathe([[-.03, 1.93], [.05, 1.88, 0xd6d4cd], [.22, 1.5, 0xd6d4cd], [.33, 1.0, 0xcfccc4], [.38, .5, 0xc9c6be], [.4, .001, 0xc9c6be]], { seg, k: PAINT, smooth: true }));
 }
 
 // ---- a case on a black base: two round tanks, a small bell, pipes that shine like gold
