@@ -95,3 +95,18 @@ export function foot(wall, holds, c, out) {
 // The hand somebody would use for this hold.
 const R2 = newReach();
 export function hand(wall, c, h, out) { out.how = 0; out.far = 9; let best = 1e9; settle(wall, c, B2); const r = B2.r; for (let l = 0; l < 2; l++) { reach(wall, c, l, h, R2); if (!R2.how) { if (!out.how && R2.far < out.far) { out.far = R2.far; out.limb = l; } continue; } const o = c[1 - l], cross = ((h.p[0] - o.p[0]) * r[0] + (h.p[2] - o.p[2]) * r[2]) * (l ? -1 : 1), v = (R2.how - 1) * 2 + max(0, cross + .05) * 1.6 + (c[l] && c[l].p[1] > o.p[1] + .02 ? .35 : 0) + (o === h ? -.6 : 0); if (v < best) { best = v; out.how = R2.how; out.limb = l; out.far = R2.far; for (let i = 0; i < 4; i++) out.c[i] = R2.c[i]; } } return out; }
+// ---------------- choosing freely. From one hold to the next with an arrow key: x, y: the way on the wall as one looks at it. The nearest one that lies in that quarter, and only if there is none a little beside it; hands: footholds are left out; H: the hips, nothing further than 2 m from them.
+export function step(holds, t, x, y, hands, H) {
+  if (!t) return null; for (const wide of [.7, .34]) { let b = null, m = 2.6; for (const h of holds) { if (h === t || hands && h.kind === 'chip') continue; const a = t.s - h.s, c = h.p[1] - t.p[1], d = hypot(a, c); if (d >= m || a * x + c * y < wide * d || H && hypot(h.p[0] - H[0], h.p[1] - H[1], h.p[2] - H[2]) > 2) continue; m = d; b = h; } if (b) return b; } return null;
+}
+// What somebody does who knows nothing of a route: the lower hand to the nearest higher hold in reach, else the other one; the feet follow when they are far down or no hand goes further. Then both hands on one hold, a foot to a better place, a jump last.
+// Fills out: how (0: no idea), limb, hold, c.
+const R3 = newReach(), B3 = newBody();
+export function simple(wall, holds, top, c, out, jumps = true) {
+  const lay = (l, h) => { reach(wall, c, l, h, R3); out.how = R3.how; out.limb = l; out.hold = h; out.far = R3.far; for (let i = 0; i < 4; i++) out.c[i] = R3.c[i]; return out; }; settle(wall, c, B3); const { H, r } = B3, hx = H[0], hy = H[1], hz = H[2], rx = r[0], rz = r[2], lo = c[0].p[1] <= c[1].p[1] ? 0 : 1;
+  const up = (how, both) => { for (const l of [lo, 1 - lo]) { const o = c[1 - l]; let b = null, m = 1e9; for (const h of holds) { if (h.kind === 'chip' || h === c[l] || h === o && h !== top && !both || h.p[1] < c[l].p[1] + .06 && h !== top) continue; const d = hypot(h.p[0] - c[l].p[0], h.p[1] - c[l].p[1], h.p[2] - c[l].p[2]); if (d >= m || reach(wall, c, l, h, R3).how !== how) continue; m = d; b = h; } if (b) return lay(l, b); } return null; };
+  const place = (h, l) => h ? abs(((h.p[0] - hx) * rx + (h.p[2] - hz) * rz) * (l === 2 ? -1 : 1) - .14) * 1.3 + abs(hy - h.p[1] - .5) : 2, better = () => { let b = null, bl = 0, m = .1; for (let l = 2; l < 4; l++) { const now = place(c[l], l); for (const h of holds) { const v = now - place(h, l); if (v > m && h !== c[l] && reach(wall, c, l, h, R3).how) { m = v; b = h; bl = l; } } } return b && lay(bl, b); };
+  if ((!c[2] || !c[3] || min(c[2].p[1], c[3].p[1]) < hy - .72) && foot(wall, holds, c, out).how) return out; const a = up(1); if (a) return a; if (foot(wall, holds, c, out).how) return out; const b = better() || up(1, true) || jumps && up(2); if (b) return b; out.how = 0; return out;
+}
+// Free choice takes longer than following a ring: so much slower do the arms tire between moves, and on the easy routes slower still.
+export const EASE = { free: .6, easy: .15 }, EASY = new Set(['V0', 'V1', 'V2', '5.7', '5.8', '5.9']);
