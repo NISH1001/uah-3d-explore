@@ -23,7 +23,7 @@ export class Terrain {
     const mask = paintMask(world, this, surface);
     this.mask = mask.image; this.drawn = mask;
     const sc = document.createElement('canvas'); sc.width = sc.height = 1024; const sq = sc.getContext('2d', { willReadFrequently: true }); sq.drawImage(mask.image, 0, 0, 1024, 1024); this.surf = redGreen(sq.getImageData(0, 0, 1024, 1024).data);
-    const mat = new THREE.MeshStandardMaterial({ roughness: 1 });
+    const mat = new THREE.MeshStandardMaterial({ roughness: 1 }); mat.plain_ = 0x8b8a70;
     mat.onBeforeCompile = s => {
       s.uniforms.uMask = { value: mask }; s.uniforms.uAerial = { value: aerial };
       s.uniforms.uRect = { value: new THREE.Vector4(x0, z0, this.w, this.d) };

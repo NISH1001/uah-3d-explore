@@ -195,7 +195,7 @@ const hemi = new THREE.HemisphereLight(0xbfd8f2, 0x5a5a3a, .5); scene.add(sun, s
 // The sun's disc is brighter than a half-float can hold. Many phone chips store that as infinity, which spreads
 // through the environment map and turns everything it lights black. The cap leaves room to add four texels together.
 const sky = new Sky(), OUT = 'gl_FragColor = vec4( texColor, 1.0 );'; if (!sky.material.fragmentShader.includes(OUT)) console.error('Sky shader changed: the brightness cap is missing');
-sky.material.fragmentShader = sky.material.fragmentShader.replace(OUT, 'gl_FragColor = vec4( min( texColor, vec3( 16000.0 ) ), 1.0 );'); sky.scale.setScalar(3500); scene.add(sky);
+sky.material.fragmentShader = sky.material.fragmentShader.replace(OUT, 'gl_FragColor = vec4( min( texColor, vec3( 16000.0 ) ), 1.0 );'); sky.scale.setScalar(3500); sky.material.plain_ = 0x9fb4c8; scene.add(sky);
 const pmrem = new THREE.PMREMGenerator(renderer), skyScene = new THREE.Scene(); let env;
 const TIMES = [      // each a step darker than the one before, in the shade as well
   { name: 'Morning', el: 34, az: 118, c: 0xfff1dc, i: 5.1, amb: [.50, .64, .82], fog: 0xa9c0d2, env: .37, tur: 2.2, ray: 1.1, exp: .5 },
