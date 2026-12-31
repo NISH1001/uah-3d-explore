@@ -12,7 +12,7 @@ const DECK = [26, 60, 0, 0], STONE = [25, 215, 0, 7], ALU = 0xd2d5d6, DARK = 0x1
 export const HIGH_ = 5.6, LOW_ = 3.1, FAR = 4.4, MIDDLE = 36, BEAM = 46;
 export const TABLES = [...[38, 41.3, 44.4].flatMap(q => [[-10.6, q], [-7.3, q]]), ...[41.3, 44.4].flatMap(q => [[-17.8, q], [-14.5, q]]), ...[47.7, 50.9].flatMap(q => [-17.8, -14.5, -11.2, -7.9, -4.6, -1.3].map(p => [p, q])), ...[54.1, 57.1].flatMap(q => [-7, -3.7, -.4].map(p => [p, q]))];
 const PANELS = [...[37.8, 40.8, 43.8].flatMap(q => [-9.8, -5.2].map(p => [p, q, LOW_])), ...[41.6, 44.4].map(q => [-16.4, q, LOW_]), ...[48, 51.2].flatMap(q => [-17, -12.4, -7.8, -3.2].map(p => [p, q, FAR])), ...[55, 57.6].flatMap(q => [-6.4, -1.8].map(p => [p, q, FAR]))];
-export const DINING = { name: 'dining', soon: true, box: [[17.4, RAISE, 107.6], [46.4, RAISE + HIGH_, 146.2]], mid: up(-8, 1.6, 47.5), bright: 1.8, wall: 1, air: 0,
+export const DINING = { name: 'dining', box: [[17.4, RAISE, 107.6], [46.4, RAISE + HIGH_, 146.2]], mid: up(-8, 1.6, 47.5), bright: 1.8, wall: 1, air: 0,
   lamps: () => [...[[-10, 34.4], [-5.4, 34.4], [-.6, 34.4]].map(([p, q]) => [up(p, HIGH_ - .5, q), up(p, 0, q), 330, 74, .2, WARM]), ...PANELS.map(([p, q, h]) => [up(p, h - .06, q), up(p, 0, q), 210, 120, .4, WARM])],
   glow: [{ at: up(-.5, 2.7, 37.5), size: [3, 12], to: up(-.5, 0, 37.5), watts: 170, color: [1, .95, .86] }, { at: up(-9, .3, 50), size: [14, 8], to: up(-9, 4, 50), watts: 80, color: [1, .95, .88] }, { at: up(-8, .3, 40), size: [8, 8], to: up(-8, 3, 40), watts: 55, color: [1, .95, .88] }, { at: up(-6.5, .3, 34.3), size: [8, 2.4], to: up(-6.5, 5, 34.3), watts: 50, color: [1, .94, .85] }],
   day: { sky: 4.4, color: [.78, .89, 1], ground: .24 } };

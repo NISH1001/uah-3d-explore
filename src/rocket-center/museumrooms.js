@@ -65,7 +65,7 @@ export const ROOMS = [
 ];
 // the hall's glass in the south, after public pictures of 2025: a pair of doors with glass over it, windows east of it, more in the wall that stands further back. [a from, a to, b, foot, head], over FLOOR; where along the wall each stands is good to about three metres
 export const SOUTH = { a0: -22.5, a1: -20, h: 2.3, top: 5.05, glass: [[-22.5, -20, 75.9, 2.3, 5.05], [-19.7, -14.7, 75.9, .45, 5.05], [-14.1, -9.2, 72.4, 1.4, 5.05]] };
-// openings, each a line across the way: the walls on both sides of it give way
+// openings, each a line across the way: the walls on both sides of it give way; mute: no plate over it
 export const GAPS = [
   { p: [-32.56, 23.75], q: [-28.89, 23.75], h: 3.72, bare: true }, { p: [-32, 34.7], q: [-29.4, 34.7], h: 2.6 }, { p: [-37.3, 35.5], q: [-37.3, 37.8], h: 2.5 },      // the tunnel, then right into Space Craze
   { p: [-37.3, 42.8], q: [-37.3, 46.2], h: 2.8 }, { p: [-37.3, 56], q: [-37.3, 58.8], h: 2.9 }, { p: [-36.6, 65.8], q: [-33.6, 65.8], h: 2.9 },      // out of it to the raised way along the great hall; Mars has this one door; the way ends at the weather
@@ -73,11 +73,11 @@ export const GAPS = [
   { p: [-.6, 35.2], q: [-.6, 38.2], h: 3.2 }, { p: [-.6, 39.4], q: [-.6, 50], h: 3.2 }, { p: [-.6, 53.4], q: [-.6, 62], h: 3.2 },      // from the hall to the walkway beside it: at the head of the ramp, and over two wide flights of steps
   { p: [3.7, 40.7], q: [3.7, 45.2], h: 3 }, { p: [3.7, 46.2], q: [3.7, 64.7], h: 3 }, { p: [3.7, 67.6], q: [3.7, 76.5], h: 6.8 },      // the open fronts of the play area, Spark!Lab and HyperShip
   { p: [-.1, 77.1], q: [3.2, 77.1], h: 3.4 }, { p: [-.6, 73], q: [-.6, 76.1], h: 3.2 },      // the walkway ends in the hall of the simulators; before that the stair to the restrooms on the right
-  { p: askew(5.8, -.2), q: askew(8.7, -.2), h: 3 },      // the gate from the simulators into the training hall
-  { p: askew(5.43, 15.6), q: askew(7.01, 16.87), h: 2.3 },      // the glass door beside the tank
+  { p: askew(5.8, -.2), q: askew(8.7, -.2), h: 3, mute: true },      // the gate from the simulators into the training hall
+  { p: askew(5.43, 15.6), q: askew(7.01, 16.87), h: 2.3, mute: true },      // the glass door beside the tank
   { p: park(4, -3.12), q: park(16.4, -3.12), h: 3.7 },      // the glass front to the Rocket Park, with its two pairs of doors
   { p: askew(EXIT.side, 7.1), q: askew(WALL, 7.1), h: 3.88, bare: true }, { p: askew(EXIT.to + .2, 28), q: askew(EXIT.to + .2, EXIT.end), h: 5.4, bare: true },      // from the simulators into the exit hall, and from there into the corridor, all open
-  { p: askew(-4.3, 33.2), q: askew(1.3, 33.2), h: 3.1 }, { p: askew(59, 27.8), q: askew(62, 27.8), h: 3 },      // into the dining room; at the corridor's far end into the training hall
+  { p: askew(-4.3, 33.2), q: askew(1.3, 33.2), h: 3.1 }, { p: askew(59, 27.8), q: askew(62, 27.8), h: 3, mute: true },      // into the dining room; at the corridor's far end into the training hall
   { p: [SOUTH.a0, 76.05], q: [SOUTH.a1, 76.05], h: SOUTH.h },      // out of the sunken middle of the hall to the head of the ramp from the park
   { p: [22.15, 30.4], q: [22.15, 34.2], h: 2.9 }, { p: [36.6, 44.8], q: [36.6, 48.4], h: 2.7 },
 ];
