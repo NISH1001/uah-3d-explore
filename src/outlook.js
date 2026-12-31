@@ -72,6 +72,8 @@ const away = (h, e) => { const s = h.n.dot(b.subVectors(e, h.c[0])); return Math
 
 export class Outlook {
   // o: renderer, camera, sun, touch, inside(eye) for the café, houses: the others; `into`: the house whose rooms are also looked into from outside
+  // more houses, of a part of the town that is made later
+  join(l) { this.houses.push(...l); for (const h of l) for (const g of h.own || []) g.traverse(q => { q.indoor_ = true; }); }
   constructor(o) { Object.assign(this, o); this.into = o.houses?.[0]; this.houses = [{ holes: HOLES, inside: o.inside, home, dark: true, own: o.own }, ...o.houses || []]; this.n = 0; this.was = false; this.off = false; this.peek = null; this.asked = new Asked(o.renderer); this.list = []; this.loose = []; this.left = []; this.age = this.turn = 0; this.seat = Array(16).fill(0); for (const h of this.houses) for (const g of h.own || []) g.traverse(q => { q.indoor_ = true; }); }
   // Does an opening show this, seen from outside?
   shows(s) { return !this.peek || through(s); }

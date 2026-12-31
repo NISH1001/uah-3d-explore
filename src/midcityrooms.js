@@ -20,8 +20,8 @@ import { buildGfiber } from './roomgfiber.js';
 import { buildIndie } from './roomindie.js';
 import { buildJeff } from './roomjeff.js';
 
-export function buildRooms(K, F, terrain) {
-  const out = new THREE.Group(), L = []; for (const f of [buildKamado, buildREI, buildBlueOak, buildCmm, buildKungfu, buildBao, buildSalt, buildDave, buildHigh, buildTupelo, buildFranklin, buildBarre, buildMaison, buildPerseus, buildSqueeze, buildGfiber, buildIndie, buildJeff]) { const t = performance.now(), g = [f(K, F, terrain)].flat().filter(Boolean); if (!g.length) continue; L.push(...g); if (import.meta.env.DEV) (globalThis.roomTimes ||= []).push([g[0].name, Math.round(performance.now() - t)]); } out.add(...L);
+export function* buildRooms(K, F, terrain) {
+  const out = new THREE.Group(), L = []; for (const f of [buildKamado, buildREI, buildBlueOak, buildCmm, buildKungfu, buildBao, buildSalt, buildDave, buildHigh, buildTupelo, buildFranklin, buildBarre, buildMaison, buildPerseus, buildSqueeze, buildGfiber, buildIndie, buildJeff]) { const t = performance.now(), g = [f(K, F, terrain)].flat().filter(Boolean); if (!g.length) continue; L.push(...g); if (import.meta.env.DEV) (globalThis.roomTimes ||= []).push([g[0].name, Math.round(performance.now() - t)]); yield 'room after ' + g[0].name; } out.userData.list = L;
   out.userData.houses = L.map(g => g.userData.house).filter(Boolean);
   out.userData.show = (P, e, high) => { nextFrame(); for (const g of L) g.userData.show(P, e, high); }; out.userData.people = p => { for (const g of L) g.userData.people(p); }; return out;
 }
