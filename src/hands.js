@@ -17,7 +17,7 @@ function arm(rig, s, to) { const a = rig.bones['arm' + s].o, f = rig.bones['fore
 export function reach(rig, s, to, w = 1) {
   const d = arm(rig, s, to); if (d.far > d.all * .985 || d.far < Math.abs(d.up - d.low) + .02) return false; if (w <= 0) return true; const a = rig.bones['arm' + s].o, f = rig.bones['fore' + s].o; KEEP[0].copy(a.quaternion); KEEP[1].copy(f.quaternion);
   D.copy(to).sub(S).normalize(); const along = (d.up * d.up - d.low * d.low + d.far * d.far) / (2 * d.far), off = Math.sqrt(Math.max(0, d.up * d.up - along * along));
-  A.set(s === 'R' ? 1 : -1, 0, 0).applyQuaternion(rig.root.getWorldQuaternion(Q)); P.set(0, -1, 0).addScaledVector(A, .4); P.addScaledVector(D, -P.dot(D)).normalize();      // the elbow hangs down and a little outward
+  A.set(s === 'R' ? .22 : -.22, 0, .75).applyQuaternion(rig.root.getWorldQuaternion(Q)); P.set(0, -1, 0).add(A); P.addScaledVector(D, -P.dot(D)).normalize();      // the elbow hangs down, a little outward, and goes back when the thing is close and low
   T.copy(S).addScaledVector(D, along).addScaledVector(P, off); aim(a, E.sub(S).normalize(), A.copy(T).sub(S).normalize()); a.updateWorldMatrix(false, true);
   f.getWorldPosition(E); B.copy(tip(rig, s)); f.localToWorld(B); aim(f, B.sub(E).normalize(), A.copy(to).sub(E).normalize());
   if (w < 1) { Q.copy(a.quaternion); a.quaternion.copy(KEEP[0]).slerp(Q, w); Q.copy(f.quaternion); f.quaternion.copy(KEEP[1]).slerp(Q, w); } a.updateWorldMatrix(false, true); return true;
