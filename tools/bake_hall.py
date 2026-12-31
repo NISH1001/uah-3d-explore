@@ -8,7 +8,7 @@ src, out, rays = sys.argv[sys.argv.index('--') + 1:][:3]; A = json.load(open(src
 rd = lambda k, t, w: np.fromfile(f'{src}/{k}.bin', t).reshape(-1, w)
 P, N, C, K, I = rd('P', np.float32, 3).astype(float), rd('N', np.int8, 3) / 127., rd('C', np.uint8, 3), rd('K', np.uint8, 4), rd('I', np.uint32, 3).astype(np.int64); B = lambda p: np.stack([p[..., 0], -p[..., 2], p[..., 1]], -1)
 kind = K[:, 0]; tone = (C / 255.) ** 2.2; glow = np.zeros_like(tone)
-s = kind == 6; glow[s] = np.minimum(tone[s] * (K[s, 2:3] / 60.), 12); s = kind == 15; glow[s] = tone[s] * 1.1; tone[kind == 4] *= .62; s = (kind >= 16) & (kind <= 19); tone[s] *= .8; tone[kind == 5] = .15; tone[kind == 20] = .3; tone = np.minimum(tone, .85)
+s = kind == 6; glow[s] = np.minimum(tone[s] * (K[s, 2:3] / 60.), 12); s = kind == 15; glow[s] = tone[s] * 1.1; tone[kind == 4] *= .62; s = (kind >= 16) & (kind <= 19); tone[s] *= .8; tone[kind == 20] = .3; s = (kind == 20) & (P[:, 1] > 2); glow[s] = (1.0, .9, .76); tone = np.minimum(tone, .85)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; cy = sc.cycles
 try:
     pr = bpy.context.preferences.addons['cycles'].preferences; pr.compute_device_type = 'METAL'; pr.get_devices()
@@ -34,20 +34,21 @@ part('all', I[~cloth]);
 if cloth.any(): part('cloth', I[cloth], thin=.5)
 (a0, b0), (a1, b1) = A['FLOOR_']['lo'], A['FLOOR_']['hi']; W, H = A['FLOOR_']['n']; LEN = A['LEN']
 slab = lambda name, c, t: mesh(name, B(np.array(c, float)), np.array([[0, 1, 2], [0, 2, 3]]), np.full((4, 3), t)); flat = lambda x0, z0, x1, z1, y: [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]]
-hall = mesh('floor', B(np.array(flat(a0, b0, a1, b1, 0), float)), np.array([[0, 1, 2], [0, 2, 3]]), np.full((4, 3), .15), uv=np.array([[0, 1], [1, 1], [1, 0], [0, 0]]))
+hall = mesh('floor', B(np.array(flat(a0, b0, a1, b1, 0), float)), np.array([[0, 2, 1], [0, 3, 2]]), np.full((4, 3), .28), uv=np.array([[0, 1], [1, 1], [1, 0], [0, 0]]))
 # outside: the terrace, the ground below it, and a lid and two walls so that nothing comes in where the shapes leave a slit
 slab('terrace', flat(-90, -90, 133, 1.6, -.2), .3); slab('ground', flat(-90, -90, 300, 160, -4.6), .28); slab('lid', flat(-.5, 1.7, LEN + .05, 30, 19.75), .05); slab('south', [[-.5, -1, 29.6], [LEN, -1, 29.6], [LEN, 20, 29.6], [-.5, 20, 29.6]], .1); slab('west', [[-.1, -1, 1.7], [-.1, -1, 30], [-.1, 20, 30], [-.1, 20, 1.7]], .1)
 spot = lambda q: Vector((q[0], -q[2], q[1]))
 def lamp(p, to, watts, half, size, hue): l = bpy.data.lights.new('l', 'SPOT'); l.energy = watts; l.spot_size = np.radians(half * 2); l.spot_blend = .8; l.shadow_soft_size = size; l.color = hue; o = bpy.data.objects.new('l', l); a, b = spot(p), spot(to); o.location = a; o.rotation_euler = (b - a).to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(o)
 Q = A['CANS']
 for i in range(Q['n']):
-    for t in Q['t']: s = Q['from'] + Q['step'] * i + .35; lamp((s, Q['h'] - .15, t), (s, 0, t), 340, 38, .12, (1, .88, .72))      # a hand beside the girder
+    for t in Q['t']: s = Q['from'] + Q['step'] * i + .35; lamp((s, Q['h'] - .15, t), (s, 0, t), 1300, 62, .2, (1, .88, .72))      # a hand beside the girder
 for t, hue in ((10.5, (.1, 1, .25)), (12.2, (1, .08, .06)), (13.8, (.1, 1, .25)), (15.4, (1, .08, .06)), (17, (.1, 1, .25))): lamp((2.4, 9.3, t), (9, 0, t), 260, 30, .1, hue)
-for x, y, z, w in ((152.4, 4.9, 30, 420), (152.4, 4.9, 43, 420), (146.8, 4.9, 38, 300), (160, -.9, 24, 260), (168, -.9, 27, 260), (176, -.9, 30, 260), (184, -.9, 33, 260)): lamp((x, y, z), (x, y - 4, z), w, 70, .3, (1, .9, .78))      # lobby: rough
+for x, y, z, w in ((152.4, 4.9, 29, 200), (156, 4.9, 41, 200), (147, 4.9, 38, 200), (148, 4.9, 31, 200), (158, 4.9, 35, 200), *((x, -.75, z, 90) for x, z in ((147, 22), (150, 27), (154, 30), (159, 33), (164, 36), (169, 39.5), (175, 41.5), (181, 41.5)))): lamp((x, y, z), (x, y - 4, z), w, 80, .3, (1, .92, .82))      # lobby: rough
 say('shapes', len(P), len(I))
-def bake(o, w, h, margin=0):
+def bake(o, w, h, margin=0, more=1):
+    keep = cy.samples; cy.samples = keep * more; cy.use_denoising = more > 1
     img = bpy.data.images.new('b', w, h, float_buffer=True, is_data=True); bpy.ops.object.select_all(action='DESELECT'); bpy.context.view_layer.objects.active = o; o.select_set(True); t = o.data.materials[0].node_tree; n = t.nodes.new('ShaderNodeTexImage'); n.image = img; t.nodes.active = n
-    bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, margin=margin, margin_type='EXTEND', use_clear=True); a = np.empty(w * h * 4, np.float32); img.pixels.foreach_get(a); t.nodes.remove(n); bpy.data.images.remove(img); say('baked', o.name, w, h); return a.reshape(h, w, 4)[::-1, :, :3].copy()
+    bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, margin=margin, margin_type='EXTEND', use_clear=True); a = np.empty(w * h * 4, np.float32); img.pixels.foreach_get(a); t.nodes.remove(n); bpy.data.images.remove(img); cy.samples = keep; cy.use_denoising = False; say('baked', o.name, w, h); return a.reshape(h, w, 4)[::-1, :, :3].copy()
 # ---- the places in the air: six tiny sails in each block, one towards every side; nothing else sees them
 tree = BVHTree.FromPolygons(B(P).tolist(), I.tolist(), all_triangles=True); face = B(N[I].mean(1)); d14 = [Vector(v).normalized() for v in [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1), (1, 1, 1), (1, 1, -1), (1, -1, 1), (1, -1, -1), (-1, 1, 1), (-1, 1, -1), (-1, -1, 1), (-1, -1, -1)]]
 def buried(p):      # does most of what one sees from here show its back?
@@ -69,9 +70,9 @@ for k in ('camera', 'diffuse', 'glossy', 'transmission', 'volume_scatter', 'shad
 cam = bpy.data.cameras.new('c'); cam.type = 'PANO'; pan = cam if hasattr(cam, 'panorama_type') else cam.cycles; pan.panorama_type = 'EQUIRECTANGULAR'; eye = bpy.data.objects.new('c', cam); eye.rotation_euler = (np.pi / 2, 0, 0); sc.collection.objects.link(eye); sc.camera = eye
 R = A['ROUND']; w, tall = R['w'], R['tall']; EYES = [(s, R['h'], R['t']) for s in R['hall']] + R['lobby']
 def around(q):
-    eye.location = spot(q); sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = w * 2, tall * 2, 100; keep = cy.samples; cy.samples = 160; cy.use_denoising = True; sc.view_settings.view_transform = 'Raw'; sc.render.image_settings.file_format = 'OPEN_EXR'; tmp = src + '/round.exr'; sc.render.filepath = tmp; bpy.ops.render.render(write_still=True)
+    eye.location = spot(q); sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = w * 2, tall * 2, 100; keep = cy.samples; cy.samples = min(160, max(48, int(rays))); cy.use_denoising = True; sc.view_settings.view_transform = 'Raw'; sc.render.image_settings.file_format = 'OPEN_EXR'; tmp = src + '/round.exr'; sc.render.filepath = tmp; bpy.ops.render.render(write_still=True)
     i = bpy.data.images.load(tmp); a = np.empty(w * tall * 16, np.float32); i.pixels.foreach_get(a); bpy.data.images.remove(i); cy.samples = keep; cy.use_denoising = False; return np.minimum(a.reshape(tall * 2, w * 2, 4)[::-1, :, :3], 40).reshape(tall, 2, w, 2, 3).mean((1, 3))
-def all_(): r = [around(q) for q in EYES]; say('seen all round'); return bake(hall, W, H, 1), bake(sails, SW, SH).reshape(-1, 3)[:m].reshape(-1, 6, 3), r
+def all_(): r = [around(q) for q in EYES]; say('seen all round'); return bake(hall, W, H, 1, 4), bake(sails, SW, SH).reshape(-1, 3)[:m].reshape(-1, 6, 3), r
 lamps = all_()
 for o in list(sc.objects):
     if o.type == 'LIGHT': o.hide_render = True
@@ -115,4 +116,11 @@ def smooth(v, axis, far, soft_):
     return num / den[..., None]
 f = [near(smooth(smooth(q[0], 0, 3, .2), 1, 3, .2), under, 200) for q in (lamps, day)]; print('floor day', np.percentile(f[1].mean(-1), [5, 50, 95, 100]).round(3).tolist(), 'lamps', np.percentile(f[0].mean(-1), [5, 50, 95, 100]).round(3).tolist(), 'below something', int(under.sum()))
 F = np.concatenate([np.sqrt(f[0] / TOP['floorLamp']), np.sqrt(f[1] / TOP['floorDay'])]); save('hall_floor', F, 88); save('hall_floor_small', F[:, :W // 2 * 2].reshape(H, 2, W // 2, 2, 3).mean((1, 3)), 86)
-r = [q for l, d in zip(lamps[2], day[2]) for q in (np.sqrt(l / TOP['roundLamp']), np.sqrt(d / TOP['roundDay']))]; save('hall_round', np.concatenate([np.concatenate(r[i:i + 4], 1) for i in range(0, len(r), 4)]), 90); say('done')
+r = [q for l, d in zip(lamps[2], day[2]) for q in (np.sqrt(l / TOP['roundLamp']), np.sqrt(d / TOP['roundDay']))]; save('hall_round', np.concatenate([np.concatenate(r[i:i + 4], 1) for i in range(0, len(r), 4)]), 90); 
+# ---- for the mirror of the floor: what stands on it, seen from above, in cells of 25 cm: its colour, and in alpha its height in 5 m. What only hangs above (the rocket) stays out, the shader draws that from its form
+Qc = .25; w, h = int(np.ceil(145.1 / Qc)), int(np.ceil(27.4 / Qc)); T = P[I]; k = (T[:, :, 1].min(1) < 5) & (T[:, :, 1].max(1) > .03) & (T[:, :, 0].max(1) > 0) & (T[:, :, 0].min(1) < 145.1) & (T[:, :, 2].max(1) > 2) & (T[:, :, 2].min(1) < 29.4); T, c = T[k], (tone + np.minimum(glow, 1.5))[I[k]].mean(1); rng = np.random.default_rng(4)
+a, b = T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]; n = np.minimum(400000, np.ceil(.5 * np.linalg.norm(np.cross(a, b), axis=1) / .05 ** 2 * 3).astype(int)); i = np.repeat(np.arange(len(T)), n); u, v = rng.random((2, len(i))); q = u + v > 1; u[q], v[q] = 1 - u[q], 1 - v[q]; p = T[i, 0] + a[i] * u[:, None] + b[i] * v[:, None]
+k = (p[:, 1] > .03) & (p[:, 1] < 5) & (p[:, 0] > 0) & (p[:, 0] < 145.1) & (p[:, 2] > 2) & (p[:, 2] < 29.4); p, i = p[k], i[k]; g = np.minimum(h - 1, ((p[:, 2] - 2) / Qc).astype(int)) * w + np.minimum(w - 1, (p[:, 0] / Qc).astype(int)); low = np.full(w * h, 9.); np.minimum.at(low, g, p[:, 1]); top = np.zeros(w * h); np.maximum.at(top, g, p[:, 1])
+k = p[:, 1] < 3; n = np.bincount(g[k], minlength=w * h); c = np.stack([np.bincount(g[k], c[i[k], j], w * h) for j in range(3)], -1) / np.maximum(n, 1)[:, None]; raw = ((low < .9) & (n > 5)).reshape(h, w); nine = lambda a: [np.roll(a, (y, x), (0, 1)) for y in (-1, 0, 1) for x in (-1, 0, 1)]; wide = np.logical_or.reduce(nine(np.logical_and.reduce(nine(raw)))) & raw
+on = wide.ravel() | ((low < .9) & (n > .62 * 1200 * Qc * np.maximum(np.minimum(top, 3), .15)) & (top > 1.35)); on = on.reshape(h, w); c = near(c.reshape(h, w, 3), ~on, 6); a = np.where(on, np.maximum(.03, np.minimum(top.reshape(h, w), 5) / 5), .008)
+i = bpy.data.images.new('m', w, h, alpha=True, is_data=True); i.alpha_mode = 'CHANNEL_PACKED'; i.pixels.foreach_set(np.concatenate([np.clip(c, 0, 1) ** (1 / 2.2), a[..., None]], 2)[::-1].astype(np.float32).ravel()); i.file_format = 'WEBP'; i.filepath_raw = os.path.join(out, 'models/hall_mirror.webp'); i.save(quality=100); say('saved mirror', w, h, os.path.getsize(i.filepath_raw) // 1024, 'kB', int(on.sum()), 'cells'); say('done')

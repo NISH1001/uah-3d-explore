@@ -13,7 +13,7 @@ export const AIR = {
   lobby: { lo: [134, -4.25, -16], hi: [206, 5.3, 48], n: [96, 14, 86], small: [64, 10, 56], pow: 1 },
 };
 export const FLOOR_ = { lo: [0, 2], hi: [145.2, 29.4], n: [1742, 330] };
-export const ROUND = { hall: [8, 32, 56, 80, 104, 132], t: 12, h: 2.5, lobby: [[152.4, 1.7, 30], [172, -2.6, 28]], w: 256, tall: 128 };
+export const ROUND = { hall: [8, 32, 56, 80, 104, 132], t: 12, h: 2.5, lobby: [[152.4, 1.7, 30], [161, -2.6, 34]], w: 256, tall: 128 };
 // the lamps of the hall: white round cans on short stems below the girders
 export const CANS = { from: 5.2, step: 7.4, n: 19, t: [5.2, 9.7, 13.3, 18, 21.7, 26.6], h: 16 };
 
@@ -29,13 +29,15 @@ async function air(room, touch, rest) {
 async function round() { const { w, tall } = ROUND, p = read(await load('hall_round')), across = p.width / w, n = across * p.height / tall, o = new Uint8Array(w * tall * 4 * n), src = new Uint32Array(p.data.buffer), to = new Uint32Array(o.buffer); for (let i = 0; i < n; i++) for (let y = 0; y < tall; y++) { const a = ((i / across | 0) * tall + y) * p.width + i % across * w; to.set(src.subarray(a, a + w), (i * tall + y) * w); }
   const t = new THREE.DataArrayTexture(o, w, tall, n); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true; return t; }
 async function floor(touch) { const b = await load('hall_floor', touch), t = new THREE.Texture(b); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; t.addEventListener('dispose', () => b.close()); return t; }
+// what stands on the floor, seen from above: colour, and in alpha its height in 5 m; for the mirror of the floor. Phones do without
+async function stand() { const t = await new THREE.TextureLoader().loadAsync('models/hall_mirror.webp'); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; return t; }
 const none = (() => { let t; return () => t ||= (() => { const q = new THREE.Data3DTexture(new Uint8Array(4), 1, 1, 1); q.needsUpdate = true; return q; })(); })(), flat = (() => { let t; return () => t ||= (() => { const q = new THREE.DataArrayTexture(new Uint8Array(4), 1, 1, 1); q.needsUpdate = true; return q; })(); })();
 export const lightUniforms = () => ({ uBaked: { value: 0 }, uAir: { value: [none(), none(), none(), none()] }, uAirL: { value: [none(), none(), none(), none()] }, uFloorL: { value: null }, uRound: { value: flat() } });
 // Fetches the pictures one after the other and lets the new light come up within a second. step() is called for every picture of the game.
 export class HallLight {
   constructor(u, touch) { Object.assign(this, { u, touch, state: 0, on: 0 }); }
   async fetch(renderer) {
-    this.state = 1; const rest = () => new Promise(requestAnimationFrame), give = async t => { for (const q of [].concat(t)) { await rest(); renderer.initTexture(q); } return t; }; try { const u = this.u, t = this.touch, got = { uFloorL: await give(await floor(t)), uAir: await give(await air('hall', t, rest)), uAirL: await give(await air('lobby', t, rest)), uRound: await give(await round()) }; for (const k in got) u[k].value = got[k]; this.state = 2; }
+    this.state = 1; const rest = () => new Promise(requestAnimationFrame), give = async t => { for (const q of [].concat(t)) { await rest(); renderer.initTexture(q); } return t; }; try { const u = this.u, t = this.touch, got = { uFloorL: await give(await floor(t)), uAir: await give(await air('hall', t, rest)), uAirL: await give(await air('lobby', t, rest)), uRound: await give(await round()), ...t ? {} : { uStand: await give(await stand()) } }; for (const k in got) u[k].value = got[k]; if (!t) u.uMaps.value.y = 1; this.state = 2; }
     catch (e) { console.warn('The light of the long hall did not load', e); this.state = 3; }
   }
   step(renderer) { if (!this.state) this.fetch(renderer); if (this.state === 2 && this.on < 1) { this.on = Math.min(1, this.on + .03); this.u.uBaked.value = this.on; } }
@@ -45,7 +47,9 @@ const f = x => { const s = (+x).toFixed(4); return x < 0 ? `(${s})` : s; }, v3 =
 const block = (name, tex, A) => `vec3 ${name}(vec3 p,vec3 n){vec3 q=clamp((p-${v3(A.lo)})/${v3(A.hi.map((h, i) => h - A.lo[i]))},0.,1.);q.y=pow(q.y,${f(1 / A.pow)});vec3 z=vec3(textureSize(${tex}[0],0)).xzy;q=((z-1.)*q+.5)/z;vec4 a=textureLod(${tex}[0],q.xzy,0.),b=textureLod(${tex}[1],q.xzy,0.),c=textureLod(${tex}[2],q.xzy,0.),d=textureLod(${tex}[3],q.xzy,0.);vec3 w=n*n,s=step(0.,n),e=mix(b.rgb,a.rgb,s),l=mix(d.rgb,c.rgb,s);return uDay*(DAYK*${f(TOP.day)}*dot(e*e,w))+uLamp*(LAMPK*${f(TOP.lamp)}*dot(l*l,w))*vec3(a.a,b.a,c.a);}`;
 // for hallmesh.js: air() for the hall, airL() for the lobby, ground() for the hall's floor, all_() what is seen all round
 export const LIGHT = `uniform float uBaked;
-const float DAYK=2.6,LAMPK=1.;
+const float DAYK=3.4;
+// in the evening the lamps are all there is, and the eye gets used to them
+#define LAMPK (1.7*mix(2.1,1.,smoothstep(.15,.6,uDay.g/max(uLamp.g,.001))))
 #if HALL
 uniform sampler3D uAir[4];uniform sampler2D uFloorL;
 ${block('air', 'uAir', AIR.hall)}
@@ -55,11 +59,11 @@ vec3 ground(vec3 p){vec2 q=(p.xz-vec2(${FLOOR_.lo.map(f)}))/vec2(${FLOOR_.hi.map
 uniform sampler3D uAirL[4];
 ${block('airL', 'uAirL', AIR.lobby)}
 #endif
-#if HALL||LOB_
+#if HALL||LOB_||H8
 uniform sampler2DArray uRound;
 vec3 one(vec3 o,vec3 d,vec3 m,float i,vec3 lo,vec3 hi,float lod){vec3 k=1./(abs(d)+1e-4)*sign(d+1e-6),e=max((lo-o)*k,(hi-o)*k),q=normalize(o+d*max(0.,min(e.x,min(e.y,e.z)))-m);vec2 h=vec2(atan(q.x,q.z)*.1591549+.5,acos(clamp(q.y,-1.,1.))*.3183099);vec3 a=textureLod(uRound,vec3(h,i*2.),lod).rgb,b=textureLod(uRound,vec3(h,i*2.+1.),lod).rgb;return uLamp*a*a*(LAMPK*${f(TOP.roundLamp)})+uDay*b*b*(DAYK*${f(TOP.roundDay)});}
 #endif
-#if HALL
+#if HALL||H8
 vec3 all_(vec3 o,vec3 d,float lod){float x=o.x,i=0.,a=0.;${ROUND.hall.slice(1).map((s, i) => `if(x>${f(ROUND.hall[i])}){i=${f(i)};a=clamp((x-${f(ROUND.hall[i])})/${f(s - ROUND.hall[i])},0.,1.);}`).join('')}vec3 lo=vec3(.1,0.,2.),hi=vec3(145.1,18.8,29.4);
   float p=${ROUND.hall.slice(0, -1).map((s, i) => `i<${i}.5?${f(s)}:`).join('')}${f(ROUND.hall.at(-1))},q=${ROUND.hall.slice(1).map((s, i) => `i<${i}.5?${f(s)}:`).join('')}${f(ROUND.hall.at(-1))};
   vec3 c=vec3(0.);if(a<.99)c+=(1.-a)*one(o,d,vec3(p,${f(ROUND.h)},${f(ROUND.t)}),i,lo,hi,lod);if(a>.01)c+=a*one(o,d,vec3(q,${f(ROUND.h)},${f(ROUND.t)}),i+1.,lo,hi,lod);return c;}
