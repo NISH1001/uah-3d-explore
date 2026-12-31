@@ -49,7 +49,7 @@ const block = (name, tex, A) => `vec3 ${name}(vec3 p,vec3 n){vec3 q=clamp((p-${v
 export const LIGHT = `uniform float uBaked;
 const float DAYK=4.2;
 // in the evening the lamps are all there is, and the eye gets used to them
-#define LAMPK (.95*mix(1.6,1.,smoothstep(.15,.6,uDay.g/max(uLamp.g,.001))))
+#define LAMPK (.95*mix(1.75,1.,smoothstep(.15,.6,uDay.g/max(uLamp.g,.001))))
 #if HALL
 uniform sampler3D uAir[4];uniform sampler2D uFloorL;
 ${block('air', 'uAir', AIR.hall)}
