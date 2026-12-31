@@ -67,5 +67,5 @@ export function sims(M, { shell, slab, block, moved, solid, T, S }) {
   // ---- seats with goggles in a row before a black wall, over it their name
   moved(M, T0[0], T0[1], TURN, () => { const X = -12.1; M.box(.12, 2.7, 5.2, X, 0, -7.6, DARK, PAINT); block(.12, 2.7, 5.2, X, 0, -7.6); { const s = T('VR EXPLORER', 80, '#f4f3ee'); M.board(X + .07, 2.1, -7.6, .42 * s.ratio, .42, 1, 0, s, DARK, INK); M.box(.05, .05, 4.6, X + .12, 2.62, -7.6, 0xe9f0ff, [6, 0, 66, 0]); }
     for (let i = 0; i < 6; i++) { const z = -9.7 + i * .84; block(.8, .5, .7, X + .6, 0, z); M.box(.62, .13, .6, X + .62, .36, z, 0x1b1d22, CLOTH); M.box(.12, .78, .58, X + .3, .46, z, 0x1b1d22, CLOTH); M.box(.1, .2, .32, X + .3, 1.24, z, 0x24407e, CLOTH); M.box(.4, .36, .4, X + .6, 0, z, 0x55585c, PAINT); for (const e of [-1, 1]) M.box(.46, .06, .08, X + .6, .6, z + e * .33, DARK, PAINT); M.box(.1, .1, .19, X + .75, .5, z, DARK, [0, 180, 0, 0]); } });
-  label('VR Explorer', ...askew(-9.6, -5.2), .8, -.4);
+  label('VR Explorer', ...askew(-10.9, -4.6), .8, -.4);
 }
