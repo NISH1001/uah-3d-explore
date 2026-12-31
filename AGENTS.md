@@ -22,6 +22,7 @@ Never put real room numbers on the public site or in the public repo. Showing th
 - **A new area on the map raises the middle number**, and the last one starts again at 0: `0.13.2` becomes `0.14.0`.
 - **Everything else raises only the last number**: fixes, patches, faster loading, improvements to a place that is there already. `0.13.1` becomes `0.13.2`.
 - A release with both counts as a new area.
+- A change to how the whole game works may raise the middle number too, if the owner says so: `0.14.0` is the one that loads and frees areas by itself.
 - Changes only to documents, such as `README.md` or this file, need no new version.
 - The first number stays 0 until the owner says otherwise.
 
@@ -80,6 +81,8 @@ The map keeps growing, and it must still run on a phone. Whatever is added costs
 - **Build in small pieces.** Work that takes longer than a few milliseconds is spread over several frames (`rest()` in `museumkit.js`, generators in `guide.js`). No frame may freeze the picture.
 - **Light is worked out beforehand.** Rooms get their light from Blender (`node tools/bake_room.mjs <room>`), not from extra lamps. Only the sun casts moving shadows.
 - **Reuse materials.** Every new kind of material is another shader, and those are built on a first visit. Make them ready before they are seen (`src/firstlook.js`).
+- **Nothing waits for a shader, and nothing is missing.** On a first visit the browser still has to build them. Until a shader is there, large things wear a plain look in one colour (`src/ready.js`). A material whose own colour says nothing, such as water, the sky or a ground whose picture is only a key, needs `plain_` (a colour) or `key_` (turns the key into colours). To see it, start with a browser profile that has never seen the game and jump somewhere at once: no black sky, no holes, no garish stripes.
+- **Browsers that can't say when a shader is ready** (no `KHR_parallel_shader_compile`; Firefox is one) build one at a time, the most conspicuous first (`src/onebyone.js`). Each one stops the picture for about an eighth of a second there, so every shader saved counts double. Ask for the feature, never for the browser's name.
 - **Small files.** Models are packed (`npm run models`), pictures are WebP, and phones get smaller ones.
 - **Doors stay shut until the room behind them is there**, so that nobody walks into an empty shell. Whoever is inside can always get out.
 - **Walls are known before they are drawn.** After changing a room of the museum run `node tools/museum_solids.mjs`, or the guide leads people through walls.
