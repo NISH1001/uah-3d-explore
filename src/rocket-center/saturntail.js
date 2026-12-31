@@ -25,8 +25,11 @@ async function shape(o, rest) {
   }
   const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(n > 65535 ? I : new Uint16Array(I), 1)); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('side', new THREE.BufferAttribute(D, 4, true)); g.setAttribute('tint', new THREE.BufferAttribute(C, 4, true)); g.setAttribute('make', new THREE.BufferAttribute(K, 4)); g.setAttribute('spot', new THREE.BufferAttribute(T, 2, true)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
 }
+// in the hall a gap lies between the command module and the service module: all that is before it moves on; the two faces it shows are drawn in saturnhall.js
+export const GAP = [24.08, .75];
+const apart = g => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getX(i) < GAP[0]) p.setX(i, p.getX(i) - GAP[1]); g.computeBoundingSphere(); g.computeBoundingBox(); };
 export async function saturnTail([scene, , first, second, third], mat, touch, rest) {
-  const all = new THREE.Group(), G = []; for (let i = touch ? 1 : 0; i < 3; i++) { G.push(await shape(scene.getObjectByName('engine' + i), rest)); await rest(); } const T = []; for (const [s, n] of [[scene, 'tail'], [first, 'first'], [first, 'support1'], [second, 'second'], [second, 'support2'], [second, 'support3'], [third, 'third'], [third, 'brain'], [third, 'craft']]) { T.push(await shape(s.getObjectByName(n), rest)); await rest(); }
+  const all = new THREE.Group(), G = []; for (let i = touch ? 1 : 0; i < 3; i++) { G.push(await shape(scene.getObjectByName('engine' + i), rest)); await rest(); } const T = []; for (const [s, n] of [[scene, 'tail'], [first, 'first'], [first, 'support1'], [second, 'second'], [second, 'support2'], [second, 'support3'], [third, 'third'], [third, 'brain'], [third, 'craft']]) { const g = await shape(s.getObjectByName(n), rest); if (n === 'craft') apart(g); T.push(g); await rest(); }
   const still = (o, M) => { o.matrixAutoUpdate = false; o.matrix.copy(M); return o; }, mesh = (g, n) => { const m = new THREE.Mesh(g, mat); m.name = n; m.castShadow = m.receiveShadow = false; m.matrixAutoUpdate = false; return m; };
   for (const g of T) all.add(still(mesh(g, 'hall rocket'), HALL));
   for (let i = 0; i < 5; i++) {

@@ -82,6 +82,8 @@ if A.get('day'):
     def slab(name, c, tone): m = bpy.data.meshes.new(name); m.from_pydata([spot(q).tolist() for q in c], [], [(0, 1, 2, 3)]); a = m.attributes.new('tone', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.full(16, tone, np.float32)); m.materials.append(material(name)); sc.collection.objects.link(bpy.data.objects.new(name, m))
     (x0, y0, z0), (x1, _, z1) = A['box']; slab('ground', [[x0 - 80, y0 - .15, z0 - 80], [x1 + 80, y0 - .15, z0 - 80], [x1 + 80, y0 - .15, z1 + 80], [x0 - 80, y0 - .15, z1 + 80]], D['ground'])
     for i, ((x0, y, z0), (x1, _, z1)) in enumerate([D['roof']] if D.get('roof') else []): slab('roof', [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], .4)
+    for i, (c, light) in enumerate(D.get('shut') or []):      # a doorway into another room, no sky in it: what light comes in there
+        slab('shut%d' % i, c, .08); o = bpy.data.objects['shut%d' % i]; a = o.data.attributes.new('glow', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.tile([*light, 1], 4).astype(np.float32))
     all_.append((probe(), sheet(), bake(sails, ROW, rows, margin=0)))
 round_, light, dots = (np.concatenate(l) for l in zip(*all_)); print('DOTS', len(own), 'lit', int((dots.sum(-1) > 0).sum()), 'normals', np.isnan(n_).sum(), 'places', np.isnan(q).sum(), q.min(0).round(1), q.max(0).round(1))
 def save(name, a, top, **k):
