@@ -39,8 +39,10 @@ export class Drive {
   // ---- the parked cars
   // How far p is from the side of a car, and the nearest point on it.
   gap(c, p) { const s = specOf(c.kind), S = Math.sin(c.h), C = Math.cos(c.h), x = p.x - c.x, z = p.z - c.z, a = clamp(x * C - z * S, -s.W / 2, s.W / 2), b = clamp(x * S + z * C, -s.L / 2, s.L / 2), X = c.x + a * C + b * S, Z = c.z - a * S + b * C; return { d: Math.hypot(p.x - X, p.z - Z), x: X, z: Z }; }
+  // Parked where the land ends: it could not move, so nobody is asked to drive it.
+  rim(c) { const s = specOf(c.kind), S = Math.sin(c.h), C = Math.cos(c.h); return [-1, 1].some(a => [-1, 1].some(b => { const x = a * s.W / 2, z = b * s.L / 2; return !this.land(c.x + x * C + z * S, c.z - x * S + z * C, 4); })); }
   near(p) {
-    if (this.on || this.fading || this.soon || this.player.seat) return null; let b = null, m = 1.25; const look = c => { if (Math.abs(c.x - p.x) > 5 || Math.abs(c.z - p.z) > 5 || Math.abs((c.y ?? this.terrain.heightAt(c.x, c.z)) - p.y) > 1.6 || c.kind === 'police' || c.kind === 'parking' || this.rides?.rolling(c)) return; const g = this.gap(c, p); if (g.d < m) { m = g.d; b = { c, g }; } };
+    if (this.on || this.fading || this.soon || this.player.seat) return null; let b = null, m = 1.25; const look = c => { if (Math.abs(c.x - p.x) > 5 || Math.abs(c.z - p.z) > 5 || Math.abs((c.y ?? this.terrain.heightAt(c.x, c.z)) - p.y) > 1.6 || c.kind === 'police' || c.kind === 'parking' || this.rides?.rolling(c)) return; const g = this.gap(c, p); if (g.d < m && !this.rim(c)) { m = g.d; b = { c, g }; } };
     for (const c of this.traffic.parked) look(c); if (this.commuter.on && this.commuter.state === 'parked') look(this.commuter); return b;
   }
   // What O offers beside a car.
@@ -108,7 +110,7 @@ export class Drive {
   counts(c) { return c.shapeType() !== R.ShapeType.HeightField && !this.physics.folk.has(c.handle); }
   solid(shape, p, q, still) { let hit = false; this.physics.world.intersectionsWithShape(p, q, shape, () => { hit = true; return false; }, (still ? R.QueryFilterFlags.ONLY_FIXED : R.QueryFilterFlags.EXCLUDE_DYNAMIC) | R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, this.body, c => this.counts(c)); return hit; }
   outside(x, z) { return !this.land(x, z); }
-  land(x, z) { const T = this.terrain; return T.land ? T.land(x, z, 5) : T.inside(x, z, 5); }      // the campus, and the city round it once it is there
+  land(x, z, m = 2) { const T = this.terrain; return T.land ? T.land(x, z, m) : T.inside(x, z, m); }      // the campus, and the city round it once it is there
   closed(x, z) { return CLOSED.some(([a, b, c, d]) => x > a && x < c && z > b && z < d) || this.floor(x, z, this.y) > this.terrain.floorAt(x, z, this.y + .6) + STEP; }
   wet(x, z) { const l = this.physics.lakeAt(x, z); return l && this.terrain.floorAt(x, z, this.y + .6) < l.level + .3 ? l.depthAt(x, z) : 0; }      // not on a bridge over it
   // The ground under a wheel: the land, the bridge, or anything low enough to roll onto.
