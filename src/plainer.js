@@ -49,18 +49,8 @@ function fans(g, nx, es) {
   return es.map(e => { const F = full.slice(), out = []; sizes.forEach((n, s) => { const m = n / 2; for (const [k, far] of off[s]) { if (far > e || F[k] === 9) continue; for (let j = 0; j < n; j++) F.fill(9, k + j * W, k + j * W + n); const c = (Math.floor(k / W) + b0 + m) * nx + k % W + a0 + m, at = (i, j) => c + (j - m) * nx + i - m; for (let i = 0; i < n; i++) out.push(c, at(0, i), at(0, i + 1), c, at(i, n), at(i + 1, n), c, at(n, i + 1), at(n, i), c, at(i + 1, 0), at(i, 0)); } });
     for (let t = 0; t < ix.length; t += 3) if (F[of[t / 3]] !== 9) out.push(ix[t], ix[t + 1], ix[t + 2]); return out; });
 }
-// Far off even the edges need not be fine: squares of 32, 16, 8, 4 or 2 cells become two triangles wherever that is no more than `e` metres off, which is also the widest gap beside them.
-function plain(ix, y, nx, e) {
-  const have = new Uint8Array(ix.reduce((m, i) => i > m ? i : m, 0) + 1), out = []; let left = []; for (let i = 0; i < ix.length;) { const k = ix[i]; if (i + 5 < ix.length && ix[i + 1] === k + nx && ix[i + 2] === k + 1 && ix[i + 3] === k + 1 && ix[i + 4] === k + nx && ix[i + 5] === k + nx + 1) { if (!have[k]) { have[k] = 1; left.push(k); } i += 6; } else { out.push(ix[i], ix[i + 1], ix[i + 2]); i += 3; } }
-  const fits = (k, n) => {
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (!have[k + j * nx + i]) return false; const a = y(k), b = y(k + n), c = y(k + n * nx), d = y(k + n * nx + n);
-    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const s = i / n, t = j / n; if (Math.abs(y(k + j * nx + i) - (s + t <= 1 ? a + (b - a) * s + (c - a) * t : d + (c - d) * (1 - s) + (b - d) * (1 - t))) > e) return false; } return true;
-  };
-  for (let n = 32; n; n >>= 1) { for (const k of left) if (n === 1 || !(k % nx % n) && !(Math.floor(k / nx) % n) && fits(k, n)) { if (n > 1) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) have[k + j * nx + i] = 0; const q = k + n * nx; out.push(k, q, k + n, k + n, q, q + n); } left = left.filter(k => have[k]); }
-  return out;
-}
 export function ground(mesh) {
-  const seen = new Map();
+  const seen = new Map(); mesh.traverse(o => { o.land = true; });
   mesh.traverse(o => { const g = o.geometry; if (!o.isMesh || o.isInstancedMesh || !g.index || tris(g) < 1500 || Array.isArray(o.material) || o.material.transparent || done.has(o)) return; const P = g.attributes.position.array, ix = g.index.array, one = ix[2] === ix[0] + 1, nx = one ? ix[1] - ix[0] : ix[2] - ix[0];      // a tile may begin with either half of a square
     if (nx < 8 || !one && ix[1] !== ix[2] - 1 || P[ix[0] * 3] !== P[(ix[0] + nx) * 3]) return; done.add(o);
     if (!g.boundingSphere) g.computeBoundingSphere(); const c = fans(g, nx, [.006, .03, .1, .45, 1]).map(l => twin(g, l)); copies.set(g, c); if (ix.BYTES_PER_ELEMENT > 2 && Object.values(g.attributes).every(a => a.isBufferAttribute)) { const n = g.attributes.position.count; if (!seen.has(n)) seen.set(n, new Int32Array(n).fill(-1)); alone([g, ...c], seen.get(n)); } steps(o, [-1e9, 60, 220, 700, 1500], () => c, 0, 3); });
