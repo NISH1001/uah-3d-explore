@@ -37,7 +37,7 @@ const glazing = () => ({ mesh: [], mat: new THREE.MeshStandardMaterial({ color: 
 const OLD_CONCRETE = `if(vW.y>2.){float w=fwidth(vW.x),k=clamp(1.-w*7.,0.,1.),k2=clamp(1.-w*1.2,0.,1.),big=fbm(vW*.17+3.),run=vn(vec2(vW.x*2.7,vW.y*.13));vec2 j=abs(fract(vec2(vW.x/4.6,(vW.y-6.)/3.7)+.5)-.5)*vec2(4.6,3.7),t=abs(fract(vec2(vW.x/1.533,(vW.y-6.)/1.233)+.5)-.5)*vec2(1.533,1.233)-vec2(.7665,.6165);
 diffuseColor.rgb*=(.8+.36*big+.08*vn(vW*vec2(1.3,.5)))*(1.-.05*k*step(.95,fract(vW.x/.19)))*(1.-.03*k*(h21(floor(vec2(vW.x/.19,vW.y/3.7+.4)))-.5));
 diffuseColor.rgb*=1.-.42*k2*smoothstep(.03+w,.008,j.x);diffuseColor.rgb*=1.-.16*k2*smoothstep(.03+w,.008,j.y);diffuseColor.rgb*=1.-.35*k*smoothstep(.04,.015,length(t));
-diffuseColor.rgb*=1.-.32*smoothstep(.45,.95,vn(vec2(vW.x*.31,7.)))*smoothstep(.3,1.,run)*smoothstep(9.5,16.,vW.y);diffuseColor.rgb*=.82+.18*smoothstep(7.8,9.6,vW.y+big);}`;
+diffuseColor.rgb*=1.-.32*smoothstep(.45,.95,vn(vec2(vW.x*.31,7.)))*smoothstep(.3,1.,run)*smoothstep(14.5,16.5,vW.y);diffuseColor.rgb*=.82+.18*smoothstep(7.8,9.6,vW.y+big);}`;
 // In pieces: whoever calls it goes on after each `yield` when there is time (src/rocket-center/grounds.js).
 export function* buildRocketCenter(terrain, o, touch) {
   const L = looks(), S = (color, p) => new THREE.MeshStandardMaterial({ color, roughness: .85, side: THREE.DoubleSide, ...p }), K = new Kit(L), T = new Kit(L), y = (x, z) => terrain.heightAt(x, z), extra = [], say = (t, w, h, at, n, c) => extra.push(sign(t, w, h, at, [at[0] + n[0] * 9, at[1], at[2] + n[1] * 9], c)); L.glass.name = 'nocollide';
