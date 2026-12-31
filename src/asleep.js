@@ -31,11 +31,11 @@ export class Asleep {
   thing(key, kind) { let q = this.things.get(key); if (!q) this.things.set(key, q = { key, kind, asleep: false, last: this.clock, need: true, round: 0 }); return q; }
   // Once through everything there is, a little in each picture: who is needed?
   *look() {
-    const round = this.round = (this.round || 0) + 1, E = [...this.eyes(), ...this.goal ? [this.goal] : []], wake = this.rules.asleep.wake[this.k], sleep = this.rules.asleep.sleep[this.k], stack = [...this.scene.children]; let n = 0;
-    const fixed = new Set([this.scene.background, this.scene.environment]), use = (key, kind, need, d) => { const q = this.thing(key, kind); if (q.round !== round) { q.round = round; q.need = false; } if (!q.need && (need || d < (q.asleep ? wake : sleep))) q.need = true; return q; };
+    const round = this.round = (this.round || 0) + 1, E = [...this.eyes(), ...this.goal ? [this.goal] : []], wake = this.rules.asleep.wake[this.k], sleep = this.rules.asleep.sleep[this.k], stack = [...this.scene.children]; let n = 0, far = 0;
+    const fixed = new Set([this.scene.background, this.scene.environment]), use = (key, kind, need, d) => { const q = this.thing(key, kind); if (q.round !== round) { q.round = round; q.need = false; } if (!q.need && (need || (far ? d < (q.asleep ? far * 1.1 + 40 : far * 1.25 + 80) : d < (q.asleep ? wake : sleep)))) q.need = true; return q; };
     while (stack.length) {
-      const o = stack.pop(); for (const c of o.children) stack.push(c); if (!(++n % 40)) yield; if (!o.material) continue; const g = o.geometry, need = shown(o); let d = 0;
-      if (!need) { let s = null; if (o.isInstancedMesh) s = o.boundingSphere; else if (g) { if (!g.boundingSphere) g.computeBoundingSphere(); s = g.boundingSphere; } if (s && s.radius >= 0) { at.copy(s.center).applyMatrix4(o.matrixWorld); const r = s.radius * o.matrixWorld.getMaxScaleOnAxis(); d = Math.min(...E.map(p => Math.hypot(p.x - at.x, p.z - at.z))) - r; } }
+      const o = stack.pop(); for (const c of o.children) stack.push(c); if (!(++n % 40)) yield; if (!o.material) continue; const g = o.geometry, up = shown(o), need = up && o.layers.mask !== 0; let d = 0; far = 0;
+      if (!need) { let s = null; if (o.isInstancedMesh) s = o.boundingSphere; else if (g) { if (!g.boundingSphere) g.computeBoundingSphere(); s = g.boundingSphere; } if (s && s.radius >= 0) { at.copy(s.center).applyMatrix4(o.matrixWorld); const r = s.radius * o.matrixWorld.getMaxScaleOnAxis(); d = Math.min(...E.map(p => Math.hypot(p.x - at.x, p.z - at.z))) - r; if (up) far = Math.min(1520, r * 300); /* left out only because it is too small to be seen from here (src/afar.js): from that far on it may be */ } }
       if (g && o.isMesh) use(g, 'shape', need || o.isSkinnedMesh || o.isInstancedMesh, d);
       for (const m of [o.material].flat()) if (m) for (const t of pictures(m)) if (!fixed.has(t)) use(t, 'picture', need, d);
     }
