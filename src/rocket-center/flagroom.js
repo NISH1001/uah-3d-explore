@@ -41,4 +41,6 @@ export function flags(M, { block, moved, T, S }) {
     for (const p of LAMPS) { M.box(1.3, .1, .32, p, H - .4, 30.5, 0xe9e8e3, PAINT); M.quad([p - .6, H - .405, 30.63], [p + .6, H - .405, 30.63], [p + .6, H - .405, 30.37], [p - .6, H - .405, 30.37], 0xfff0d6, GLOW); } M.tube([P0, H - .35, Q1 - .5], [44, H - .35, Q1 - .5], .26, 0x178a45, PAINT, 14);
   });
 }
-export const build = unit(async K => { K.plain(['flags']); K.lit(FLAGS, M => flags(M, K), -RAISE); }, [1024, 1]);
+// Where the corridor meets the exit hall the walls of both end .4 m apart: a dark post on either side and a dark strip overhead close the gap, or one would look out onto the grass.
+const joint = (M, { moved }) => moved(M, T0[0], T0[1], TURN, () => { for (const q of [Q0 - .09, Q1 + .09]) M.box(.5, H, .2, P0 - .2, 0, q, 0x24211d, PAINT); M.box(.5, .06, Q1 - Q0 + .3, P0 - .2, H - .03, (Q0 + Q1) / 2, 0x1b1c1f, PAINT); });
+export const build = unit(async K => { K.plain(['flags']); K.lit(FLAGS, M => flags(M, K), -RAISE); K.add('flags joint', M => joint(M, K), -RAISE); }, [1024, 1]);
