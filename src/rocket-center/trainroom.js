@@ -20,7 +20,7 @@ const TANK = [12.6, 22.05, 4.5, 7.4], PORT = .6, PORTS = 10, SILL = [1.75, 4.75]
 const BACK = 11, WAYIN = [[6.8, 3.6], [9.4, 2.4], [12.2, 3]], LOW = 5.6, HIGH = 9.6;      // the low roof ends here, and beyond it a high front of glass stands before the tank
 const over = q => LEAD - .33 * (q - .4) + 1.6;      // its edge, a little beyond which the steps begin
 const BELLS = [...[21, 29, 37, 45, 53, 61].flatMap((p, i) => [[p, 6.4, 1], [p + 3, 14.6, i !== 1], [p, 21.4, 1]]), [8, 22.4, 1], [15, 22, 1], [7.6, 14.4, 1], [12.4, 14, 1], [19.6, 12.2, 1]];
-export const TRAINING = { name: 'training', box: (() => { const c = [[P0, Q0], [P1, Q0], [P1, Q1], [P0, Q1]].map(q => askew(...q)), a = c.map(q => q[0]), b = c.map(q => q[1]); return [[Math.min(...a), 0, Math.min(...b)], [Math.max(...a), H, Math.max(...b)]]; })(), mid: up(36.4, 2.4, 8.4), bright: 2, wall: 1, air: .012,
+export const TRAINING = { name: 'training', soon: true, box: (() => { const c = [[P0, Q0], [P1, Q0], [P1, Q1], [P0, Q1]].map(q => askew(...q)), a = c.map(q => q[0]), b = c.map(q => q[1]); return [[Math.min(...a), 0, Math.min(...b)], [Math.max(...a), H, Math.max(...b)]]; })(), mid: up(36.4, 2.4, 8.4), bright: 2, wall: 1, air: .012,
   panes: [...Array.from({ length: PORTS * 2 }, (_, i) => { const a = (i % PORTS + .5) / PORTS * TAU, y = SILL[i / PORTS | 0], g = TANK[2] - .06, t = PORT + .02; return [[-t, t], [t, t], [t, -t], [-t, -t]].map(([u, v]) => up(TANK[0] + Math.cos(a) * g - Math.sin(a) * u, y + v, TANK[1] + Math.sin(a) * g + Math.cos(a) * u)); }),
     // the glass front before the tank
     ...[[5.6, 10.9], [11, 15.9], [16, 19.9], [20, 23.9]].map(([a, b]) => [up(a, HIGH - .1, 17.1), up(b, HIGH - .1, 17.1), up(b, R + .1, 17.1), up(a, R + .1, 17.1)]),

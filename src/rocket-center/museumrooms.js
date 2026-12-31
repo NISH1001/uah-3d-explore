@@ -4,10 +4,16 @@ const box = (a0, a1, b0, b1) => [[a0, b0], [a1, b0], [a1, b1], [a0, b1]];
 // the training hall stands askew: p along it from its south-west end, q across from its north-west side
 export const T0 = [15.2, 89.1], E1 = [.865, -.502], E2 = [.502, .865], askew = (p, q) => [T0[0] + E1[0] * p + E2[0] * q, T0[1] + E1[1] * p + E2[1] * q], along = (a, b) => { const x = a - T0[0], y = b - T0[1]; return [x * E1[0] + y * E1[1], x * E2[0] + y * E2[1]]; };
 const slant = (p0, p1, q0, q1) => [askew(p0, q0), askew(p1, q0), askew(p1, q1), askew(p0, q1)];
-// Where the training hall begins, and the wall of the passage to the dining room on the other side of the same wall. On the museum's map of June 2026 that wall lies at p 5.8 to 7.1 and ends in the north at q 9, good to about two metres; here it stops at q 7.1, where the glass to the park begins.
+// Where the training hall begins, and the wall towards the exit hall on the other side.
 const HALL0 = 5.4, WALL = 5;
-// The dining room: outer walls from the mapped outline. The restrooms stand between it and the passage, and one walks past them along the wall, as the same map has it; the restrooms' size is a guess.
-export const DINER = [[-1.8, 24.6], [5, 24.6], [5, 27.6], [1.5, 27.6], [1.5, 59.1], [-9.5, 59.1], [-9.5, 53.1], [-20.2, 53.1], [-20.2, 39.7], [-12.4, 39.7], [-12.4, 32.6], [-1.8, 32.6]];
+// The diving tank stands between the training hall and the exit hall, half in each, and its white wall is a wall of both: middle, radius, and from where to where round it (degrees) it looks into which.
+export const POOL = { p: 9.2, q: 21.6, r: 4.8, exit: [245, 50], hall: [-108, 42] }, round = (a, r = POOL.r) => [POOL.p + Math.cos(a * Math.PI / 180) * r, POOL.q + Math.sin(a * Math.PI / 180) * r];
+const arc = ([a, b], n) => Array.from({ length: n + 1 }, (_, i) => round(a + (b - a) * i / n));
+// The exit hall, after a walk filmed in April 2026: on from the simulators one has the glass of the training hall on the left, then a slanting glass door, the tank and a white wall; on the right a high bay with the doors to the park, a dark wall, and the corner where the dining room opens and the corridor with the flags begins. Order and turns as filmed, sizes estimated.
+export const EXIT = { side: -1.7, bay: [7.27, 19.7], high: 28.1, end: 33, back: 27.6, to: 14 }, DOOR = [[WALL, 15.5], round(245)];
+const EXITS = [[EXIT.side, 7.1], [WALL, 7.1], DOOR[0], ...arc(POOL.exit, 26), [EXIT.to, 28], [EXIT.to, EXIT.end], [-4.7, EXIT.end], [-4.7, EXIT.back], [EXIT.side, EXIT.back], [EXIT.side, EXIT.bay[1]], [-4.7, EXIT.bay[1]], [-4.7, EXIT.bay[0]], [EXIT.side, EXIT.bay[0]]];
+// The dining room: outer walls from the mapped outline. One comes in from the exit hall; how wide it opens there is a guess.
+export const DINER = [[-12.4, 33.4], [1.5, 33.4], [1.5, 59.1], [-9.5, 59.1], [-9.5, 53.1], [-20.2, 53.1], [-20.2, 39.7], [-12.4, 39.7]];
 // its windows: from, to, lower and upper edge
 export const DINER_GLASS = [[[-20.2, 52.7], [-20.2, 46.4], .12, 3.9], [[-20.2, 45.6], [-20.2, 40.1], .12, 2.9], [[-10, 53.1], [-19.8, 53.1], .12, 3.9], [[-9.5, 58.7], [-9.5, 53.5], .12, 3.9], [[1, 59.1], [-9.1, 59.1], .12, 3.9]];
 export const DOME = { a: 48.9, b: 46.6, r: 12.2 };
@@ -43,11 +49,12 @@ export const ROOMS = [
   { id: 'weather', name: 'How We Know the Weather', poly: [[-50.9, 66], [-33.3, 66], [-33.3, 71.8], [-37.5, 71.8], [-37.5, 76.8], [-50.9, 76.8]], h: 5.6, wall: 0x6d6a72, floor: 0x5a5850 },
   { id: 'lab', name: 'Spark!Lab', poly: [[3.9, 45.9], [8.2, 45.9], [8.2, 47.7], [10.6, 47.7], [10.6, 65], [3.9, 65]], h: 3.9, wall: 0xdedbd2, floor: 0x5c5b5a },
   { id: 'hyper', name: 'HyperShip', poly: box(3.9, 8.2, 67.5, 76.6), h: 3.9, wall: 0x59637a, floor: 0x6c6e75 },
-  { id: 'sims', name: 'Simulators', poly: [[-.4, 77.3], [11.8, 77.3], [13.1, 79.6], [18.4, 76.6], [20, 79.4], [25.2, 76.4], [26.8, 79.1], [32, 76.1], [32.8, 77.8], askew(WALL, -.75), askew(WALL, 7.1), askew(-4.7, 7.1), park(-.25, -3.24), park(-.25, -.25), [5.55, 97.8], [-.9, 86.3], [-5.1, 86.2], [-7.4, 83.6], [-7.4, 79.8], [-.4, 79.8]], h: 3.9, wall: 0x54708f, floor: 0x74767c, glass: [13, 14] },      // glass: which of its walls are
-  // behind the simulators: the passage along the front to the Rocket Park, and the dining room at its end. Its walls are those of the mapped outline; the museum's map of June 2026 names both
-  { id: 'flags', name: '', poly: slant(-4.7, WALL, 7.1, 24.25), h: 5.6, wall: 0xb9b2a4, floor: 0x9a8f79 },
+  { id: 'sims', name: 'Simulators', poly: [[-.4, 77.3], [11.8, 77.3], [13.1, 79.6], [18.4, 76.6], [20, 79.4], [25.2, 76.4], [26.8, 79.1], [32, 76.1], [32.8, 77.8], askew(WALL, -.75), askew(WALL, 7.1), askew(EXIT.side, 7.1), askew(EXIT.side, 3.02), park(-.25, -.25), [5.55, 97.8], [-.9, 86.3], [-5.1, 86.2], [-7.4, 83.6], [-7.4, 79.8], [-.4, 79.8]], h: 3.9, wall: 0x54708f, floor: 0x74767c, glass: [13, 14] },      // glass: which of its walls are
+  // behind the simulators: the exit hall, the corridor with the flags round its corner, and the dining room
+  { id: 'exit', name: 'Rocket Park', poly: EXITS.map(q => askew(...q)), h: 5.6, wall: 0xb9b2a4, floor: 0x77736b },
+  { id: 'flags', name: '', poly: slant(14.4, 62, 28, 33), h: 5.4, wall: 0xb9a98c, floor: 0x9a8f79 },
   { id: 'dining', name: 'Galaxy Grill', poly: DINER.map(q => askew(...q)), h: 5.6, wall: 0xc9c6bd, floor: 0x55565a },
-  { id: 'orbit', name: 'Mission Center Complex', poly: slant(HALL0, 66.8, .4, 27.6), h: 10.95, wall: 0x0c0d10, floor: 0x857f74 },      // the training hall: control room, tank and space station under one roof
+  { id: 'orbit', name: 'Mission Center Complex', poly: [[HALL0, .4], [66.8, .4], [66.8, 27.6], [14.4, 27.6], ...arc([POOL.hall[1], POOL.hall[0]], 24), [HALL0, 15.3]].map(q => askew(...q)), h: 10.95, wall: 0x0c0d10, floor: 0x857f74 },      // the training hall: control room, tank and space station under one roof
   { id: 'lobby', name: 'Planetarium', poly: [[22.4, 29.8], [23.7, 29.8], [23.7, 31.7], [26.1, 31.7], [26.1, 33.7], [28.3, 33.7], [28.3, 35.8], [31.3, 35.8], [31.3, 39.7], [36.4, 39.7], [36.4, 54.3], [31.3, 54.3], [31.3, 57.9], [21.6, 57.9], [21.6, 38], [22.4, 38]], h: 4.2, wall: 0x444c86, floor: 0x666b88 },
   { id: 'dome', name: 'INTUITIVE Planetarium', poly: rim(40, .2), h: 4.6, wall: 0x14161f, floor: 0x2a2c38 },
 ];
@@ -61,9 +68,11 @@ export const GAPS = [
   { p: [-.6, 35.2], q: [-.6, 38.2], h: 3.2 }, { p: [-.6, 39.4], q: [-.6, 50], h: 3.2 }, { p: [-.6, 53.4], q: [-.6, 62], h: 3.2 },      // from the hall to the walkway beside it: at the head of the ramp, and over two wide flights of steps
   { p: [3.7, 35.7], q: [3.7, 45.2], h: 3 }, { p: [3.7, 46.2], q: [3.7, 64.7], h: 3 }, { p: [3.7, 67.9], q: [3.7, 76.2], h: 3.2 },      // the open fronts of the play area, Spark!Lab and HyperShip
   { p: [-.1, 77.1], q: [3.2, 77.1], h: 3.4 }, { p: [-.6, 73], q: [-.6, 76.1], h: 3.2 },      // the walkway ends in the hall of the simulators; before that the stair to the restrooms on the right
-  { p: askew(5.8, -.2), q: askew(13.8, -.2), h: 3.3 }, { p: askew(5.2, 6.7), q: askew(5.2, 1), h: 3.3 },      // the passage from the simulators into the training hall
+  { p: askew(5.8, -.2), q: askew(8.7, -.2), h: 3 },      // the gate from the simulators into the training hall
+  { p: askew(5.43, 15.6), q: askew(7.01, 16.87), h: 2.3 },      // the glass door beside the tank
   { p: park(4, -3.12), q: park(16.4, -3.12), h: 3.7 },      // the glass front to the Rocket Park, with its two pairs of doors
-  { p: askew(-4.7, 7.1), q: askew(WALL, 7.1), h: 3.88, bare: true }, { p: askew(-1.3, 24.42), q: askew(4.5, 24.42), h: 2.9 },      // from the simulators into that passage, all open; and out of it into the dining room
+  { p: askew(EXIT.side, 7.1), q: askew(WALL, 7.1), h: 3.88, bare: true }, { p: askew(EXIT.to + .2, 28), q: askew(EXIT.to + .2, EXIT.end), h: 5.4, bare: true },      // from the simulators into the exit hall, and from there into the corridor, all open
+  { p: askew(-4.3, 33.2), q: askew(1.3, 33.2), h: 3.1 }, { p: askew(59, 27.8), q: askew(62, 27.8), h: 3 },      // into the dining room; at the corridor's far end into the training hall
   { p: [SOUTH.a0, 76.05], q: [SOUTH.a1, 76.05], h: SOUTH.h },      // out of the sunken middle of the hall to the head of the ramp from the park
   { p: [22.15, 30.4], q: [22.15, 34.2], h: 2.9 }, { p: [36.6, 44.8], q: [36.6, 48.4], h: 2.7 },
 ];
@@ -80,7 +89,7 @@ const TRAINFLOORS = [[slant(HALL0, 66.8, .4, 27.6), () => 0], [slant(5.8, 13.8, 
 // the parts of the floor: [corners, height at (a, b)]
 export const FLOORS = [...TRAINFLOORS, ...ROOMS.filter(r => r.id !== 'great' && r.id !== 'out' && r.id !== 'orbit').map(r => [r.poly, roomY]), [box(-1, -.1, 73, 76.1), () => RAISE], ...[[WELL.rest[0], WELL.a], [WELL.rest[1], WELL.rest[0]], [WELL.foot, WELL.rest[1]], [WELL.end, WELL.foot]].map(([p, q]) => [box(p, q, WELL.b0, WELL.b1), wellY]), [box(RAMP.top, RAMP.a0, RAMP.b0, RAMP.b1), roomY], [box(RAMP.a0, RAMP.a1, RAMP.b0, RAMP.b1), roomY], ...[box(-37.1, PIT[0], 38.5, 65.6), box(-28.5, -.8, 34.9, PIT[2]), box(PIT[1], -.8, PIT[2], 72.4), box(NOOK[1], PIT[1], PIT[3], 72.4)].map(l => [l, () => RAISE]), ...[PIT, NOOK].map(r => [box(...r), () => 0]), ...GAPS.map(({ p, q }) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), x = (q[1] - p[1]) / L * .5, y = (p[0] - q[0]) / L * .5; return [[[p[0] - x, p[1] - y], [q[0] - x, q[1] - y], [q[0] + x, q[1] + y], [p[0] + x, p[1] + y]], roomY]; })];
 // where a room is higher than the low roof, that roof has a hole (the middle hall's a little wider than the hall: through its windows the roof is drawn too, and its edge would show on the walls)
-export const HIGH = [[[-37.15, 38.25], [-.75, 38.25], [-.75, 72.45], [-14.35, 72.45], [-14.35, 75.95], [-33.05, 75.95], [-33.05, 65.65], [-37.15, 65.65]], box(-51.2, -37.6, 35, 47.7), box(-52.9, -37.6, 48.4, 65.3), [[-50.8, 66.1], [-33.4, 66.1], [-33.4, 71.7], [-37.6, 71.7], [-37.6, 76.7], [-50.8, 76.7]], slant(HALL0 + .1, 66.6, .5, 27.4), Array.from({ length: 28 }, (_, i) => [DOME.a + Math.cos(i / 28 * 2 * Math.PI) * 11.3, DOME.b + Math.sin(i / 28 * 2 * Math.PI) * 11.3]), [[.4, .4], [26.5, .4], [26.5, 7.9], [24, 7.9], [24, 17.7], [26.5, 17.7], [26.5, 24.1], [.4, 24.1]], slant(-4.6, WALL - .1, 7.2, 24.15), [[-1.7, 24.7], [4.9, 24.7], [4.9, 27.5], [1.4, 27.5], [1.4, 59], [-9.4, 59], [-9.4, 53], [-20.1, 53], [-20.1, 39.8], [-12.3, 39.8], [-12.3, 32.7], [-1.7, 32.7]].map(q => askew(...q))];
+export const HIGH = [[[-37.15, 38.25], [-.75, 38.25], [-.75, 72.45], [-14.35, 72.45], [-14.35, 75.95], [-33.05, 75.95], [-33.05, 65.65], [-37.15, 65.65]], box(-51.2, -37.6, 35, 47.7), box(-52.9, -37.6, 48.4, 65.3), [[-50.8, 66.1], [-33.4, 66.1], [-33.4, 71.7], [-37.6, 71.7], [-37.6, 76.7], [-50.8, 76.7]], slant(HALL0 + .1, 66.6, .5, 27.4), Array.from({ length: 28 }, (_, i) => [DOME.a + Math.cos(i / 28 * 2 * Math.PI) * 11.3, DOME.b + Math.sin(i / 28 * 2 * Math.PI) * 11.3]), [[.4, .4], [26.5, .4], [26.5, 7.9], [24, 7.9], [24, 17.7], [26.5, 17.7], [26.5, 24.1], [.4, 24.1]], slant(-4.6, .1, 7.4, 19.6), slant(-4.6, 61.9, EXIT.high, 32.9), [[-12.3, 33.5], [1.4, 33.5], [1.4, 59], [-9.4, 59], [-9.4, 53], [-20.1, 53], [-20.1, 39.8], [-12.3, 39.8]].map(q => askew(...q))];
 const within = (l, a, b) => { let c = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) { const [x, y] = l[i], [u, v] = l[j]; if (y > b !== v > b && a < (u - x) * (b - y) / (v - y) + x) c = !c; } return c; };
 const across = ({ p, q }, a, b, e = .55) => { const x = q[0] - p[0], y = q[1] - p[1], L = Math.hypot(x, y), s = ((a - p[0]) * x + (b - p[1]) * y) / L, t = ((a - p[0]) * y - (b - p[1]) * x) / L; return s > 0 && s < L && Math.abs(t) < e; }, on = ([a0, a1, b0, b1], a, b) => a > a0 && a < a1 && b > b0 && b < b1;
 export const roomAt = (a, b) => ROOMS.find(r => within(r.poly, a, b));
@@ -89,7 +98,7 @@ export const inRooms = (a, b) => a > -54 && a < 90 && b > 23.4 && b < 150 && (!!
 export function roomY(a, b) {
   if (b > 75.8 && a > SOUTH.a0 - .1 && a < SOUTH.a1 + .1) return 0;
   if (b < 23.9 && a > -27) return 0;
-  if (a > 14 && b > 54) { const [p, q] = along(a, b); if (p > HALL0 - .1 && p < 66.9 && q > .3 && q < 27.7) return hallY(p, q); }
+  if (a > 14 && b > 54) { const [p, q] = along(a, b); if (p > HALL0 - .1 && p < 66.9 && q > .3 && q < 27.7 && !within(EXITS, p, q)) return hallY(p, q); }
   if (a > -14.4 && a < RAMP.a1 && b > RAMP.b0 && b < 34.95) return rampY(a, b); if (a > 11.5 && b < 60 || b < 23.6 || b < 34.8 && a > -14.7 || b < 28.2 && a > -27 && a < -22) return 0; if (a < -28.7 && b < 34.8) return RAISE * Math.min(1, (b - 23.6) / 11.1); if (a > -14.4 && a < -.85 && b > 72.7 && b < 76.7) return a < WELL.end - .1 ? 0 : wellY(a);
   for (const { r, down, south } of STEPS) if (on(r, a, b)) { const f = south ? (b - r[2]) / (r[3] - r[2]) : (a - r[0]) / (r[1] - r[0]); return RAISE * (down > 0 ? 1 - f : f); } return on(PIT, a, b) || on(NOOK, a, b) ? 0 : RAISE;
 }
