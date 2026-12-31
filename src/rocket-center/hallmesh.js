@@ -7,7 +7,9 @@ import { A, U, N, FLOOR, LEN } from './davidson.js';
 // Places are in the hall's own measure: x along it from the west, y over its floor, z across it from the north, all in metres.
 export const AXIS = [8.5, 15.7];      // the middle of the lying rocket: height (measured, within .1), place across
 // what it is made of: kind, gloss, metal or glow, ribs (times four, once round or along the whole length). A print is plain from behind; on CLOTH it shows through
-export const MATT = [0, 25, 0, 0], PAINT = [0, 130, 0, 0], METAL = [1, 150, 255, 0], DULL = [1, 60, 150, 0], RIB = n => [2, 90, 0, n], PRINT = [3, 60, 0, 0], CLOTH = [3, 60, 0, 1], FOIL = [4, 160, 255, 0], GROUND = [5, 220, 0, 0], GLOW = [6, 0, 255, 0], TUBES = n => [7, 110, 170, n], CLEAR = [8, 255, 0, 0], VEIL = [9, 0, 0, 0], CARPET = [10, 0, 0, 0], ROCKS = [11, 70, 0, 0], PANORAMA = [12, 20, 0, 0], CONCRETE = [13, 20, 0, 0], PANELS = [13, 20, 0, 1], STONE = [14, 215, 0, 0], SCREEN = [15, 0, 0, 0];
+export const MATT = [0, 25, 0, 0], PAINT = [0, 130, 0, 0], METAL = [1, 150, 255, 0], DULL = [1, 60, 150, 0], RIB = n => [2, 90, 0, n], PRINT = [3, 60, 0, 0], CLOTH = [3, 60, 0, 1], FOIL = [4, 160, 255, 0], GROUND = [5, 220, 0, 0], GLOW = [6, 0, 255, 0], TUBES = n => [7, 110, 170, n], CLEAR = [8, 255, 0, 0], VEIL = [9, 0, 0, 0], CARPET = [10, 0, 0, 0], ROCKS = [11, 70, 0, 0], PANORAMA = [12, 20, 0, 0], CONCRETE = [13, 20, 0, 0], PANELS = [13, 20, 0, 1], STONE = [14, 215, 0, 0], SCREEN = [15, 0, 0, 0], MIRRORS = [20, 0, 0, 0];
+// the case of the capsule: its middle, corner radius, the heights of its mirroring floor and ceiling, and of the capsule's lowest point
+export const CASE = { x: 8.1, z: 21, R: 2.85, floor: .44, top: 4.36, base: .86 };
 const TAU = Math.PI * 2, V = a => new THREE.Vector3(...a);
 
 export class Shape {
@@ -68,10 +70,10 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i)
 #if H5
 ${WORN}#endif
 #if HALL||H8
-float body(float s){return s<10.7?0.:s<20.?.4:s<24.5?1.2:s<29.?1.95:s<37.4?2.7:s<40.?0.:s<41.?3.3:s<43.5?0.:s<56.5?3.3:s<59.?1.4:s<66.?0.:s<88.5?5.03:s<90.?3.:s<95.5?0.:s<133.?5.03:s<138.?4.4:0.;}
+float body(float s){return s<14.4?0.:s<20.?.4:s<24.5?1.2:s<29.?1.95:s<37.4?2.7:s<40.?0.:s<41.?3.3:s<43.5?0.:s<56.5?3.3:s<59.?1.4:s<66.?0.:s<88.5?5.03:s<90.?3.:s<95.5?0.:s<133.?5.03:s<138.?4.4:0.;}
 #endif
 #if HALL||H8
-vec2 hull(float s,float w){float k=smoothstep(s-w,s+w,39.),m=smoothstep(s-w,s+w,61.);return vec2(mix(mix(5.03,3.3,m),mix(.4,2.7,clamp((s-10.7)/26.7,0.,1.)),k),clamp(smoothstep(10.7-w,10.7+w,s)-smoothstep(37.4-w,37.4+w,s)+smoothstep(43.5-w,43.5+w,s)-smoothstep(56.5-w,56.5+w,s)+smoothstep(66.-w,66.+w,s)-.75*(smoothstep(88.5-w,88.5+w,s)-smoothstep(95.5-w,95.5+w,s))-smoothstep(133.-w,133.+w,s),0.,1.));}
+vec2 hull(float s,float w){float k=smoothstep(s-w,s+w,39.),m=smoothstep(s-w,s+w,61.);return vec2(mix(mix(5.03,3.3,m),mix(.4,2.7,clamp((s-14.4)/23.,0.,1.)),k),clamp(smoothstep(14.4-w,14.4+w,s)-smoothstep(37.4-w,37.4+w,s)+smoothstep(43.5-w,43.5+w,s)-smoothstep(56.5-w,56.5+w,s)+smoothstep(66.-w,66.+w,s)-.75*(smoothstep(88.5-w,88.5+w,s)-smoothstep(95.5-w,95.5+w,s))-smoothstep(133.-w,133.+w,s),0.,1.));}
 #endif
 float gBare=0.;      // 1 where the soft shadows of the rocket come from a picture
 #if HALL
@@ -84,7 +86,7 @@ float north(vec3 p,vec3 n,float a,float b){vec3 q=vec3(mix(clamp(p.x,a,b),(a+b)*
 float east(vec3 p,vec3 n){vec3 q=vec3(LEN,mix(clamp(p.y,.2,15.),8.,.5),mix(clamp(p.z,7.3,25.1),16.2,.4)),d=q-p;float r=dot(d,d);vec3 l=d/sqrt(r);return 268./(3.1416*r+268.)*max(0.,dot(n,l)*.72+.28)*max(0.,l.x+.05);}
 #endif
 #if HALL
-float lamps(vec3 p,vec3 n){float e=0.;for(int i=0;i<2;i++){vec3 q=vec3(p.x,18.4,i==0?5.:26.5),d=q-p;float r=length(d);e+=max(0.,dot(n,d/max(r,.1))*.8+.2)*pass(p,q)*(7./(r+4.));}return e;}
+float lamps(vec3 p,vec3 n){float e=0.;for(int i=0;i<2;i++){vec3 q=vec3(p.x,17.,i==0?5.:26.5),d=q-p;float r=length(d);e+=max(0.,dot(n,d/max(r,.1))*.8+.2)*pass(p,q)*(7./(r+4.));}return e;}
 #endif
 float edge(float x,float a,float b,float w){return smoothstep(a-w,a+w,x)-smoothstep(b-w,b+w,x);}
 // what a shiny surface sees in a direction; w: how blurred
@@ -103,18 +105,18 @@ float frames(float x,float n,float v){float f=abs(fract(x/n)-.5)*n;return 1.-min
 #endif
 #if H5
 vec3 polish(vec3 o,vec3 d,vec3 c){
-  vec3 k=1./(abs(d)+1e-4)*sign(d+1e-6);vec3 far=vec3(.035)*uLamp+uDay*vec3(.17,.23,.30)*(.55+.45*smoothstep(45.,95.,o.x));c=far;
+  vec3 k=1./(abs(d)+1e-4)*sign(d+1e-6);vec3 far=vec3(.035)*uLamp+uDay*vec3(.09,.12,.155)*(.55+.45*smoothstep(45.,95.,o.x));c=far;
   if(d.z<0.){float t=(TN-o.z)*k.z;vec3 e=o+d*t;float v=.30+.075*t,y=.9+.26*t;c+=uDay*vec3(1.55,2.0,2.65)*max(max(edge(e.x,112.1,140.1,v),edge(e.x,79.1,107.1,v)),edge(e.x,46.1,74.1,v))*edge(e.y,2.9,15.1,y)*frames(mod(e.x-13.1,33.),3.11,v)*frames(e.y,1.52,y);}
   if(d.x>0.){float t=(LEN-o.x)*k.x;vec3 e=o+d*t;float v=.30+.075*t,y=.9+.26*t;c+=uDay*vec3(1.45,1.9,2.5)*edge(e.z,7.3,25.1,v)*edge(e.y,.4,15.1,y)*frames(e.z-7.3,2.96,v)*frames(e.y,1.52,y);}
-  {float t=(TOP-o.y)*k.y;vec3 q=o+d*t;float w=.05+.05*t;vec2 a=d.xz/(length(d.xz)+1e-4);float x0=(floor(q.x/8.)+.5)*8.,g=0.;for(int i=0;i<6;i++){vec2 e=q.xz-vec2(x0+8.*float(i/2-1),i%2==0?5.:26.5);float u=dot(e,a),v=e.x*a.y-e.y*a.x;g+=exp(-v*v/(.05+w*w)-u*u/(.2+min(w*w*14.,9.)));}c+=uLamp*22.*g*min(1.,.2/(.06+w*w*1.4));}      // drawn out towards whoever looks
-  vec2 f=o.yz-AX,g=d.yz;float A=max(dot(g,g),1e-4),h=max(0.,-dot(f,g)/A),b=.7+.16*h;vec2 m=f+g*h,hu=hull(o.x+d.x*h,.8+.2*h);c=mix(c,uDay*vec3(.17,.21,.25)*(.5+.5*smoothstep(32.,72.,o.x))+uLamp*.09,hu.y*(1.-smoothstep(hu.x-b*1.6,hu.x+b,length(m)))*.72);
+  {float t=(16.2-o.y)*k.y;vec3 q=o+d*t;float w=.05+.05*t;vec2 a=d.xz/(length(d.xz)+1e-4);float x0=(floor(q.x/8.)+.5)*8.,g=0.;for(int i=0;i<6;i++){vec2 e=q.xz-vec2(x0+8.*float(i/2-1),i%2==0?5.:26.5);float u=dot(e,a),v=e.x*a.y-e.y*a.x;g+=exp(-v*v/(.05+w*w)-u*u/(.2+min(w*w*14.,9.)));}c+=uLamp*vec3(28.,23.,16.)*g*min(1.,.2/(.06+w*w*1.4));}      // drawn out towards whoever looks
+  vec2 f=o.yz-AX,g=d.yz;float A=max(dot(g,g),1e-4),h=max(0.,-dot(f,g)/A),b=.7+.16*h;vec2 m=f+g*h,hu=hull(o.x+d.x*h,.8+.2*h);c=mix(c,uDay*vec3(.34,.38,.41)*(.5+.5*smoothstep(32.,72.,o.x))+uLamp*.15,hu.y*(1.-smoothstep(hu.x-b*1.6,hu.x+b,length(m)))*.72);
   return c;}
 #endif
 #if H5&&FINE
 // what stands on the floor, from a small map seen from above (its colour, and in alpha its height in 5 m): some steps along the mirrored look, each longer than the last and each read over its whole length, so that no edge falls between two of them
 vec3 stand(vec3 o,vec3 d,vec3 c){
   vec2 g=d.xz;float l=length(g)+1e-4,s=d.y/l,a=0.,h=.10,in_=smoothstep(.0,.12,textureLod(uStand,(o.xz-vec2(0.,2.))/vec2(145.25,27.5),0.).a);if(in_>.99)return c*.12;g/=l;vec3 e=vec3(0.);
-  for(int i=0;i<18;i++){float w=max(.13,h*.24),y=s*h,b=.05+.11*h;if(y>5.||a>.97)break;vec4 t=textureGrad(uStand,(o.xz+g*h-vec2(0.,2.))/vec2(145.25,27.5),g*w*1.1/vec2(145.25,27.5),vec2(-g.y,g.x)*(.08+.10*w)/vec2(145.25,27.5));float v=smoothstep(y-b,y+b,t.a*5.)*smoothstep(0.,.05,t.a)*(1.-a);e+=t.rgb*t.rgb*v;a+=v;h+=w;}
+  for(int i=0;i<21;i++){float w=max(.13,h*.195),y=s*h,b=.05+.11*h;if(y>5.||a>.97)break;vec4 t=textureGrad(uStand,(o.xz+g*h-vec2(0.,2.))/vec2(145.25,27.5),g*w*1.9/vec2(145.25,27.5),vec2(-g.y,g.x)*(.08+.10*w)/vec2(145.25,27.5));float v=smoothstep(y-b,y+b,t.a*5.)*smoothstep(0.,.05,t.a)*(1.-a);e+=t.rgb*t.rgb*v;a+=v;h+=w;}
   return a<.01?c*(1.-.88*in_):mix(c,e/a*(uDay*vec3(.34,.40,.46)*(.55+.45*smoothstep(32.,72.,o.x))+uLamp*.42)*1.8,a*.88)*(1.-.88*in_);}
 #endif
 #if H5
@@ -182,6 +184,17 @@ vec3 seenFront(vec3 o,vec3 d,float w){
 #endif
 // ---- the lobby of the Davidson Center (src/rocket-center/lobbyplan.js): a round room above, windows along a bow below; the sun comes in only through the skylight
 const vec2 RO=vec2(152.41,36.55),BO=vec2(193.19,-6.72),WD=vec2(.844,-.536);
+// floor and ceiling of the capsule's case are mirrors: what a ray meets there is worked out from the capsule's plain form (a cone, its rim, the round top), and the lamps
+#if H20
+const vec2 CM=vec2(${CASE.x.toFixed(2)},${CASE.z.toFixed(2)});const float CF=${CASE.floor.toFixed(2)},CT=${CASE.top.toFixed(2)},CB=${CASE.base.toFixed(2)};
+vec3 lampsOf(vec2 q){float g=0.,w=.004+length(fwidth(q))*.7;for(int i=0;i<16;i++){float a=float(i)*2.4,r=.45+.56*sqrt(float(i));float d=length(q-CM-vec2(cos(a),sin(a))*min(r,2.4));g+=(1.-smoothstep(.045,.045+w,d))+.05*exp(-d*d*60.);}return vec3(1.7,1.55,1.3)*g;}
+vec3 caseSeen(vec3 o,vec3 d){
+  float best=1e4;vec3 c=vec3(.004,.005,.007);vec2 f=o.xz-CM;
+  for(int k=0;k<2;k++){float ya=CB+(k==0?.6:2.4),yb=CB+(k==0?2.42:3.05),ra=k==0?1.95:.84,m=k==0?-.5795:-.45;float q=ra+(o.y-ya)*m,A=dot(d.xz,d.xz)-m*m*d.y*d.y,B=dot(f,d.xz)-m*d.y*q,C=dot(f,f)-q*q,D=B*B-A*C;if(D>0.){float s=sqrt(D);for(int j=0;j<2;j++){float t=(j==0?-B-s:-B+s)/A,y=o.y+d.y*t;if(t>.001&&t<best&&y>ya&&y<yb){best=t;vec3 p=o+d*t;float a=atan(p.z-CM.y,p.x-CM.x);float w=vn(vec2(a*9.,y*2.))*.5+vn(vec2(a*30.,y*3.))*.3;c=k==0?mix(vec3(.10,.07,.05),vec3(.30,.22,.17),clamp((y-ya)/1.8,0.,1.))*(.6+w):vec3(.20,.20,.12)*(.4+step(.5,fract(a*.955)));}}}}
+  for(int k=0;k<3;k++){float y=CB+(k==0?3.2:k==1?2.42:.3),r=k==0?.55:k==1?.93:1.75,t=(y-o.y)/d.y;vec2 p=f+d.xz*t;float l=length(p);if(t>.001&&t<best&&l<r&&(k<2?d.y<0.:d.y>0.)){best=t;c=k==0?vec3(.07,.075,.08)*(1.+2.*step(.46,l)+step(abs(l-.3),.02)):k==1?mix(vec3(.05,.05,.035),vec3(.50,.42,.24),step(.8,l)):vec3(.07,.05,.038)*(.7+.6*vn(p*5.));}}
+  float t=((d.y>0.?CT:CF)-o.y)/d.y;if(best>9e3&&t>0.){vec2 p=o.xz+d.xz*t;if(length(p-CM)<2.7)c+=lampsOf(p)*(d.y>0.?1.:.35);else c+=vec3(.010,.016,.030);}
+  return c;}
+#endif
 #if LOB_
 vec3 inLobby(vec3 P,vec3 n,float up){
   vec2 c=P.xz-RO,b=BO-P.xz;float r=length(c),l=length(b),sky=exp(-r*r/36.);b/=l;vec3 L;
@@ -204,6 +217,9 @@ void main(){
 #endif
 #if H6
   else if(K6){gl_FragColor=vec4(col*uLamp*vK.z/60.,1.);}
+#endif
+#if H20
+  else if(K20){vec3 c=lampsOf(P.xz)*(P.y>2.?1.:0.);vec3 d=vec3(I.x,-I.y,I.z);c+=caseSeen(P,d)*(P.y>2.?.62:.5);gl_FragColor=vec4(c*uLamp,1.);}
 #endif
 #if H9
   else if(K9){gl_FragColor=vec4(uDay*vec3(1.5,1.6,1.65),.5);}
@@ -259,12 +275,12 @@ void main(){
   else if(K5){
     float m=vn(P.xz*.45)*.5+vn(P.xz*1.7)*.3+vn(P.xz*7.)*.2,busy=.75*exp(-pow((P.z-7.6)*.45,2.))+.75*exp(-pow((P.z-21.2)*.5,2.))+.45*exp(-pow((P.z-15.7)*.4,2.));vec4 cf=concrete(P.xz,px,vec2(7.4,6.6),min(1.,busy));wear=cf.z;
     col=vec3(.118,.114,.105)*cf.x*(1.+cf.y*vec3(.10,.01,-.12));
-    vec3 blue=(MUS==1)?vec3(.035,.24,.56):vec3(.026,.135,.30);float r=length(P.xz-vec2(126.,15.7)),q=px+.01,lane=abs(P.z-15.7-1.6*sin(P.x*.045)),bow=length(P.xz-vec2(155.,4.));
-    float b=max((1.-smoothstep(1.25-q,1.25+q,lane))*step(P.x,122.)*step(62.,P.x),max(edge(r,3.3,5.1,q),edge(bow,25.4,28.2,q)*step(P.x,143.)));col=mix(col,blue*(.85+.3*m),b*.93);
-    float y=(1.-smoothstep(.16-q,.16+q,abs(P.z-15.7-1.6*sin(P.x*.045)-.2)))*step(P.x,121.)*step(62.,P.x)*step(.45,fract(P.x/2.6));col=mix(col,vec3(.8,.58,.04),y);
+    vec3 blue=(MUS==1)?vec3(.035,.24,.56):vec3(.026,.135,.30);float r=length(P.xz-vec2(126.,15.7)),q=px+.01,lane=abs(P.z-15.75),bow=length(P.xz-vec2(155.,4.));
+    float b=max((1.-smoothstep(1.25-q,1.25+q,lane))*step(P.x,122.)*step(43.5,P.x),max(edge(r,3.3,5.1,q),edge(bow,25.4,28.2,q)*step(P.x,143.)));col=mix(col,blue*(.85+.3*m),b*.93);
+    float y=edge(lane,1.25,1.62,q)*step(P.x,121.)*step(43.5,P.x);col=mix(col,mix(vec3(.21,.22,.24),vec3(.8,.58,.04),step(fract(P.x/2.95),.5)),y);      // blue between two rows of yellow and grey fields
     if(r<3.3+q){vec2 d=P.xz-vec2(126.,15.7);vec3 c=d.x*d.y>0.?vec3(.72,.2,.025):vec3(.5,.028,.02);c=mix(c,vec3(.75,.72,.66),max(edge(d.x,-1.5,-.7,q)*edge(d.y,-1.7,1.7,q),edge(d.x,-.7,1.7,q)*edge(d.y,-.5,.5,q)));c*=1.-.8*edge(r,3.12,3.3,q);col=mix(c,col,smoothstep(3.3-q,3.3+q,r));}
     // the pale round floor about the Moon with its dark edge, and from the Moon to the rocket's feet a dark lane between two yellow broken lines
-    if(P.x<64.){float z=length(P.xz-vec2(24.3,15.7)),g=abs(P.z-15.8);if(z<16.1){float on=1.-smoothstep(15.1-q,15.1+q,z);col=mix(col,vec3(.140,.137,.135)*(.90+.16*m)*mix(1.,cf.x,.34),on);wear=mix(wear,.95+.25*(cf.z-.95),on);col=mix(col,vec3(.03),edge(z,15.1,15.9,q));}float s=step(27.3,P.x)*step(P.x,62.);col=mix(col,vec3(.075,.078,.082)*(.85+.3*m),(1.-smoothstep(1.3-q,1.3+q,g))*s);col=mix(col,vec3(.8,.58,.04),edge(g,1.3,1.62,q)*s*step(fract((P.x-27.3)/2.95),.5));
+    if(P.x<64.){float z=length(P.xz-vec2(24.3,15.7)),g=abs(P.z-15.8);if(z<16.1){float on=1.-smoothstep(15.1-q,15.1+q,z);col=mix(col,vec3(.140,.137,.135)*(.90+.16*m)*mix(1.,cf.x,.34),on);wear=mix(wear,.95+.25*(cf.z-.95),on);col=mix(col,vec3(.03),edge(z,15.1,15.9,q));}float s=step(27.3,P.x)*step(P.x,43.5);col=mix(col,vec3(.075,.078,.082)*(.85+.3*m),(1.-smoothstep(1.3-q,1.3+q,g))*s);col=mix(col,vec3(.8,.58,.04),edge(g,1.3,1.62,q)*s*step(fract((P.x-27.3)/2.95),.5));
       z*=1.247;if(z<4.4){vec3 c=vec3(.23,.21,.18)*(.55+.9*vn(P.xz*1.4)*vn(P.xz*4.+3.));c=mix(c,vec3(.03),edge(z,2.9,3.7,q));c=mix(c,vec3(.34,.27,.17),max(edge(z,2.86,2.95,q),edge(z,3.62,3.72,q)));col=mix(c,col,smoothstep(3.72-q,3.72+q,z));}}
     n=normalize(n+.006*vec3(vn(P.xz*3.)-.5,0.,vn(P.xz*3.+9.)-.5)+.010*vec3(vn(P.xz*.9+4.)-.5,0.,vn(P.xz*.9+13.)-.5));}
 #endif
@@ -279,10 +295,10 @@ void main(){
   L=inLobby(P,n,up);
 #elif HALL
   {float w=north(P,n,112.1,140.1)+north(P,n,79.1,107.1)+north(P,n,46.1,74.1),e=east(P,n);vec2 v=AX-P.yz;vec2 hu=hull(P.x,1.6);float d=length(v),o=hu.y*clamp(hu.x/max(d,.1),0.,1.),shut=1.-.62*o*o*max(0.,dot(n.yz,v/max(d,.1)));
-    float open=.65+.35*smoothstep(12.,90.,P.x);float far=(1.-smoothstep(12.,55.,P.x))*(K5?.8:1.);L=uDay*((1.35*w+1.1*e)*near.r+open*(.06+.09*(1.-up))*shut*near.b)+uLamp*((1.2+1.7*far)*lamps(P,n)*near.g+(.18+.1*(1.-up)+far*(.2+.12*(1.-up)))*shut*near.b);L*=1.22;{vec2 z=P.xz-vec2(8.2,22.2);if(P.y<4.6&&P.y>.27&&dot(z,z)<9.6)L+=uLamp*(.7+.9*max(0.,dot(n,normalize(vec3(-z.x,4.6-P.y,-z.y+.01))))+.3*max(0.,.6-P.y*.2));}if(P.y<4.)L*=.82+.18*smoothstep(0.,1.5,P.y+max(0.,n.y)*2.);}
+    float open=.65+.35*smoothstep(12.,90.,P.x);float far=(1.-smoothstep(12.,55.,P.x))*(K5?.8:1.);L=uDay*((1.35*w+1.1*e)*near.r+open*(.035+.055*(1.-up))*shut*near.b)+uLamp*((1.05+1.1*far)*lamps(P,n)*near.g+(.085+.05*(1.-up)+far*(.07+.05*(1.-up)))*shut*near.b);L*=1.22;if(K3&&P.y<4.8)L+=uLamp*.26;if(K5)L*=mix(.62,1.,gBare);if(P.y>12.2&&P.y<16.4&&abs(n.x)>.8){float x=(fract((P.x-4.)/8.)-.5)*8.,g=0.;for(int i=0;i<2;i++){vec3 d=vec3(-x,16.1-P.y,(i==0?5.:26.5)-P.z);float r=length(d);g+=max(0.,dot(n,d/r)+.15)/(1.+r*r*.16);}L+=uLamp*vec3(1.1,.95,.72)*1.5*g*(.45+1.1*vn(vec2(P.z*11.,P.y*.5+P.x)));}{vec2 z=P.xz-vec2(8.2,22.2);if(P.y<4.6&&P.y>.27&&dot(z,z)<9.6)L+=uLamp*(.7+.9*max(0.,dot(n,normalize(vec3(-z.x,4.6-P.y,-z.y+.01))))+.3*max(0.,.6-P.y*.2));}if(P.y<4.)L*=.82+.18*smoothstep(0.,1.5,P.y+max(0.,n.y)*2.);}
 #endif
 #if H4&&HALL
-  if(K4){L=L*1.35+uLamp*.12+uDay*.08;float x=(fract((P.x-4.)/8.)-.5)*8.;for(int i=0;i<2;i++){vec3 d=vec3(-x,-1.05,(i==0?5.:26.5)-P.z);float r=length(d);d/=r;L+=uLamp*2.2*max(0.,dot(n,d))/(1.+r*r*1.6);col+=vec3(1.,.93,.80)*uLamp*pow(max(0.,dot(normalize(d-I),n)),26.)*.9/(1.+r*r*.35);}}
+  if(K4){L=L+uLamp*.05+uDay*.035;float x=(fract((P.x-4.)/8.)-.5)*8.;for(int i=0;i<2;i++){vec3 d=vec3(-x,-2.9,(i==0?5.:26.5)-P.z);float r=length(d);d/=r;L+=uLamp*2.6*max(0.,dot(n,d))/(1.+r*r*.3);col+=vec3(1.,.93,.80)*uLamp*pow(max(0.,dot(normalize(d-I),n)),26.)*1.7/(1.+r*r*.16);}}
 #endif
   L*=mix(.12,1.,open_);float c=max(0.,-dot(n,I)),F=pow(1.-c,5.)*(K5?1.2*wear:K14?.38+.3*vn(P.xz*vec2(.9,2.3)):1.),rough=1.-gloss;vec3 r=reflect(I,n),E=L*.25;
 #if MUS
@@ -306,15 +322,15 @@ void main(){
 #if H8
   else if(K8){gl_FragColor=vec4(E,.06+.5*F);}
 #endif
-  else{vec3 base=K5||K14?vec3(K5&&!(MUS==1)?.17*wear:.1):mix(vec3(.04),col,metal);if(K4)E*=.8;gl_FragColor=vec4(col*L*(1.-metal*.72)+E*(base+(1.-base)*F*gloss)*mix(gloss,1.,metal),alpha);}
+  else{vec3 base=K5||K14?vec3(K5&&!(MUS==1)?(HALL==1?.36:.17)*wear:.1):mix(vec3(.04),col,metal);if(K4)E*=.8;gl_FragColor=vec4(col*L*(1.-metal*.72)+E*(base+(1.-base)*F*gloss)*mix(gloss,1.,metal),alpha);}
   }
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 // Each room has a program of its own out of this text, with only the kinds that occur there: the first drawing with a program stops the picture, and the longer, the larger it is.
 // Whoever adds a kind says here where it is used. Museum: src/rocket-center/museumhall.js.
-const ZONES = { hall: [0, 1, 2, 3, 4, 6, 7], floor: [5], rocket: [0, 1, 2, 3, 16, 17, 18, 19], lobby: [0, 1, 2, 3, 6, 10, 14, 15], glass: [8, 9], museum: [0, 1, 2, 3, 4, 6, 10, 11, 12, 13, 14, 15] };
-const frag = (zone, lite) => { const Z = ZONES[zone], yes = b => b ? 1 : 0; return Array.from({ length: 20 }, (_, k) => `#define H${k} ${yes(Z.includes(k))}\n#define K${k} ${!Z.includes(k) ? 'false' : Z.length > 1 ? `(kind==${k})` : 'true'}\n`).join('')
+const ZONES = { hall: [0, 1, 2, 3, 4, 6, 7], floor: [5], rocket: [0, 1, 2, 3, 16, 17, 18, 19], lobby: [0, 1, 2, 3, 6, 10, 14, 15], glass: [8, 9, 20], museum: [0, 1, 2, 3, 4, 6, 10, 11, 12, 13, 14, 15] };
+const frag = (zone, lite) => { const Z = ZONES[zone], yes = b => b ? 1 : 0; return Array.from({ length: 21 }, (_, k) => `#define H${k} ${yes(Z.includes(k))}\n#define K${k} ${!Z.includes(k) ? 'false' : Z.length > 1 ? `(kind==${k})` : 'true'}\n`).join('')
   + `#define FINE ${yes(zone === 'floor' && !lite)}\n#define MUS ${yes(zone === 'museum')}\n#define LOB_ ${yes(zone === 'lobby')}\n#define HALL ${yes(['hall', 'floor', 'rocket'].includes(zone))}\n#define LOB ${zone === 'lobby' ? 'true' : zone === 'glass' ? '(P.x>LEN+.2)' : 'false'}\n` + body_; };
 // one material for each zone, made when it is asked for; `of(zone)`
 export function materials(sheet, [A_, U_, , F_] = [A, U, N, FLOOR], room = 0, lite = false) {
