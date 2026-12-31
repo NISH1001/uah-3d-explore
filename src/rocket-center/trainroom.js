@@ -83,11 +83,13 @@ export function train(M, { walls, moved, lift, slab, block, solid, T, S }) {
     // the upper floor and its front
     const B = X.booth, [, U1, , U2] = X.upper, stone = 0xa89a80, skirt = (x, z, w, h, fx, fz) => M.board(x, 0, z, w, h, fx, fz, [0, 0, 1, 1], 0x17181c, PAINT), OPEN = { y: R, hard: GUARD };
     for (let i = 0; i < 2; i++) quad4([[P0 + (U1 - P0) * i / 2, Q0], [P0 + (U1 - P0) * (i + 1) / 2, Q0], [P0 + (U1 - P0) * (i + 1) / 2, U2], [P0 + (U1 - P0) * i / 2, U2]], R + .003, stone, FLOOR_); skirt(U1, (Q0 + U2) / 2, U2 - Q0, R, 1, 0); skirt((P0 + U1) / 2, U2, U1 - P0, R, 0, 1);
+    // over the glass beside the way in black cloth, up to the roof
+    M.quad([P0 + .02, H, 15.3], [P0 + .02, H, Q0], [P0 + .02, R + 3.08, Q0], [P0 + .02, R + 3.08, 15.3], 0x0d0e11, CLOTH);
     // on the left a rail before the closed row of modules, and at the tank and round the floor's edge
     fence([[8.72, Q0 + .1], [8.72, B[2] - .08]], OPEN); fence([[U1 - .06, 14.42], [U1 - .06, U2 - .06], [10.6, U2 - .06]], OPEN);
     // the ramp to the station between its rails, a landing at its head before the round end, wider on the right, where the door is
     { const [p0, p1, q0, q1] = X.ramp, [, p2, , q2] = X.head, e = .06, G = { hard: GUARD }; quad4([[p0, q0, R + .005], [p1, q0, F], [p1, q1, F], [p0, q1, R + .005]], 0, 0x4a4442, CHEQUER); lay(p1, p2, q0, q2, F + .001, 0x4a4442, CHEQUER); for (const [q, s] of [[q0, -1], [q1, 1]]) { const l = [[p0, R, q], [p1, F, q], [p1, 0, q], [p0, 0, q]]; M.quad(...(s > 0 ? l : [l[1], l[0], l[3], l[2]]), 0x2b2d33, PAINT); } skirt((p1 + p2) / 2, q0, p2 - p1, F, 0, -1); skirt((p1 + p2) / 2, q2, p2 - p1, F, 0, 1);
-      fence([[p0 + .1, q0 + e, ascent(p0 + .1)], [p1, q0 + e, F], [22.85, q0 + e, F], [22.85, 13.28, F]], G); fence([[p0 - .06, q1 + e - .02, R], [p1, q1 - e, F], [p1 + .8, q2 - e, F], [22.95, q2 - e, F]], G); }
+      fence([[B[1] + .04, q0 + e, R], [p0 + .1, q0 + e, ascent(p0 + .1)], [p1, q0 + e, F], [22.85, q0 + e, F], [22.85, 13.28, F]], G); fence([[p0 - .06, q1 + e - .02, R], [p1, q1 - e, F], [p1 + .8, q2 - e, F], [22.95, q2 - e, F]], G); }
     // the walkway beside the windows, its round bay, the ramp down into the light
     { const [s0, l1, m0, m1] = X.along, [, d1] = X.down, [cx, cz, g] = X.bay, e = .06, arc = (o, n = 20) => Array.from({ length: n + 1 }, (_, i) => { const t = Math.PI * i / n; return [cx - Math.cos(t) * (g - o), cz - Math.sin(t) * (g - o)]; }), G = { y: F, hard: GUARD, col: 0xb9bdc0 };
       for (let i = 0; i < 3; i++) lay(s0 + (l1 - s0) * i / 3, s0 + (l1 - s0) * (i + 1) / 3, m0, m1, F + .003, 0x33343b, CHEQUER); quad4([[l1, m0, F + .003], [d1, m0, R + .005], [d1, m1, R + .005], [l1, m1, F + .003]], 0, 0x55534e, CHEQUER);
