@@ -29,7 +29,7 @@ export class Ready {
       const t = scene === null ? null : renderer.getRenderTarget(); me.where = scene === null ? 4 : t === null ? 1 : t.isXRRenderTarget ? 2 : 0;
       try { if (me.slow && me.where && me.fly.size >= me.room && !renderer.properties.get(material).programs) throw LATER; me.free = !material.isMeshStandardMaterial && scene !== null; draw(camera, scene, geometry, material, object, group); } catch (e) {
         if (e !== LATER) throw e; if (scene === null) { me.shade = true; return; } me.missing++;
-        const q = me.plain(material, object, geometry); if (q) try { me.free = true; draw(camera, scene, geometry, q, object, group); } catch (e) { if (e !== LATER) throw e; } finally { me.free = false; }
+        const q = me.plain(material, object, geometry); if (q) try { me.free = true; draw(camera, scene, geometry, q, object, group); } catch (e) { if (e !== LATER) throw e; const l = me.last_(material, q); if (l) try { draw(camera, scene, geometry, l, object, group); } catch (e) { if (e !== LATER) throw e; } } finally { me.free = false; }
       } finally { me.where = 0; me.free = false; }
     };
   }
@@ -44,13 +44,22 @@ export class Ready {
     this.left = this.slow ? +!(this.n % 3) : this.most; this.small = this.slow ? 3 : this.most;      // small: the plain and the cheap ones
     this.was = this.missing; this.missing = 0;
   }
-  // The plain dress of a large thing: its colour or picture in the light of the sun and the sky. `plain_`: the colour for those that have none of their own, such as water.
+  // The plain dress of a large thing: its colour or picture in the light of the sun and the sky. `plain_`: the colour for those that have none of their own, such as water; the sky, far beyond the haze, takes the colour of that.
+  // `key_`: the picture is no picture but says which ground lies where; this turns it into colours.
   plain(m, o, g) {
     if (!m.plain_ && (!(m.isMeshStandardMaterial || m.isMeshBasicMaterial || m.isMeshLambertMaterial) || m.transparent && !m.alphaTest || m.side === THREE.BackSide)) return null;      // a hull drawn from its back only would hide what it goes round
     if (!g.boundingSphere) { if (!g.attributes.position?.array) return null; g.computeBoundingSphere(); } if (g.boundingSphere.radius * (o.isInstancedMesh ? 1 : o.matrixWorld.getMaxScaleOnAxis()) < LARGE) return null;
     let q = this.plains.get(m); if (q && q.of === m.version) return q; q?.dispose();
-    const cut = m.alphaTest > 0 && m.map ? .5 : 0; q = new THREE.MeshBasicMaterial({ color: m.plain_ ?? m.color, map: cut || m.map?.image ? m.map : null, vertexColors: m.vertexColors, side: THREE.DoubleSide, alphaTest: cut, polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits });
-    q.onBeforeCompile = s => { Object.assign(s.uniforms, { sunP: this.U.sun, sunQ: this.U.sunC, ambP: this.U.amb }); s.vertexShader = 'varying vec3 vPlain;\n' + s.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nvPlain=mvPosition.xyz;'); s.fragmentShader = 'varying vec3 vPlain;uniform vec3 sunP,sunQ,ambP;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'vec3 nP=normalize(cross(dFdx(vPlain),dFdy(vPlain)));outgoingLight*=ambP*1.1+sunQ*.318*max(0.,.25+.75*dot(nP,(viewMatrix*vec4(sunP,0.)).xyz));\n#include <opaque_fragment>'); };
-    q.customProgramCacheKey = () => 'plain'; q.of = m.version; this.plains.set(m, q); return q;
+    const cut = m.alphaTest > 0 && m.map ? .5 : 0; q = new THREE.MeshBasicMaterial({ color: m.plain_ ?? m.color, map: cut || m.map?.image ? m.map : null, vertexColors: m.vertexColors && m.plain_ === undefined, side: THREE.DoubleSide, alphaTest: cut, depthWrite: m.side !== THREE.BackSide, polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits });
+    this.lit(q, m.key_); q.of = m.version; this.plains.set(m, q); return q;
+  }
+  // Even the plain dress has programs of its own, one for each kind. Until that one is there: one colour, with the one program everything can share, which is asked for before all others (firstlook.js). Never a hole.
+  last_(m, q) {
+    if (q.alphaTest) return null; if (q.last) return q.last; const grey = q.map || q.vertexColors; const l = q.last = new THREE.MeshBasicMaterial({ color: q.color, side: THREE.DoubleSide, depthWrite: q.depthWrite, polygonOffset: q.polygonOffset, polygonOffsetFactor: q.polygonOffsetFactor, polygonOffsetUnits: q.polygonOffsetUnits });
+    if (grey) l.color.multiplyScalar(.3); this.lit(l); q.addEventListener('dispose', () => l.dispose()); return l;
+  }
+  lit(q, key) {
+    q.onBeforeCompile = s => { Object.assign(s.uniforms, { sunP: this.U.sun, sunQ: this.U.sunC, ambP: this.U.amb }); s.vertexShader = 'varying vec3 vPlain;\n' + s.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nvPlain=mvPosition.xyz;'); if (key) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + key); s.fragmentShader = 'varying vec3 vPlain;uniform vec3 sunP,sunQ,ambP;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'vec3 nP=normalize(cross(dFdx(vPlain),dFdy(vPlain)));outgoingLight*=ambP*1.1+sunQ*.318*max(0.,.25+.75*dot(nP,(viewMatrix*vec4(sunP,0.)).xyz));\n#include <opaque_fragment>'); };
+    q.customProgramCacheKey = () => 'plain' + (key || '');
   }
 }

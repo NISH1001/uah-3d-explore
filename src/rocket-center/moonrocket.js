@@ -3,7 +3,7 @@ import NOISE from '../noise.glsl.js';
 import { letgo } from '../letgo.js';
 import { loadModel } from '../models.js';
 
-// The standing Saturn V: a full-size copy of 1999, painted anew in 2019. The heights of its stages are those of the flown rocket, in metres over the joints of the engines, which stand 6.5 m over the
+// The standing Saturn V: a full-size copy of 1999, painted anew in 2019. The heights of its stages are those of the flown rocket, in metres over the joints of the engines, which stand 9.3 m over the
 // paving; colours, letters, seams and ribs after a free photograph on Wikimedia Commons. Guessed: which letters are on the sides that no picture shows, and how the weather has worn the paint.
 const WHITE = 0xeceae4, BLACK = 0x151618, GREY = 0x9a9da0, SILVER = 0xc3c8cc, PIER = 0xcfc6b8, RED = '#a3202a', TAU = Math.PI * 2;
 // what a surface is: [ribs, metres apart; roughness; metal; seams, metres apart (0: none)]
@@ -84,9 +84,9 @@ export function contact(list, y) {
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'nocollide', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, vertexShader: 'attribute float dark;varying vec2 vU;varying float vD;void main(){vU=uv;vD=dark;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 vU;varying float vD;void main(){float d=length(vU);gl_FragColor=vec4(.02,.018,.016,vD*pow(max(0.,1.-d),1.6));}' })); m.renderOrder = 1; return m;
 }
 
-// Returns what stands there: `body` for every distance, `near` for close by. Its foot is the floor at height y, the engines' joints are 6.5 m over it. The engines are fetched when one first comes near.
+// Returns what stands there: `body` for every distance, `near` for close by. Its foot is the floor at height y, the engines' joints are 9.3 m over it. The engines are fetched when one first comes near.
 export function moonRocket(x, y, z, touch) {
-  const B = new Paint(), D = new Paint(), up = 6.5, o = new THREE.Group(), near = new THREE.Group(); B.lathe(BODY);
+  const B = new Paint(), D = new Paint(), up = 9.3, o = new THREE.Group(), near = new THREE.Group(); B.lathe(BODY);
   B.lathe([[.41, 4.95], [.42, .01, 0xa79a72, BARE]], 32);      // the plate over the engines
   for (let k = 0; k < 4; k++) {
     const a = k * TAU / 4 + TAU / 8, c = Math.cos(a), s = Math.sin(a), p = (r, h, e = 0) => [c * r - s * e, h, s * r + c * e], mid = h => { const r = 4.62 + (h + 2) / 8.3 * .32; return [c * r, s * r]; };
@@ -95,7 +95,7 @@ export function moonRocket(x, y, z, touch) {
     B.hull([p(5.3, 3.9, .17), p(9.7, .95, .07), p(9.7, -.05, .1), p(5.6, -.1, .19)], [p(5.3, 3.9, -.17), p(9.7, .95, -.07), p(9.7, -.05, -.1), p(5.6, -.1, -.19)], 0x999c9e, DULL); B.hull([p(5.6, -.1, .19), p(9.7, -.05, .1), p(9.7, -.95, .06), p(6, -1.15, .1)], [p(5.6, -.1, -.19), p(9.7, -.05, -.1), p(9.7, -.95, -.06), p(6, -1.15, -.1)], 0x6a6d70, DULL);
   }
   // the four piers of concrete under the white and black quarters' edges, their outer face leaning in
-  for (let k = 0; k < 4; k++) { const a = k * TAU / 4, c = Math.cos(a), s = Math.sin(a), q = (r, h, e) => [c * r - s * e, h, s * r + c * e], ring = (r0, r1, w, h) => [q(r0, h, -w), q(r1, h, -w), q(r1, h, w), q(r0, h, w)]; B.hull(ring(3.9, 7.7, 1.75, -up), ring(3.9, 7.35, 1.7, -up + 1.5), PIER, CONCRETE); B.hull(ring(3.9, 7.2, 1.62, -up + 1.5), ring(4.1, 5.5, 1.4, .4), PIER, CONCRETE); }
+  for (let k = 0; k < 4; k++) { const a = k * TAU / 4, c = Math.cos(a), s = Math.sin(a), q = (r, h, e) => [c * r - s * e, h, s * r + c * e], ring = (r0, r1, w, h) => [q(r0, h, -w), q(r1, h, -w), q(r1, h, w), q(r0, h, w)]; B.hull(ring(3.9, 7.7, 1.55, -up), ring(3.9, 7.55, 1.5, -up + 4.6), PIER, CONCRETE); B.hull(ring(3.9, 7.4, 1.42, -up + 4.6), ring(4.1, 5.5, 1.4, .4), PIER, CONCRETE); }
   // the escape tower: its frame, the motor, the tip
   { const f = [0, 1, 2, 3].map(k => k * TAU / 4), at = (a, r, h) => [Math.cos(a) * r, h, Math.sin(a) * r]; f.forEach((a, i) => { const b = f[(i + 1) % 4]; B.rod(at(a, .5, 96.2), at(a, .3, 99.4), .05, WHITE, PLAIN, 5); for (const [h0, r0, h1, r1] of [[96.4, .49, 97.9, .4], [97.9, .4, 99.3, .31]]) { D.rod(at(a, r0, h0), at(b, r1, h1), .028, WHITE, PLAIN, 4); D.rod(at(b, r0, h0), at(a, r1, h1), .028, WHITE, PLAIN, 4); D.rod(at(a, r1, h1), at(b, r1, h1), .028, WHITE, PLAIN, 4); } }); B.lathe([[99.3, .3], [99.4, .42, WHITE, PLAIN], [99.9, .42, WHITE, PLAIN], [100, .33, WHITE, PLAIN], [104.2, .33, WHITE, PLAIN], [104.9, .16, WHITE, PLAIN], [105.2, .02, WHITE, PLAIN]], 20); }
   // what is bolted on: the long cable tunnels, the pointed fairings of the second stage's pipes, small motors, boxes, the seven dark windows

@@ -6,7 +6,9 @@ import { contact } from './moonrocket.js';
 // The ground of the Rocket Park by formula, after free photographs of September 2025 on Wikimedia Commons (Rocket Park 2025 b, c, d, f, g). Guessed: where each stain, crack, patch and leaf is.
 const glsl = c => { const k = new THREE.Color(c); return `vec3(${[k.r, k.g, k.b].map(v => v.toFixed(4)).join()})`; };
 // The picture only says which floor lies where: red slate pavers, green pale concrete, blue shredded bark, black sand-coloured concrete, red with green asphalt, white lawn. Its edges are cut sharp here.
-export const floorMat = (map, o) => surface('park floor', 0xffffff, `vec3 z=c;vec2 p=P.xz;vec3 e=max(fwidth(z)*.6,vec3(.02)),k=smoothstep(vec3(.5)-e,vec3(.5)+e,z);float lawn=k.r*k.g*k.b,tar=k.r*k.g*(1.-k.b);k*=1.-lawn-tar;
+// The same in one plain colour each, for as long as the real floor is not ready (src/ready.js)
+const KEY = 'vec3 kF=step(.5,diffuseColor.rgb);float lF=kF.r*kF.g*kF.b,tF=kF.r*kF.g*(1.-kF.b);kF*=1.-lF-tF;diffuseColor.rgb=lF*vec3(.15,.18,.06)+tF*vec3(.15,.14,.12)+kF.r*vec3(.27,.12,.08)+kF.g*vec3(.4,.37,.32)+kF.b*vec3(.13,.07,.04)+(1.-max(max(kF.r,kF.g),max(kF.b,lF+tF)))*vec3(.34,.29,.22);';
+export const floorMat = (map, o) => Object.assign(surface('park floor', 0xffffff, `vec3 z=c;vec2 p=P.xz;vec3 e=max(fwidth(z)*.6,vec3(.02)),k=smoothstep(vec3(.5)-e,vec3(.5)+e,z);float lawn=k.r*k.g*k.b,tar=k.r*k.g*(1.-k.b);k*=1.-lawn-tar;
 float a=fbm(p*.31),b=fbm(p*1.55),g=mix(.5,vn(p*63.),near),d=fbm(p*vec2(.12,.5)+3.),brush=fbm(mat2(.6,-.8,.8,.6)*p*vec2(.55,3.1));
 // poured concrete: big fields with long sawn joints, each a little different, streaks left by water, a few fine cracks, the darker rim along the joints
 vec2 q=mat2(.914,-.407,.407,.914)*p/vec2(4.6,3.8),f=fract(q),id=floor(q);float n=h21(id+5.),j=max(line(q.x,.0022),line(q.y,.0026)),rim=1.-smoothstep(0.,.045,min(min(f.x,1.-f.x),min(f.y,1.-f.y)));
@@ -24,7 +26,7 @@ c=mix(mix(sand,pale,k.g),set_,k.r);
 // what the wind leaves on the paving: crumbs and a film of soil beside a bed, single dry leaves
 float bed=textureLod(map,vMapUv,4.5).b*(1.-k.b),crumb=step(.8-.42*bed,vn(p*41.))*step(.45,vn(p*17.))*near*step(.03,bed);c*=1.-.24*smoothstep(0.,.5,bed)*(.6+.8*b);c=mix(c,${glsl('#5b4a3e')},crumb*.75);
 if(near>.02){vec2 u=p/1.25,o=floor(u);u=fract(u)-.5;float r=h21(o+31.),A=r*40.;u+=.34*vec2(sin(A),cos(A*1.7));u=mat2(cos(A),-sin(A),sin(A),cos(A))*u*1.25;float l=step(length(u*vec2(1.,2.1)),.036+.014*r)*step(.52-.42*bed,h21(o+77.))*near;c=mix(c,mix(${glsl('#7a5230')},${glsl('#a98a4a')},h21(o+5.))*(1.-.35*step(abs(u.y),.0025)),l*(1.-k.b));}
-c=c*(1.-lawn-tar)*(1.-k.b)+bark*k.b+turf*lawn+pitch*tar;h=mix(-.003*j,-.004*gap+.0012*m*fine,k.r);rough=mix(.93-.14*stain-.05*spot,.8+.12*m,k.r);rough=mix(rough,.97,clamp(k.b+lawn,0.,1.));`, { map, name: 'nocollide', ...o });
+c=c*(1.-lawn-tar)*(1.-k.b)+bark*k.b+turf*lawn+pitch*tar;h=mix(-.003*j,-.004*gap+.0012*m*fine,k.r);rough=mix(.93-.14*stain-.05*spot,.8+.12*m,k.r);rough=mix(rough,.97,clamp(k.b+lawn,0.,1.));`, { map, name: 'nocollide', ...o }), { key_: KEY });
 // one floor everywhere: its picture is a single dot
 export const only = (r, g, b, o) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return floorMat(t, o); };
 
