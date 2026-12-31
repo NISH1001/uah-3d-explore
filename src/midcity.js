@@ -112,7 +112,12 @@ export class Midcity {
     solid.updateMatrixWorld(true); const L = []; solid.traverse(o => { if (o.isMesh) L.push(o); }); for (const o of L) { time('firm', () => physics.firm(o)); await breathe(); } physics.standing += solidStanding(physics, RAPIER, []); await breathe();
     for (const g of pieces) { time('ready ' + g.name, () => { if (!touch) cells(24000, g); level(g); sets(g); g.updateMatrixWorld(true); slim(() => false, g); }); await breathe(); }      // what everything goes through at the start of the game as well (main.js)
     this.show = show; for (const g of pieces) { this.g.add(g); g.updateMatrixWorld(true); still(g); await new Promise(requestAnimationFrame); }      // one after the other, so that the chip never gets all their shapes in one picture
-    this.state = 2; this.K = this.d = null; const f = this.then; this.then = this.goal = null; f?.();
+    this.state = 2; this.K = this.d = null; if (this.lane?.on && this.goal) await this.programs(); const f = this.then; this.then = this.goal = null; f?.();
+  }
+  // As in rocket-center/grounds.js, where programs are made one after the other (src/onebyone.js): for some seconds those of what one will see on arriving, the largest things first.
+  async programs() {
+    const L = this.lane, at = this.goal, shown = new Set(), end = performance.now() + 8000; this.land(at); this.show(at); this.g.traverseVisible(o => shown.add(o));
+    const step = L.work(L.from([this.g], at, shown), null, () => performance.now() > end); while (!step()) await new Promise(requestAnimationFrame);
   }
   meet(crowd) { this.crowd = crowd; for (const g of this.list) g.userData.people?.(crowd); }
   // Every shop and every block is a region of its own (midcityrooms.js), once the regions are there and it is known what stands here.
