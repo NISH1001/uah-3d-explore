@@ -2,7 +2,7 @@ import { MATT, PAINT, METAL, GLOW, SCREEN } from './hallmesh.js';
 import { linings } from './doorways.js';
 import { unit } from './museumkit.js';
 import { askew, T0, RAISE } from './museumrooms.js';
-import { TURN, side, floor, frame, pane, ribs, up } from './roomparts.js';
+import { TURN, side, floor, frame, pane, ribs, up, night } from './roomparts.js';
 
 // The long corridor with the flags, from the far end of the training hall back to the exit hall, after a walk filmed in April 2026: at first glass on both sides, on the left the dining hall of the camp (only looked into), on the right the training hall; then ribbed walls, and flags of many countries across the whole way in rows of two.
 // Certain are order and sides; sizes are estimated, and which flags hang where is made up.
@@ -10,8 +10,9 @@ import { TURN, side, floor, frame, pane, ribs, up } from './roomparts.js';
 export const P0 = 14.4, P1 = 62, Q0 = 28, Q1 = 33, H = 5.4;
 const DECK = [26, 60, 0, 0], POLISHED = [25, 205, 0, 0], FLAG = [3, 20, 0, 0], ALU = 0xd2d5d6, DARK = 0x15161a, TAN = 0xb49f78, WHITE = 0xe4e1d6, BLUE = 0x1f4fae, YELLOW = 0xd9a81e, WARM = [1, .92, .8];
 const LAMPS = [17, 22, 27, 32, 37, 42, 47, 52, 57, 60.6], GLASS = [37, 58.4], CAMP = [36.4, 61.6, 33.3, 39.5, 3.85];
-export const FLAGS = { name: 'flags', soon: true, box: [[askew(P0, Q0)[0], RAISE, askew(P1, Q0)[1]], [askew(P1, Q1)[0], RAISE + H, askew(P0, Q1)[1]]], mid: up(38, 1.7, 30.5), bright: 1.9, wall: 1,
+export const FLAGS = { name: 'flags', box: [[askew(P0, Q0)[0], RAISE, askew(P1, Q0)[1]], [askew(P1, Q1)[0], RAISE + H, askew(P0, Q1)[1]]], mid: up(38, 1.7, 30.5), bright: 1.9, wall: 1,
   lamps: () => [...LAMPS.map(p => [up(p, H - .5, 30.5), up(p, 0, 30.5), 260, 90, .3, WARM]), ...[41, 47, 53, 59].map(p => [up(p, 3.7, 36.4), up(p, 0, 36.4), 200, 110, .4, WARM])],
+  glow: [{ at: up(49, 1, 36.4), size: [22, 5], to: up(49, 3, 36.4), watts: 260, color: [1, .94, .82] }],
   panes: [pane([GLASS[0], Q1], [GLASS[1], Q1], .3, 3.8), pane([GLASS[1], Q0], [33, Q0], .3, 3.8)] };
 // plain flags only, of bands and crosses: [across or down, colours], or a cross [ground, cross, inner cross]
 const BANDS = ['|0055a4,ffffff,ef4135', '-000000,dd0000,ffce00', '|009246,ffffff,ce2b37', '|169b62,ffffff,ff883e', '|000000,fae042,ed2939', '-ae1c28,ffffff,21468b', '-ed2939,ffffff,ed2939', '-ffffff,dc143c', '-0057b7,ffd700', '+006aa7,fecc00', '+ba0c2f,ffffff,00205b', '+c8102e,ffffff', '+ffffff,003580', '+02529c,ffffff,dc1e35', 'o ffffff,bc002d', '|008751,ffffff,008751', '-0072ce,000000,ffffff', '-9e3039,ffffff,9e3039', '-fdb913,006a44,c1272d', '-cd2a3e,ffffff,436f4d', '-ffffff,00966e,d62612', '|002b7f,fcd116,ce1126', '-fcd116,fcd116,003893,ce1126', '-a51931,f4f5f8,2d2a4a,2d2a4a,f4f5f8,a51931', '-ce1126,ffffff', '|d91023,ffffff,d91023', 'o 006a4e,f42a41', '-ed1c24,ffffff,0039a6', '-009e49,ffffff,ce1126', '|ce1126,fcd116,009460'];
@@ -19,11 +20,11 @@ const paint = t => (q, w, h) => { const c = t.slice(1).trim().split(',').map(x =
 export function flags(M, { block, moved, T, S }) {
   linings(M, 'flags', RAISE);
   moved(M, T0[0], T0[1], TURN, () => {
-    floor(M, P0, P1, Q0, Q1, .003, 0xa8916b, POLISHED); floor(M, P0, P1, Q0, Q1, H, 0x6b6252, DECK, -1);
+    floor(M, P0, P1, Q0, Q1, .003, 0x967852, POLISHED); floor(M, P0, P1, Q0, Q1, H, 0x6b6252, DECK, -1);
     // the wall towards the training hall: an opening at the far end, windows, a glass door that is shut, ribs, a dark picture, a tall blue window, a white door
     side(M, [P0, Q0], [P1, Q0], H, TAN, MATT, [[33 - P0, GLASS[1] - P0, .3, 3.8], [59 - P0, 62 - P0, 0, 3]]); ribs(M, [P0, Q0], [32.6, Q0], 0, H, TAN, 7);
     { const posts = []; for (let s = 0; s <= 25.41; s += 2.54) posts.push(s); frame(M, [33, Q0], [GLASS[1], Q0], posts, [.3, 1.5, 3.8]); frame(M, [GLASS[0], Q1], [GLASS[1], Q1], [0, 2.67, 5.35, 8.02, 10.7, 13.37, 16.05, 18.72, 21.35], [.3, 1.5, 3.8]); }
-    const sky = S.put(80, 160, (q, a, b) => { const g = q.createLinearGradient(0, 0, a * .4, b); g.addColorStop(0, '#0a1a66'); g.addColorStop(.45, '#1c48c8'); g.addColorStop(.7, '#0d2688'); g.addColorStop(1, '#081144'); q.fillStyle = g; q.fillRect(0, 0, a, b); q.fillStyle = 'rgba(120,180,255,.16)'; for (let i = 0; i < 4; i++) { q.beginPath(); q.ellipse(a * .5, b * (.2 + i * .2), a * .7, 5 + i * 2, -.35, 0, 7); q.fill(); } }), blue = (p, z, f) => { M.box(1.8, 3, .06, p, .4, z, 0xcfc3a4, PAINT); for (const [u, v, w, h] of [[-.43, .5, .8, 1.8], [.43, .5, .8, 1.8], [-.43, 2.4, .8, .9], [.43, 2.4, .8, .9]]) M.board(p + u, v, z + f * .045, w, h, 0, f, sky, 0x1238a8, SCREEN); }; blue(20.4, Q0 + .06, 1); blue(17, Q1 - .06, -1);
+    const sky = night(S), blue = (p, z, f) => { M.box(1.8, 3, .06, p, .4, z, 0xcfc3a4, PAINT); for (const [u, v, w, h] of [[-.43, .5, .8, 1.8], [.43, .5, .8, 1.8], [-.43, 2.4, .8, .9], [.43, 2.4, .8, .9]]) M.board(p + u, v, z + f * .045, w, h, 0, f, sky, 0x1238a8, SCREEN); }; blue(20.4, Q0 + .06, 1); blue(17, Q1 - .06, -1);
     const orb = S.put(260, 200, (q, a, b) => { q.fillStyle = '#07080c'; q.fillRect(0, 0, a, b); const g = q.createRadialGradient(a * .5, b * .5, 20, a * .5, b * .5, 90); g.addColorStop(0, '#0b1a2c'); g.addColorStop(.8, '#2c6f8c'); g.addColorStop(1, '#07080c'); q.fillStyle = g; q.beginPath(); q.arc(a * .5, b * .5, 90, 0, 7); q.fill(); q.fillStyle = '#fff'; for (let i = 0; i < 60; i++) q.fillRect(i * 71 % a, i * 43 % b, 1.5, 1.5); });
     M.box(4, 3, .06, 28.6, .2, Q0 + .05, DARK, PAINT); M.board(28.6, .25, Q0 + .09, 3.9, 2.9, 0, 1, orb, 0x07080c); for (const [p, z, f, c] of [[16, Q0 + .05, 1, 0xe8e2cd], [24, Q1 - .05, -1, 0x24507c]]) { M.box(1.1, 2.2, .08, p, 0, z, 0x8a8577, PAINT); M.box(.96, 2.1, .06, p, .02, z + f * .03, c, PAINT); }
     // the other wall: glass towards the camp's dining hall, then ribs with screens and a picture
