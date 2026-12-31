@@ -8,6 +8,7 @@ Walk, bike or skate around a 3D model of the University of Alabama in Huntsville
 
 | | |
 | --- | --- |
+| ![The campus from above, with its lakes, lawns and buildings](docs/figures/birds-eye.webp) The campus from above | ![The Duck Pond with trees and clouds mirrored in it](docs/figures/duck-pond.webp) The Duck Pond |
 | ![Cars parked in front of a campus building](docs/figures/campus.webp) The campus | ![The Space Shuttle Pathfinder on its stands](docs/figures/shuttle.webp) Space Shuttle Pathfinder |
 | ![Under the engines of the Saturn V](docs/figures/saturn-v.webp) Under the Saturn V | ![The payload operations room with its flags](docs/figures/mission-control.webp) Payload operations |
 | ![The main hall with its rockets](docs/figures/main-hall.webp) The main hall | ![The entrance of the planetarium](docs/figures/planetarium.webp) The planetarium |
