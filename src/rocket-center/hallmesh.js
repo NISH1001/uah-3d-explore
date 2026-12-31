@@ -7,7 +7,9 @@ import { A, U, N, FLOOR, LEN } from './davidson.js';
 // Places are in the hall's own measure: x along it from the west, y over its floor, z across it from the north, all in metres.
 export const AXIS = [8.5, 15.7];      // the middle of the lying rocket: height (measured, within .1), place across
 // what it is made of: kind, gloss, metal or glow, ribs (times four, once round or along the whole length). A print is plain from behind; on CLOTH it shows through
-export const MATT = [0, 25, 0, 0], PAINT = [0, 130, 0, 0], METAL = [1, 150, 255, 0], DULL = [1, 60, 150, 0], RIB = n => [2, 90, 0, n], PRINT = [3, 60, 0, 0], CLOTH = [3, 60, 0, 1], FOIL = [4, 160, 255, 0], GROUND = [5, 220, 0, 0], GLOW = [6, 0, 255, 0], TUBES = n => [7, 110, 170, n], CLEAR = [8, 255, 0, 0], VEIL = [9, 0, 0, 0], CARPET = [10, 0, 0, 0], ROCKS = [11, 70, 0, 0], PANORAMA = [12, 20, 0, 0], CONCRETE = [13, 20, 0, 0], PANELS = [13, 20, 0, 1], STONE = [14, 215, 0, 0], SCREEN = [15, 0, 0, 0];
+export const MATT = [0, 25, 0, 0], PAINT = [0, 130, 0, 0], METAL = [1, 150, 255, 0], DULL = [1, 60, 150, 0], RIB = n => [2, 90, 0, n], PRINT = [3, 60, 0, 0], CLOTH = [3, 60, 0, 1], FOIL = [4, 160, 255, 0], GROUND = [5, 220, 0, 0], GLOW = [6, 0, 255, 0], TUBES = n => [7, 110, 170, n], CLEAR = [8, 255, 0, 0], VEIL = [9, 0, 0, 0], CARPET = [10, 0, 0, 0], ROCKS = [11, 70, 0, 0], PANORAMA = [12, 20, 0, 0], CONCRETE = [13, 20, 0, 0], PANELS = [13, 20, 0, 1], STONE = [14, 215, 0, 0], SCREEN = [15, 0, 0, 0], MIRRORS = [20, 0, 0, 0];
+// the case of the capsule: its middle, corner radius, the heights of its mirroring floor and ceiling, and of the capsule's lowest point
+export const CASE = { x: 8.1, z: 21, R: 2.85, floor: .44, top: 4.36, base: .86 };
 const TAU = Math.PI * 2, V = a => new THREE.Vector3(...a);
 
 export class Shape {
@@ -182,6 +184,17 @@ vec3 seenFront(vec3 o,vec3 d,float w){
 #endif
 // ---- the lobby of the Davidson Center (src/rocket-center/lobbyplan.js): a round room above, windows along a bow below; the sun comes in only through the skylight
 const vec2 RO=vec2(152.41,36.55),BO=vec2(193.19,-6.72),WD=vec2(.844,-.536);
+// floor and ceiling of the capsule's case are mirrors: what a ray meets there is worked out from the capsule's plain form (a cone, its rim, the round top), and the lamps
+#if H20
+const vec2 CM=vec2(${CASE.x.toFixed(2)},${CASE.z.toFixed(2)});const float CF=${CASE.floor.toFixed(2)},CT=${CASE.top.toFixed(2)},CB=${CASE.base.toFixed(2)};
+vec3 lampsOf(vec2 q){float g=0.,w=.004+length(fwidth(q))*.7;for(int i=0;i<16;i++){float a=float(i)*2.4,r=.45+.56*sqrt(float(i));float d=length(q-CM-vec2(cos(a),sin(a))*min(r,2.4));g+=(1.-smoothstep(.045,.045+w,d))+.05*exp(-d*d*60.);}return vec3(1.7,1.55,1.3)*g;}
+vec3 caseSeen(vec3 o,vec3 d){
+  float best=1e4;vec3 c=vec3(.004,.005,.007);vec2 f=o.xz-CM;
+  for(int k=0;k<2;k++){float ya=CB+(k==0?.6:2.4),yb=CB+(k==0?2.42:3.05),ra=k==0?1.95:.84,m=k==0?-.5795:-.45;float q=ra+(o.y-ya)*m,A=dot(d.xz,d.xz)-m*m*d.y*d.y,B=dot(f,d.xz)-m*d.y*q,C=dot(f,f)-q*q,D=B*B-A*C;if(D>0.){float s=sqrt(D);for(int j=0;j<2;j++){float t=(j==0?-B-s:-B+s)/A,y=o.y+d.y*t;if(t>.001&&t<best&&y>ya&&y<yb){best=t;vec3 p=o+d*t;float a=atan(p.z-CM.y,p.x-CM.x);float w=vn(vec2(a*9.,y*2.))*.5+vn(vec2(a*30.,y*3.))*.3;c=k==0?mix(vec3(.10,.07,.05),vec3(.30,.22,.17),clamp((y-ya)/1.8,0.,1.))*(.6+w):vec3(.20,.20,.12)*(.4+step(.5,fract(a*.955)));}}}}
+  for(int k=0;k<3;k++){float y=CB+(k==0?3.2:k==1?2.42:.3),r=k==0?.55:k==1?.93:1.75,t=(y-o.y)/d.y;vec2 p=f+d.xz*t;float l=length(p);if(t>.001&&t<best&&l<r&&(k<2?d.y<0.:d.y>0.)){best=t;c=k==0?vec3(.07,.075,.08)*(1.+2.*step(.46,l)+step(abs(l-.3),.02)):k==1?mix(vec3(.05,.05,.035),vec3(.50,.42,.24),step(.8,l)):vec3(.07,.05,.038)*(.7+.6*vn(p*5.));}}
+  float t=((d.y>0.?CT:CF)-o.y)/d.y;if(best>9e3&&t>0.){vec2 p=o.xz+d.xz*t;if(length(p-CM)<2.7)c+=lampsOf(p)*(d.y>0.?1.:.35);else c+=vec3(.010,.016,.030);}
+  return c;}
+#endif
 #if LOB_
 vec3 inLobby(vec3 P,vec3 n,float up){
   vec2 c=P.xz-RO,b=BO-P.xz;float r=length(c),l=length(b),sky=exp(-r*r/36.);b/=l;vec3 L;
@@ -204,6 +217,9 @@ void main(){
 #endif
 #if H6
   else if(K6){gl_FragColor=vec4(col*uLamp*vK.z/60.,1.);}
+#endif
+#if H20
+  else if(K20){vec3 c=lampsOf(P.xz)*(P.y>2.?1.:0.);vec3 d=vec3(I.x,-I.y,I.z);c+=caseSeen(P,d)*(P.y>2.?.62:.5);gl_FragColor=vec4(c*uLamp,1.);}
 #endif
 #if H9
   else if(K9){gl_FragColor=vec4(uDay*vec3(1.5,1.6,1.65),.5);}
@@ -313,8 +329,8 @@ void main(){
 }`;
 // Each room has a program of its own out of this text, with only the kinds that occur there: the first drawing with a program stops the picture, and the longer, the larger it is.
 // Whoever adds a kind says here where it is used. Museum: src/rocket-center/museumhall.js.
-const ZONES = { hall: [0, 1, 2, 3, 4, 6, 7], floor: [5], rocket: [0, 1, 2, 3, 16, 17, 18, 19], lobby: [0, 1, 2, 3, 6, 10, 14, 15], glass: [8, 9], museum: [0, 1, 2, 3, 4, 6, 10, 11, 12, 13, 14, 15] };
-const frag = (zone, lite) => { const Z = ZONES[zone], yes = b => b ? 1 : 0; return Array.from({ length: 20 }, (_, k) => `#define H${k} ${yes(Z.includes(k))}\n#define K${k} ${!Z.includes(k) ? 'false' : Z.length > 1 ? `(kind==${k})` : 'true'}\n`).join('')
+const ZONES = { hall: [0, 1, 2, 3, 4, 6, 7], floor: [5], rocket: [0, 1, 2, 3, 16, 17, 18, 19], lobby: [0, 1, 2, 3, 6, 10, 14, 15], glass: [8, 9, 20], museum: [0, 1, 2, 3, 4, 6, 10, 11, 12, 13, 14, 15] };
+const frag = (zone, lite) => { const Z = ZONES[zone], yes = b => b ? 1 : 0; return Array.from({ length: 21 }, (_, k) => `#define H${k} ${yes(Z.includes(k))}\n#define K${k} ${!Z.includes(k) ? 'false' : Z.length > 1 ? `(kind==${k})` : 'true'}\n`).join('')
   + `#define FINE ${yes(zone === 'floor' && !lite)}\n#define MUS ${yes(zone === 'museum')}\n#define LOB_ ${yes(zone === 'lobby')}\n#define HALL ${yes(['hall', 'floor', 'rocket'].includes(zone))}\n#define LOB ${zone === 'lobby' ? 'true' : zone === 'glass' ? '(P.x>LEN+.2)' : 'false'}\n` + body_; };
 // one material for each zone, made when it is asked for; `of(zone)`
 export function materials(sheet, [A_, U_, , F_] = [A, U, N, FLOOR], room = 0, lite = false) {
