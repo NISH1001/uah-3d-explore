@@ -12,7 +12,7 @@ import { asMirror, bare } from './ready.js';
 const none = [];
 export class Warm {
   constructor({ renderer, scene, camera, mirror, hide, gate, light = false }) {
-    Object.assign(this, { gate, renderer, scene, camera, mirror, hide, todo: [], ready: [], n: 0, seen: new Set(), some: 4, wiped: false, used: new WeakSet(), light, rest: 0, then: 1e9, asked: -99, last: light ? 2000 : 60, at: new THREE.Vector3(1e9) });
+    Object.assign(this, { gate, renderer, scene, camera, mirror, hide, todo: [], ready: [], n: 0, seen: new Set(), some: 4, wiped: false, used: new WeakSet(), light, rest: 0, then: 1e9, asked: -99, hold: 0, last: light ? 2000 : 60, at: new THREE.Vector3(1e9) });
     this.dot = asMirror(new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 2 }));      // like the lakes' mirrors
   }
   get busy() { return this.gate.busy; }
@@ -55,7 +55,8 @@ export class Warm {
   // `ms`: how much time there is in this frame; `shade`: the shadows are drawn anew in this frame anyway. Call it just before the picture is drawn.
   // `wiped`: the shadows have to be drawn anew now, since those few things were drawn in their place.
   before(ms, shade) {
-    this.wiped = false; if (this.n === 0 || this.n === 1500) this.scan(); this.n++; if (!this.todo.length && !this.ready.length) return;
+    this.wiped = false; if (this.n === 0 || this.n === 1500) this.scan(); this.n++; if (performance.now() < this.hold) return;      // somebody needs the chip for himself (rockethall.js)
+    if (!this.todo.length && !this.ready.length) return;
     const { renderer: R, scene } = this, t0 = performance.now(), lamps = this.lamps = []; scene.traverseVisible(o => { if (o.isLight) lamps.push(o); }); if (this.first === undefined && this.gate.on && (this.first = this.gate.slow && !this.light)) { this.todo.push(...this.ready); this.ready = []; }
     if (this.light || this.first) { if (ms > 5 || this.n % 2) this.programs(ms, ms > 5 ? 3 : 1); if (this.first && !this.todo.length && !this.ready.length) { this.first = false; this.seen.clear(); this.scan(); } return; }
     if (this.gate.busy && this.n % 4) return;      // what is in the picture and not there yet goes first

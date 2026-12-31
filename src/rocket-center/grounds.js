@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RULES } from '../regionrules.js';
+import { drop } from '../regions.js';
 import { cells } from '../cells.js';
 import { level } from '../sight.js';
 import { sets } from '../plainer.js';
@@ -49,7 +50,7 @@ export class Grounds {
     for (const o of solid) { time(() => physics.firm(o)); await breathe(); } physics.standing += solidStanding(physics, RAPIER, []); await breathe();
     // Seen one group after the other, so that the chip never gets all their shapes in one picture; the plain ones stand until the last is there.
     let points = 0; for (const e of groups) { W.add(...e); still(e[0]); if (this.fast) { e[0].traverse(o => { if (o.isMesh) points += 1000 + o.geometry.attributes.position.count; }); if (points < 60000) continue; points = 0; } await next(); }      // whoever waits to arrive gets several small ones a picture
-    this.parts = [new CourtGate(this.scene, physics.world), new ParkRides(this.scene)]; [this.courtGate, this.parkRides] = this.parts; this.far.removeFromParent(); this.far.geometry.dispose(); this.afar.age = 1e9; await next(); this.warm?.scan();
+    this.parts = [new CourtGate(this.scene, physics.world), new ParkRides(this.scene)]; [this.courtGate, this.parkRides] = this.parts; drop(this.far); /* a plain dispose() would read it back from the chip first (src/spare.js) */ this.afar.age = 1e9; await next(); this.warm?.scan();
     this.state = 2; const f = this.then; this.then = this.goal = null; f?.();
   }
 }
