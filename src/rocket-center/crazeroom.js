@@ -13,12 +13,12 @@ const SPOTS = [[-40.3, 36.7], [-43.2, 36.7], [-46.3, 36.8], [-49.2, 37.4], [-49.
 // glass: before the rows of boxes (middle, where they look, half their length), and round the ship
 const PANES = [...[[-50.92, 41.6, 1, 0, 5.9], [-48.42, 47.42, 0, -1, 2.2]].map(([x, z, p, q, w]) => [[-1, .62], [1, .62], [1, 1.9], [-1, 1.9]].map(([s, y]) => up(x + p * .238 + s * q * w, y, z + q * .238 + s * p * w))),
   ...[[...SHIP, .55, .95, .8, 1.85], [...SHOW, .4, .85, .82, 1.4]].flatMap(([x, z, w, d, y0, y1]) => [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([p, q]) => [[-1, y0], [1, y0], [1, y1], [-1, y1]].map(([s, y]) => up(x + p * w + s * q * w, y, z + q * d + s * p * d))))];
-export const CRAZE = { name: 'craze', soon: true, box: [up(X0, 0, Z0), up(X1, H, Z1)], mid: up(-45, 1.7, 42.6), bright: 2.3,
-  lamps: () => [...SPOTS.map(([a, b]) => [up(a, 5.2, b), up(a, 0, b), 150, 19, .05]), [up(-44.9, 5, 41.4), up(SHOW[0], 1, SHOW[1]), 200, 13, .05], [up(-45, 5, 44.6), up(SHIP[0], 1.1, SHIP[1]), 230, 14, .05], [up(-39.6, 4.6, 45.2), up(-37.6, 1.5, 46.95), 110, 12, .05]], glow: [], panes: PANES, air: .035 };
+export const CRAZE = { name: 'craze', soon: true, deep: 1.3, box: [up(X0, 0, Z0), up(X1, H, Z1)], mid: up(-45, 1.7, 42.6), bright: 2.3,
+  lamps: () => [...SPOTS.map(([a, b]) => [up(a, 5.2, b), up(a, 0, b), 950, 34, .05, [1, .74, .45]]), [up(-44.9, 5, 41.4), up(SHOW[0], 1, SHOW[1]), 200, 13, .05], [up(-45, 5, 44.6), up(SHIP[0], 1.1, SHIP[1]), 230, 14, .05], [up(-39.6, 4.6, 45.2), up(-37.6, 1.5, 46.95), 110, 12, .05]], glow: [], panes: PANES, air: .035 };
 export function craze(M, { shell, T, S, slab, block }) {
   const FR = 0x1d2927, TRIM = 0x26342f, CREAM = 0xf0e8da, DYE = [0xc8432f, 0x2c5f9b, 0xe0a63a, 0x3c7a55, 0xb58ac0, 0xe9d9a8], PANE = [0x6f8fa3, 0x7a4478, 0x3f8460, 0xb8323a, 0x587f96], DARK_ = 0x17181b; let id = 0, row = 0;
   shell(M, 'craze', 0x1d1e23, CLOTH, .12);      // the outer wall leans in a little here
-  M.quad([X0, .004, Z0], [X1, .004, Z0], [X1, .004, Z1], [X0, .004, Z1], 0x86725f, PILE); M.quad([X0, H, Z1], [X1, H, Z1], [X1, H, Z0], [X0, H, Z0], 0x0d0e11, MATT);
+  M.quad([X0, .004, Z0], [X1, .004, Z0], [X1, .004, Z1], [X0, .004, Z1], 0x9c6844, PILE); M.quad([X0, H, Z1], [X1, H, Z1], [X1, H, Z0], [X0, H, Z0], 0x0d0e11, MATT);
   // tracks with lamps, pipes under the ceiling
   for (let i = 0; i < 16; i++) M.box(13.7, .34, .13, (X0 + X1) / 2, 5.24, 35.3 + i * .81, 0x33322f, MATT); for (const z of [37, 41.2, 45.2]) { M.box(12.4, .04, .04, (X0 + X1) / 2, 5.17, z, 0x0c0d0f, PAINT); } for (const [x, z] of SPOTS) M.at(m4().makeRotationX(.2).setPosition(x, 5.09, z), () => { M.lathe([[.08, .001], [.08, .06, 0x1c1d21], [-.12, .065, 0x1c1d21], [-.12, .055, 0x1c1d21], [-.09, .05, 0x3a3a3a]], { seg: 14, k: PAINT }); M.lathe([[-.09, .001], [-.09, .05, 0xffe6bd]], { seg: 10, k: GLOW }); });
   const thing = (x, y, i, n = 0) => { const c = DYE[(i * 5 + n) % 6], d = DYE[(i * 7 + 2 + n) % 6], z = -.04, turned = (a, u, v, w, f) => M.at(m4().makeRotationX(a).setPosition(u, v, w), f); switch (i) {
