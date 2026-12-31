@@ -106,7 +106,7 @@ const line = t => { const e = document.createElement('p'); e.textContent = t; re
 class Inside {
   constructor(o, spec) {
     Object.assign(this, o, spec); const far = this.pane.mat, near = far.clone(); Object.assign(near, { transparent: true, opacity: spec.clear, depthWrite: false }); this.glass = [far, near]; this.cols = []; this.zones = []; this.made = 0;
-    this.region = o.regions.add({ name: spec.name, inside: true, at: spec.comes, gap: p => p.y > 60 ? Infinity : this.gap(p), in: this.inside, size: () => spec.MB[+!!this.touch], load: job => this.make(job), unload: () => this.clear(), ready: () => this.hall?.lit?.() !== false, busy: () => this.busy() });
+    this.region = o.regions.add({ name: spec.name, inside: true, at: spec.comes, gap: p => p.y > 60 ? Infinity : this.gap(p), in: this.inside, size: () => spec.MB[+!!this.touch], load: job => this.make(job), unload: () => this.takeAway(), ready: () => this.hall?.lit?.() !== false, busy: () => this.busy() });
   }
   get state() { return this.region.state; } get fed() { return this.region.state === 2; }
   // Made and let go when src/regions.js says so. Its shapes are given to the graphics chip one in each picture, not all in the one in which it appears.
@@ -117,7 +117,7 @@ class Inside {
     w.updateSceneQueries?.(); this.guide.cells = null; hall.all.visible = false; hall.all.still_ = true; hall.all.traverse(o => { o.indoor_ = o.whole_ = true; }); this.scene.add(hall.all); this.hide?.push(hall.all);
     await job.until(() => this.hub.warm && this.made === this.zones.length); const G = new Set(), l = []; hall.all.traverse(o => { if (o.isMesh && !G.has(o.geometry)) { G.add(o.geometry); l.push(o); } }); for (const o of l) await job.draw(() => this.hub.dot(o)); if (hall.lit) hall.step(this.renderer);      // its light is fetched at once, also when nobody is there yet (a jump)
   }
-  clear() {
+  takeAway() {
     const { hall, hub } = this; for (const c of this.cols) this.physics.world.removeCollider(c, false); this.cols = []; this.guide.cells = null; if (!hall) return; this.hall = null;
     const life = hub.visitors?.life; if (life) { for (const a of life.areas) if (a.name !== 'park' && (a.name === 'hall') === (this === hub.rooms[0])) life.letgo(a); life.list(); }
     const i = this.hide ? this.hide.indexOf(hall.all) : -1; if (i >= 0) this.hide.splice(i, 1); hall.free?.(); hub.drop(hall.all);

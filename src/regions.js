@@ -61,7 +61,7 @@ export class Regions {
   unload(r) {
     for (const q of this.list) if (q.within === r.name && q.state) this.unload(q);
     if (r.job) { r.job.gone = true; return; }      // tidied up when its work notices
-    if (r.state !== 2) return; r.state = 0; r.idle = 0; this.unloads++; r.far?.(true); r.unload();
+    if (r.state !== 2) return; r.state = 0; r.idle = 0; this.unloads++; r.far?.(true); try { r.unload(); } catch (e) { this.warn('A region was not tidied up', r.name, e); }      // the picture goes on all the same
   }
   // ---- whoever wants to go somewhere asks first: is everything there that one sees on arriving at p?
   ready(p) { return this.list.every(r => { if (r.within && this.get(r.within).state !== 2) return true; const w = this.look(r, p); return !w.seen || r.state === 2 && r.ready?.() !== false; }); }
