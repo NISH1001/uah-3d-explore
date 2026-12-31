@@ -109,8 +109,12 @@ class Visitor extends Passer {
     }
     this.do = null; this.tilt = 0; this.act = this.mate = null;
   }
-  // Behind a counter: whoever comes is looked at.
-  *post() { const s = this.spot; this.here = true; let idle = rnd(0, 9); this.voice(); for (;;) { const dt = yield, P = this.M.player?.pos, near = P && dist(P, this.pos) < 4.5; idle += dt; const o = this.guest; if (near) this.peek = .4; this.still(near ? face(this.pos.x, this.pos.z, P.x, P.z) : o ? face(this.pos.x, this.pos.z, o.pos.x, o.pos.z) : s.h + .35 * Math.sin(idle * .2), dt); } }
+  // Behind a counter: whoever comes is looked at, and greeted by one of them: once on coming near, and again only after having been away.
+  *post() { const s = this.spot; this.here = true; let idle = rnd(0, 9); this.voice(); for (;;) { const dt = yield, P = this.M.player?.pos, near = P && dist(P, this.pos) < 4.5; idle += dt; const o = this.guest; if (near) this.peek = .4; this.greet(P, dt); this.still(near ? face(this.pos.x, this.pos.z, P.x, P.z) : o ? face(this.pos.x, this.pos.z, o.pos.x, o.pos.z) : s.h + .35 * Math.sin(idle * .2), dt); } }
+  greet(P, dt) {
+    const K = KINDS_[this.type]; if (!K.greet || !P) return; const G = (this.area.greeted ||= {}), g = (G[this.type] ||= { t: 0, away: true, n: 0 }), d = Math.abs(P.y - this.pos.y) < 1.5 ? dist(P, this.pos) : 99; if (d > 14) g.away = true;
+    if (!g.away || d > 7.5 || this.talking || !this.M.shown(this) || (this.area.who.some(p => p.type === this.type && p !== this && dist(P, p.pos) < d))) return; g.away = false; this.peek = 2; this.say(pick(g.n++ ? K.again : K.greet), 4);
+  }
   mutter() { const E = EXHIBITS[this.stop?.tag], K = KINDS_[this.type]; this.say(E && !K.staff && !this.kid && this.type !== 'parent' && Math.random() < .35 ? E.like : pick(K.say), 3.4); }
   // Somebody comes close: now and then a word, tourists ask for the way.
   stranger(rel) { if (this.rest > 0 || Math.abs(rel) > 1.4 || this.mate) return; this.rest = rnd(35, 80); const K = KINDS_[this.type], r = Math.random(); this.peek = rnd(.8, 1.8); if (r < .4) { const L = K.near && r < .28 ? K.near : r < .15 ? ['Hi!', 'Hello.', 'Hi there.'] : K.say; this.say(pick(L), 2.8); } }
