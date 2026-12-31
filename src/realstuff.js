@@ -90,12 +90,14 @@ export function stuff(name, indoors) {
   m.name = 'nocollide'; made.set(key, m); return m;
 }
 
+const v1 = new THREE.Vector3(), tones = new Map(), tone = hex => { if (typeof hex !== 'number') return new THREE.Color(hex); let c = tones.get(hex); if (!c) tones.set(hex, c = new THREE.Color(hex)); return c; };
 export class Mould {
   constructor() { this.sets = new Map(); this.indoors = false; this.move = null; this.hard = []; }
   set(name) { const k = name + (this.indoors ? '+' + this.indoors : ''); if (!this.sets.has(k)) this.sets.set(k, { name, indoors: this.indoors, pos: [], nor: [], uv: [], col: [] }); return this.sets.get(k); }
   // Within f everything stands at x, y, z and is turned by `turn`.
   at(x, y, z, turn, f) { const old = this.move, m = new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z); this.move = old ? old.clone().multiply(m) : m; f(); this.move = old; }
-  tri(name, hex, P, N, UV) { const s = this.set(name), c = new THREE.Color(hex), v = new THREE.Vector3(); P.forEach((p, i) => { v.set(...p); if (this.move) v.applyMatrix4(this.move); s.pos.push(v.x, v.y, v.z); v.set(...N[i]); if (this.move) v.transformDirection(this.move); s.nor.push(v.x, v.y, v.z); s.uv.push(...UV[i]); s.col.push(c.r, c.g, c.b); }); }
+  tri(name, hex, P, N, UV) { const s = this.set(name), c = tone(hex); for (let i = 0; i < P.length; i++) { const p = P[i], n = N[i], t = UV[i]; this.dot(s, c, p[0], p[1], p[2], n[0], n[1], n[2], t[0], t[1]); } }
+  dot(s, c, x, y, z, a, b, d, u, w) { const m = this.move; v1.set(x, y, z); if (m) v1.applyMatrix4(m); s.pos.push(v1.x, v1.y, v1.z); v1.set(a, b, d); if (m) v1.transformDirection(m); s.nor.push(v1.x, v1.y, v1.z); s.uv.push(u, w); s.col.push(c.r, c.g, c.b); }
   quad(name, hex, [a, b, c, d], uv) { const u = b.map((v, i) => v - a[i]), w = d.map((v, i) => v - a[i]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n) || 1, N = n.map(v => v / l), U = Math.hypot(...u), V = Math.hypot(...w), t = uv || [[0, 0], [U, 0], [U, V], [0, V]]; this.tri(name, hex, [a, b, c, a, c, d], [N, N, N, N, N, N], [t[0], t[1], t[2], t[0], t[2], t[3]]); }
   // a box from corner to corner; pictures run on across neighbours. solid: one cannot walk through it
   box(name, hex, x0, x1, y0, y1, z0, z1, { solid, grain } = {}) {
@@ -103,7 +105,7 @@ export class Mould {
     Q([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], p => g(p[0], p[1])); Q([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], p => g(p[0], p[1])); Q([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], p => g(p[2], p[1])); Q([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], p => g(p[2], p[1])); Q([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], p => g(p[0], p[2])); Q([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], p => g(p[0], p[2])); if (solid) this.block(x0, x1, y0, y1, z0, z1);
   }
   block(x0, x1, y0, y1, z0, z1) { const c = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]].map(p => { const v = new THREE.Vector3(...p); if (this.move) v.applyMatrix4(this.move); return v; }); for (const [i, j, k, l] of [[4, 5, 6, 7], [1, 0, 3, 2], [5, 1, 2, 6], [0, 4, 7, 3], [7, 6, 2, 3], [0, 1, 5, 4]]) for (const n of [i, j, k, i, k, l]) this.hard.push(c[n]); }
-  geo(name, hex, g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { const G = g.index ? g.toNonIndexed() : g, p = G.attributes.position, n = G.attributes.normal, u = G.attributes.uv, m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z), old = this.move; this.move = old ? old.clone().multiply(m) : m; const P = [], N = [], U = []; for (let i = 0; i < p.count; i++) { P.push([p.getX(i), p.getY(i), p.getZ(i)]); N.push([n.getX(i), n.getY(i), n.getZ(i)]); U.push(u ? [u.getX(i), u.getY(i)] : [0, 0]); } this.tri(name, hex, P, N, U); this.move = old; }
+  geo(name, hex, g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { const G = g.index ? g.toNonIndexed() : g, p = G.attributes.position, n = G.attributes.normal, u = G.attributes.uv, m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z), old = this.move; this.move = old ? old.clone().multiply(m) : m; const s = this.set(name), c = tone(hex); for (let i = 0; i < p.count; i++) this.dot(s, c, p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), u ? u.getX(i) : 0, u ? u.getY(i) : 0); this.move = old; }
   can(name, hex, x, y, z, r, h, { top = r, n = 16, open = false } = {}) { this.geo(name, hex, new THREE.CylinderGeometry(top, r, h, n, 1, open), x, y + h / 2, z); }
   ball(name, hex, x, y, z, r, n = 8) { this.geo(name, hex, new THREE.SphereGeometry(r, n, Math.max(4, n >> 1)), x, y, z); }
   // a round rod or a cable through points

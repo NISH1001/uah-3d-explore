@@ -71,9 +71,10 @@ export class Town {
     return { sides, yWall, q, D, E, k };
   }
   // meshes to look at, one for each square, and the plain shape of all that is solid
-  build() { const w = this.pieces(); let r = w.next(); while (!r.done) r = w.next(); return r.value; }
-  * pieces() {
-    const g = new THREE.Group(); this.meshes = []; for (const [, c] of this.cells) { const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(c.pos, 3)); o.setAttribute('normal', new THREE.Int8BufferAttribute(c.nor.map(v => Math.round(v * 127)), 3, true)); o.setAttribute('uv', new THREE.Float32BufferAttribute(c.uv, 2)); o.setAttribute('tone', new THREE.Uint8BufferAttribute(c.tone, 4, true)); o.setAttribute('dim', new THREE.Uint8BufferAttribute(c.dim, 4, true)); o.setIndex(c.ix); o.computeBoundingSphere(); const m = new THREE.Mesh(o, mat); m.castShadow = true; m.receiveShadow = true; g.add(m); this.meshes.push(m); yield; }
+  build(touch) { const w = this.steps(touch); let r = w.next(); while (!r.done) r = w.next(); return r.value; }
+  // the same with a rest after every square, for whoever builds while the game runs
+  *steps(touch) {
+    const g = new THREE.Group(); this.meshes = []; for (const [, c] of this.cells) { yield 'square'; const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(c.pos, 3)); o.setAttribute('normal', new THREE.Int8BufferAttribute(c.nor.map(v => Math.round(v * 127)), 3, true)); o.setAttribute('uv', new THREE.Float32BufferAttribute(c.uv, 2)); o.setAttribute('tone', new THREE.Uint8BufferAttribute(c.tone, 4, true)); o.setAttribute('dim', new THREE.Uint8BufferAttribute(c.dim, 4, true)); o.setIndex(c.ix); o.computeBoundingSphere(); const m = new THREE.Mesh(o, mat); m.castShadow = true; m.receiveShadow = true; g.add(m); this.meshes.push(m); }
     const s = new THREE.BufferGeometry(); s.setAttribute('position', new THREE.Float32BufferAttribute(this.hard, 3)); this.solid = new THREE.Mesh(s, new THREE.MeshBasicMaterial({ visible: false })); this.solid.name = 'town'; this.cells.clear(); this.hard = [];      // these lists are long, and the shapes have it all now
     return g;
   }

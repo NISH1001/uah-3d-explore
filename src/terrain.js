@@ -60,7 +60,7 @@ c=mix(c,vec3(.72),smoothstep(.4,.6,m.b)*smoothstep(.3,.6,max(m.r,m.g))*(.75+.25*
   }
   on(x, z, m = 0) { const g = this.g; return x >= g.x0 + m && z >= g.z0 + m && x <= g.x0 + this.w - m && z <= g.z0 + this.d - m; }
   // Is this on any of the ground, at least m from where all of it ends?
-  inside(x, z, m = 0) { if (this.on(x, z, m)) return true; if (!this.more) return false; const any = (a, b) => this.on(a, b) || this.more.some(p => p.on(a, b)); return any(x, z) && (!m || any(x - m, z) && any(x + m, z) && any(x, z - m) && any(x, z + m) && any(x - m, z - m) && any(x + m, z - m) && any(x - m, z + m) && any(x + m, z + m)); }
+  inside(x, z, m = 0) { if (this.on(x, z, m)) return true; if (!this.more) return false; for (const p of this.more) if (p.on(x, z, m)) return true; const any = (a, b) => this.on(a, b) || this.more.some(p => p.on(a, b)); return any(x, z) && (!m || any(x - m, z) && any(x + m, z) && any(x, z - m) && any(x, z + m) && any(x - m, z - m) && any(x + m, z - m) && any(x - m, z + m) && any(x + m, z + m)); }
   // The part a spot is on.
   part(x, z) { return this.more && !this.on(x, z) && this.more.find(p => p.on(x, z)) || this; }
   // Black top, not a footpath and not grass.
