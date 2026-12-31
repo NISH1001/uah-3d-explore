@@ -215,9 +215,9 @@ if (UNITS[a.name]) return front.state === 2 && (inside(P) || !inDavidson(P) && f
   // Is this one drawn? In the main building only with the rooms that are.
 drawn() { if (this.n_at !== this.n) { this.n_at = this.n; const [a, b] = back(this.eye.x, this.eye.z); this.units = states(a, b, !!this.touch); } return this.units; }
   shown(p) { if (p.area.name === 'hall') return this.rocketHall.rooms[0].hall?.all.visible; if (!UNITS[p.area.name]) return true; if (!this.rocketHall.rooms[1].hall?.all.visible) return false; const u = unitAt(...back(p.pos.x, p.pos.z)); return !u || this.drawn()[u] === 3 && !!this.rocketHall.rooms[1].hall.units[u]?.up; }
-  // The floor under somebody: the first solid thing below the chest, for floors lie over each other here.
+  // The floor under somebody: the first solid thing below the chest, for floors lie over each other here. What is higher than a step is no floor but something they brush against (a ray that starts within a case meets it at once, and they would climb it bit by bit); whoever hangs in the air comes down.
   ground(x, z) {
-    const p = this.cur, r = this.ray ||= new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }); r.origin.x = x; r.origin.y = p.pos.y + .9; r.origin.z = z; const h = this.physics.world.castRay(r, 3, true, RAPIER.QueryFilterFlags.ONLY_FIXED | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS); return h ? r.origin.y - h.timeOfImpact + .01 : p.pos.y;
+    const p = this.cur, r = this.ray ||= new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }); r.origin.x = x; r.origin.y = p.pos.y + .9; r.origin.z = z; const h = this.physics.world.castRay(r, 40, true, RAPIER.QueryFilterFlags.ONLY_FIXED | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS); return h && h.timeOfImpact > .35 ? r.origin.y - h.timeOfImpact + .01 : p.pos.y;
   }
   // As among the passers-by, but no further aside than the way is wide, and those of one party walk side by side.
   avoid(p, ux, uz, dt) {
