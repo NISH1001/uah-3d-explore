@@ -54,9 +54,11 @@ class Form:
             sh, el, wr = (s.joint(f'{l}-{n}') for n in ('shoulder', 'elbow', 'hand')); along = (el-sh)/np.linalg.norm(el-sh); fwd = np.array([0, 1, 0.])
             wrist_ax = np.cross(s.joint(f'{l}-finger-3-1')-wr, s.joint(f'{l}-finger-5-1')-s.joint(f'{l}-finger-2-1')); knuckle = s.joint(f'{l}-finger-5-1')-s.joint(f'{l}-finger-2-1'); knuckle /= np.linalg.norm(knuckle)
             palm = wrist_ax/np.linalg.norm(wrist_ax)
-            for i, a in ((2, .27), (3, .35), (4, .41), (5, .46)):
-                for j in (3, 2, 1): s.turn(s.weight(*F(i, j)), s.joint(f'{l}-finger-{i}-{j}'), knuckle, a*d*s.curl if hasattr(s, 'curl') else a*d)
-            for i, a in ((2, .13), (4, -.07), (5, -.20)): s.turn(s.weight(*F(i, 1)), s.joint(f'{l}-finger-{i}-1'), palm, a*d*CLOSE)
+            # a hand at rest: the fingers curl in a little, the little finger most, and the thumb hangs beside the forefinger
+            for i, a in ((2, .19), (3, .20), (4, .20), (5, .21)):
+                for j, k in ((3, .55), (2, 1.15), (1, 1)): s.turn(s.weight(*F(i, j)), s.joint(f'{l}-finger-{i}-{j}'), knuckle, -a*k*d)      # most at the middle joint, least at the tip
+            for ax, a in ((palm, .30), (knuckle, .25)): s.turn(s.weight(*F(1, 1)), s.joint(f'{l}-finger-1-1'), ax, a*d)
+            for i, a in ((2, .30), (4, -.25), (5, -.55)): s.turn(s.weight(*F(i, 1)), s.joint(f'{l}-finger-{i}-1'), palm, a*d*CLOSE)
             # the upper arm to where arms hang, then the forearm a little forward
             goal = np.array([d*math.sin(math.radians(7)), .02, -math.cos(math.radians(7))]); goal /= np.linalg.norm(goal); ax = np.cross(along, goal); ang = math.asin(np.linalg.norm(ax)); s.turn(np.clip(s.weight(*up)+.45*s.weight(f'shoulder01.{t}'), 0, 1), sh, ax, ang)
             el, wr = s.joint(f'{l}-elbow'), s.joint(f'{l}-hand'); u = (wr-el)/np.linalg.norm(wr-el); goal = np.array([d*.085, .17, -.98]); goal /= np.linalg.norm(goal); ax = np.cross(u, goal); s.turn(s.weight(*low), el, ax, math.asin(np.linalg.norm(ax)))

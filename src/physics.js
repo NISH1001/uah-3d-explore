@@ -20,6 +20,7 @@ export class Physics {
     }
     for (const s of solids) { s.updateMatrixWorld(true); s.traverse(o => this.firm(o)); }
     for (const [x, z, h] of trees) { const c = w.createCollider(R.ColliderDesc.cylinder(h * .25, trunkRadius(h)).setTranslation(x, terrain.heightAt(x, z) + h * .25 - .2, z)); this.soft.add(c.handle); }
+    this.cars = new Set(); this.pinch = this.edged = 0;      // parked cars (traffic.js), for `move`
     this.body = w.createRigidBody(R.RigidBodyDesc.kinematicPositionBased()); this.capsule = w.createCollider(R.ColliderDesc.capsule(.5, .3).setCollisionGroups(0x0001ffff), this.body);
     const c = this.ctl = w.createCharacterController(.02); c.enableAutostep(.32, .2, false); this.high = .22; c.setMaxSlopeClimbAngle(.87); c.setMinSlopeSlideAngle(.96); this.ray = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });
     w.step();
@@ -40,7 +41,7 @@ export class Physics {
   lakeAt(x, z) { return this.lakes.find(l => l.depthAt(x, z) > 0); }
   // Move the walker's feet; returns the distance really covered after sliding along walls.
   // Between furniture one turns sideways: a narrower body of the same height, for small rooms, that steps over what lies about below the knee.
-  slim(on, low) { const r = on ? .17 : .3; this.capsule.setRadius(r); this.capsule.setHalfHeight(FEET - r); this.ctl.enableAutostep(on && !low ? .5 : .32, on ? .08 : .2, false); }
+  slim(on, low) { this.thin = on; const r = on ? .17 : .3; this.capsule.setRadius(r); this.capsule.setHalfHeight(FEET - r); this.ctl.enableAutostep(on && !low ? .5 : .32, on ? .08 : .2, false); }
   move(feet, d, snap) {
     if (this.load > .01) { const k = 1 - .6 * this.load; d = { x: d.x * k, y: d.y, z: d.z * k }; }      // something heavy in front of you slows you down
     // On the way up a step (see below): first up, a little in each picture, then level ahead until the feet stand on it.
@@ -72,6 +73,10 @@ export class Physics {
     }
     // Pressed against a low edge the solver now and then puts one some way into the floor: never lower than what lies under the feet.
     if (snap && m.y < -.04) { const r = this.down ||= new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }); r.origin.x = feet.x + m.x; r.origin.y = feet.y + .5; r.origin.z = feet.z + m.z; const h = this.world.castRay(r, .5 - m.y, false, R.QueryFilterFlags.ONLY_FIXED | R.QueryFilterFlags.EXCLUDE_SENSORS); if (h) m = { x: m.x, y: Math.max(m.y, Math.min(0, .5 - h.timeOfImpact)), z: m.z }; }
+    // Between two parked cars there can be less room than one is broad. After a moment of getting nowhere against one of them, one turns sideways, and stays so until there is room again.
+    if (this.cars.size) { let car = false; for (let i = 0, n = this.ctl.numComputedCollisions(); i < n; i++) if (this.cars.has(this.ctl.computedCollision(i).collider?.handle)) car = true;
+      if (this.edged) { if (car) this.edged = 1; else if (++this.edged > 40 && !this.world.intersectionWithShape({ x: feet.x, y: feet.y + FEET + .15, z: feet.z }, { x: 0, y: 0, z: 0, w: 1 }, this.whole ||= new R.Capsule(.4, .3), undefined, undefined, undefined, undefined, c => this.cars.has(c.handle))) { this.edged = 0; const r = this.thin ? .17 : .3; this.capsule.setRadius(r); this.capsule.setHalfHeight(FEET - r); } }
+      else if (car && ask > .004 && Math.hypot(m.x, m.z) < ask * .3) { if (++this.pinch > 8) { this.pinch = 0; this.edged = 1; this.capsule.setRadius(.15); this.capsule.setHalfHeight(FEET - .15); } } else if (ask > .004) this.pinch = 0; }
     feet.x += m.x; feet.y += m.y; feet.z += m.z; if (S && (S.left -= Math.hypot(m.x, m.z)) > 0) { S.x = feet.x; S.y = feet.y; S.z = feet.z; } else if (S) this.rise = null; if (!met || ask < .008 || !this.mark || Math.hypot(feet.x - this.mark.x, feet.z - this.mark.z) > .3) { this.jam = 0; this.mark = { x: feet.x, z: feet.z }; } else this.jam++; if (this.jam > 45) { this.jam = 0; this.squeeze = 50; } let wall = false; for (let i = 0; i < this.ctl.numComputedCollisions(); i++) if (Math.abs(this.ctl.computedCollision(i).normal1.y) < .55) wall = true;
     return { m, wall, grounded: !!S || this.ctl.computedGrounded() };
   }

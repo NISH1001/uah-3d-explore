@@ -20,8 +20,8 @@ function curved(d) {
 }
 let BRIDGES = []; export const parkDecks = () => BRIDGES;
 const onDeck = (x, z, m = 0) => BRIDGES.find(d => { if (x < d.box[0] - m || x > d.box[2] + m || z < d.box[1] - m || z > d.box[3] + m) return false; const [s, v] = d.to(x, z); return s > -m && s < d.s1 + m && v > d.l - m && v < d.r + m; });
-// Does a line that runs this way lie on the road beneath the bridge there?
-const below = (x, z, ux, uz) => { const d = onDeck(x, z); return !!d && Math.abs(ux * d.run[0] + uz * d.run[1]) < .93; };
+// Does a line that runs this way lie on the road beneath the bridge there? The stripes of a median on the bridge run askew to it, at 45 degrees or less; what passes below crosses it more squarely.
+const below = (x, z, ux, uz) => { const d = onDeck(x, z); return !!d && Math.abs(ux * d.run[0] + uz * d.run[1]) < .5; };
 
 // ---- lights: the junctions as outlines that end at the stop lines (townlights.js)
 export const PARK_TOWN = { exchange: { off: 27, area: [[-2240.9, 1093.4], [-2205.3, 1093.4], [-2205.3, 1119], [-2240.9, 1119]] }, ramps: { off: 41, area: [[-2361.5, 1087.8], [-2328.4, 1087.8], [-2328.4, 1118], [-2361.5, 1118]] } };
@@ -57,7 +57,10 @@ export function openParkway(world, d, w, l) {
 export function paintPark(q) {
   if (!K) return; const path = a => { q.beginPath(); a.forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo'](x, z)); q.closePath(); }, fill = (l, c) => { for (const a of l) { q.fillStyle = c; path(a); q.fill(); } };
   q.save(); q.beginPath(); for (const [a, b, x = -2285] of GREEN) q.rect(-2560, a, x + 2560, b - a); q.clip(); q.strokeStyle = '#000'; q.lineWidth = 17; for (const i of K.verge) { path(K.areas[i]); q.stroke(); } q.restore();
-  fill(K.clear, '#000'); fill(K.areas, '#f00'); fill(K.walks, '#0f0'); fill(K.lawn, '#000');
+  const own = new Set(Object.values(K.decks).flatMap(d => d.own || [])); fill(K.clear, '#000'); fill(K.areas.filter((_, i) => own.has(i)), '#f00');
+  // beneath a bridge its own road is not there: between the abutments lies a slope of concrete, and whatever road runs through below
+  for (const d of BRIDGES) { const n = Math.ceil((d.s1 - 10) / 4), at = (i, v) => d.P(5 + (d.s1 - 10) * i / n, v), a = []; for (let i = 0; i <= n; i++) a.push(at(i, d.l)); for (let i = n; i >= 0; i--) a.push(at(i, d.r)); fill([a], '#0f0'); }
+  fill(K.areas.filter((_, i) => !own.has(i)), '#f00'); fill(K.walks, '#0f0'); fill(K.lawn, '#000');
 }
 // From where to where (north to south, and how far east) there is nothing but grass beside the highway and its ramps; the gaps are Bradford Drive and the exit to Research Drive.
 const GREEN = [[-2030, -1845, -2215], [-1845, -1150], [-760, -420], [-180, 1060]];
