@@ -24,6 +24,7 @@ import { openStreets, paintGround, walksBeside, EDGES, joinDecks, tick, keepRows
 import { JEFF_DOOR } from './roomjeff.js';
 import { INDIE_DOOR } from './roomindie.js';
 import { outlines, pieces } from './midcitysquares.js';
+import { WAY } from './wynnway.js';
 
 const WEST = -1690, EDGE = 745;      // the district lies west of the first; the second is where the ground of Summer Crossing begins
 export const MIDCITY_PLACES = [['MidCity District', -2047, -1716, -2052, -1650], ...BLOCK_PLACES];      // the doors of the shops join them once they are built
@@ -79,11 +80,11 @@ export class Midcity {
     for (const [name, x, z] of [['MidCity District', -2050, -1640], ['Topgolf', -2280, -1637], ['The Orion', -2235, -1205]]) world.buildings.push({ name, pts: [[x, z], [x + .1, z], [x, z + .1], [x, z]] });      // only for the names on the map
     this.houses = outlines(d.floors, (x, z) => terrain.heightAt(x, z));      /* quick, and golf.js asks for the deck of Topgolf */ Object.assign(DOORS, { "Trader Joe's": JOES_DOOR, 'Tous Les Jours': BAKERY_DOOR, Starbucks: STARBUCKS_DOOR, 'Dragon Alley': DRAGON_DOOR, 'Tesla Supercharger': [-2037.5, -1751, -2043, -1748], 'The Indie': INDIE_DOOR, 'Jeff & Blues': JEFF_DOOR });
     MIDCITY_PLACES.push(...Object.entries(DOORS).map(([n, p]) => [n, ...p]), ...roadsidePlaces()); keepRows(terrain);
-    const grounds = this.grounds = terrain.more.filter(T => T.midcity), R = touch ? 420 : 1100; let last = null; this.land = P => { if (last && Math.hypot(P.x - last.x, P.z - last.z) < 5) return; last = { x: P.x, z: P.z }; for (const T of grounds) { const [x, z] = middle(T.g); T.mesh.visible = Math.abs(P.x - x) < T.w / 2 + R && Math.abs(P.z - z) < T.d / 2 + R; } };
+    const grounds = this.grounds = terrain.more.filter(T => T.midcity), R = touch ? 420 : 1100; let last = null; this.land = P => { if (last && Math.hypot(P.x - last.x, P.z - last.z) < 5) return; last = { x: P.x, z: P.z }; for (const T of grounds) { const [x, z] = middle(T.g), r = T.way ? Math.min(R, WAY + 150) : R; T.mesh.visible = Math.abs(P.x - x) < T.w / 2 + r && Math.abs(P.z - z) < T.d / 2 + r; } };
     const before = grass.userData.update; grass.userData.update = v => { before(v); this.land(v); this.show?.(v); }; this.land({ x: 0, z: 0 });
   }
   get ready() { return this.state === 2; }
-  covers(x, z, r = this.near) { return this.grounds.some(({ g, w, d }) => Math.hypot(Math.max(0, g.x0 - x, x - g.x0 - w), Math.max(0, g.z0 - z, z - g.z0 - d)) < r); }
+  covers(x, z, r = this.near) { return this.grounds.some(({ g, w, d, way }) => Math.hypot(Math.max(0, g.x0 - x, x - g.x0 - w), Math.max(0, g.z0 - z, z - g.z0 - d)) < (way ? Math.min(r, WAY) : r)); }
   // As in rocket-center/grounds.js: is this a place that is not there yet? Then `f` is called as soon as it is.
   wait(x, z, f) { this.then = this.goal = null; if (this.state >= 2 || !this.covers(x, z, 150)) return false; this.then = f; this.goal = { x, z, to: [x, z] }; this.say?.('Opening MidCity …'); this.start(); return true; }
   update(p) { if (this.state === 0 && this.covers(p.x, p.z)) this.start(); }

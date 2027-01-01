@@ -16,7 +16,6 @@ import { Readback, readable } from './readback.js';
 const at = new THREE.Vector3(), SMALL = 4096;
 // `userData.see` on a thing or a group round it: it is only ever shown from that many metres. So it may sleep much nearer than what says nothing.
 const seen = o => { for (; o; o = o.parent) if (o.userData.see) return o.userData.see; return Infinity; };
-const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
 export const pictures = m => { const l = []; for (const k in m) { const v = m[k]; if (v?.isTexture) l.push(v); } if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k]?.value; if (v?.isTexture) l.push(v); else if (Array.isArray(v)) for (const t of v) if (t?.isTexture) l.push(t); } return l; };
 // Can it be sent again? Not what was emptied after it was sent, and not what lives on the chip alone. Signs painted on demand would paint themselves if asked for their image, so they are not asked.
 export const again = t => !t.isRenderTargetTexture && !t.isVideoTexture && !t.isCompressedTexture && (!!t.userData.later || t.source.dataReady !== false && (t.image?.width || 0) > 1 && (!t.isDataTexture || !!t.image.data));
@@ -37,11 +36,11 @@ export class Asleep {
   thing(key, kind) { let q = this.things.get(key); if (!q) this.things.set(key, q = { key, kind, asleep: false, last: this.clock, need: true, round: 0 }); else return q; if (kind === 'picture' && this.readback?.tiny(key)) { q.asleep = q.small = true; q.mb = this.readback.mb(this.readback.facts(q)); this.stat.chip += q.mb; } return q; }
   // Once through everything there is, a little in each picture: who is needed?
   *look() {
-    const round = this.round = (this.round || 0) + 1, of = m => { let l = this.mats.get(m); if (!l || round - l.round > 8 + l.k) { l = pictures(m); l.round = round; l.k = this.dice = ((this.dice || 0) + 1) % 8; this.mats.set(m, l); } return l; } /* which pictures a material has changes rarely */, E = this.eyes(), wake = this.rules.asleep.wake[this.k], sleep = this.rules.asleep.sleep[this.k], [more, less] = this.rules.asleep.seen || [50, 110], stack = [...this.scene.children]; let n = 0, far = 0, X = 0, Z = 0, R = 0, near = wake, off = sleep;
+    const round = this.round = (this.round || 0) + 1, of = m => { let l = this.mats.get(m); if (!l || round - l.round > 8 + l.k) { l = pictures(m); l.round = round; l.k = this.dice = ((this.dice || 0) + 1) % 8; this.mats.set(m, l); } return l; } /* which pictures a material has changes rarely */, E = this.eyes(), wake = this.rules.asleep.wake[this.k], sleep = this.rules.asleep.sleep[this.k], [more, less] = this.rules.asleep.seen || [50, 110], stack = [], ups = []; for (const c of this.scene.children) { stack.push(c); ups.push(this.scene.visible); } let n = 0, far = 0, X = 0, Z = 0, R = 0, near = wake, off = sleep;
     const fixed = new Set([this.scene.background, this.scene.environment]), use = (key, kind, need, d) => { const q = this.thing(key, kind); if (q.round !== round) { q.round = round; q.need = false; q.spots = []; } if (!q.need && (need || d < (q.asleep ? near : off))) q.need = true; if (need) q.spots = null; else if (q.spots) q.spots.push(X, Z, R, near); return q; };
     while (stack.length) {
-      const o = stack.pop(); for (const c of o.children) stack.push(c); if (!(++n % 24)) yield; if (!o.material) continue; const g = o.geometry, up = shown(o), need = up && o.layers.mask !== 0; let d = 0; far = 0;
-      if (!need) { let s = null; if (o.isInstancedMesh) s = o.boundingSphere; else if (g) { if (!g.boundingSphere) g.computeBoundingSphere(); s = g.boundingSphere; } if (s && s.radius >= 0) { at.copy(s.center).applyMatrix4(o.matrixWorld); const r = s.radius * o.matrixWorld.getMaxScaleOnAxis(); X = at.x; Z = at.z; R = r; d = Infinity; for (const p of E) d = Math.min(d, Math.hypot(p.x - X, p.z - Z) - r); if (up) far = Math.min(1520, r * 300); /* left out only because it is too small to be seen from here (src/afar.js): from that far on it may be */ if (far) { near = far * 1.1 + 40; off = far * 1.25 + 80; } else { const e = seen(o); near = Math.min(wake, e + more); off = Math.min(sleep, e + less); } } }
+      const o = stack.pop(), up = ups.pop() && o.visible, L = o.children; for (let i = 0; i < L.length; i++) { stack.push(L[i]); ups.push(up); } if (!(++n % 24)) yield; if (!o.material) continue; const g = o.geometry, need = up && o.layers.mask !== 0; let d = 0; far = 0;
+      if (!need) { let s = null; if (o.isInstancedMesh) s = o.boundingSphere; else if (g) { if (!g.boundingSphere) g.computeBoundingSphere(); s = g.boundingSphere; } if (s && s.radius >= 0) { at.copy(s.center).applyMatrix4(o.matrixWorld); const r = s.radius * o.matrixWorld.getMaxScaleOnAxis(); X = at.x; Z = at.z; R = r; d = Infinity; for (const p of E) d = Math.min(d, Math.sqrt((p.x - X) * (p.x - X) + (p.z - Z) * (p.z - Z)) - r); if (up) far = Math.min(1520, r * 300); /* left out only because it is too small to be seen from here (src/afar.js): from that far on it may be */ if (far) { near = far * 1.1 + 40; off = far * 1.25 + 80; } else { const e = seen(o); near = Math.min(wake, e + more); off = Math.min(sleep, e + less); } } }
       if (g && o.isMesh) use(g, 'shape', need || o.isSkinnedMesh || o.isInstancedMesh, d);
       const held = o.onBeforeRender.holds?.(); if (held) for (const t of held) use(t, 'picture', need, d);
       for (const m of [o.material].flat()) if (m) for (const t of of(m)) if (!fixed.has(t)) use(t, 'picture', need, d);
@@ -53,10 +52,12 @@ export class Asleep {
   }
   // ---- every picture
   step(dt) {
-    this.clock += dt; const fast = this.hurry(), end = this.now() + (fast ? 5 : 1.5); if (!this.work.length && !fast) { this.sweep ||= this.look(); while (this.now() < end) if (this.sweep.next().done) { this.sweep = null; break; } }
+    this.clock += dt; const fast = this.hurry(), end = this.now() + (fast ? 5 : 1.5); if (!this.work.length && !fast && (this.sweep || this.due())) { this.sweep ||= this.look(); while (this.now() < end) if (this.sweep.next().done) { this.sweep = null; this.rested = this.clock; this.from = this.eyes().map(p => [p.x, p.z]); break; } }
     this.readback?.step(end, fast ? 10 : 2);
     while (this.work.length && this.now() < end) { const q = this.work.shift(); if (!this.things.has(q.key)) continue; if (q.up) this.wake(q); else if (q.kind === 'picture') this.away(q); else { if (this.busy < 4) this.put(q); else { this.work.push(q); break; } } }
   }
+  // Nothing changes quickly for whoever stands still: then it looks round once a second, and at once when one has gone a few steps. It used to begin again in every picture, a tenth of all script time.
+  due() { return this.from === undefined || this.clock - this.rested > 1 || this.eyes().some((p, i) => { const f = this.from[i]; return !f || Math.abs(p.x - f[0]) + Math.abs(p.z - f[1]) > 6; }); }
   sent(t) { return !!this.renderer.properties.get(t).__webglTexture; }
   away(q) { const t = q.key; if (!this.sent(t)) { return; } if (this.others(t)) return; if (!again(t)) { this.keep(q); return; } t.dispose(); q.asleep = true; q.mb = room(t) / 1e6; this.stat.slept++; this.stat.chip += q.mb; }
   // A picture that only the chip has any more.
@@ -86,7 +87,7 @@ export class Asleep {
   // Is everything awake that one would see from p? Asked again and again before somebody arrives there. The first time, whatever sleeps near p is woken: only that is looked at, not the whole world.
   ready(p) {
     if (!this.goal || Math.hypot(p.x - this.goal.x, p.z - this.goal.z) > 1 || this.clock - this.asked > 1) {
-      this.goal = { x: p.x, z: p.z }; this.work = this.work.filter(q => q.up); this.sweep = null;
+      this.goal = { x: p.x, z: p.z }; this.work = this.work.filter(q => q.up); this.sweep = null; this.from = undefined;
       for (const q of this.things.values()) if (q.asleep && !q.up) { const L = q.spots; let near = !L; for (let i = 0; !near && i < L.length; i += 4) near = Math.hypot(p.x - L[i], p.z - L[i + 1]) - L[i + 2] < L[i + 3]; if (near) { q.up = true; q.last = this.clock; this.work.push(q); } }
     }
     this.asked = this.clock; return !this.work.some(q => q.asleep && q.up) && !this.readback?.coming;

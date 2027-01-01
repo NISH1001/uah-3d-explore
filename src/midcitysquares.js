@@ -8,7 +8,7 @@ import { woods } from './trees.js';
 import { buildGeneric } from './buildings.js';
 import { Kit as Plain } from './outer.js';
 import { arms } from './wynn.js';
-import { wayArms, wayMiddles } from './wynnway.js';
+import { WAY, wayArms, wayMiddles } from './wynnway.js';
 import { lasting } from './areas.js';
 import { SHOPS } from './midcityshops.js';
 import { BLOCKS } from './midcitybuildings.js';
@@ -18,6 +18,7 @@ import { buildSquare, streetPoints, squareOf, SQUARE } from './midcitystreets.js
 // A kit that builds nothing and only finds out how far a house reaches. On the way the doors and decks become known that other files ask for.
 class Outline extends Town { face(k, hex, P) { const B = this.box ||= [1e9, -1e9, 1e9, -1e9]; for (const p of P) { B[0] = Math.min(B[0], p[0]); B[1] = Math.max(B[1], p[0]); B[2] = Math.min(B[2], p[2]); B[3] = Math.max(B[3], p[2]); } } }
 const WEST = -1690;      // here the district begins
+const SOUTH = -1300;      // and here, east of it, University Drive ends and Wynn Drive goes on
 const none = () => {}, walls = [...SHOPS, ...BLOCKS];
 export const outlines = (F, y) => walls.map(f => { const K = Object.assign(new Kit(), { T: new Outline(), N: new Outline(), sign: none, poster: none, print: none, glow: none }); f(K, F, y); const [a, b, c, d] = K.T.box; return { f, x: (a + b) / 2, z: (c + d) / 2, w: (b - a) / 2, d: (d - c) / 2 }; });
 
@@ -37,7 +38,7 @@ function* around(terrain, grounds, [X0, X1, Z0, Z1]) {
 
 // Gives what areas.add() asks for. houses: what `outlines` found; trees: those of the district; on: who shows the pieces, whose `userData.show(P)` is called in every picture
 export function pieces({ terrain, data, houses, trees, U, touch, grounds, on }) {
-  const FAR = touch ? 420 : 1100, ROAD = touch ? 420 : 900 /* University Drive and its land, so that the middle of the campus holds nothing of it */, farOf = x => x > WEST ? ROAD : FAR, MID = touch ? 220 : 520, NEAR = touch ? 60 : 130, list = [], kit = woods(U), some = o => o.geometry?.attributes.position?.count > 0; lasting(kit.leaf, kit.bark);
+  const FAR = touch ? 420 : 1100, ROAD = touch ? 420 : 900 /* University Drive and its land, so that the middle of the campus holds nothing of it */, farOf = (x, z = -1e4) => x > WEST && z > SOUTH ? Math.min(FAR, WAY) /* beside Wynn Drive */ : x > WEST ? ROAD : FAR, MID = touch ? 220 : 520, NEAR = touch ? 60 : 130, list = [], kit = woods(U), some = o => o.geometry?.attributes.position?.count > 0; lasting(kit.leaf, kit.bark);
   // `unload`: 100 m and more beyond where it is fetched, and it is never seen from there
   const gap = (x, z, w, d, P) => Math.hypot(Math.max(0, Math.abs(P.x - x) - w), Math.max(0, Math.abs(P.z - z) - d)), add = (name, spots, near, make, more) => list.push({ name: 'MidCity: ' + name, title: 'MidCity', spots, in: p => spots.some(([x, z, , w = 0, d = 0]) => gap(x, z, w, d, p) < near), at: { load: [70, 50], unload: [180, 150] }, slim: true, on, make, ...more });
   // What a kit has built, and from how far each of it is seen: walls, what stands before them, signs, woods.
@@ -47,7 +48,7 @@ export function pieces({ terrain, data, houses, trees, U, touch, grounds, on }) 
   };
   // squares of the street grid
   const all = new Map(), take = (x, z) => { const k = squareOf(x, z); let s = all.get(k); if (!s) all.set(k, s = Object.assign([], { box: [1e9, -1e9, 1e9, -1e9] })); const B = s.box; B[0] = Math.min(B[0], x); B[1] = Math.max(B[1], x); B[2] = Math.min(B[2], z); B[3] = Math.max(B[3], z); return s; }; for (const t of trees) take(t[0], t[1]).push(t); for (const [x, z] of streetPoints()) for (const a of [-16, 16]) for (const b of [-16, 16]) if (terrain.inside(x + a, z + b)) take(x + a, z + b);
-  for (const [k, wood] of all) { const [a, b, c, d] = wood.box, x = (a + b) / 2, z = (c + d) / 2, far = farOf(x); let first = true;
+  for (const [k, wood] of all) { const [a, b, c, d] = wood.box, x = (a + b) / 2, z = (c + d) / 2, far = farOf(x, z); let first = true;
     add('square ' + k, [[x, z, far, (b - a) / 2, (d - c) / 2]], 90, function* () { const K = new Kit(touch), S = yield* buildSquare(K, terrain, data, k, first), { g } = S; first = false; g.name = 'Streets ' + k; g.userData.solid = S.solid; if (wood.length) { yield; g.add(g.userData.wood = treeBlocks(wood, terrain, U, touch, undefined, kit)); } yield* shown(K, g); const { show } = g.userData; g.userData.show = P => { if (g.visible = gap(x, z, (b - a) / 2, (d - c) / 2, P) < far) show(P); }; return [[g, x, z, far, false]]; }); }
   // University Drive between Summer Crossing and the district
   for (const { k, x, z, half } of stretches()) add('roadside ' + k, [[x, z, 560, LONG / 2, half]], 90, function* () { const K = new Kit(touch), g = yield* buildRoadside(K, terrain, k); g.name = 'Roadside ' + k; yield; const B = yield* K.build(); g.userData.solid = B.solid.filter(some); const { show } = g.userData; g.userData.show = P => { show(P); g.visible = gap(x, z, LONG / 2, half, P) < 560; }; return [[g, x, z, 560, false]]; }, { in: p => gap(x, z, LONG / 2, half, p) < 90, at: { load: [70, 50], unload: [Infinity] }, busy: () => true /* its pictures and its lamps are shared with others: what is hidden sleeps instead (src/asleep.js) */ });
@@ -56,7 +57,7 @@ export function pieces({ terrain, data, houses, trees, U, touch, grounds, on }) 
   // the land around, in one; its trees in woods of their own, so that no step takes long
   const beside = [...grounds, terrain, ...terrain.more.filter(T => T.g.z0 === 300 && T.west)], land = (name, box, spots) =>
   add(name, spots, 150, function* () { const { land, trees, y } = yield* around(terrain, beside, box), G = new THREE.Group(), sets = new Map(); G.name = 'Land around'; G.add(land); for (const t of trees) { const k = Math.floor(t[0] / 720) + ',' + Math.floor(t[1] / 720); if (!sets.has(k)) sets.set(k, []); sets.get(k).push(t); } const out = [[G, 0, 0, Infinity, false]]; for (const l of sets.values()) { yield; const g = treeBlocks(l, { heightAt: y }, U, touch, [180, 180], kit); g.name = 'Trees around'; out.push([g, 0, 0, Infinity, false]); } return out; }, { in: p => !terrain.inside(p.x, p.z, 200) && spots.some(([x, z, , w, d]) => gap(x, z, w, d, p) < 150) });      // nobody sees it from the middle of the district
-  const spotsOf = l => l.map(({ g, w, d }) => [g.x0 + w / 2, g.z0 + d / 2, farOf(g.x0 + w / 2), w / 2, d / 2]);
+  const spotsOf = l => l.map(({ g, w, d }) => [g.x0 + w / 2, g.z0 + d / 2, farOf(g.x0 + w / 2, g.z0 + d / 2), w / 2, d / 2]);
   land('land around', [-2700, 800, -2380, -900], spotsOf(grounds.filter(T => !T.way || T.g.z0 < -900))); land('land beside Wynn Drive', [-1700, -400, -900, 320], spotsOf(grounds.filter(T => T.way)));
   // Wynn Drive (wynnway.js): its houses, plain ones, and the lights at its two junctions
   for (const T of grounds.filter(T => T.way)) { const mine = data.way.buildings.filter(b => T.on(...b.pts[0])), [[x, z, far, w, d]] = spotsOf([T]); if (mine.length) add(`houses by Wynn Drive ${T.g.z0}`, [[x, z, far, w, d]], 90, function* () { const g = new THREE.Group(); g.name = 'Houses by Wynn Drive'; for (const b of mine) { g.add(buildGeneric([b])); yield; } return [[g, x, z, far]]; }); }
