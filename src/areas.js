@@ -1,3 +1,4 @@
+import { measured } from './measured.js';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { cells, strips } from './cells.js';
@@ -33,7 +34,7 @@ export class Areas {
       const work = d.make(); let r = work.next(); while (!r.done) { await job.rest(); r = work.next(); } await job.rest(); const made = r.value;
       for (const [g] of made) {      // what everything goes through that is built before the start (main.js)
         if (!touch) { const l = []; g.traverse(o => { if (o.isMesh && !o.isInstancedMesh && /^(bay lines|Lane paint|street lines)/.test(o.name)) l.push(o); }); strips(300, ...l); }
-        cells(touch ? 60000 : 24000, g); await job.rest(); for (const o of g.isMesh ? [g] : [...g.children]) { level(o); sets(o); await job.rest(); } g.updateMatrixWorld(true); await job.rest(); if (d.slim) for (const _ of slimmer(() => false, g)) await job.rest(); await job.rest();
+        cells(touch ? 60000 : 24000, g); await job.rest(); for (const o of g.isMesh ? [g] : [...g.children]) { level(o); sets(o); await job.rest(); } g.updateMatrixWorld(true); await job.rest(); if (d.slim) for (const _ of slimmer(() => false, g)) await job.rest(); await job.rest(); for (const _ of measured(g)) await job.rest();
       }
       if (hard < Infinity) { const l = []; for (const [g, , , , wall = true] of made) if (wall) g.traverse(o => { if (o.isMesh) l.push(o); }); for (const [g] of made) for (const o of g.userData.solid || []) { o.updateMatrixWorld(true); l.push(o); } while (hard < l.length) { physics.firm(l[hard++]); await job.rest(); } d.solid?.(); hard = Infinity; }
       physics.standing += solidStanding(physics, RAPIER, []); mb = weight(made);

@@ -31,7 +31,7 @@ class Job {
 const frame = () => new Promise(r => { const c = new MessageChannel(); requestAnimationFrame(() => { c.port1.onmessage = r; c.port2.postMessage(0); }); });
 export class Regions {
   // eyes: () => places from which things are seen or soon will be; keep: () => other places near which everything stays. hurry: () => does somebody wait to arrive? Then more is done in each picture. kind: 0 computer, 1 phone, 2 strong computer
-  constructor({ eyes, keep = () => [], hurry = () => false, kind = 0, rules = RULES, now = () => performance.now(), pause = frame, warn = console.warn }) { Object.assign(this, { eyes, keep, hurry, fast: false, kind, rules, now, pause, warn, list: [], names: new Map(), draws: [], t: 0, clock: 0, log: [], loads: 0, unloads: 0 }); }
+  constructor({ eyes, keep = () => [], hurry = () => false, kind = 0, rules = RULES, now = () => performance.now(), pause = frame, warn = console.warn }) { Object.assign(this, { eyes, keep, hurry, fast: false, kind, rules, now, pause, warn, list: [], names: new Map(), draws: [], t: 0, clock: 0, still: 0, log: [], loads: 0, unloads: 0 }); }
   get slice() { return this.rules[this.fast ? 'hurried' : 'slice']; }
   of(v) { return v[Math.min(this.kind, v.length - 1)]; }
   add(def) { const r = { ...def, def, state: 0, idle: 0, last: -1e9, wait: 0, need: 0, seen: false, hold: false, away: Infinity, job: null }; if (r.within && !this.names.has(r.within)) throw new Error(`${r.name}: ${r.within} comes first`); this.list.push(r); this.names.set(r.name, r); r.far?.(true); return r; }
@@ -39,8 +39,9 @@ export class Regions {
   dist(r, k) { const v = r.at?.[k] || (r.inside ? this.rules.inside : this.rules.outside)[k]; return v[Math.min(this.kind === 1 ? 1 : 0, v.length - 1)]; }
   // What somebody at p needs of it.
   look(r, p) { if (r.wants) return r.within && this.get(r.within).state !== 2 ? { need: 0, seen: false, far: Infinity } : r.wants(p); const d = r.gap(p); return { need: d < this.dist(r, 'load') ? 2 : d < this.dist(r, 'unload') ? 1 : 0, seen: r.in ? r.in(p) : d === 0, far: d }; }
+  // `still`: seconds since anything was built
   // ---- every picture. `paused`: nothing is drawn then, so nothing is made, but what is due still goes.
-  step(dt, paused = false) { this.paused = paused; this.fast = !!this.hurry(); const f = !paused && this.draws.shift(); if (f) f(); this.clock += dt; if ((this.t += dt) < (this.fast ? 0 : this.rules.every)) return; const gone = this.t; this.t = 0; this.think(gone, paused); }
+  step(dt, paused = false) { this.paused = paused; this.fast = !!this.hurry(); this.still = this.list.some(r => r.job && !r.job.idle) ? 0 : this.still + dt; const f = !paused && this.draws.shift(); if (f) f(); this.clock += dt; if ((this.t += dt) < (this.fast ? 0 : this.rules.every)) return; const gone = this.t; this.t = 0; this.think(gone, paused); }
   think(dt, paused = false) {
     const E = this.eyes(), K = this.keep(), next = new Set();
     for (const r of this.list) {

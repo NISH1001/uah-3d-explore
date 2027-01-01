@@ -7,7 +7,7 @@ export const RULES = {
   inside: { load: [110, 70], unload: [260, 220] },        // the insides of buildings: only seen from close by, so whoever drives past on the road does not fetch them. At least 150 m between the two
   asleep: { wake: [200, 160], sleep: [300, 240], seen: [50, 110] },        // hidden shapes and pictures, wherever they are (src/asleep.js): metres from each of them
   ground: { ahead: 60 },      // the pictures of the ground (src/farground.js): so many metres before one could tell they are finer again
-  squeeze: { least: 60000, after: 3, wide: 256, rows: [128, 48], bad: 10, share: .02 },      // pictures in the chip's own formats (src/squeeze.js): from so many dots on, seconds after they came, blocks across and rows turned at once; it stays as it is if more than this share of its blocks is off by more than `bad` of 255
+  squeeze: { least: 60000, after: 3, wide: 256, rows: [32, 32], bad: 10, share: .02 },      // pictures in the chip's own formats (src/squeeze.js): from so many dots on, seconds after they came, blocks across and rows turned at once; it stays as it is if more than this share of its blocks is off by more than `bad` of 255
   away: 60,        // so long nobody has needed it before it goes
   spare: 12,       // over the budget: so long at least, or a step to and fro at a border would fetch it anew each time
   every: .25,      // so often it is asked who needs what

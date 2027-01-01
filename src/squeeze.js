@@ -113,8 +113,10 @@ export class Press {
   ready(wide, high) {
     const { gl, renderer } = this; if (this.on) return true; if (!this.prog) { const p = this.prog = gl.createProgram(); this.parts = [[gl.VERTEX_SHADER, SHAPE], [gl.FRAGMENT_SHADER, TURN(this.kind)]].map(([k, s]) => { const q = gl.createShader(k); gl.shaderSource(q, s); gl.compileShader(q); gl.attachShader(p, q); return q; }); gl.linkProgram(p); const P = renderer.extensions.has('KHR_parallel_shader_compile') && renderer.extensions.get('KHR_parallel_shader_compile'); this.there = P ? () => gl.getProgramParameter(p, P.COMPLETION_STATUS_KHR) : fence(renderer); return false; }
     if (!this.there()) return false; const p = this.prog; if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { this.can = false; throw new Error('the program is refused: ' + this.parts.map(q => gl.getShaderInfoLog(q)).join(' ')); } for (const q of this.parts) gl.deleteShader(q);
-    this.u = ['map', 'at', 'off'].map(n => gl.getUniformLocation(p, n)); this.frame = gl.createFramebuffer(); this.box = gl.createBuffer(); this.air = gl.createVertexArray(); this.sheet(wide, high); return this.on = true;
+    this.u = ['map', 'at', 'off'].map(n => gl.getUniformLocation(p, n)); this.frame = gl.createFramebuffer(); this.box = gl.createBuffer(); this.air = gl.createVertexArray(); this.sheet(wide, high); if (this.can) this.first(); return this.on = true;
   }
+  // The first use of the program stops the picture for a tenth of a second. So it turns a single block at once, before anybody plays.
+  first() { const { gl, state } = this, x = gl.createTexture(); state.activeTexture(gl.TEXTURE0); state.bindTexture(gl.TEXTURE_2D, x); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 4, 4); this.turn(x, [{ level: 0, x: 0, y: 0, w: 1, h: 1, row: 0 }], true); this.drop(x); }
   sheet(wide, high) {
     const { gl } = this; this.size = wide * high; const s = this.sheet_ = [gl.RGBA32UI, gl.RGBA8].map(f => { const x = gl.createTexture(); this.state.bindTexture(gl.TEXTURE_2D, x); gl.texStorage2D(gl.TEXTURE_2D, 1, f, wide, high); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); return x; });
     this.state.bindFramebuffer(gl.FRAMEBUFFER, this.frame); s.forEach((x, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, x, 0)); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); const whole = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; this.renderer.setRenderTarget(this.renderer.getRenderTarget());
@@ -163,8 +165,8 @@ export class Press {
 const AT = new THREE.Vector4(), KIND = [PLAIN[''], PLAIN.srgb];
 
 export class Squeeze {
-  // hurry: () => does somebody wait to arrive?; ours: t => may this picture be turned? hold: t => is somebody else busy with it?
-  constructor({ renderer, kind = 0, hurry = () => false, ours = () => true, hold = () => false, rules = RULES, press = new Press(renderer), list = sent, now = () => performance.now() }) { Object.assign(this, { press, hurry, ours, hold, rules: rules.squeeze, list, now, high: rules.squeeze.rows[kind === 1 ? 1 : 0], wait: [], job: null, never: new WeakSet(), stat: { turned: 0, kept: 0, dots: 0, longest: 0 } }); }
+  // hurry: () => does somebody wait to arrive?; ours: t => may this picture be turned? hold: t => is somebody else busy with it? quiet: () => has the chip little to do? Else it waits: nobody misses it, and while something new is built the picture would stop
+  constructor({ renderer, kind = 0, hurry = () => false, ours = () => true, hold = () => false, quiet = () => true, rules = RULES, press = new Press(renderer), list = sent, now = () => performance.now() }) { Object.assign(this, { press, hurry, ours, hold, quiet, rules: rules.squeeze, list, now, high: rules.squeeze.rows[kind === 1 ? 1 : 0], wait: [], job: null, never: new WeakSet(), stat: { turned: 0, kept: 0, dots: 0, longest: 0 } }); }
   // What is this picture, and can it be turned?
   look(t) {
     const P = this.press, x = P.handle(t), [w, h] = t.userData.later || t.userData.dots || [0, 0]; if (!x || x.instead || x.gone || this.never.has(t.source) || w * h < this.rules.least || Math.max(w, h) > P.most || P.by4 && (w % 4 || h % 4)) return null;
@@ -186,12 +188,13 @@ export class Squeeze {
       if (!this.same(q)) return; P.take(q, y, blocks, () => { this.never.add(q.t.source); this.stat.turned--; }); done = true; this.stat.turned++; this.stat.dots += q.w * q.h;
     } finally { if (!done && y) P.drop(y); }
   }
+  there() { try { return this.press.ready(this.rules.wide, this.high); } catch (e) { console.warn('Pictures stay as they are', e); return false; } }      // `can` is false from then on
   // ---- every picture
   step() {
-    if (!this.press.can) { this.list.clear(); return; } const t = this.now(); if (this.rest > 0) { this.rest--; return; } for (const p of this.list) this.wait.push({ t: p, at: t }); this.list.clear(); if (this.hurry() && !this.job) return;
+    if (!this.press.can) { this.list.clear(); return; } const t = this.now(); if (this.rest > 0) { this.rest--; return; } for (const p of this.list) this.wait.push({ t: p, at: t }); this.list.clear(); if (!this.there() || (this.hurry() ? !this.job : !this.quiet())) return;
     try {
       if (this.job) { const { q } = this.job; if (this.job.next().done) { this.job = null; if (!q.x.instead && !this.never.has(q.t.source) && this.press.handle(q.t)) this.list.add(q.t); /* its place on the chip has changed meanwhile */ } }
-      else if (this.press.ready(this.rules.wide, this.high) && this.wait.length) { let q = null, w = null, rest = []; for (const e of this.wait) { if (this.hold(e.t)) { rest.push(e); continue; } const l = this.look(e.t); if (!l) continue; rest.push(e); if (t - e.at > this.rules.after * 1000 && (!q || l.w * l.h > q.w * q.h)) { q = l; w = e; } } this.wait = rest; if (q) { rest.splice(rest.indexOf(w), 1); if (this.ours(q.t)) this.job = Object.assign(this.work(q), { q }); } }
+      else if (this.wait.length) { let q = null, w = null, rest = []; for (const e of this.wait) { if (this.hold(e.t)) { rest.push(e); continue; } const l = this.look(e.t); if (!l) continue; rest.push(e); if (t - e.at > this.rules.after * 1000 && (!q || l.w * l.h > q.w * q.h)) { q = l; w = e; } } this.wait = rest; if (q) { rest.splice(rest.indexOf(w), 1); if (this.ours(q.t)) this.job = Object.assign(this.work(q), { q }); } }
     } catch (e) { this.job = null; if (!this.told) console.warn('A picture stays as it is', e); this.told = true; }
     const d = this.now() - t; if (d > 3) this.rest = 10; /* fetching waits for the chip, which has a lot to do just now */ this.stat.longest = Math.max(this.stat.longest, d);
   }

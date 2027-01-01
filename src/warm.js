@@ -51,7 +51,7 @@ export class Warm {
   // Hands over what `e` still needs and has not got: its pictures and its program. False: one of them took long, so the rest waits for another frame. Asked once for each thing, not again.
   given(e) {
     const { renderer: R, used } = this, t0 = performance.now(), long = () => performance.now() - t0 > 4; if (!e.wants) { e.wants = []; for (const t of [...Object.values(e.m), ...Object.values(R.properties.get(e.m).uniforms || {}).map(u => u?.value)]) if (t?.isTexture && !t.isRenderTargetTexture && !t.isVideoTexture && !e.wants.includes(t)) e.wants.push(t); }
-    while (e.wants.length) { const t = e.wants.pop(); if (used.has(t) || !t.version || !t.image || t.image.complete === false) continue; used.add(t); if (R.properties.get(t).__version === t.version) continue; R.initTexture(t); if (long()) return false; }
+    while (e.wants.length) { if (this.gate.full) return false; const t = e.wants.pop(); if (used.has(t) || !t.version || !t.image || t.image.complete === false) continue; used.add(t); if (R.properties.get(t).__version === t.version) continue; this.gate.send(t); if (long()) return false; }
     if (e.program && !used.has(e.program)) { used.add(e.program); if (e.program.program) e.program.getUniforms(); if (long()) return false; } return e.ok = true;
   }
   // Is its program there, and is there room in this frame for its first use?

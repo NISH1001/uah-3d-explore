@@ -50,6 +50,6 @@ export function atlas(c, high = c.height, k = LESS) {
 export const foot = (t, H, high) => { t.repeat.y = H / high; t.offset.y = 1 - H / high; return t; };
 // Shop signs are large and seen from afar, and around a corner there can be a dozen at once, which holds up the picture. So those are marked with this, and called in every frame, this gets one ready now and then, the largest first.
 export const soon = t => { unseen.set(t, t.source.wide); return t; };
-export function ahead(renderer, every) { if (!unseen.size || ++turn % every) return; let t, most = 0; for (const [q, n] of unseen) if (n > most) { t = q; most = n; } unseen.delete(t); renderer.initTexture(t); }
+export function ahead(gate, every) { if (!unseen.size || ++turn % every || gate.full) return; let t, most = 0; for (const [q, n] of unseen) if (n > most) { t = q; most = n; } unseen.delete(t); gate.send(t); }
 // Which way the chip keeps a picture. Ground maps only say road, pavement or bare: five bits each do, half the room.
 export const small = (t, kind = 'RGB565') => { t.internalFormat = kind; t.format = kind === 'R8' ? THREE.RedFormat : THREE.RGBFormat; return t; };

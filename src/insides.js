@@ -1,17 +1,18 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { measured } from './measured.js';
 import { ROOMS } from './ctc.js';
 
 // The insides of the Fitness Center and of the café: furnished right after the start, some milliseconds in each picture, and then kept. Both lie far from where one starts, and through the glass
 // one sees them only from close by (src/fitroom.js, src/cafe.js). Until then their groups are empty, and whoever jumps to them, or was there last time, waits until they stand (src/regions.js).
-//   room: { make: function* () => ({ solid: [meshes that stop people, never drawn], put: () => {} }), clear: () => {} }; put shows it all at once, clear takes it out again
+//   room: { make: function* () => ({ solid: [meshes that stop people, never drawn], parts: [groups], put: () => {} }), clear: () => {} }; put shows it all at once, clear takes it out again
 //   gap: p => metres from the building; near: from this close it may be seen
 //   done: () => {}: is told when it stands
 function inside({ name, title, room, gap, near, physics, warm, done }) {
   let hard = 0;      // how much of it is solid already: that stays, whatever happens
   return { name, title, area: true, gap, in: p => gap(p) < near, at: { load: [Infinity], unload: [Infinity] }, size: () => 0 /* part of `fixed` in src/regionrules.js, as it always was */,
     load: async job => {
-      const work = room.make(); let r = work.next(); while (!r.done) { await job.rest(); r = work.next(); } await job.rest(); const { solid, put } = r.value;
+      const work = room.make(); let r = work.next(); while (!r.done) { await job.rest(); r = work.next(); } await job.rest(); const { solid, parts, put } = r.value; for (const g of parts) for (const _ of measured(g)) await job.rest();
       while (hard < solid.length) { physics.firm(solid[hard++]); await job.rest(); }
       await job.draw(() => { put(); done?.(); warm?.scan(); });
     }, unload: () => room.clear() };
