@@ -108,7 +108,9 @@ Required for every new building, room, street, park or district, whoever makes i
 **Always in memory, so keep it small**
 
 - [ ] Height of the ground, outlines of the streets, paths, names and places for the guide. Nobody may fall, and the guide and the self-driving car must find their way, before the area is loaded.
-- [ ] Streets join the net of `src/roads.js` at the same points as the streets that are there, with the lane's distance from the middle line (`off`), a speed (`v`) and `one` for one-way streets. Traffic lights are in `TOWN` in `src/townlights.js`.
+- [ ] Streets join the net of `src/roads.js` at the same points as the streets that are there, with the lane's distance from the middle line (`off`), a speed (`v`) and `one` for one-way streets. Traffic lights are in `TOWN` in `src/townlights.js`. The net leaves out points within ten metres of the edge of the ground: a road that runs on into the next ground says `across`.
+- [ ] Moving cars and people of its own are made when somebody comes near for the first time, and stand still while nobody is there (`src/waycars.js`, `src/waywalkers.js`).
+- [ ] Lane lines are measured on a picture from above and compared with the game from above before they count as done.
 
 **Drawing**
 

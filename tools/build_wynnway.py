@@ -1,8 +1,8 @@
-"""Wynn Drive between Technology Drive and University Drive: ground, paving, side streets, houses and trees. Five grounds with a point every 2 m.
+"""The roads from Huntsville Landing to MidCity: Wynn Drive between Technology Drive and University Drive (wynnway), and Old Madison Pike with Research Park Boulevard, Highway 255 (parkway): ground, paving, side streets, houses and trees. Grounds with a point every 2 m.
 They share their edges with the grounds of tools/build_west.py (z 300) and tools/build_midcity.py (z -1440 and x -820), which are only read.
-Ground, paving, heights and trees from the USGS 2024 lidar (public domain), streets and outlines from OpenStreetMap (ODbL). The lanes are in src/wynnway.js.
+Ground, paving, heights and trees from the USGS 2024 lidar (public domain), streets and outlines from OpenStreetMap (ODbL). The lanes are in src/wynnway.js and src/parkway.js.
 
-  uv run --with numpy --with scipy --with pillow --with shapely python3 -I tools/build_wynnway.py osm.json points.npy
+  uv run --with numpy --with scipy --with pillow --with shapely python3 -I tools/build_wynnway.py osm.json points.npy [wynnway or parkway]
       # osm: Overpass answer (ways, out geom); points: x, z, y above baseElevation, class, returns, intensity (AL_19Co_1_B24)
 """
 import base64, gzip, io, json, math, multiprocessing, sys, zlib
@@ -20,10 +20,15 @@ ROOT = Path(__file__).resolve().parent.parent; D = ROOT / 'public/data'; C = 2
 maps = {f: json.loads((D / f'{f}.json').read_text()) for f in ('world', 'outer', 'south', 'ufc', 'east', 'west', 'midcity')}; o = maps['world']['origin']
 p = math.radians(o['lat']); MLAT = 111132.92 - 559.82 * math.cos(2 * p) + 1.175 * math.cos(4 * p); MLON = 111412.84 * math.cos(p) - 93.5 * math.cos(3 * p)
 xy = lambda a: ((a['lon'] - o['lon']) * MLON + .9, -(a['lat'] - o['lat']) * MLAT + 1.1)
-RECTS = [(-1200, -840, 0, 300), (-1240, -940, -400, 0), (-1240, -940, -700, -400), (-1180, -880, -1060, -700), (-1080, -820, -1440, -1060)]
+AREA = sys.argv[3] if len(sys.argv) > 3 else 'wynnway'
+RECTS = dict(wynnway=[(-1200, -840, 0, 300), (-1240, -940, -400, 0), (-1240, -940, -700, -400), (-1180, -880, -1060, -700), (-1080, -820, -1440, -1060)],
+    parkway=[(-1900, -1558, 980, 1240), (-2260, -1900, 980, 1240), (-2560, -2260, 880, 1240), (-2540, -2300, 600, 880), (-2520, -2320, 250, 600), (-2500, -2300, -100, 250), (-2490, -2280, -450, -100), (-2480, -2170, -800, -450), (-2480, -2140, -1130, -800), (-2480, -2350, -1580, -1130)])[AREA]
+# which edges of which grounds lie beside one that is there already: side, and where
+SEAMS = dict(wynnway=dict(z0=-1440, z1=300, x1=-820), parkway=dict(z0=-1130, x1=(-1558, -2350)))[AREA]
+SEAMS = {k: v if isinstance(v, tuple) else (v,) for k, v in SEAMS.items()}
 REGION = unary_union([box(a, c, b, d) for a, b, c, d in RECTS]); P = np.load(sys.argv[2], mmap_mode='r')
-WIDTH = dict(secondary=14, tertiary=18, unclassified=8.6, residential=7.4, service=5.6, footway=1.8, path=1.8)
-known = {q['id'] for m in maps.values() for q in m.get('roads', [])}; out = dict(roads=[], trees=[], parts=[], buildings=[]); drawn, lots, houses = [], [], []
+WIDTH = dict(motorway=11.6, motorway_link=6.6, trunk_link=6.6, secondary_link=6, secondary=14, tertiary=18, unclassified=8.6, residential=7.4, service=5.6, footway=1.8, path=1.8)
+MINE = {7803072, 1059385546, 399500130, 399500132, 399500129, 399500128, 56221711}; known = {q['id'] for m in maps.values() for q in m.get('roads', [])}; out = dict(roads=[], trees=[], parts=[], buildings=[]); drawn, lots, houses = [], [], []
 for e in json.loads(Path(sys.argv[1]).read_text())['elements']:
     if e['type'] != 'way' or len(e.get('geometry', [])) < 2: continue
     t = e.get('tags', {}); r = [xy(a) for a in e['geometry']]; L = LineString(r)
@@ -32,11 +37,11 @@ for e in json.loads(Path(sys.argv[1]).read_text())['elements']:
     if t.get('amenity') == 'parking' and len(r) > 3: lots.append(r); continue
     k = t.get('highway')
     if k not in WIDTH: continue
-    kind = {'path': 'footway', 'tertiary': 'unclassified'}.get(k, k); wynn = t.get('name') == 'Wynn Drive Northwest'; q = L.intersection(REGION)
+    kind = {'path': 'footway', 'tertiary': 'unclassified'}.get(k, k); wynn = t.get('name') == 'Wynn Drive Northwest' or k == 'motorway' or e['id'] in MINE; q = L.intersection(REGION)
     for i, g in enumerate(getattr(q, 'geoms', [q])):
         if g.geom_type != 'LineString' or g.length < 2: continue
-        W = WIDTH[k] if not wynn else 10; drawn.append(dict(kind=kind, w=W, pts=list(g.coords), deck=bool(t.get('bridge'))))
-        if e['id'] in known or wynn: continue      # Wynn Drive itself comes from src/wynnway.js
+        W = WIDTH[k] if t.get('name') != 'Wynn Drive Northwest' else 10; drawn.append(dict(kind=kind, w=W, pts=list(g.coords), deck=bool(t.get('bridge'))))
+        if e['id'] in known or wynn: continue      # those one drives on come from src/wynnway.js and src/parkway.js
         out['roads'].append(dict(id=e['id'] if not i else -e['id'] * 10 - i, kind=kind, w=W, pts=[[round(a, 2), round(b, 2)] for a, b in g.coords]) | ({'name': t['name']} if t.get('name') else {}) | ({'one': True} if t.get('oneway') == 'yes' and k != 'footway' else {}))
 
 # heights of the neighbours
@@ -92,7 +97,8 @@ for id_, h in houses:
 for (a, b, c, d), (F, *_) in done.items():
     nz, nx = F.shape
     for side, n in (('z0', nx), ('z1', nx), ('x1', nz)):
-        gap = np.array([(lambda y, here: np.nan if y is None else y - here)(*{'z0': lambda i: (beside(a + i * 2, c) if c == -1440 else None, F[0, i]), 'z1': lambda i: (beside(a + i * 2, d) if d == 300 else None, F[-1, i]), 'x1': lambda i: (beside(b, c + i * 2) if b == -820 and c + i * 2 <= -1300 else None, F[i, -1])}[side](i)) for i in range(n)], float); ok = ~np.isnan(gap)
+        if {'z0': c, 'z1': d, 'x1': b}[side] not in SEAMS.get(side, ()): continue
+        gap = np.array([(lambda y, here: np.nan if y is None else y - here)(*{'z0': lambda i: (beside(a + i * 2, c), F[0, i]), 'z1': lambda i: (beside(a + i * 2, d), F[-1, i]), 'x1': lambda i: (beside(b, c + i * 2) if AREA != 'wynnway' or c + i * 2 <= -1300 else None, F[i, -1])}[side](i)) for i in range(n)], float); ok = ~np.isnan(gap)
         if not ok.any(): continue
         print('seam', (a, c), side, 'largest step', np.nanmax(np.abs(gap)).round(2)); far = np.interp(np.arange(n), np.flatnonzero(ok), gap[ok]); dist = np.abs(np.arange(n)[:, None] - np.flatnonzero(ok)).min(1) * 2; far *= np.clip(1 - dist / 20, 0, 1)
         k = np.arange(nz if side != 'x1' else nx) * 2; f = np.clip(1 - (k if side == 'z0' else k[::-1]) / 20, 0, 1); f = f * f * (3 - 2 * f); F += f[:, None] * far[None] if side != 'x1' else far[:, None] * f[None]
@@ -101,9 +107,9 @@ for (a, b, c, d), (F, *_) in done.items():
     for j in range(F.shape[0]):
         for i in (range(F.shape[1]) if j in (0, F.shape[0] - 1) else (0, F.shape[1] - 1)): near.setdefault((a + i * 2, c + j * 2), []).append((F, j, i))
 for (x, z), l in near.items():
-    y = beside(x, z) if z in (-1440, 300) or x == -820 else None; y = np.mean([F[j, i] for F, j, i in l]) if y is None else y
+    y = beside(x, z) if z in SEAMS.get('z0', ()) + SEAMS.get('z1', ()) or x in SEAMS.get('x1', ()) else None; y = np.mean([F[j, i] for F, j, i in l]) if y is None else y
     for F, j, i in l: F[j, i] = y
 for (a, b, c, d), (F, png, *_) in done.items():
     q = np.diff(np.diff(np.round(F * 100).astype('i4'), axis=0, prepend=0), axis=1, prepend=0); assert np.abs(q).max() < 32768
     out['parts'].append(dict(x0=a, z0=c, nx=F.shape[1], nz=F.shape[0], z=base64.b64encode(gzip.compress(q.astype('<i2').tobytes(), 9, mtime=0)).decode(), ground=base64.b64encode(png).decode()))
-f = D / 'wynnway.json'; f.write_text(json.dumps(out, separators=(',', ':'))); print('roads', len(out['roads']), 'buildings', len(out['buildings']), 'trees', len(out['trees']), 'bytes', f.stat().st_size)
+f = D / f'{AREA}.json'; f.write_text(json.dumps(out, separators=(',', ':'))); print('roads', len(out['roads']), 'buildings', len(out['buildings']), 'trees', len(out['trees']), 'bytes', f.stat().st_size)

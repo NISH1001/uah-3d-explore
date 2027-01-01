@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Signal } from './turns.js';
 import { WAY_TOWN } from './wynnway.js';
+import { PARK_TOWN } from './parkway.js';
 
 // The traffic lights on the west side of town. Each junction runs its own round on the clock all lights share; `area` ends at the stop lines, and the car that drives itself waits outside it on red.
 // off: seconds ahead of that clock, so that not all turn green at once; main: the street that runs north and south.
@@ -12,7 +13,7 @@ export const TOWN = {
   lakes: { off: 12, area: [[-870, 490.9], [-861.2, 489.6], [-863.5, 474.8], [-847.5, 473.9], [-845.5, 482.3], [-842.7, 493], [-841, 513.6], [-853.3, 515.8], [-870, 512]] },
   middle: { off: 50, area: [[-1080.5, 1079.7], [-1051.3, 1079.7], [-1048, 1090], [-1046, 1104], [-1080, 1116], [-1083.1, 1111.2], [-1086.3, 1100]] },
   west: { off: 3, area: [[-1537, 1097], [-1509, 1097], [-1509, 1125], [-1537, 1125]] },
-  ...WAY_TOWN,
+  ...WAY_TOWN, ...PARK_TOWN,
 };
 const lamps = new Map(); let town = null; const hang = ({ name, way, m }) => town.lamps.push({ at: town[name + 'Light'], way, m }), COLOR = { red: [0x300505, 0xff2010], yellow: [0x302305, 0xffb010], green: [0x052a10, 0x00e060] };
 // The three lenses for a head at junction `name` that looks towards (a, b): green, yellow, red, from below.

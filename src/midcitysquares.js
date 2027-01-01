@@ -9,6 +9,7 @@ import { buildGeneric } from './buildings.js';
 import { Kit as Plain } from './outer.js';
 import { arms } from './wynn.js';
 import { WAY, wayArms, wayMiddles } from './wynnway.js';
+import { FARWAY, parkArms, parkMiddles } from './parkway.js';
 import { lasting } from './areas.js';
 import { SHOPS } from './midcityshops.js';
 import { BLOCKS } from './midcitybuildings.js';
@@ -38,7 +39,7 @@ function* around(terrain, grounds, [X0, X1, Z0, Z1]) {
 
 // Gives what areas.add() asks for. houses: what `outlines` found; trees: those of the district; on: who shows the pieces, whose `userData.show(P)` is called in every picture
 export function pieces({ terrain, data, houses, trees, U, touch, grounds, on }) {
-  const FAR = touch ? 420 : 1100, ROAD = touch ? 420 : 900 /* University Drive and its land, so that the middle of the campus holds nothing of it */, farOf = (x, z = -1e4) => x > WEST && z > SOUTH ? Math.min(FAR, WAY) /* beside Wynn Drive */ : x > WEST ? ROAD : FAR, MID = touch ? 220 : 520, NEAR = touch ? 60 : 130, list = [], kit = woods(U), some = o => o.geometry?.attributes.position?.count > 0; lasting(kit.leaf, kit.bark);
+  const FAR = touch ? 420 : 1100, ROAD = touch ? 420 : 900 /* University Drive and its land, so that the middle of the campus holds nothing of it */, farOf = (x, z = -1e4) => x < WEST && z > -1130 ? Math.min(FAR, FARWAY) /* the highway (parkway.js) */ : x > WEST && z > SOUTH ? Math.min(FAR, WAY) /* beside Wynn Drive */ : x > WEST ? ROAD : FAR, MID = touch ? 220 : 520, NEAR = touch ? 60 : 130, list = [], kit = woods(U), some = o => o.geometry?.attributes.position?.count > 0; lasting(kit.leaf, kit.bark);
   // `unload`: 100 m and more beyond where it is fetched, and it is never seen from there
   const gap = (x, z, w, d, P) => Math.hypot(Math.max(0, Math.abs(P.x - x) - w), Math.max(0, Math.abs(P.z - z) - d)), add = (name, spots, near, make, more) => list.push({ name: 'MidCity: ' + name, title: 'MidCity', spots, in: p => spots.some(([x, z, , w = 0, d = 0]) => gap(x, z, w, d, p) < near), at: { load: [70, 50], unload: [180, 150] }, slim: true, on, make, ...more });
   // What a kit has built, and from how far each of it is seen: walls, what stands before them, signs, woods.
@@ -58,9 +59,9 @@ export function pieces({ terrain, data, houses, trees, U, touch, grounds, on }) 
   const beside = [...grounds, terrain, ...terrain.more.filter(T => T.g.z0 === 300 && T.west)], land = (name, box, spots) =>
   add(name, spots, 150, function* () { const { land, trees, y } = yield* around(terrain, beside, box), G = new THREE.Group(), sets = new Map(); G.name = 'Land around'; G.add(land); for (const t of trees) { const k = Math.floor(t[0] / 720) + ',' + Math.floor(t[1] / 720); if (!sets.has(k)) sets.set(k, []); sets.get(k).push(t); } const out = [[G, 0, 0, Infinity, false]]; for (const l of sets.values()) { yield; const g = treeBlocks(l, { heightAt: y }, U, touch, [180, 180], kit); g.name = 'Trees around'; out.push([g, 0, 0, Infinity, false]); } return out; }, { in: p => !terrain.inside(p.x, p.z, 200) && spots.some(([x, z, , w, d]) => gap(x, z, w, d, p) < 150) });      // nobody sees it from the middle of the district
   const spotsOf = l => l.map(({ g, w, d }) => [g.x0 + w / 2, g.z0 + d / 2, farOf(g.x0 + w / 2, g.z0 + d / 2), w / 2, d / 2]);
-  land('land around', [-2700, 800, -2380, -900], spotsOf(grounds.filter(T => !T.way || T.g.z0 < -900))); land('land beside Wynn Drive', [-1700, -400, -900, 320], spotsOf(grounds.filter(T => T.way)));
+  land('land around', [-2700, 800, -2380, -900], spotsOf(grounds.filter(T => !T.way || T.g.z0 < -900 && T.g.x0 > WEST || T.g.z0 < -1130))); land('land beside Wynn Drive', [-1700, -400, -900, 320], spotsOf(grounds.filter(T => T.way === WAY))); land('land beside the highway', [-2860, -1700, -900, 200], spotsOf(grounds.filter(T => T.way === FARWAY && T.g.z0 < 200))); land('land by Old Madison Pike', [-2860, -1560, 200, 1500], spotsOf(grounds.filter(T => T.way === FARWAY && T.g.z0 > -200)));
   // Wynn Drive (wynnway.js): its houses, plain ones, and the lights at its two junctions
   for (const T of grounds.filter(T => T.way)) { const mine = data.way.buildings.filter(b => T.on(...b.pts[0])), [[x, z, far, w, d]] = spotsOf([T]); if (mine.length) add(`houses by Wynn Drive ${T.g.z0}`, [[x, z, far, w, d]], 90, function* () { const g = new THREE.Group(); g.name = 'Houses by Wynn Drive'; for (const b of mine) { g.add(buildGeneric([b])); yield; } return [[g, x, z, far]]; }); }
-  for (const [name, x, z] of wayMiddles()) add(`lights ${name}`, [[x, z, MID, 20, 30]], 90, function* () { const S = (color, o) => new THREE.MeshStandardMaterial({ color, roughness: .5, ...o }), L = { mast: S(0xa9adaf, { metalness: .4 }), black: S(0x1a1b1c, { name: 'nocollide' }) }, K = new Plain(L); arms(K, L, terrain, wayArms().filter(a => a[0] === name).map(a => a[1]), () => name); const g = yield* K.pieces(); g.name = 'Lights ' + name; g.traverse(o => { if (o.material?.emissive?.getHex()) lasting(o.material); }); /* all lights of a junction share theirs (townlights.js) */ return [[g, x, z, MID]]; });
+  for (const [name, x, z] of [...wayMiddles(), ...parkMiddles()]) add(`lights ${name}`, [[x, z, MID, 20, 30]], 90, function* () { const S = (color, o) => new THREE.MeshStandardMaterial({ color, roughness: .5, ...o }), L = { mast: S(0xa9adaf, { metalness: .4 }), black: S(0x1a1b1c, { name: 'nocollide' }) }, K = new Plain(L); arms(K, L, terrain, [...wayArms(), ...parkArms()].filter(a => a[0] === name).map(a => a[1]), () => name); const g = yield* K.pieces(); g.name = 'Lights ' + name; g.traverse(o => { if (o.material?.emissive?.getHex()) lasting(o.material); }); /* all lights of a junction share theirs (townlights.js) */ return [[g, x, z, MID]]; });
   return list;
 }

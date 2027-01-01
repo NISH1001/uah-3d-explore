@@ -55,7 +55,7 @@ export function openWay(world, d, w) {
   const cross = (r, z) => { for (let i = 1; i < r.pts.length; i++) { const [a, b] = [r.pts[i - 1], r.pts[i]]; if ((a[1] - z) * (b[1] - z) < 0) return [i, [mix(a[0], b[0], (z - a[1]) / (b[1] - a[1])), z]]; } };
   const south = road(7821236), north = road(332323744); { const [i, p] = cross(south, 301); south.pts.splice(0, i, p); join(p, south.off, 0, false); } { const [i, p] = cross(north, 301); north.pts.splice(i, 1e9, p); join(p, north.off, 0, true); }
   const up = road(332477354), down = road(645048697); up.pts.shift(); join(up.pts[0], 0, P.length - 1, true); down.pts.pop(); join(down.pts.at(-1), 0, P.length - 1, false);
-  d.roads = d.roads.filter(r => r.id !== 7821235); d.roads.push(...w.roads, ...out); for (const p of w.parts) p.way = true; d.parts.push(...w.parts); d.trees.push(...w.trees.filter(([x, z, , R]) => !inWay(x, z, 1 + R * .1))); d.way = w;
+  d.roads = d.roads.filter(r => r.id !== 7821235); d.roads.push(...w.roads, ...out); for (const p of w.parts) p.way = WAY; d.parts.push(...w.parts); d.trees.push(...w.trees.filter(([x, z, , R]) => !inWay(x, z, 1 + R * .1))); d.way = w;
 }
 export const inWay = (x, z, m = 0) => { if (x < box[0] || x > box[2] || z < box[1] || z > box[3]) return false; const [s, o] = find(x, z); return o > look(W, s) - m && o < look(E, s) + m; };
 
@@ -79,3 +79,11 @@ export function* planWay({ seg, arrow, job, clear, y, METAL }) {
 // The arms of the lights as wynn.js builds them: the foot, the end of the arm, how far along the heads hang, and where they look; by junction
 export const wayArms = () => MASTS.map(([name, a, b, n, e]) => { const [u, v] = way(a[0]), f = n ? [-u * n, -v * n] : [v * e, -u * e]; return [name, [at(...a), at(...b), [.45, .72, .95], f]]; });
 export const wayMiddles = () => Object.entries(JUNCTIONS).map(([k, [a, b]]) => [k, ...at((a + b) / 2, 0)]);
+
+// The lanes the moving cars keep to (waycars.js), two each way, in the direction they drive. They end at the stop lines on either side.
+export function wayLanes() {
+  const line = (T, from, to) => { const l = [], d = Math.sign(to - from) * 8; for (let s = from; (to - s) * d > 0; s += d) l.push(at(s, look(T, s))); l.push(at(to, look(T, to))); return l; }, N = [...NB.slice(1, -1), [1840, 4.2], [1900, 4.2]], R = [[-42, 7.6], [152, 7.5], [370, 8.1], [400, 8.6], [600, 9.4], [690, 7.2], [840, 6.5], [1000, 6.5], [1110, 6.8], [1470, 6.8], [1500, 5.9], [1790, 5.8], [1840, 7.5], [1900, 7.5]], I = [[-42, -3.4], ...SB.slice(1, -2), [1790, -5.4], [1900, -5.6]], O = [[-42, -6.7], [90, -6.7], [115, -8.3], [152, -8.9], [370, -8.2], [400, -7.5], [634, -7.5], [690, -7.2], [760, -7.3], [840, -8.6], [1000, -8.6], [1110, -8.1], [1470, -8.1], [1500, -9], [1900, -9.1]];
+  const stops = a => a.map(([name, s]) => [name, 'main', at(s, 0)[1]]), up = stops([['bradford', 634.5], ['holmes', 1567]]), down = stops([['holmes', 1613], ['bradford', 684.5]]), lane = (pts, stops) => ({ pts, v: 17.5, n: 5, stops, axis: 1 }); return [lane(line(N, 30, 1877), up), lane(line(R, 30, 1877), up), lane(line(I, 1870, -36), down), lane(line(O, 1870, -36), down)];
+}
+// For those on foot (waywalkers.js): a place on the road, how far out its kerb is on the east (1) or west (-1) side, and where along the road a place of the map lies (nothing if it is far off)
+export const roadAt = at, kerbAt = (s, hand) => look(hand > 0 ? E : W, s), alongRoad = (x, z) => x < box[0] - 170 || x > box[2] + 170 || z < box[1] - 90 || z > box[3] + 90 ? null : find(x, z);
