@@ -42,6 +42,9 @@ export function openParkway(world, d, w, l) {
   const P0 = [-2276, mid(-2276)], n = slip.length - 1, D = off(-2276), lean = i => D * (1 - (t => t * t * (3 - 2 * t))(i / n)), L = slip.map((p, i) => { if (!i) return P0; const q = slip[Math.min(n, i + 1)], o = slip[i - 1], g = Math.hypot(q[0] - o[0], q[1] - o[1]), ux = (q[0] - o[0]) / g, uz = (q[1] - o[1]) / g; return [p[0] + uz * lean(i), p[1] - ux * lean(i)]; }); for (let i = 1; i <= n; i++) lay('Research Park Boulevard', [[...L[i - 1]], [...L[i]]], { one: true, off: +Math.max(.02, (lean(i - 1) + lean(i)) / 2).toFixed(2), v: 12 });
   const way = thin(route.filter(([x, z]) => !onDeck(x, z, 2)), 12), fast = ([x, z]) => z > 1000 ? 14 : z > 930 ? 19 : z > -870 ? 29 : z > -960 ? 22 : z > -1040 ? 17 : 12, E = [-2170.8, -1095.6]; lay('Research Park Boulevard', [[...L[n]], [...way[0]]], { one: true, off: .02, v: 13 });
   for (let i = 1; i < way.length; i++) lay('Research Park Boulevard', [[...way[i - 1]], [...way[i]]], { one: true, off: .02, v: fast(way[i]) }); lay('Research Drive', [[...way.at(-1)], [-2182, -1094.4], E], { one: true, off: .02, v: 8 });
+  // straight on past Topgolf instead, off to the right behind it, and onto University Drive: there too the line of the street lies beside the lane one comes on
+  { const u = K.lanes.uni, i = way.findIndex(p => p[1] < -575), n = [-.308, .951], q = thin(u.filter(p => p[1] < way[i][1] - 9 && p[0] < -2172), 11), J = [[[-2170, -2001], 0], [[-2156, -1996.4], 0], [[-2140, -1991.3], .6], [[-2120, -1985.9], 1.9], [[-2100.9, -1980.45], 3.07]], A = [[way[i], 0], ...q.map(p => [p, 0]), ...J].map(([p, o]) => [[p[0] - n[0] * o, p[1] - n[1] * o], o]), quick = ([x, z]) => z > -1740 ? 29 : z > -1800 ? 23 : z > -1850 ? 18 : 15;
+    for (let k = 1; k < A.length; k++) lay('Research Park Boulevard', [[...A[k - 1][0]], [...A[k][0]]], { one: true, off: +Math.max(.02, (A[k - 1][1] + A[k][1]) / 2).toFixed(2), v: quick(A[k][0]), across: true }); }
   const last = [[-2174.1, -1078.6], [-2173.1, -1086.5], [-2171.7, -1093], [...E], [-2169.7, -1098.7], [-2167.7, -1104], [-2163.8, -1111.8], [-2159.8, -1118.2], [-2154, -1125.6], [-2149.77, -1130]]; const on = d.roads.find(r => r.id === 7821089).pts, i = on.findIndex(p => p[1] < -1146); lay('', [...last, ...on.slice(1, i + 1).map(p => [...p])], { w: 8.6, across: true });
   const over = new Set([52657612, 52657623]); for (const r of w.roads) if (over.has(r.id)) r.bridge = true;
   d.roads.push(...w.roads.filter(r => r.id !== 936921993), ...out); for (const p of w.parts) p.way = FARWAY; d.parts.push(...w.parts); d.way.buildings.push(...w.buildings);
@@ -53,14 +56,14 @@ export function openParkway(world, d, w, l) {
 // The scan takes the rough ground beside the highway for concrete here and there: a strip along it is made grass again first. The island and the walks by the ramp are drawn by hand.
 export function paintPark(q) {
   if (!K) return; const path = a => { q.beginPath(); a.forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo'](x, z)); q.closePath(); }, fill = (l, c) => { for (const a of l) { q.fillStyle = c; path(a); q.fill(); } };
-  q.save(); q.beginPath(); for (const [a, b] of GREEN) q.rect(-2560, a, 275, b - a); q.clip(); q.strokeStyle = '#000'; q.lineWidth = 17; for (const i of K.verge) { path(K.areas[i]); q.stroke(); } q.restore();
+  q.save(); q.beginPath(); for (const [a, b, x = -2285] of GREEN) q.rect(-2560, a, x + 2560, b - a); q.clip(); q.strokeStyle = '#000'; q.lineWidth = 17; for (const i of K.verge) { path(K.areas[i]); q.stroke(); } q.restore();
   fill(K.clear, '#000'); fill(K.areas, '#f00'); fill(K.walks, '#0f0'); fill(K.lawn, '#000');
 }
-// From where to where (north to south) there is nothing but grass beside the highway and its ramps; the gap is Bradford Drive.
-const GREEN = [[-760, -420], [-180, 1060]];
+// From where to where (north to south, and how far east) there is nothing but grass beside the highway and its ramps; the gaps are Bradford Drive and the exit to Research Drive.
+const GREEN = [[-2030, -1845, -2215], [-1845, -1150], [-760, -420], [-180, 1060]];
 // Is this beside the highway or a ramp, where there are neither kerbs nor lamps for people on foot?
 let beside = null; export function rural(x, z, r = 4) {
-  if (!K || x > -2285 || z > 1062 || z < -900) return false; if (!beside) { beside = new Map(); for (const i of K.verge) { const a = K.areas[i]; a.forEach((p, j) => { const o = a[(j + 1) % a.length], n = Math.ceil(Math.hypot(o[0] - p[0], o[1] - p[1]) / 2); for (let k = 0; k < n; k++) { const X = mix(p[0], o[0], k / n), Z = mix(p[1], o[1], k / n), c = Math.floor(X / 16) * 65536 + Math.floor(Z / 16); beside.has(c) ? beside.get(c).push([X, Z]) : beside.set(c, [[X, Z]]); } }); } }
+  if (!K || x > (z < -1845 ? r > 9 ? -2172 : -2215 : -2285) || z > 1062 || z < -900 && z > -1150) return false; if (!beside) { beside = new Map(); for (const i of K.verge) { const a = K.areas[i]; a.forEach((p, j) => { const o = a[(j + 1) % a.length], n = Math.ceil(Math.hypot(o[0] - p[0], o[1] - p[1]) / 2); for (let k = 0; k < n; k++) { const X = mix(p[0], o[0], k / n), Z = mix(p[1], o[1], k / n), c = Math.floor(X / 16) * 65536 + Math.floor(Z / 16); beside.has(c) ? beside.get(c).push([X, Z]) : beside.set(c, [[X, Z]]); } }); } }
   for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const p of beside.get((Math.floor(x / 16) + i) * 65536 + Math.floor(z / 16) + j) || []) if (Math.hypot(p[0] - x, p[1] - z) < r) return true; return false;
 }
 // Where whoever turns off the Pike gives way to those on the ramp: for the car that drives itself (fsd.js), and the sign
