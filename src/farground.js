@@ -7,6 +7,7 @@
 //   wide: metres  how far it reaches, if not over the whole piece
 //   soft: n       the ground reads it so many steps coarser than the screen asks for (the third number of texture2D)
 import * as THREE from 'three';
+import { pack, unpack } from './pack.js';
 import { RULES } from './regionrules.js';
 import { fence } from './ready.js';
 
@@ -16,7 +17,6 @@ export const kindOf = t => t.internalFormat ? t.internalFormat : t.format === TH
 // Is it a picture of this ground alone, and do we know how the chip keeps it? Not the small patterns that repeat all over it, and nothing that is drawn into.
 const ours = t => t?.isTexture && !t.isRenderTargetTexture && !t.isDataTexture && !t.isCompressedTexture && !t.isVideoTexture && !t.isCubeTexture && t.version > 0 && t.type === THREE.UnsignedByteType && !!KINDS[kindOf(t)] && t.wrapS === THREE.ClampToEdgeWrapping && t.wrapT === THREE.ClampToEdgeWrapping && t.generateMipmaps && t.minFilter === THREE.LinearMipmapLinearFilter && t.magFilter === THREE.LinearFilter;
 const sizeOf = t => t.userData.dots || (t.image?.width > 1 ? [t.image.width, t.image.height] : null);
-const flow = (Kind, b) => new Response(new Blob([].concat(b)).stream().pipeThrough(new Kind('deflate-raw'))).arrayBuffer().then(b => new Uint8Array(b));
 // A promise, for work that is done in steps.
 function* until(p) { let v, e, done = false; p.then(x => { v = x; done = true; }, x => { e = x; done = true; }); while (!done) yield WAIT; if (e) throw e; return v; }
 
@@ -46,14 +46,14 @@ export class Chip {
         let b = d; if (n === 2) { b = new Uint16Array(w * r); for (let i = 0, j = 0; i < b.length; i++, j += 4) b[i] = d[j] >> 3 << 11 | d[j + 1] >> 2 << 5 | d[j + 2] >> 3; } else if (n === 1) { b = new Uint8Array(w * r); for (let i = 0; i < b.length; i++) b[i] = d[i * 4]; } else differ(d, 4, w); parts.push(b); yield;
       }
     } finally { gl.deleteBuffer(box); }
-    return yield* until(flow(CompressionStream, parts));
+    return yield* until(pack(parts));
   }
   // Only the copies from `k` on, as the chip has them: nothing is worked out anew.
   cut(q, k) {
     const { gl } = this, by = k - q.k, old = this.at(q), x = this.fresh(q, k); for (let l = 0; l < q.levels - k; l++) this.look(old, by + l, () => gl.copyTexSubImage2D(gl.TEXTURE_2D, l, 0, 0, 0, 0, Math.max(1, q.w >> k + l), Math.max(1, q.h >> k + l))); this.swap(q, x); q.k = k;
   }
   *full(q) {
-    const { gl, state } = this, [, n, format, type] = q.kind, { w, h } = q, d = yield* until(flow(DecompressionStream, q.kept)), old = this.at(q); if (d.length !== w * h * n) throw new Error('a picture of the ground has the wrong size'); if (old !== q.x) return;
+    const { gl, state } = this, [, n, format, type] = q.kind, { w, h } = q, d = yield* until(unpack(q.kept)), old = this.at(q); if (d.length !== w * h * n) throw new Error('a picture of the ground has the wrong size'); if (old !== q.x) return;
     const x = this.fresh(q, 0), rows = Math.max(1, Math.floor(STRIP / w / n)); let done = false;
     try {
       for (let y = 0; y < h; y += rows) {

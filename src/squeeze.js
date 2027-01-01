@@ -6,6 +6,7 @@
 // the small one goes with the handle. Blocks cannot be read back from the chip, so those of pictures that nobody could paint again are kept here as well, pressed: src/readback.js takes them off the chip and hands them
 // over again (`has` to `full`, the same questions as it asks of `Chip` in src/farground.js). Should somebody paint on one after all, it becomes an ordinary picture again and stays one.
 import * as THREE from 'three';
+import { pack, unpack } from './pack.js';
 import { RULES } from './regionrules.js';
 import { fence } from './ready.js';
 import { Chip, KINDS as PLAIN, WAIT, SENT } from './farground.js';
@@ -90,7 +91,6 @@ ${kind ? '' : 'if(solid&&best>100.)more(best,worst);'}
 bad=vec4(min(sqrt(best/16.)*4./255.,1.),min(sqrt(worst)/255.,1.),0.,1.);block=write_();}`;
 
 const SEEN = { [THREE.RepeatWrapping]: 'REPEAT', [THREE.ClampToEdgeWrapping]: 'CLAMP_TO_EDGE', [THREE.MirroredRepeatWrapping]: 'MIRRORED_REPEAT' }, side = (n, l) => Math.max(1, n >> l), FEW = 5;      // the smallest sizes, which stay on the chip while a picture sleeps
-const flow = (Kind, b) => new Response(new Blob([].concat(b)).stream().pipeThrough(new Kind('deflate-raw'))).arrayBuffer().then(b => new Uint8Array(b));
 // All sizes of a picture in pieces of at most `wide` blocks across, put together to sheets of at most `high` rows: [[{ level, x, y, w, h, row }], ...], in blocks
 export function sheets(w, h, levels, wide, high) {
   const out = []; let s = [], row = 0; for (let l = 0; l < levels; l++) { const W = Math.ceil(side(w, l) / 4), H = Math.ceil(side(h, l) / 4); for (let x = 0; x < W; x += wide) for (let y = 0; y < H;) { if (row === high) { out.push(s); s = []; row = 0; } const n = Math.min(H - y, high - row); s.push({ level: l, x, y, w: Math.min(wide, W - x), h: n, row }); row += n; y += n; } } if (s.length) out.push(s); return out;
@@ -158,7 +158,7 @@ export class Press {
   *read(c) { return this.at(c).pack.blocks; }
   cut(c, k) { const x = this.at(c), { q } = x.pack; if (x.instead === x.tiny) return; this.put(q, x.tiny); c.k = k; }
   *full(c) {
-    const x = this.at(c), { q, blocks } = x.pack, { sheets } = q; let d, bad, n = 0; flow(DecompressionStream, blocks).then(b => { d = b; }, e => { bad = e; }); while (!d && !bad) yield WAIT; if (bad) throw bad; const same = () => this.has(c.t) && this.handle(c.t) === x && x.instead === x.tiny; if (!same()) return; const y = this.fresh(q); let done = false;
+    const x = this.at(c), { q, blocks } = x.pack, { sheets } = q; let d, bad, n = 0; unpack(blocks).then(b => { d = b; }, e => { bad = e; }); while (!d && !bad) yield WAIT; if (bad) throw bad; const same = () => this.has(c.t) && this.handle(c.t) === x && x.instead === x.tiny; if (!same()) return; const y = this.fresh(q); let done = false;
     try { for (const s of sheets) { this.lay(q, y, s, d.subarray(n, n += s.blocks)); yield SENT; if (!same()) return; } this.put(q, y); c.k = 0; done = true; } finally { if (!done) this.drop(y); }
   }
 }
@@ -184,7 +184,7 @@ export class Squeeze {
         const there = P.turn(q.x, s, q.srgb); let late = 0; do yield; while (!there() || this.hurry() || !P.idle() && ++late < 12); if (!this.same(q) || !P.ok()) return; const b = P.fetch(s); for (let i = s.blocks; i < b.length; i += 4) if (b[i] > bad * 4) off++;
         if (off > share * q.w * q.h / 12) { this.never.add(q.t.source); this.stat.kept++; return; } P.lay(q, y, s, b); keep?.push(b.slice(0, s.blocks));
       }
-      if (keep) { let bad = false; flow(CompressionStream, keep).then(b => { blocks = b; }, () => { bad = true; }); keep.length = 0; while (!blocks && !bad) yield; }
+      if (keep) { let bad = false; pack([...keep]).then(b => { blocks = b; }, () => { bad = true; }); keep.length = 0; while (!blocks && !bad) yield; }
       if (!this.same(q)) return; P.take(q, y, blocks, () => { this.never.add(q.t.source); this.stat.turned--; }); done = true; this.stat.turned++; this.stat.dots += q.w * q.h;
     } finally { if (!done && y) P.drop(y); }
   }

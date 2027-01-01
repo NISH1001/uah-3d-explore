@@ -7,6 +7,7 @@
 // It never touches what is not hidden, what moves in sets, and what cannot be had again in any of these ways.
 // Only the drawing sleeps. What is solid, where people walk and what they do is kept elsewhere and goes on.
 import * as THREE from 'three';
+import { pack } from './pack.js';
 import { inflateSync } from 'three/addons/libs/fflate.module.js';
 import { RULES } from './regionrules.js';
 import { packed, afresh } from './spare.js';
@@ -25,7 +26,7 @@ const lists = g => [...new Set([...Object.values(g.attributes), g.index].map(a =
 // Lists of numbers press far better when the first bytes of all numbers stand together, then the second ones, and so on.
 export const sort = a => { const n = a.BYTES_PER_ELEMENT, b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength), c = new Uint8Array(b.length), l = a.length; for (let k = 0; k < n; k++) for (let i = 0, j = k, o = k * l; i < l; i++, j += n) c[o + i] = b[j]; return c; };
 export const unsort = (c, Kind, l) => { const a = new Kind(l), n = a.BYTES_PER_ELEMENT, b = new Uint8Array(a.buffer); for (let k = 0; k < n; k++) for (let i = 0, j = k, o = k * l; i < l; i++, j += n) b[j] = c[o + i]; return a; };
-const press = async b => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+const press = b => pack([b]);
 
 export class Asleep {
   // eyes: () => places from which things are seen or soon will be; hurry: () => does somebody wait to arrive?; kind: 0 computer, 1 phone
