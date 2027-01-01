@@ -10,7 +10,7 @@ const canvas = (w, h) => { const c = document.createElement('canvas'); c.width =
 // draw(colour, height, W, H, r): two canvases of the same size; size: metres across and up
 // draw may be a generator, which pauses now and then.
 function* pictures([sx, sy], W, H, draw, seed = 7) {
-  const k = touch ? dots(W, sx, sy) : 1, wide = Math.round(W * k), high = Math.round(H * k), [a, q] = canvas(wide, high), [b, h] = canvas(wide, high); for (const c of [q, h]) c.scale(wide / W, high / H); h.fillStyle = '#808080'; h.fillRect(0, 0, W, H); yield; const w = draw(q, h, W, H, lots(seed)); if (w?.next) yield* w;
+  const k = touch ? dots(W, sx, sy) : 1, wide = Math.ceil(W * k / 4) * 4, high = Math.ceil(H * k / 4) * 4, [a, q] = canvas(wide, high), [b, h] = canvas(wide, high); for (const c of [q, h]) c.scale(wide / W, high / H); h.fillStyle = '#808080'; h.fillRect(0, 0, W, H); yield; const w = draw(q, h, W, H, lots(seed)); if (w?.next) yield* w;
   return [a, b].map((c, i) => { const t = letgo(new THREE.CanvasTexture(c), 1); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / sx, 1 / sy); t.anisotropy = 8; if (i) small(t, 'R8'); /* a height is one number */ else t.colorSpace = THREE.SRGBColorSpace; return t; });
 }
 const shade = (c, k) => `rgb(${c.map(v => Math.max(0, Math.min(255, v * k)) | 0).join()})`;

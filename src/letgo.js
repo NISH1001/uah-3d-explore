@@ -5,10 +5,12 @@ import { touch } from './lite.js';
 // because the map and some neighbours are painted from the ground.
 const left = new Map(), wait = new Set(); let ready = [], open = false;
 export const gone = { pictures: 0, mb: 0 };
+export const sent = new Set();      // on the chip just now, and nobody paints on them again: for src/squeeze.js
+const four = n => Math.max(4, Math.ceil(n / 4) * 4);      // the chip's own formats come in blocks of 4 by 4 dots
 const empty = c => { gone.pictures++; gone.mb += c.width * c.height * 4 / 1e6; c.width = c.height = 1; };
 export function letgo(t, least = 200000) {      // least: how many dots make it worth it; signs and plaques, of which there are hundreds, give theirs from the first
   const c = t.image; if (c?.width) t.userData.dots = [c.width, c.height]; /* for src/farground.js */ if (!c?.getContext || c.width * c.height < least) return t;
-  left.set(c, (left.get(c) || 0) + 1); wait.add(t); t.onUpdate = () => { t.onUpdate = null; wait.delete(t); const c = t.image, n = left.get(c) - 1; if (n) { left.set(c, n); return; } left.delete(c); if (open) empty(c); else ready.push(c); };
+  left.set(c, (left.get(c) || 0) + 1); wait.add(t); t.onUpdate = () => { t.onUpdate = null; sent.add(t); wait.delete(t); const c = t.image, n = left.get(c) - 1; if (n) { left.set(c, n); return; } left.delete(c); if (open) empty(c); else ready.push(c); };
   return t;
 }
 // Everything is built. `give`: hands a picture to the chip and says whether there was time for it, for browsers in which even that takes long.
@@ -35,14 +37,14 @@ const blur = (q, k) => { const P = Object.getOwnPropertyDescriptor(CanvasRenderi
 const pen = (q, w, h) => { const { width: W, height: H } = q.canvas; if (W !== w || H !== h) { q.scale(W / w, H / h); blur(q, W / w); } return q; };
 // k: the share of the dots, as from dots()
 export function later(wide, high, draw, k = 1) {
-  const w = Math.max(1, Math.round(wide * k)), h = Math.max(1, Math.round(high * k)); let c = null; const seed = 1 + Math.floor(Math.random() * 2147483645), t = new THREE.CanvasTexture(null); t.userData.later = [w, h]; t.source.wide = w * h; Object.defineProperty(t.source, 'data', { configurable: true, set() {}, get() { if (!c) { c = document.createElement('canvas'); c.width = w; c.height = h; same(seed, () => draw(pen(c.getContext('2d'), wide, high), wide, high)); } return c; } });
-  t.onUpdate = () => { if (!c) return; gone.pictures++; gone.mb += w * h * 4 / 1e6; c.width = c.height = 1; c = null; unseen.delete(t); }; return t;
+  const w = four(wide * k), h = four(high * k); let c = null; const seed = 1 + Math.floor(Math.random() * 2147483645), t = new THREE.CanvasTexture(null); t.userData.later = [w, h]; t.source.wide = w * h; Object.defineProperty(t.source, 'data', { configurable: true, set() {}, get() { if (!c) { c = document.createElement('canvas'); c.width = w; c.height = h; same(seed, () => draw(pen(c.getContext('2d'), wide, high), wide, high)); } return c; } });
+  t.onUpdate = () => { if (!c) return; sent.add(t); gone.pictures++; gone.mb += w * h * 4 / 1e6; c.width = c.height = 1; c = null; unseen.delete(t); }; return t;
 }
 // Many signs on one sheet, painted already. It goes to the chip without the empty rows at its foot (`high`: how far down there is something) and with `k` of its dots.
 // Nobody who uses it has to know: the place of a sign on it stays what it was.
 export const LESS = touch ? .7 : 1;
 export function atlas(c, high = c.height, k = LESS) {
-  const { width: W, height: H } = c; high = Math.min(H, Math.ceil(high)); if (k < 1 || high < H) { const d = document.createElement('canvas'); d.width = Math.round(W * k); d.height = Math.round(high * k); const q = d.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(c, 0, 0, W, high, 0, 0, d.width, d.height); c.width = c.height = 1; c = d; }
+  const { width: W, height: H } = c; high = Math.min(H, four(high)); if (k < 1 || high < H) { const d = document.createElement('canvas'); d.width = four(W * k); d.height = four(high * k); const q = d.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(c, 0, 0, W, high, 0, 0, d.width, d.height); c.width = c.height = 1; c = d; }
   const t = letgo(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return foot(t, H, high);
 }
 export const foot = (t, H, high) => { t.repeat.y = H / high; t.offset.y = 1 - H / high; return t; };
