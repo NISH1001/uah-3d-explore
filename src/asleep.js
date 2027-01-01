@@ -3,6 +3,7 @@
 //   Shapes are kept here, pressed small, and pictures in ordinary memory or as the function that paints them (`later` in src/letgo.js).
 //   Both come back when one gets near, some in each picture, before their building shows them. Should one be late, it is unpacked in the picture that needs it: that takes a moment, but nothing is ever missing.
 //   Large pictures whose canvas is empty by now are read back from the chip first (src/readback.js).
+//   What a material does not show, because it is only handed to it while the thing is drawn, is named by the function that does so: `onBeforeRender.holds`, which gives a list of pictures.
 // It never touches what is not hidden, what moves in sets, and what cannot be had again in any of these ways.
 // Only the drawing sleeps. What is solid, where people walk and what they do is kept elsewhere and goes on.
 import * as THREE from 'three';
@@ -18,7 +19,7 @@ const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; retur
 export const pictures = m => { const l = []; for (const k in m) { const v = m[k]; if (v?.isTexture) l.push(v); } if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k]?.value; if (v?.isTexture) l.push(v); else if (Array.isArray(v)) for (const t of v) if (t?.isTexture) l.push(t); } return l; };
 // Can it be sent again? Not what was emptied after it was sent, and not what lives on the chip alone. Signs painted on demand would paint themselves if asked for their image, so they are not asked.
 export const again = t => !t.isRenderTargetTexture && !t.isVideoTexture && !t.isCompressedTexture && (!!t.userData.later || t.source.dataReady !== false && (t.image?.width || 0) > 1 && (!t.isDataTexture || !!t.image.data));
-const room = t => { const [w, h] = t.userData.later || [t.image?.width || 0, t.image?.height || 0]; return w * h * (t.format === THREE.RedFormat ? 1 : 4) * (t.generateMipmaps ? 4 / 3 : 1); };
+const room = t => { const [w, h] = t.userData.later || [t.image?.width || 0, t.image?.height || 0]; return w * h * (t.isData3DTexture ? t.image.depth : 1) * (t.format === THREE.RedFormat ? 1 : 4) * (t.generateMipmaps ? 4 / 3 : 1); };
 const lists = g => [...new Set([...Object.values(g.attributes), g.index].map(a => a?.isInterleavedBufferAttribute ? a.data : a))].filter(Boolean);      // small numbers (src/slim.js) lie in lists of their own kind
 
 // Lists of numbers press far better when the first bytes of all numbers stand together, then the second ones, and so on.
@@ -41,6 +42,7 @@ export class Asleep {
       const o = stack.pop(); for (const c of o.children) stack.push(c); if (!(++n % 24)) yield; if (!o.material) continue; const g = o.geometry, up = shown(o), need = up && o.layers.mask !== 0; let d = 0; far = 0;
       if (!need) { let s = null; if (o.isInstancedMesh) s = o.boundingSphere; else if (g) { if (!g.boundingSphere) g.computeBoundingSphere(); s = g.boundingSphere; } if (s && s.radius >= 0) { at.copy(s.center).applyMatrix4(o.matrixWorld); const r = s.radius * o.matrixWorld.getMaxScaleOnAxis(); X = at.x; Z = at.z; R = r; d = Infinity; for (const p of E) d = Math.min(d, Math.hypot(p.x - X, p.z - Z) - r); if (up) far = Math.min(1520, r * 300); /* left out only because it is too small to be seen from here (src/afar.js): from that far on it may be */ if (far) { near = far * 1.1 + 40; off = far * 1.25 + 80; } else { const e = seen(o); near = Math.min(wake, e + more); off = Math.min(sleep, e + less); } } }
       if (g && o.isMesh) use(g, 'shape', need || o.isSkinnedMesh || o.isInstancedMesh, d);
+      const held = o.onBeforeRender.holds?.(); if (held) for (const t of held) use(t, 'picture', need, d);
       for (const m of [o.material].flat()) if (m) for (const t of of(m)) if (!fixed.has(t)) use(t, 'picture', need, d);
     }
     const by = new Map(); n = 0; const rest = () => !(++n % 60);      // the same in small pieces: there are thousands of them
