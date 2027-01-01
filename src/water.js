@@ -83,10 +83,10 @@ gl_FragColor=vec4(col/max(a,.05),a);
   }
   // Asks the graphics chip whether a single dot of the water gets past the buildings and hills in front of it; the answer (`out`) comes a frame or two later.
   watch(renderer) {
-    const gl = renderer.getContext(); let q = null, busy = false, asked = false;
-    this.mesh.onBeforeRender = () => { if (busy || renderer.getRenderTarget()) return; q ||= gl.createQuery(); gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, q); asked = true; };
+    const gl = renderer.getContext(); let q = null, busy = false, asked = false, cost = 0, rest = 0;      // cost: how long an answer takes, in ms. Some browsers (Firefox) stand still for each; there it is asked only now and then
+    this.mesh.onBeforeRender = () => { if (busy || rest > 0 || renderer.getRenderTarget()) return; q ||= gl.createQuery(); gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, q); asked = true; };
     this.mesh.onAfterRender = () => { if (!asked) return; asked = false; gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE); busy = true; };
-    this.ask = () => { if (busy && gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) { busy = false; this.out = !!gl.getQueryParameter(q, gl.QUERY_RESULT); } };
+    this.ask = () => { if (rest > 0) { rest--; if (!busy || rest) return; } if (!busy) return; const t = performance.now(), there = gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE); if (there) { busy = false; this.out = !!gl.getQueryParameter(q, gl.QUERY_RESULT); } cost = cost * .8 + (performance.now() - t) * .2; if (cost > .15) rest = there ? 10 : 2; };
   }
   depthAt(x, z) { const [nx, nz, d] = this.dn, i = Math.floor((x - this.x0) / this.w * nx), j = Math.floor((z - this.z0) / this.d * nz); return i < 0 || j < 0 || i >= nx || j >= nz ? -1 : d[j * nx + i]; }
   drop(x, z, r, power) { const u = (x - this.x0) / this.w, v = (z - this.z0) / this.d; if (u > 0 && u < 1 && v > 0 && v < 1 && this.drops.length < 64) this.drops.push([u, v, r, power]); }

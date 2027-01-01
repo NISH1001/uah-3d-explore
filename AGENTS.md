@@ -41,7 +41,8 @@ Never put real room numbers on the public site or in the public repo. Showing th
 3. **Get the layout right before the looks.** Walls, doors, stairs and floor heights at true size, then walk through it the way a visitor would. Then light and surfaces, then small things, then people.
 4. **One area, one folder or file.** Use `src/rocket-center/` as the model. Reuse what is there: `litroom.js` (rooms with baked light), `museumdoors.js` (glass doors), `visitors.js` (people), `hallmesh.js` (surfaces).
 5. **Connect it.** A name on the map, places the guide can lead to, paths from the nearest street, and a way out again.
-6. **Leave out** logos, real posters, license plates, parcel labels, papers and faces. Plain lettering is fine.
+6. **Make it a region from the first day.** This is required, not a later improvement: go through "Checklist for every new area" below before you open a pull request. A pull request without it is not ready.
+7. **Leave out** logos, real posters, license plates, parcel labels, papers and faces. Plain lettering is fine.
 
 ## People
 
@@ -68,6 +69,8 @@ Never put real room numbers on the public site or in the public repo. Showing th
 - **Changing the picture size empties the canvas.** Do it right before drawing, or one blank picture shows.
 - **Jumping by map is not walking.** Whoever jumps arrives before anything is loaded. Test it for every place.
 - **Long searches freeze the game.** Looking for a way is spread over many frames, and a place that can't be reached is the slowest case.
+- **Asking the graphics chip makes some browsers wait.** In Firefox every `getQueryParameter` and `readPixels` stops the script until the chip answers. Ask rarely, measure how long an answer takes, and ask less often where it is slow (`src/hidden.js`, `src/water.js`).
+- **What goes through the whole world must rest.** A search through all things in every picture is invisible in Chrome and a tenth of the time in Firefox. Do it in pieces, and begin again only after a while or when somebody has moved (`due()` in `src/asleep.js`).
 - **A test can be wrong too.** Look at a picture before believing a number, and set everything back between two runs.
 
 ## Keeping the game fast
@@ -87,6 +90,58 @@ The map keeps growing, and it must still run on a phone. Whatever is added costs
 - **Small files.** Models are packed (`npm run models`), pictures are WebP, and phones get smaller ones.
 - **Doors stay shut until the room behind them is there**, so that nobody walks into an empty shell. Whoever is inside can always get out.
 - **Walls are known before they are drawn.** After changing a room of the museum run `node tools/museum_solids.mjs`, or the guide leads people through walls.
+
+### Checklist for every new area
+
+Required for every new building, room, street, park or district, whoever makes it. Copy the list into the pull request and tick it off. The sections below explain each point.
+
+**Loading and freeing**
+
+- [ ] It is registered as a region: `regions.add(...)` for the inside of a building, `areas.add(...)` for anything outdoors. A large area is several regions: squares of about 300 m outdoors, single rooms or halls inside.
+- [ ] Its code comes with `import()`, its models and pictures are fetched in `load`, and nothing of them is fetched at the start of the game.
+- [ ] `load` stops for `await job.rest()`, or the generator for `yield`, wherever it has worked for a few milliseconds.
+- [ ] `unload` gives everything back, also after only half of it was loaded: shapes, pictures, sounds, timers and listeners. `areas.add(...)` does this by itself for the groups it was given. What others use as well is told to `lasting()`.
+- [ ] It has no distances, timers or memory limits of its own. Those are in `src/regionrules.js`.
+- [ ] Nothing of it is loaded while one stands where the game starts. Look at `game.regions.list.filter(r => r.state)` in the console there, and compare it with `main`. A long area, such as a street, comes closer to the campus than one thinks: Wynn Drive did this at first, and cost every visitor a tenth of the speed in Firefox.
+- [ ] Something simple stands in for it from afar, and the seams to its neighbours show no gap and no step.
+
+**Always in memory, so keep it small**
+
+- [ ] Height of the ground, outlines of the streets, paths, names and places for the guide. Nobody may fall, and the guide and the self-driving car must find their way, before the area is loaded.
+- [ ] Streets join the net of `src/roads.js` at the same points as the streets that are there, with the lane's distance from the middle line (`off`), a speed (`v`) and `one` for one-way streets. Traffic lights are in `TOWN` in `src/townlights.js`. The net leaves out points within ten metres of the edge of the ground: a road that runs on into the next ground says `across`.
+- [ ] Moving cars and people of its own are made when somebody comes near for the first time, and stand still while nobody is there (`src/waycars.js`, `src/waywalkers.js`).
+- [ ] Lane lines are measured on a picture from above and compared with the game from above before they count as done.
+
+**Drawing**
+
+- [ ] The inside is hidden while nobody can see it (`group.visible = false`).
+- [ ] Things of which there are many are instanced or merged, and have a far distance at which they go.
+- [ ] Materials that are there are used again. New ones are few, and those with a strange colour of their own have `plain_` or `key_`.
+- [ ] Pictures painted once are made with `later()`, `letgo()` or `atlas()`, with a width and height that 4 goes into.
+
+**What then happens by itself**
+
+Don't build these again, and don't add a case for your area to them. They work for every area and know none by name:
+
+| File | What it does |
+|---|---|
+| `src/regions.js`, `src/areas.js` | Load what is near, a little in each picture, and free it about a minute after the last visitor has left |
+| `src/asleep.js` | Takes hidden shapes and pictures off the graphics chip and brings them back before they are seen |
+| `src/farground.js` | Keeps smaller pictures of ground that is far away |
+| `src/squeeze.js` | Turns painted pictures into the chip's own formats, a quarter of the size |
+| `src/hidden.js`, `src/sight.js` | Leave out what is behind something else, and shadows nobody sees |
+| `src/cells.js`, `src/plainer.js` | Cut large groups into parts by place, and draw lighter copies further away |
+| `src/still.js` | Skips the work for things that never move |
+| `src/warm.js`, `src/ready.js`, `src/onebyone.js` | Get shaders ready before they are seen, also in Firefox |
+
+If your area is slow although the list is ticked, improve the shared file for everybody. Never write a special rule for one building.
+
+**Proof, in the pull request**
+
+- [ ] `node tools/visits.mjs <address> "<place>"`, also with `--phone`: at most 20 MB more after the third visit than after the first.
+- [ ] `await c.speed()` in the area, and on the campus compared with `main`: the campus is no slower and holds no more.
+- [ ] Chrome **and** Firefox, at a computer's and a phone's size. Firefox needs more script time for each draw call, so many small meshes hurt there first.
+- [ ] One trip with the self-driving car and one with the guide, to the area and back, if it can be reached that way.
 
 ### Every new area is a region
 

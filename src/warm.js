@@ -5,12 +5,13 @@
 // Where making a program stops the pictures (Firefox, `single` in src/ready.js), and on phones, which have no room for pictures and shapes
 // nobody has seen yet, only the programs are made (`light`): one or two in a frame, and nobody asks for one before some frames have passed. Where the picture stands still after asking all the same (a first visit), there is a pause before the next.
 // On a first visit a computer does as phones do until all programs are there (`first`), and only then draws each thing once: doing both at the same time held up the picture while one walked.
+// What is hidden and far away (FAR) gets its program and nothing else: nobody may ever go there, and its shape and pictures would only take room. They come when it is near enough to be seen.
 // All of this happens with only those few things in the scene, whether or not they are hidden just now.
 import * as THREE from 'three';
 import { asMirror, bare } from './ready.js';
 import { atOnce } from './atonce.js';
 
-const none = [];
+const none = [], FAR = 700, mid = new THREE.Vector3();
 export class Warm {
   constructor({ renderer, scene, camera, mirror, hide, gate, light = false }) {
     Object.assign(this, { gate, renderer, scene, camera, mirror, hide, todo: [], ready: [], n: 0, seen: new Set(), some: 4, wiped: false, used: new WeakSet(), walks: new Set(), light, rest: 0, then: 1e9, asked: -99, hold: 0, last: light ? 2000 : 60, at: new THREE.Vector3(1e9) });
@@ -20,10 +21,10 @@ export class Warm {
   scan() { atOnce(this.look()); }
   // The same with pauses, for what is built while somebody walks about. What is taken away meanwhile is not looked at any more (`forget`).
   *look() {
-    const p = this.camera.position.clone(), v = new THREE.Vector3(), key = (o, m) => { let k = `${m.uuid},${o.isInstancedMesh},${!!o.instanceColor},${o.isSkinnedMesh},${o.receiveShadow},${o.castShadow}`; for (const a in o.geometry.attributes) k += ',' + a; return k; }, w = { all: [], no: [], i: 0, out: [] }, all = w.all, drawn = m => m?.isMaterial;
-    const add = (o, no) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && (Array.isArray(o.material) ? o.material.every(drawn) : drawn(o.material))) { all.push(o); w.no.push(no); } for (const c of o.children) add(c, no || this.hide.includes(c)); };
+    const p = this.camera.position.clone(), v = new THREE.Vector3(), key = (o, m) => { let k = `${m.uuid},${o.isInstancedMesh},${!!o.instanceColor},${o.isSkinnedMesh},${o.receiveShadow},${o.castShadow}`; for (const a in o.geometry.attributes) k += ',' + a; return k; }, w = { all: [], no: [], off: [], i: 0, out: [] }, all = w.all, drawn = m => m?.isMaterial;
+    const add = (o, no, off) => { off ||= !o.visible; if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && (Array.isArray(o.material) ? o.material.every(drawn) : drawn(o.material))) { all.push(o); w.no.push(no); w.off.push(off); } for (const c of o.children) add(c, no || this.hide.includes(c), off); };
     add(this.scene, false); this.walks.add(w); yield;
-    try { for (; w.i < all.length; w.i++) { if (w.i % 500 === 499) yield; const o = all[w.i], no = w.no[w.i]; if (o) for (const m of Array.isArray(o.material) ? o.material : [o.material]) { const k = key(o, m); if (this.seen.has(k)) continue; this.seen.add(k); const d = v.setFromMatrixPosition(o.matrixWorld).distanceTo(p) - (o.isInstancedMesh ? 0 : o.geometry.boundingSphere?.radius || 0); w.out.push({ o, m, d }); if (!no) w.out.push({ o, m, d: d + this.last, mirror: true }); } } } finally { this.walks.delete(w); this.todo.push(...w.out); this.todo.sort((a, b) => b.d - a.d); }      // the nearest last, which is taken first
+    try { for (; w.i < all.length; w.i++) { if (w.i % 500 === 499) yield; const o = all[w.i], no = w.no[w.i]; if (o) for (const m of Array.isArray(o.material) ? o.material : [o.material]) { const k = key(o, m); if (this.seen.has(k)) continue; this.seen.add(k); const d = v.setFromMatrixPosition(o.matrixWorld).distanceTo(p) - (o.isInstancedMesh ? 0 : o.geometry.boundingSphere?.radius || 0); const s = w.off[w.i] && !o.isInstancedMesh && o.geometry.boundingSphere, far = !!s && mid.copy(s.center).applyMatrix4(o.matrixWorld).distanceTo(p) - s.radius > FAR; w.out.push({ o, m, d, far }); if (!no) w.out.push({ o, m, d: d + this.last, mirror: true, far }); } } } finally { this.walks.delete(w); this.todo.push(...w.out); this.todo.sort((a, b) => b.d - a.d); }      // the nearest last, which is taken first
   }
   // What is taken away for good is not to be kept alive here.
   forget(group) { const G = new Set(); group.traverse(o => G.add(o)); this.todo = this.todo.filter(e => !G.has(e.o)); this.ready = this.ready.filter(e => !e.o || !G.has(e.o)); for (const w of this.walks) { w.all.forEach((o, i) => { if (G.has(o)) w.all[i] = null; }); w.out = w.out.filter(e => !G.has(e.o)); } }
@@ -64,7 +65,7 @@ export class Warm {
     const { renderer: R, scene } = this, t0 = performance.now(), lamps = this.lamps = []; scene.traverseVisible(o => { if (o.isLight) lamps.push(o); }); if (this.first === undefined && this.gate.on && (this.first = this.gate.slow && !this.light)) { this.todo.push(...this.ready); this.ready = []; }
     if (this.light || this.first) { if (ms > 5 || this.n % 2) this.programs(ms, ms > 5 ? 3 : 1); if (this.first && !this.todo.length && !this.ready.length) { this.first = false; this.seen.clear(); this.scan(); } return; }
     if (this.gate.busy && this.n % 4) return;      // what is in the picture and not there yet goes first
-    this.nearest(); while (this.todo.length && this.gate.fly.size < (this.gate.slow ? this.gate.room : 2) && performance.now() < t0 + ms) { const e = this.todo.pop(), o = e.o; this.alone([o], e.mirror, c => R.compile(scene, c)); e.program = R.properties.get(e.m).currentProgram; if (!Object.hasOwn(o, 'onAfterRender') && o.layers.mask) this.ready.push(e); }
+    this.nearest(); while (this.todo.length && this.gate.fly.size < (this.gate.slow ? this.gate.room : 2) && performance.now() < t0 + ms) { const e = this.todo.pop(), o = e.o; this.alone([o], e.mirror, c => R.compile(scene, c)); e.program = R.properties.get(e.m).currentProgram; if (!e.far && !Object.hasOwn(o, 'onAfterRender') && o.layers.mask) this.ready.push(e); }
     // Those for the picture itself take turns with those for the mirrors.
     let full = false; const go = [], left = []; for (const e of this.ready) (go.length < this.some && !!e.mirror === !shade && !full && !go.some(q => q.o === e.o) && this.may(e, shade) && (e.ok || (this.given(e) ? performance.now() < t0 + ms || !(full = true) : !(full = true))) ? go : left).push(e);
     if (!go.length) return; this.ready = left; const t = performance.now(), cut = R.getScissorTest(), box = R.getScissor(new THREE.Vector4());
