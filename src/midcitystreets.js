@@ -19,6 +19,7 @@ import noise from './noise.glsl.js';
 import { paintGolf } from './golffield.js';
 import { paintCourt } from './fitcourt.js';
 import { FROM, TO, SOUTH, NORTH } from './mcbrook.js';
+import { paintWay, planWay } from './wynnway.js';
 
 // University Drive, first the half going east, then the one going west: OpenStreetMap way, whether driven against the order of its points, then metres right of its line: yellow edge, line of the
 // lane for turning left (the same as the edge where there is none), two broken lines, white edge; and whether both halves share one road with a turning lane between them.
@@ -85,7 +86,7 @@ export function paintGround(q) {
   const line = (l, w, c) => { q.strokeStyle = c; q.lineWidth = w; q.beginPath(); l.forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo'](x, z)); q.stroke(); }, area = (l, c) => { q.fillStyle = c; q.beginPath(); l.forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo'](x, z)); q.closePath(); q.fill(); };
   q.save(); q.lineCap = 'butt'; q.lineJoin = 'round'; paintIslands(q); for (const r of S.foot) line(r.pts, 1.8, '#0f0'); for (const r of S.roads) if (r.kind === 'service' && !r.bridge) line(r.pts, 4.6, '#f00'); for (const r of S.streets) line(r.pts, r.one ? 5 : 7.4, '#f00'); for (const r of S.under) line(r.pts, 9, '#f00');
   for (const P of [S.E, S.W]) { let run = []; const end = () => { if (run.length > 1) area([...run.map(p => at(p, p.o[0] - .4)), ...run.map(p => at(p, p.o[4] + .6)).reverse()], '#f00'); run = []; }; for (const p of P) if (p.x > -36 && p.x < 46) end(); else run.push(p); end(); }
-  for (const m of S.medians) area(m, '#0f0'); paintStarbucks(q); paintTesla(q); paintRoadside(q); paintParts(q); paintLots(q); paintGolf(q); paintCourt(q); paintSpots(q); q.restore();
+  for (const m of S.medians) area(m, '#0f0'); paintStarbucks(q); paintTesla(q); paintRoadside(q); paintParts(q); paintLots(q); paintGolf(q); paintCourt(q); paintSpots(q); paintWay(q); q.restore();
 }
 
 // The bridges: a point on the line, which way it runs, from where to where along it, how far left and right, and the height every so often (metres along it from x = 0).
@@ -134,6 +135,7 @@ const plan = together(function* (terrain, data) {
   // University Drive
   for (const [P, way] of [[S.E, 1], [S.W, -1]]) { for (let i = 1; i < P.length; i++) { if (!(i % 50)) yield; const a = P[i - 1], b = P[i]; if (a.off || b.off) continue; const l = (L, k, w, o = 0) => seg(L, at(a, a.o[k] + o), at(b, b.o[k] + o), w); l(YE, 0, .055); l(WH, 4, .06); if (a.two && i % 4 === 0) l(YE, 0, .055, -.32); if (a.o[1] - a.o[0] > 1.8) { l(WH, 1, .06); if (i % 14 === 0) { const c = at(a, (a.o[0] + a.o[1]) / 2); arrow(c[0], c[1], a.ux, a.uz, -1); } } else if (a.two && i % 44 === (way > 0 ? 8 : 30)) { const c = at(a, a.o[0] - 2.3); arrow(c[0], c[1], a.ux, a.uz, -1); } if (i % 4 === 0) for (const k of [2, 3]) l(WH, k, .055); }
     for (const [x, z, R] of LIGHTS) { const [k, m] = nearest(P, x, z), p = P[k - Math.round((R + 1) / 3)]; if (m < 22 && p) seg(WH, at(p, p.o[0] + .25), at(p, p.o[4] - .2), .28); } }
+  yield* planWay({ seg, arrow, y, METAL, job: (x, z, f) => sq(x, z).jobs.push(f), clear: (x, z) => on(x, z) && ![[0, 0], [.5, 0], [-.5, 0], [0, .5], [0, -.5]].some(([a, b]) => tar(x + a, z + b)) });
   // Mid City Drive between University Drive and Commerce Place: three lanes out, a hatched strip, one in
   const road = S.streets.find(r => r.id === 7805502); if (road) { const P = fine(road.pts, 3).map(([x, z], i, l) => { const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]); return { x, z, ux: (b[0] - a[0]) / L, uz: (b[1] - a[1]) / L }; }), n = P.length - 3; for (let i = 8; i < n; i++) { const [a, b] = [P[i - 1], P[i]]; for (const [L, o] of [[WH, -7.7], [WH, -3.9], [YE, -.2], [YE, 3.2]]) seg(L, at(a, o), at(b, o), .06); if (i % 2) seg(YE, at(a, 0), at(b, 3), .12); if (i === 11 || i === 19) for (const [o, t] of [[-9.6, 1], [-5.8, -1], [-2, -1]]) arrow(...at(a, o), -a.ux, -a.uz, t); } if (P[7]) seg(WH, at(P[7], -11.2), at(P[7], -.4), .28); if (P[n]) seg(WH, at(P[n], 3.5), at(P[n], 8.4), .28); }
   for (const [a, b] of [[[-2009.5, -1945], [-1982.6, -1936]], [[-1978, -1938], [-1966.8, -1969.7]]]) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L * 1.5, nz = (b[0] - a[0]) / L * 1.5; for (const s of [-1, 1]) seg(WH, [a[0] + nx * s, a[1] + nz * s], [b[0] + nx * s, b[1] + nz * s], .12); }

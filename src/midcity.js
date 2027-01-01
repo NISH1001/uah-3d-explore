@@ -62,7 +62,7 @@ function paintAhead(d, touch) {
 // o: the pictures of this ground. Those from a helper are finished pictures and not canvases: the one from above is copied to a canvas, as the map and the graphics chip expect it.
 function ground(world, p, o) {
   let air = o.air; if (!air.getContext) { const [c, a] = sheet(air.width, air.height); a.drawImage(air, 0, 0); air.close(); air = c; } p.image = p.scan = null; const rim = rimOf(p); EDGES.push(...o.tar.map(l => ({ l, rim })));
-  const t = letgo(new THREE.CanvasTexture(air)); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; const T = new Terrain({ ...world, grid: { x0: p.x0, z0: p.z0, nx: p.nx, nz: p.nz, cell: 2 }, dots: o.land.width, roads: [], parking: [], cleared: [], tarmac: [], islands: [], lawn: [], paved: [], litter: [], look: s => { worn(s); s.fragmentShader = s.fragmentShader.replace('float ww=smoothstep(745.,790.,w.x);', 'float ww=1.;').replace('(1.-smoothstep(745.,790.,vW.x))', '0.').replace('lf*.8', 'lf*.12'); } }, p.h, t, o.land); T.mesh.material.customProgramCacheKey = () => 'worn midcity'; T.air = air; T.west = T.midcity = true;      // west: westmap.js grows its grass
+  const t = letgo(new THREE.CanvasTexture(air)); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; const T = new Terrain({ ...world, grid: { x0: p.x0, z0: p.z0, nx: p.nx, nz: p.nz, cell: 2 }, dots: o.land.width, roads: [], parking: [], cleared: [], tarmac: [], islands: [], lawn: [], paved: [], litter: [], look: s => { worn(s); s.fragmentShader = s.fragmentShader.replace('float ww=smoothstep(745.,790.,w.x);', 'float ww=1.;').replace('(1.-smoothstep(745.,790.,vW.x))', '0.').replace('lf*.8', 'lf*.12'); } }, p.h, t, o.land); T.mesh.material.customProgramCacheKey = () => 'worn midcity'; T.air = air; T.west = T.midcity = true; T.way = !!p.way;      // west: westmap.js grows its grass
   o.land.close ? o.land.close() : drop(o.land); return T;
 }
 
@@ -105,7 +105,7 @@ export class Midcity {
   enter(l) { this.wait_.push(...l); if (this.areas_) for (const p of this.wait_.splice(0)) this.areas_.add(Object.assign(p, { solid: () => { this.walls++; } })); }      // ways looked for before their walls were there are looked for again (Both.state)
   // in every picture
   look(P) {
-    const R = this.touch ? 420 : 1100, out = this.g; out.visible = P.x < EDGE + R && P.z < -1130 + R; if (!out.visible) return; const e = OPEN.eye, h = innerHeight; tick(performance.now() / 1000); LAMPS.dark.value = dusk(e); LAMPS.look(P); NEON.look(P); this.frame?.(); for (const g of this.list) g.userData.show?.(P, e, h);
+    const R = this.touch ? 420 : 1100, out = this.g; out.visible = P.x < EDGE + R && P.z < -1130 + R || this.covers(P.x, P.z, R) /* Wynn Drive reaches far south of the rest (wynnway.js) */; if (!out.visible) return; const e = OPEN.eye, h = innerHeight; tick(performance.now() / 1000); LAMPS.dark.value = dusk(e); LAMPS.look(P); NEON.look(P); this.frame?.(); for (const g of this.list) g.userData.show?.(P, e, h);
   }
 }
 
