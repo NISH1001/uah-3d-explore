@@ -20,7 +20,7 @@ import { paintGolf } from './golffield.js';
 import { paintCourt } from './fitcourt.js';
 import { FROM, TO, SOUTH, NORTH } from './mcbrook.js';
 import { paintWay, planWay } from './wynnway.js';
-import { paintPark, planPark, parkDecks } from './parkway.js';
+import { paintPark, planPark, parkDecks, rural } from './parkway.js';
 
 // University Drive, first the half going east, then the one going west: OpenStreetMap way, whether driven against the order of its points, then metres right of its line: yellow edge, line of the
 // lane for turning left (the same as the edge where there is none), two broken lines, white edge; and whether both halves share one road with a turning lane between them.
@@ -152,14 +152,14 @@ const plan = together(function* (terrain, data) {
   yield; for (const P of [S.E, S.W]) for (let i = 1; i < P.length; i++) if (!((P === S.E ? P[i - 1] : P[i]).x > 738)) sq(P[i - 1].x, P[i - 1].z).wheels.push([P, i]);
   // kerbs: all along where the black top ends (tidyland.js), but for ramps at the crosswalks, bridges, doors of the car park, and the lane of Starbucks, which has its own
   for (const { l, rim } of EDGES) {
-    const P = fine([...l, l[0]], 2), skip = p => rim(p) || !on(...p) || deckOf(...p) || near(ZEBRAS, ...p, 1.9) || atLane(...p); let run = [], n = 0; const end = () => { let m = 0, last = null; for (let i = 1; i < run.length; i++) { const s = sq(...run[i - 1]); if (s !== last) s.kerbs.push({ P: run, from: i, to: i, run: m }); else s.kerbs.at(-1).to = i; last = s; m += Math.hypot(run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1]); } run = []; };
+    const P = fine([...l, l[0]], 2), skip = p => rim(p) || rural(...p) || !on(...p) || deckOf(...p) || near(ZEBRAS, ...p, 1.9) || atLane(...p); let run = [], n = 0; const end = () => { let m = 0, last = null; for (let i = 1; i < run.length; i++) { const s = sq(...run[i - 1]); if (s !== last) s.kerbs.push({ P: run, from: i, to: i, run: m }); else s.kerbs.at(-1).to = i; last = s; m += Math.hypot(run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1]); } run = []; };
     for (const p of P) { skip(p) ? end() : run.push(p); if (!(++n % 100)) yield; } end(); yield;
   } EDGES.length = 0;
   // lamps: two globes on a black post in the district, one arm over the lanes on University Drive
   const globes = [], clear = (x, z) => on(x, z) && ![[0, 0], [.5, 0], [-.5, 0], [0, .5], [0, -.5]].some(([a, b]) => tar(x + a, z + b)); let side = 1;
   const lamp = (x, z, nx, nz) => { const h = y(x, z), at = sq(x, z), add = p => { globes.push(p); at.globes.push(p); }; at.jobs.push(({ N }) => { N.at = [x, z]; N.block(METAL, 0x1b1c1e, x, h - .1, z, .34, .5, .34, 0, { solid: true }); N.block(METAL, 0x1b1c1e, x, h + .4, z, .12, 3.7, .12, 0, { solid: true }); N.bar(0x1b1c1e, [x - nz * .5, h + 3.95, z + nx * .5], [x + nz * .5, h + 3.95, z - nx * .5], .07); }); for (const k of [-1, 1]) add([x - nz * .5 * k, z + nx * .5 * k, h + 4.2]); };
   for (const p of POSTS) lamp(...p);
-  for (const r of S.streets) { if (r.bridge || r.id === 7805502 || r.id === MAIN) continue; const P = fine(r.pts, 1); for (let i = 8; i < P.length - 4; i += 25) { yield; side = -side; const p = P[i], b = P[i + 1], L = Math.hypot(b[0] - p[0], b[1] - p[1]) || 1, nx = -(b[1] - p[1]) / L * side, nz = (b[0] - p[0]) / L * side, d = edge(p[0], p[1], nx, nz, 13) + .75, x = p[0] + nx * d, z = p[1] + nz * d; if (d > 13 || !clear(x, z) || near(ZEBRAS, x, z, 3) || near(LIGHTS, x, z, 24) || near(globes, x, z, 14)) continue; lamp(x, z, nx, nz); } }
+  for (const r of S.streets) { if (r.bridge || r.id === 7805502 || r.id === MAIN) continue; const P = fine(r.pts, 1); for (let i = 8; i < P.length - 4; i += 25) { yield; side = -side; const p = P[i], b = P[i + 1], L = Math.hypot(b[0] - p[0], b[1] - p[1]) || 1, nx = -(b[1] - p[1]) / L * side, nz = (b[0] - p[0]) / L * side, d = edge(p[0], p[1], nx, nz, 13) + .75, x = p[0] + nx * d, z = p[1] + nz * d; if (d > 13 || !clear(x, z) || rural(x, z, 15) || near(ZEBRAS, x, z, 3) || near(LIGHTS, x, z, 24) || near(globes, x, z, 14)) continue; lamp(x, z, nx, nz); } }
   // beyond the white edge to the first spot off the road
   const verge = (p, max = 13) => { for (let d = 1.2; d < max; d += .5) { const q = at(p, p.o[4] + d); if (clear(...q)) return q; } }, corner = (P, k, s) => { for (const e of [0, 1, 2, 3, 4, 5, -1, -2]) { const p = P[k + (e + 0) * s], q = p && verge(p, 15); if (q) return [p, q]; } return []; };
   for (const P of [S.E, S.W]) for (let i = P === S.E ? 6 : 16; i < P.length; i += 20) { yield; const p = P[i], q = verge(p); if (!q || p.off || p.x > -46 && p.x < 54 || p.x > 740) continue; const [x, z] = q, h = y(x, z), ix = p.uz, iz = -p.ux; sq(x, z).jobs.push(({ T }) => { T.at = [x, z]; T.block(METAL, 0x9fa3a5, x, h - .2, z, .2, 9.4, .2, 0, { solid: true }); T.bar(0x9fa3a5, [x, h + 9, z], [x + ix * 3, h + 9.5, z + iz * 3], .09); T.block(METAL, 0x8c9092, x + ix * 3.2, h + 9.42, z + iz * 3.2, .34, .14, .75, Math.atan2(iz, ix) + Math.PI / 2); }); }
