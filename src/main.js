@@ -37,6 +37,7 @@ import { thud } from './tone.js';
 import { campusAreas } from './campusareas.js';
 import { Asleep } from './asleep.js';
 import { FarGround } from './farground.js';
+import { Readback } from './readback.js';
 import { CarLock } from './carlock.js';
 import { Unlock } from './unlock.js';
 import { LANDING_DOORS } from './landing.js';
@@ -446,7 +447,7 @@ const visitors = new VisitorGate({ people, scene, physics, player, touch, rocket
 const areas = new Areas({ regions, physics, touch, warm, afar, woods: farwoods }); midtown.areas = areas;      // what is built after the start (src/areas.js)
 for (const a of campusAreas({ scene, terrain, U, touch, trees: plazaTrees, solid: () => { guide.cells = null; } })) areas.add(a);      // ways looked for before their walls were there are looked for again
 for (const a of [...town.userData.areas, ...around.userData.next.userData.areas, ...ramps.userData.areas, ...ballpark.userData.areas]) areas.add(Object.assign(a, { solid: () => { if (a.name === 'landing') firmPorches(physics.world, RAPIER); guide.cells = null; } }, a.name === 'landing' && { busy: () => unlock.open }));
-for (const r of insides({ fit, cafe, physics, warm, guide, touch })) regions.add(r); const asleep = new Asleep({ scene, renderer, kind: regions.kind, eyes: regions.eyes, hurry: regions.hurry }); const farground = new FarGround({ terrain, renderer, eyes: regions.eyes, hurry: regions.hurry, clock: () => asleep.clock, dots: () => camera.projectionMatrix.elements[5] * canvas.height / 2 }); regions.also = p => [asleep.ready(p), farground.ready(p)].every(Boolean);
+for (const r of insides({ fit, cafe, physics, warm, guide, touch })) regions.add(r); const asleep = new Asleep({ scene, renderer, readback: new Readback(renderer), others: t => farground.list.has(t), kind: regions.kind, eyes: regions.eyes, hurry: regions.hurry }); const farground = new FarGround({ terrain, renderer, eyes: regions.eyes, hurry: regions.hurry, clock: () => asleep.clock, dots: () => camera.projectionMatrix.elements[5] * canvas.height / 2 }); regions.also = p => [asleep.ready(p), farground.ready(p)].every(Boolean);
 if (store.last?.you) await regions.bring(store.last.you);
 const unseen = new Unseen({ camera, lakes, sun: U.sun.value, all: () => [people.all, office.list] });
 const hidden = new Hidden({ renderer, scene, camera, not: lakes.map(l => l.mesh) });

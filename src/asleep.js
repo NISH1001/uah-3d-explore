@@ -2,12 +2,14 @@
 // what a place is called or where it stands is nowhere in here. So a new building only has to do what every building does anyway: hide its inside while nobody is near (`group.visible = false`), and may say from how far that is seen (`group.userData.see = 42`).
 //   Shapes are kept here, pressed small, and pictures in ordinary memory or as the function that paints them (`later` in src/letgo.js).
 //   Both come back when one gets near, some in each picture, before their building shows them. Should one be late, it is unpacked in the picture that needs it: that takes a moment, but nothing is ever missing.
-// It never touches what is not hidden, what moves in sets, and pictures that could not be sent again.
+//   Large pictures whose canvas is empty by now are read back from the chip first (src/readback.js).
+// It never touches what is not hidden, what moves in sets, and what cannot be had again in any of these ways.
 // Only the drawing sleeps. What is solid, where people walk and what they do is kept elsewhere and goes on.
 import * as THREE from 'three';
 import { inflateSync } from 'three/addons/libs/fflate.module.js';
 import { RULES } from './regionrules.js';
 import { packed, afresh } from './spare.js';
+import { Readback, readable } from './readback.js';
 
 const at = new THREE.Vector3(), SMALL = 4096;
 // `userData.see` on a thing or a group round it: it is only ever shown from that many metres. So it may sleep much nearer than what says nothing.
@@ -26,11 +28,11 @@ const press = async b => new Uint8Array(await new Response(new Blob([b]).stream(
 
 export class Asleep {
   // eyes: () => places from which things are seen or soon will be; hurry: () => does somebody wait to arrive?; kind: 0 computer, 1 phone
-  constructor({ scene, renderer, eyes, hurry = () => false, kind = 0, rules = RULES, pack = press, now = () => performance.now() }) {
-    Object.assign(this, { scene, renderer, eyes, hurry, rules, pack, now, k: kind === 1 ? 1 : 0, clock: 0, things: new Map(), mats: new WeakMap(), work: [], sweep: null, busy: 0, stat: { slept: 0, woke: 0, late: 0, chip: 0, here: 0 } });
+  constructor({ scene, renderer, eyes, hurry = () => false, kind = 0, rules = RULES, pack = press, now = () => performance.now(), others = () => false, readback = null }) {      // others: t => does somebody else look after this picture?
+    Object.assign(this, { scene, renderer, eyes, hurry, rules, pack, now, others, readback, k: kind === 1 ? 1 : 0, clock: 0, things: new Map(), mats: new WeakMap(), work: [], sweep: null, busy: 0, stat: { slept: 0, woke: 0, late: 0, chip: 0, here: 0 } });
     this.can = pack !== press || typeof CompressionStream !== 'undefined';
   }
-  thing(key, kind) { let q = this.things.get(key); if (!q) this.things.set(key, q = { key, kind, asleep: false, last: this.clock, need: true, round: 0 }); return q; }
+  thing(key, kind) { let q = this.things.get(key); if (!q) this.things.set(key, q = { key, kind, asleep: false, last: this.clock, need: true, round: 0 }); else return q; if (kind === 'picture' && this.readback?.tiny(key)) { q.asleep = q.small = true; q.mb = this.readback.mb(this.readback.facts(q)); this.stat.chip += q.mb; } return q; }
   // Once through everything there is, a little in each picture: who is needed?
   *look() {
     const round = this.round = (this.round || 0) + 1, of = m => { let l = this.mats.get(m); if (!l || round - l.round > 8 + l.k) { l = pictures(m); l.round = round; l.k = this.dice = ((this.dice || 0) + 1) % 8; this.mats.set(m, l); } return l; } /* which pictures a material has changes rarely */, E = this.eyes(), wake = this.rules.asleep.wake[this.k], sleep = this.rules.asleep.sleep[this.k], [more, less] = this.rules.asleep.seen || [50, 110], stack = [...this.scene.children]; let n = 0, far = 0, X = 0, Z = 0, R = 0, near = wake, off = sleep;
@@ -49,10 +51,16 @@ export class Asleep {
   // ---- every picture
   step(dt) {
     this.clock += dt; const fast = this.hurry(), end = this.now() + (fast ? 5 : 1.5); if (!this.work.length && !fast) { this.sweep ||= this.look(); while (this.now() < end) if (this.sweep.next().done) { this.sweep = null; break; } }
+    this.readback?.step(end, fast ? 10 : 2);
     while (this.work.length && this.now() < end) { const q = this.work.shift(); if (!this.things.has(q.key)) continue; if (q.up) this.wake(q); else if (q.kind === 'picture') this.away(q); else { if (this.busy < 4) this.put(q); else { this.work.push(q); break; } } }
   }
   sent(t) { return !!this.renderer.properties.get(t).__webglTexture; }
-  away(q) { const t = q.key; if (!this.sent(t)) { return; } if (!again(t)) { q.never = true; return; } t.dispose(); q.asleep = true; q.mb = room(t) / 1e6; this.stat.slept++; this.stat.chip += q.mb; }
+  away(q) { const t = q.key; if (!this.sent(t)) { return; } if (this.others(t)) return; if (!again(t)) { this.keep(q); return; } t.dispose(); q.asleep = true; q.mb = room(t) / 1e6; this.stat.slept++; this.stat.chip += q.mb; }
+  // A picture that only the chip has any more.
+  keep(q) {
+    const t = q.key, B = this.readback; if (q.busy) return; if (!B?.chip.can || !readable(t)) { q.never = true; return; } const x = B.chip.at(q.pic || { t }); for (const o of this.things.values()) if (o !== q && o.kind === 'picture' && B.chip.at({ t: o.key }) === x) { q.never = true; return; }      // one place on the chip for several pictures: it stays
+    B.away(q, () => !q.up && this.things.has(t), ok => { if (!ok) return; q.asleep = q.small = true; q.mb = B.mb(q.pic); this.stat.slept++; this.stat.chip += q.mb; if (q.up) this.work.push(q); });
+  }
   // A shape: pressed beside the game, then given up here and on the chip.
   async put(q) {
     const g = q.key; if (q.busy || q.asleep) return; if (!this.can) { q.never = true; return; } if (lists(g).some(a => a.array.length < a.count * (a.itemSize || a.stride) || !a.array.length)) { this.things.delete(g); return; } /* its region has gone since */ if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); q.busy = true; this.busy++;
@@ -69,7 +77,7 @@ export class Asleep {
       get() { const old = ref?.deref(); if (old) return old; const v = unsort(inflateSync(b, { out: new Uint8Array(n * Kind.BYTES_PER_ELEMENT) }), Kind, n); if (packed.has(a)) S.late++; ref = new WeakRef(v); return v; } });
   }
   wake(q) {
-    if (!q.asleep) return; q.asleep = false; this.stat.woke++; this.stat.chip -= q.mb; if (q.kind === 'picture') { if (!this.sent(q.key)) this.renderer.initTexture(q.key); return; }
+    if (!q.asleep || q.busy) return; if (q.small) { this.readback.back(q, ok => { if (!ok) return; q.asleep = q.small = false; q.last = this.clock; this.stat.woke++; this.stat.chip -= q.mb; }); return; } q.asleep = false; this.stat.woke++; this.stat.chip -= q.mb; if (q.kind === 'picture') { if (!this.sent(q.key)) this.renderer.initTexture(q.key); return; }
     for (const a of lists(q.key)) if (packed.has(a)) { const late = this.stat.late, v = a.array; this.stat.late = late; a.array = v; }
   }
   // Is everything awake that one would see from p? Asked again and again before somebody arrives there. The first time, whatever sleeps near p is woken: only that is looked at, not the whole world.
@@ -78,6 +86,6 @@ export class Asleep {
       this.goal = { x: p.x, z: p.z }; this.work = this.work.filter(q => q.up); this.sweep = null;
       for (const q of this.things.values()) if (q.asleep && !q.up) { const L = q.spots; let near = !L; for (let i = 0; !near && i < L.length; i += 4) near = Math.hypot(p.x - L[i], p.z - L[i + 1]) - L[i + 2] < L[i + 3]; if (near) { q.up = true; q.last = this.clock; this.work.push(q); } }
     }
-    this.asked = this.clock; return !this.work.some(q => q.asleep && q.up);
+    this.asked = this.clock; return !this.work.some(q => q.asleep && q.up) && !this.readback?.coming;
   }
 }

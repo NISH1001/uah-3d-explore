@@ -10,9 +10,9 @@ import * as THREE from 'three';
 import { RULES } from './regionrules.js';
 import { fence } from './ready.js';
 
-const WAIT = 'wait', SENT = 'sent', LEAST = 200000, STRIP = 1 << 20;      // smaller pictures stay; bytes handed over at once
-const KINDS = { RGB565: ['RGB565', 2, 'RGB', 'UNSIGNED_SHORT_5_6_5'], R8: ['R8', 1, 'RED', 'UNSIGNED_BYTE'], srgb: ['SRGB8_ALPHA8', 4, 'RGBA', 'UNSIGNED_BYTE'], '': ['RGBA8', 4, 'RGBA', 'UNSIGNED_BYTE'] };
-const kindOf = t => t.internalFormat ? t.internalFormat : t.format === THREE.RGBAFormat ? t.colorSpace === THREE.SRGBColorSpace ? 'srgb' : '' : 'other';
+export const WAIT = 'wait', SENT = 'sent'; const LEAST = 200000, STRIP = 1 << 20;      // smaller pictures stay; bytes handed over at once
+export const KINDS = { RGB565: ['RGB565', 2, 'RGB', 'UNSIGNED_SHORT_5_6_5'], R8: ['R8', 1, 'RED', 'UNSIGNED_BYTE'], srgb: ['SRGB8_ALPHA8', 4, 'RGBA', 'UNSIGNED_BYTE'], '': ['RGBA8', 4, 'RGBA', 'UNSIGNED_BYTE'] };
+export const kindOf = t => t.internalFormat ? t.internalFormat : t.format === THREE.RGBAFormat ? t.colorSpace === THREE.SRGBColorSpace ? 'srgb' : '' : 'other';
 // Is it a picture of this ground alone, and do we know how the chip keeps it? Not the small patterns that repeat all over it, and nothing that is drawn into.
 const ours = t => t?.isTexture && !t.isRenderTargetTexture && !t.isDataTexture && !t.isCompressedTexture && !t.isVideoTexture && !t.isCubeTexture && t.version > 0 && t.type === THREE.UnsignedByteType && !!KINDS[kindOf(t)] && t.wrapS === THREE.ClampToEdgeWrapping && t.wrapT === THREE.ClampToEdgeWrapping && t.generateMipmaps && t.minFilter === THREE.LinearMipmapLinearFilter && t.magFilter === THREE.LinearFilter;
 const sizeOf = t => t.userData.dots || (t.image?.width > 1 ? [t.image.width, t.image.height] : null);
@@ -31,7 +31,7 @@ export class Chip {
   look(x, level, f) { const { gl, state } = this; state.bindFramebuffer(gl.READ_FRAMEBUFFER, this.frame ||= gl.createFramebuffer()); gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, x, level); try { f(); } finally { gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0); state.bindFramebuffer(gl.READ_FRAMEBUFFER, null); } }
   fresh(q, k) {
     const { gl, state } = this, x = gl.createTexture(), P = gl.TEXTURE_2D, F = this.renderer.extensions.get('EXT_texture_filter_anisotropic'); state.bindTexture(P, x); gl.texStorage2D(P, q.levels - k, gl[q.kind[0]], Math.max(1, q.w >> k), Math.max(1, q.h >> k));
-    gl.texParameteri(P, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(P, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(P, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(P, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (F && q.t.anisotropy > 1) gl.texParameterf(P, F.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(q.t.anisotropy, this.renderer.capabilities.getMaxAnisotropy())); return x;
+    for (const [side, way] of [[gl.TEXTURE_WRAP_S, q.t.wrapS], [gl.TEXTURE_WRAP_T, q.t.wrapT]]) gl.texParameteri(P, side, way === THREE.RepeatWrapping ? gl.REPEAT : way === THREE.MirroredRepeatWrapping ? gl.MIRRORED_REPEAT : gl.CLAMP_TO_EDGE); gl.texParameteri(P, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(P, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (F && q.t.anisotropy > 1) gl.texParameterf(P, F.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(q.t.anisotropy, this.renderer.capabilities.getMaxAnisotropy())); return x;
   }
   // From here on everybody who draws with this picture gets the other one.
   swap(q, x) { const { gl, state } = this, P = this.renderer.properties.get(q.t); state.unbindTexture(); gl.deleteTexture(P.__webglTexture); P.__webglTexture = q.x = x; }
