@@ -16,6 +16,7 @@ import { at, back, davidsonY, inDavidson, inHall, inLobby, BAYS, NORTH, PASS, FL
 import { drop } from '../regions.js';
 import { UNITS, needs } from './museumstate.js';
 import { MB, lit, make } from './museumhall.js';
+import { LunaGate } from './lunagate.js';
 
 // The tour of the Rocket Center: stops with a short plaque each, and the insides of the Davidson Center and of the front of the main building, which src/rocket-center/saturnhall.js and src/rocket-center/museumhall.js bring when one comes near.
 // The words are our own; the facts are from NASA's histories, the museum and the National Air and Space Museum. What no source shows is not claimed.
@@ -167,6 +168,7 @@ export class RocketHall {
   // of the long hall
   get state() { return this.rooms[0].state; } get hall() { return this.rooms[0].hall; }
   before(dt, time) { this.goal = this.guide.grounds?.goal || null; if (this.warm) this.prepare(); { const ready = !!this.rooms[0].hall?.all.visible; this.doors.step(dt, ready); this.hallDoors.step(dt, ready); } this.photo.before();
+    (this.luna ||= this.people && new LunaGate(this))?.step(dt, time);
     this.greet(dt);
     for (const r of this.rooms) r.before(dt, time); this.museumDoors.step(dt, !!this.rooms[1].hall?.all.visible); { const m = this.rooms[1].hall; if (m) (this.bend ||= new BendMirror(this)).before(m, dt); } const h = this.rooms[0].hall; if (h?.all.visible && this.sun) { const v = h.sun.copy(this.sun.position).sub(this.sun.target.position).normalize(), x = v.x, z = v.z; v.set(x * U[0] + z * U[1], v.y, x * N[0] + z * N[1]); h.sunC.copy(this.sun.color).multiplyScalar(this.sun.intensity * .32 / this.renderer.toneMappingExposure); } }
   // Whom the guide has led to a stop is turned towards what stands there, until they look round or take a step by themselves: only then does its plaque offer itself.

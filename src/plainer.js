@@ -29,7 +29,7 @@ const folk = g => {
   if (g.groups.length) return copies.set(g, []); if (!g.boundingBox) g.computeBoundingBox(); const at = g.attributes.position, b = g.boundingBox, k = Math.min(1.1, Math.max(b.max.y - b.min.y, b.max.x - b.min.x, b.max.z - b.min.z) / 1.75), Kind = at.count > 65535 ? Uint32Array : Uint16Array; copies.set(g, []);
   let L = bodies.get(at); if (!L) bodies.set(at, L = gatherLater(flat(at), flat(g.attributes.normal), Uint32Array.from(all(g)), BOX.map(s => s * k)).then(L => L.map(ix => new THREE.BufferAttribute(Kind.from(ix), 1)))); L.then(L => copies.set(g, L.map(ix => twin(g, ix))));
 };
-export function people(scene) { scene.traverse(o => { if (!o.isSkinnedMesh || done.has(o)) return; done.add(o); if (tris(o.geometry) <= 3000) return; if (!copies.has(o.geometry)) folk(o.geometry); steps(o, touch ? [5, 11, 24, 45] : [8, 16, 33, 60], () => [], 2, 1); }); }
+export function people(scene) { scene.traverse(o => { if (!o.isSkinnedMesh || done.has(o) || o.userData.whole) return; done.add(o); if (tris(o.geometry) <= 3000) return; if (!copies.has(o.geometry)) folk(o.geometry); steps(o, touch ? [5, 11, 24, 45] : [8, 16, 33, 60], () => [], 2, 1); }); }
 // Large sets of one detailed thing, such as the trunks and limbs of trees. Until their copies are there, a moment after the start, the original is drawn.
 export function sets(...roots) {
   for (const r of roots) r.traverse(o => { if (!o.isInstancedMesh || o.has || done.has(o) || Array.isArray(o.material) || o.material.alphaTest || o.material.transparent || o.geometry.groups.length || o.geometry.drawRange.count !== Infinity) return; const g = o.geometry, n = tris(g); if (n < 1000 || n > 16000) return; done.add(o); steps(o, [32, 80], () => [], 1, 1);
