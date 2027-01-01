@@ -232,7 +232,9 @@ class Luna:
             for j in range(1, N+1):
                 t = j/N; h = Vector((q0.x+(goal.x-q0.x)*smooth(t*1.05), q0.y+(goal.y-q0.y)*smooth(t*1.1), q0.z+(goal.z-q0.z)*t)); wv = am*(.001+.0250*t**1.05); tw = ph+t*8.6; h += out*((.018+.006*lead)*math.sin(t*2.7)*(1-deep*.5)+wv*math.sin(tw))+side*wv*1.1*math.cos(tw)
                 if t > .66: h += (out*.016*flick+Vector((-sd*.010, 0, 0)))*((t-.66)/.34)**2
-                hit = cloth.find_nearest(h, .3) if h.z < 1.27 else (None,); need = .004+.017*(1-deep)
+                nz = s.J['neck'][2]; r_ = math.hypot(h.x, h.y-s.J['neck'][1]+.004); over = (.082+.010*(1-deep))*smooth((.062-abs(h.z-nz+.004))/.03)
+                if not lead and h.y < s.J['neck'][1]-.01 and 0 < r_ < over: h = Vector((h.x*over/r_, s.J['neck'][1]-.004+(h.y-s.J['neck'][1]+.004)*over/r_, h.z))      # outside the collar, not between it and the neck
+                hit = cloth.find_nearest(h, .3) if h.z < 1.34 else (None,); need = .004+.017*(1-deep)
                 if hit[0]:
                     o_ = (h-hit[0]).dot(hit[1]); h = h+hit[1]*(need-o_) if o_ < need else h
                 f_ = s.tree.find_nearest(h, .05)
@@ -254,7 +256,7 @@ class Luna:
             r2 = random.Random(seed)
             for i in range(M): sd = 1 if i % 2 else -1; al = lo+(hi-lo)*min(1, max(0, (i//2+r2.random())/(M//2))); dp = max(0, min(1, deep+r2.uniform(-.12, .12))); cards.append((path(sd, al, al*9+sd+r2.uniform(-.6, .6), r2.uniform(.75, 1.3)*am_, dp, (1.108 if al < .36 else 1.062)+end_+r2.uniform(-.025, .030), r2), r2.uniform(*widths), r2.choice(kinds), r2.random() < .5, r2.uniform(-twist, twist), r2.uniform(0, 6), .16 if deep > 1 else 1-.62*dp))      # what lies further in is darker
 
-        lot(64, .95, (.026, .034), (0, 1), .8, .0, .15, 1); lot(96, .72, (.020, .030), (0, 1, 2), 1, .0, .35, 2); lot(92, .40, (.016, .027), (0, 1, 2, 3), 1.1, .005, .45, 3); lot(90, .10, (.011, .022), (1, 2, 3), 1.2, -.005, .55, 4); lot(34, -.15, (.010, .018), (4,), 1.5, .01, .7, 5); lot(34, 1.15, (.040, .052), (0,), .3, .02, .05, 6, .36); lot(44, 1.35, (.046, .058), (0,), .1, .03, .02, 8, .45, 1); lot(28, .55, (.007, .013), (4, 3), 1.2, .01, .3, 7, 0, .12)
+        lot(64, .95, (.026, .034), (0, 1), .8, .0, .15, 1); lot(96, .72, (.020, .030), (0, 1, 2), 1, .0, .35, 2); lot(92, .40, (.016, .027), (0, 1, 2, 3), 1.1, .005, .45, 3); lot(90, .10, (.011, .022), (1, 2, 3), 1.2, -.005, .55, 4); lot(34, -.15, (.010, .018), (4,), 1.5, .01, .7, 5); lot(34, 1.15, (.040, .052), (0,), .3, .02, .05, 6, .36); lot(44, 1.35, (.046, .058), (0,), .1, .03, .02, 8, .45, 1); lot(28, .55, (.007, .013), (4, 3), 1.2, .01, .3, 7, 0, .12); lot(46, .62, (.040, .052), (0, 1), .25, .02, .05, 9, .60, 1)      # the last: a closed layer over the nape and the collar
         J = s.J; ny = J['neck'][1]; astray = lambda P, dark: any(abs(q.x) < .064 and q.y > ny+(-.030 if dark > .2 else .014) and J['neck'][2]-.03 < q.z < J['eyeR'][2]-.045 for q, _ in P)      # no lock across the throat
         cards = [c for c in cards if not astray(c[0], c[-1])]
         for c in cards: card(*c)
@@ -318,7 +320,11 @@ class Luna:
         else:
             hi = s.sew()
             if f: bpy.data.libraries.write(str(f), set(hi))
-        hi = {o.name.split('.')[0]: o for o in hi}; s.waist = J['hip'][2]+.135; s.cloth = hi['Trunk']; T = s.T = BVHTree.FromPolygons([tuple(v.co) for v in hi['Trunk'].data.vertices], [tuple(p.vertices) for p in hi['Trunk'].data.polygons]); s.sleeve = {d: BVHTree.FromPolygons([tuple(v.co) for v in hi[n].data.vertices], [tuple(p.vertices) for p in hi[n].data.polygons]) for d, n in ((-1, 'ArmL'), (1, 'ArmR'))}
+        hi = {o.name.split('.')[0]: o for o in hi}; s.waist = J['hip'][2]+.135; s.cloth = hi['Trunk']
+        for v in s.cloth.data.vertices:      # the ends of the legs are gathered: they stay under their bands
+            k = smooth((J['an'][2]+.085-v.co.z)/.03)
+            if k > 0: x = math.copysign(J['an'][0], v.co.x); q = Vector((v.co.x-x, v.co.y-J['an'][1]+.003)); r = math.hypot(q.x/.0405, q.y/.0455); f = 1+(1/max(1, r)-1)*k; v.co.x = x+q.x*f; v.co.y = J['an'][1]-.003+q.y*f; v.co.z = max(v.co.z, J['an'][2]+.032)
+        s.cloth.data.update(); T = s.T = BVHTree.FromPolygons([tuple(v.co) for v in hi['Trunk'].data.vertices], [tuple(p.vertices) for p in hi['Trunk'].data.polygons]); s.sleeve = {d: BVHTree.FromPolygons([tuple(v.co) for v in hi[n].data.vertices], [tuple(p.vertices) for p in hi[n].data.polygons]) for d, n in ((-1, 'ArmL'), (1, 'ArmR'))}
         g = WORK/'luna_cut.blend' if WORK else None
         if g and g.exists() and not AGAIN and 'bake' not in A_:
             with bpy.data.libraries.load(str(g)) as (a, b): b.objects = a.objects
@@ -337,9 +343,9 @@ class Luna:
         fs = [(j*(n+1)+i, j*(n+1)+i+1, (j+1)*(n+1)+i+1, (j+1)*(n+1)+i) for j in range(rows-1) for i in range(n)]; c = mesh('Collar', vs, fs); sel([c]); m = c.modifiers.new('t', 'SOLIDIFY'); m.thickness = .0028; m.offset = 0; m = c.modifiers.new('b', 'SUBSURF'); m.levels = 2; bpy.ops.object.modifier_apply(modifier='t'); bpy.ops.object.modifier_apply(modifier='b'); hi['Collar'] = c; e, w = np.array(J['el']), np.array(J['wr']); fx = (w-e)/np.linalg.norm(w-e)
         for d, n_ in ((-1, 'CuffL'), (1, 'CuffR')):
             m = np.array([d, 1, 1]); a, b = (w-fx*.030)*m, (w+fx*.004)*m; o = s.solid([hull((tuple(a), (.0285, .0300, .006)), (tuple(b), (.0270, .0285, .006)), seg=28)], .0032, 3); o.name = n_; hi[n_] = o
-        for d, n_ in ((-1, 'HemL'), (1, 'HemR')): ax, ay, az = J['an']; o = s.solid([hull(((d*ax, ay-.002, az+.022), (.0475, .0530, .005)), ((d*ax, ay-.004, az+.062), (.0500, .0545, .005)), seg=28)], .0036, 4); o.name = n_; hi[n_] = o
+        for d, n_ in ((-1, 'HemL'), (1, 'HemR')): ax, ay, az = J['an']; o = s.solid([hull(((d*ax, ay-.002, az+.022), (.0440, .0495, .007)), ((d*ax, ay-.004, az+.056), (.0450, .0500, .007)), seg=28)], .0036, 4); o.name = n_; hi[n_] = o
         low = []
-        for name, want in (('Trunk', 5600), ('ArmL', 1500), ('ArmR', 1500), ('Collar', 620), ('CuffL', 160), ('CuffR', 160), ('HemL', 170), ('HemR', 170)):
+        for name, want in (('Trunk', 5600), ('ArmL', 1500), ('ArmR', 1500), ('Collar', 620), ('CuffL', 160), ('CuffR', 160), ('HemL', 420), ('HemR', 420)):
             o = hi[name]; l = o.copy(); l.data = o.data.copy(); bpy.context.collection.objects.link(l); sel([l]); t = sum(len(p.vertices)-2 for p in l.data.polygons); m = l.modifiers.new('d', 'DECIMATE'); m.ratio = want/t; bpy.ops.object.modifier_apply(modifier='d'); l.data.shade_smooth(); l.name = 'Low'+name; low.append(l)
         sel(low); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(72), island_margin=.003, area_weight=0, correct_aspect=True, scale_to_bounds=False); bpy.ops.object.mode_set(mode='OBJECT')
         s.bake([(hi[l.name[3:].split('.')[0]], l) for l in low])

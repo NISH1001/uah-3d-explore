@@ -54,13 +54,13 @@ class Form:
             sh, el, wr = (s.joint(f'{l}-{n}') for n in ('shoulder', 'elbow', 'hand')); along = (el-sh)/np.linalg.norm(el-sh); fwd = np.array([0, 1, 0.])
             wrist_ax = np.cross(s.joint(f'{l}-finger-3-1')-wr, s.joint(f'{l}-finger-5-1')-s.joint(f'{l}-finger-2-1')); knuckle = s.joint(f'{l}-finger-5-1')-s.joint(f'{l}-finger-2-1'); knuckle /= np.linalg.norm(knuckle)
             palm = wrist_ax/np.linalg.norm(wrist_ax)
-            for i, a in ((2, .16), (3, .22), (4, .27), (5, .31)):
+            for i, a in ((2, .27), (3, .35), (4, .41), (5, .46)):
                 for j in (3, 2, 1): s.turn(s.weight(*F(i, j)), s.joint(f'{l}-finger-{i}-{j}'), knuckle, a*d*s.curl if hasattr(s, 'curl') else a*d)
             for i, a in ((2, .13), (4, -.07), (5, -.20)): s.turn(s.weight(*F(i, 1)), s.joint(f'{l}-finger-{i}-1'), palm, a*d*CLOSE)
             # the upper arm to where arms hang, then the forearm a little forward
             goal = np.array([d*math.sin(math.radians(7)), .02, -math.cos(math.radians(7))]); goal /= np.linalg.norm(goal); ax = np.cross(along, goal); ang = math.asin(np.linalg.norm(ax)); s.turn(np.clip(s.weight(*up)+.45*s.weight(f'shoulder01.{t}'), 0, 1), sh, ax, ang)
             el, wr = s.joint(f'{l}-elbow'), s.joint(f'{l}-hand'); u = (wr-el)/np.linalg.norm(wr-el); goal = np.array([d*.085, .17, -.98]); goal /= np.linalg.norm(goal); ax = np.cross(u, goal); s.turn(s.weight(*low), el, ax, math.asin(np.linalg.norm(ax)))
-            el, wr = s.joint(f'{l}-elbow'), s.joint(f'{l}-hand'); u = (wr-el)/np.linalg.norm(wr-el); kn = s.joint(f'{l}-finger-5-1')-s.joint(f'{l}-finger-2-1'); kn -= u*(kn@u); kn /= np.linalg.norm(kn); goal = np.array([-d*.30, -1, 0]); goal -= u*(goal@u); goal /= np.linalg.norm(goal)      # the thumb to the front, the palm to the thigh
+            el, wr = s.joint(f'{l}-elbow'), s.joint(f'{l}-hand'); u = (wr-el)/np.linalg.norm(wr-el); kn = s.joint(f'{l}-finger-5-1')-s.joint(f'{l}-finger-2-1'); kn -= u*(kn@u); kn /= np.linalg.norm(kn); goal = np.array([d*.32, -1, 0]); goal -= u*(goal@u); goal /= np.linalg.norm(goal)      # the thumb to the front, the palm to the thigh
             a = math.atan2(np.cross(kn, goal)@u, kn@goal); s.turn(.5*s.weight(f'lowerarm01.{t}')+1*s.weight(f'lowerarm02.{t}', *hand), wr, u, a)
             leg = [n for n in s.W if n.endswith('.'+t) and n.startswith(('upperleg', 'lowerleg', 'foot', 'toe'))]; hp, an = s.joint(f'{l}-upper-leg'), s.joint(f'{l}-ankle'); goal = np.array([d*.082, hp[1]+.005, an[2]])-hp; goal /= np.linalg.norm(goal); u = (an-hp)/np.linalg.norm(an-hp); ax = np.cross(u, goal); s.turn(s.weight(*leg), hp, ax, math.asin(np.linalg.norm(ax)))
         mid = s.joint('pelvis')[1]; s.V[:, 1] -= s.joint('neck')[1]*0+mid
