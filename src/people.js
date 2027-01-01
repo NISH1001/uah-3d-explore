@@ -271,6 +271,8 @@ const V = new THREE.Vector3(), W1 = new THREE.Vector3(), Q = new THREE.Quaternio
 
 // The same body with room for clothes of its own: what stays the same (points, bones) is shared instead of copied for each person.
 const alike = g => { const o = new THREE.BufferGeometry(); o.name = g.name; for (const k in g.attributes) o.setAttribute(k, g.attributes[k]); o.setIndex(g.index); for (const k in g.morphAttributes) o.morphAttributes[k] = g.morphAttributes[k]; o.morphTargetsRelative = g.morphTargetsRelative; for (const q of g.groups) o.addGroup(q.start, q.count, q.materialIndex); o.boundingBox = g.boundingBox?.clone() ?? null; o.boundingSphere = g.boundingSphere?.clone() ?? null; o.drawRange = { ...g.drawRange }; o.userData = g.userData; return o; };
+// Asked for every metre of every way on foot: is this spot inside the box round a lane, six metres wider? Only then are its points gone through.
+const nearLane = (l, p) => { let b = l.box_; if (!b || b[4] !== l.pts.length) { b = l.box_ = [1e9, -1e9, 1e9, -1e9, l.pts.length]; for (const q of l.pts) { if (q[0] < b[0]) b[0] = q[0]; if (q[0] > b[1]) b[1] = q[0]; if (q[1] < b[2]) b[2] = q[1]; if (q[1] > b[3]) b[3] = q[1]; } } return p.x > b[0] - 6 && p.x < b[1] + 6 && p.z > b[2] - 6 && p.z < b[3] + 6; };
 export class People {
   static async load(bones, ...a) { const sk = await loadModel('skulls'), skulls = {}; sk.updateMatrixWorld(true); sk.traverse(o => { if (o.isMesh) skulls[o.name] = o.geometry.clone().applyMatrix4(o.matrixWorld); });
     return new People(bones, skulls, ...a); }
@@ -409,7 +411,7 @@ export class People {
   // can you walk straight from a to b without stepping into a road, a pond or a wall?
   safe(a, b) { return drain(this.safe_(a, b)); }
   *safe_(a, b) { if (overWall(a, b)) return false; const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z)); for (let i = 0; i <= n; i++) { if (i % 30 === 29) yield; const p = { x: a.x + (b.x - a.x) * i / (n || 1), z: a.z + (b.z - a.z) * i / (n || 1) }; if (this.busy(p) || this.physics.lakeAt(p.x, p.z) || !this.open(p.x, p.z, true)) return false; } return true; }
-  busy(p) { return this.traffic.lanes.some(l => Math.abs(l.pts[0][0] - p.x) < 45 && l.pts.some((q, i) => i % 6 === 0 && Math.hypot(q[0] - p.x, q[1] - p.z) < 6)) || (p.x > -174 && p.x < -50 && this.traffic.loop.pts.some((q, i) => i % 4 === 0 && Math.hypot(q[0] - p.x, q[1] - p.z) < 3)); }
+  busy(p) { return this.traffic.lanes.some(l => Math.abs(l.pts[0][0] - p.x) < 45 && nearLane(l, p) && l.pts.some((q, i) => i % 6 === 0 && Math.hypot(q[0] - p.x, q[1] - p.z) < 6)) || (p.x > -174 && p.x < -50 && this.traffic.loop.pts.some((q, i) => i % 4 === 0 && Math.hypot(q[0] - p.x, q[1] - p.z) < 3)); }
   // Atlas's display: a cloth-covered table with a riser, white casts and a few small shiny ones.
   table() {
     const g = this.display = new THREE.Group(), y = this.ground(TABLE.x, TABLE.z), cloth = new THREE.MeshStandardMaterial({ color: 0x17181b, roughness: 1 }), wood = new THREE.MeshStandardMaterial({ color: 0x0d0d0f, roughness: .6 }); g.position.set(TABLE.x, y, TABLE.z); this.scene.add(g);
