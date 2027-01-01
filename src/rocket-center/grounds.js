@@ -15,7 +15,7 @@ import { lathe, boxGeo, flatGeo, merge, paintMat, WHITE, BLACK } from './rockets
 
 // The grounds of the Rocket Center are made when somebody comes near, by foot, by car or on the map, a few milliseconds in each picture. Most visitors never leave the campus.
 // Until then, and for them, a few plain shapes stand there: from further off than this the haze leaves little more than an outline.
-const AT = [-1000, 1370], NEAR = 900;
+const AT = [-1000, 1370], SEEN = [304569947, 477340414, 389380989], ALSO = [[-1091, 1342], [-807, 1378]];      // the middle; what is seen of it from afar: buildings of the map, the rocket and the shuttle
 const half = (s, n) => Math.floor(s / n * 8) % 2 ? BLACK : WHITE, some = (s, n) => (s / n * 360 + 27.6) % 180 < 45 ? WHITE : BLACK;      // the same bands and quarters as src/rocket-center/moonrocket.js
 const ROCKET = [[0, 4.9], [12.8, 5.03, half], [33, 5.03, WHITE], [40.2, 5.07, half], [42.2, 5.07, BLACK], [61.4, 5.05, WHITE], [64.1, 4.26, some], [67.3, 3.33, BLACK], [77.9, 3.32, WHITE], [80.2, 3.32, BLACK], [83.1, 2.85, WHITE], [88.8, 1.96, WHITE], [93, 1.97, 0xb9bdc0], [96.1, .56, WHITE], [106, .33, WHITE], [107, .05, WHITE]];
 // The haze takes the buildings, but never quite the rocket.
@@ -31,9 +31,12 @@ export class Grounds {
   // town: what buildWest gave, with `west` (its data) and `add` (one more group); physics; say(text): a line on the screen
   constructor({ terrain, town, physics, scene, touch, warm, afar, say, lane }) {
     Object.assign(this, { terrain, town, physics, scene, touch, warm, afar, say, lane, state: 0, then: null, fast: false, parts: [] }); this.far = farShape(terrain, town.userData.west); town.add(this.far); this.far.updateMatrixWorld(true);
+    // where it is: the outlines of what is seen from afar. It is built by the same rule as every part of the map that has a simple shape (src/regionrules.js), so many metres from its edge.
+    this.spots = [...SEEN.map(id => town.userData.west.buildings.find(q => q.id === id)).filter(Boolean).map(b => { const X = b.pts.map(p => p[0]), Z = b.pts.map(p => p[1]), x0 = Math.min(...X), x1 = Math.max(...X), z0 = Math.min(...Z), z1 = Math.max(...Z); return [(x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2]; }), ...ALSO.map(p => [...p, 0, 0])];
   }
   get ready() { return this.state === 2; }
-  covers(x, z, r = NEAR) { return Math.hypot(x - AT[0], z - AT[1]) < r; }
+  gap(x, z) { return Math.min(...this.spots.map(([a, b, w, d]) => Math.hypot(Math.max(0, Math.abs(x - a) - w), Math.max(0, Math.abs(z - b) - d)))); }
+  covers(x, z) { return this.gap(x, z) < RULES.simple.load[+!!this.touch]; }
   // Is this a place that is not there yet? Then `f` is called as soon as it is. Only the last one who asks is remembered.
   // `goal`: where they will arrive, so that the rooms there are fetched meanwhile.
   // The same for any region that is not in memory (src/regions.js): whoever jumps right into it does so once it stands, or when patience ends.
