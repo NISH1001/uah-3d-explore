@@ -6,22 +6,46 @@ const MAX = 24;
 const V = n => Array.from({ length: MAX }, () => new THREE[n]());
 export const ROOM = { uCells: { value: null }, uLow: { value: new THREE.Vector3() }, uSize: { value: new THREE.Vector3(1, 1, 1) }, uStep: { value: 1 }, uTo: { value: new THREE.Matrix4() }, uEye: { value: 1 }, uDay: { value: 1 }, uL: { value: V('Vector4') }, uC: { value: V('Vector3') }, uPanel: { value: new THREE.Vector4() }, uPanelAt: { value: new THREE.Vector4() } };
 const inv = new THREE.Matrix4();
+// Runs a step-by-step builder to its end in one go.
+export const atOnce = w => { let r; do r = w.next(); while (!r.done); return r.value; };
 // Most of a room is air, and along a wall one cell is like the next: until the picture card asks for the block, only how many of each there are in a row is kept, some hundredths of its size.
-function pack(T, D) {
-  const A = new Uint32Array(D.buffer), out = []; for (let i = 0; i < A.length;) { let j = i + 1; while (j < A.length && A[j] === A[i]) j++; out.push(j - i, A[i]); i = j; } const runs = Uint32Array.from(out), n = A.length;
+function* pack(T, D) {
+  const A = new Uint32Array(D.buffer), out = [], n = A.length; for (let i = 0, rest = 5e5; i < n;) { const a = A[i]; let j = i + 1; while (j < n && A[j] === a) j++; out.push(j - i, a); i = j; if (i > rest) { rest = i + 5e5; yield 'light pack'; } } const runs = Uint32Array.from(out);
   Object.defineProperty(T.image, 'data', { configurable: true, enumerable: true, get() { const B = new Uint32Array(n); for (let k = 0, i = 0; k < runs.length; k += 2) B.fill(runs[k + 1], i, i += runs[k]); return new Uint8Array(B.buffer); } });
 }
-// One triangle, from its corner along e and f, into the cells it goes through.
-function fill(W, n, low, cell, x0, y0, z0, ex, ey, ez, fx, fy, fz, a, b, c) {
-  const [nx, ny, nz] = n, [lx, ly, lz] = low; for (let i = 0; i <= a; i++) { const u = i / a, most = 1 - u + 1e-6, X = x0 + ex * u, Y = y0 + ey * u, Z = z0 + ez * u; for (let j = 0; j / b <= most; j++) { const v = j / b, x = (X + fx * v - lx) / cell | 0, y = (Y + fy * v - ly) / cell | 0, z = (Z + fz * v - lz) / cell | 0; if (x >= 0 && y >= 0 && z >= 0 && x < nx && y < ny && z < nz) W[x + nx * (y + ny * z)] = c; } }
+// One triangle, from its corner O along E and F, into the cells it goes through: a + 1 steps along E, up to b + 1 along F. Most are small or lie along the axes: a number that stays in one cell is not looked at again, one
+// that changes only along E is worked out once a row, one that changes only along F once a triangle, and only what is left once a dot.
+const V_ = new Float64Array(603), ROW = new Int32Array(603), ALONG = [0, 1, 2].map(() => new Float64Array(603)), KIND = [0, 0, 0];
+function fill(W, n, by, low, cell, O, E, F, a, b, c) {
+  let at = 0, left = 0, some = 0, p = 0, q = 0, r = 0; for (let k = 0; k < 3; k++) { const o = O[k], e = E[k], f = F[k], lo = Math.min(0, e, f), hi = Math.max(0, e, f), t = (hi - lo) * 1e-5 + 1e-9, x = (o + lo - t - low[k]) / cell | 0, y = (o + hi + t - low[k]) / cell | 0; if (y < 0 || x >= n[k]) return; KIND[k] = 0; if (x === y) at += x * by[k]; else { left++; KIND[k] = f === 0 ? 1 : e === 0 ? 2 : 3; if (f !== 0 && e !== 0) { if (!some++) p = k; else if (some === 2) q = k; else r = k; } } }
+  if (!left) { W[at] = c; return; }
+  // Walls, floors and all else that lies along two axes: whatever is in one line is one run of cells, as the steps are shorter than a cell. Only its two ends are worked out.
+  const rows = KIND[0] !== 2 && KIND[1] !== 2 && KIND[2] !== 2; if (some === 1 && a * b > 30 && (rows ? Math.abs(F[p]) / b : KIND[0] !== 1 && KIND[1] !== 1 && KIND[2] !== 1 ? Math.abs(E[p]) / a : cell) < cell * .999) {
+    const [G, H, g, h] = rows ? [E, F, a, b] : [F, E, b, a], o = O[p], l = low[p], m = n[p] - 1, s = by[p]; for (let i = 0; i <= g; i++) {
+      const u = i / g, left = 1 - u + 1e-6; let j = Math.min(h + 1, Math.ceil(left * h) + 1); while (rows ? j / h > left : u > 1 - j / h + 1e-6) j--; if (j < 0) break; let t = at; for (let k = 0; k < 3; k++) if (KIND[k] && k !== p) { const x = (O[k] + G[k] * u - low[k]) / cell | 0; if (x < 0 || x >= n[k]) { t = -1; break; } t += x * by[k]; } if (t < 0) continue;
+      const v = j / h; let x, y; if (rows) { const X = o + G[p] * u; x = (X - l) / cell | 0; y = (X + H[p] * v - l) / cell | 0; } else { const w = G[p] * u; x = (o + w - l) / cell | 0; y = (o + H[p] * v + w - l) / cell | 0; } if (x > y) { const z = x; x = y; y = z; } if (x < 0) x = 0; if (y > m) y = m; if (s === 1) W.fill(c, t + x, t + y + 1); else for (let z = t + x * s, e = t + y * s; z <= e; z += s) W[z] = c; }
+    return;
+  }
+  for (let j = 0; j <= b + 1; j++) { V_[j] = j / b; ROW[j] = 0; } const [A, B, C] = ALONG;
+  for (let k = 0, m = 0; k < 3; k++) if (KIND[k] === 2) { const o = O[k], f = F[k], l = low[k], m = n[k], s = by[k]; for (let j = 0; j <= b; j++) { const x = (o + f * V_[j] - l) / cell | 0; ROW[j] = x < 0 || x >= m || ROW[j] < 0 ? -1 : ROW[j] + x * s; } } else if (KIND[k] === 3) { const f = F[k], A = ALONG[m++]; for (let j = 0; j <= b; j++) A[j] = f * V_[j]; }
+  const op = O[p], ep = E[p], lp = low[p], np = n[p], sp = by[p], lq = low[q], nq = n[q], sq = by[q], lr = low[r], nr = n[r], sr = by[r];
+  for (let i = 0; i <= a; i++) {
+    const u = i / a, most = 1 - u + 1e-6; let base = at; for (let k = 0; k < 3; k++) if (KIND[k] === 1) { const x = (O[k] + E[k] * u - low[k]) / cell | 0; if (x < 0 || x >= n[k]) { base = -1; break; } base += x * by[k]; } if (base < 0) continue;
+    if (!some) for (let j = 0; V_[j] <= most; j++) { const t = ROW[j]; if (t >= 0) W[base + t] = c; }
+    else { const X = op + ep * u; if (some === 1) for (let j = 0; V_[j] <= most; j++) { const t = ROW[j], x = (X + A[j] - lp) / cell | 0; if (t >= 0 && x >= 0 && x < np) W[base + t + x * sp] = c; }
+      else { const Y = O[q] + E[q] * u, Z = some > 2 ? O[r] + E[r] * u : 0; for (let j = 0; V_[j] <= most; j++) { const t = ROW[j], x = (X + A[j] - lp) / cell | 0, y = (Y + B[j] - lq) / cell | 0; if (t < 0 || x < 0 || y < 0 || x >= np || y >= nq) continue; let o = base + t + x * sp + y * sq; if (some > 2) { const z = (Z + C[j] - lr) / cell | 0; if (z < 0 || z >= nr) continue; o += z * sr; } W[o] = c; } } }
+  }
 }
 // lamps: [x, y, z, how strong, colour, how wide]; more: boxes that are not in M, [x0, x1, y0, y1, z0, z1, colour]; panels: lamps in rows in the ceiling, { step: [x, z], half: [x, z], at: [x, z] of a corner between them, y }
-export function lightRoom(M, low, high, lamps, { cell = .06, more = [], panels } = {}) {
-  const n = [0, 1, 2].map(i => Math.ceil((high[i] - low[i]) / cell)); let D = new Uint8Array(n[0] * n[1] * n[2] * 4); const put = (x, y, z, c) => { x = (x - low[0]) / cell | 0; y = (y - low[1]) / cell | 0; z = (z - low[2]) / cell | 0; if (x < 0 || y < 0 || z < 0 || x >= n[0] || y >= n[1] || z >= n[2]) return; const k = (x + n[0] * (y + n[1] * z)) * 4; D[k] = c[0]; D[k + 1] = c[1]; D[k + 2] = c[2]; D[k + 3] = 255; }, ink = (r, g, b, k = .7) => [r, g, b].map(v => Math.sqrt(Math.min(1, v * k)) * 255);
-  const W = new Uint32Array(D.buffer), four = new Uint8Array(4), word = new Uint32Array(four.buffer), was = [-1, -1, -1]; four[3] = 255; const shade = (r, g, b) => { if (r !== was[0] || g !== was[1] || b !== was[2]) { was[0] = r; was[1] = g; was[2] = b; const c = ink(r, g, b); four[0] = c[0]; four[1] = c[1]; four[2] = c[2]; } return word[0]; };
-  for (const s of M.sets.values()) { if (s.indoors !== 'day' || ['glass', 'clear', 'light', 'neon', 'leaf'].includes(s.name)) continue; const P = s.pos; for (let t = 0; t < P.length; t += 9) { const e = [0, 1, 2].map(i => P[t + 3 + i] - P[t + i]), f = [0, 1, 2].map(i => P[t + 6 + i] - P[t + i]), a = Math.min(600, Math.ceil(Math.hypot(...e) / cell * 1.5) + 1), b = Math.min(600, Math.ceil(Math.hypot(...f) / cell * 1.5) + 1); fill(W, n, low, cell, P[t], P[t + 1], P[t + 2], e[0], e[1], e[2], f[0], f[1], f[2], a, b, shade(s.col[t], s.col[t + 1], s.col[t + 2])); } }
-  const C = new THREE.Color(); for (const [x0, x1, y0, y1, z0, z1, hex] of more) { C.set(hex); const c = ink(C.r, C.g, C.b, .85); for (let x = x0; x <= x1; x += cell) for (let y = y0; y <= y1; y += cell) for (let z = z0; z <= z1; z += cell) put(x, y, z, c); }
-  const T = new THREE.Data3DTexture(D, ...n); T.format = THREE.RGBAFormat; T.minFilter = THREE.LinearMipmapLinearFilter; T.magFilter = THREE.LinearFilter; T.generateMipmaps = true; pack(T, D); D = null; T.needsUpdate = true;
+export const lightRoom = (...a) => atOnce(lightSteps(...a));
+// The same bit by bit; M must keep its shapes until this is through.
+export function* lightSteps(M, low, high, lamps, { cell = .06, more = [], panels } = {}) {
+  const n = [0, 1, 2].map(i => Math.ceil((high[i] - low[i]) / cell)); let D = new Uint8Array(n[0] * n[1] * n[2] * 4), done = 0; const ink = (r, g, b, k = .7) => [r, g, b].map(v => Math.sqrt(Math.min(1, v * k)) * 255);
+  const W = new Uint32Array(D.buffer), four = new Uint8Array(4), word = new Uint32Array(four.buffer), one = c => { four[0] = c[0]; four[1] = c[1]; four[2] = c[2]; return word[0]; }; four[3] = 255;
+  const by = [1, n[0], n[0] * n[1]], O = [0, 0, 0], E = [0, 0, 0], F = [0, 0, 0]; for (const s of M.sets.values()) { if (s.indoors !== 'day' || ['glass', 'clear', 'light', 'neon', 'leaf'].includes(s.name)) continue; const P = s.P, H = s.hues.map(c => one(ink(c.r, c.g, c.b))), m = s.n * 3; for (let t = 0; t < m; t += 9) { for (let i = 0; i < 3; i++) { O[i] = P[t + i]; E[i] = P[t + 3 + i] - P[t + i]; F[i] = P[t + 6 + i] - P[t + i]; } const a = Math.min(600, Math.ceil(Math.hypot(E[0], E[1], E[2]) / cell * 1.5) + 1), b = Math.min(600, Math.ceil(Math.hypot(F[0], F[1], F[2]) / cell * 1.5) + 1); fill(W, n, by, low, cell, O, E, F, a, b, H[s.C[t / 3]]); if ((done += a * b / 3 + 100) > 1.5e5) { done = 0; yield 'light fill'; } } }
+  const C = new THREE.Color(), cells = (a, b, i, s) => { const L = []; for (let x = a; x <= b; x += cell) { const k = (x - low[i]) / cell | 0; if (k >= 0 && k < n[i] && L.at(-1) !== k * s) L.push(k * s); } return L; };
+  for (const [x0, x1, y0, y1, z0, z1, hex] of more) { C.set(hex); const c = one(ink(C.r, C.g, C.b, .85)), X = cells(x0, x1, 0, 1), Y = cells(y0, y1, 1, n[0]), Z = cells(z0, z1, 2, n[0] * n[1]); for (const z of Z) for (const y of Y) for (const x of X) W[x + y + z] = c; if ((done += X.length * Y.length * Z.length + 200) > 1.5e5) { done = 0; yield 'light more'; } }
+  const T = new THREE.Data3DTexture(D, ...n); T.format = THREE.RGBAFormat; T.minFilter = THREE.LinearMipmapLinearFilter; T.magFilter = THREE.LinearFilter; T.generateMipmaps = true; yield 'light pack'; yield* pack(T, D); D = null; T.needsUpdate = true;
   const L = lamps.slice(0, MAX).map(([x, y, z, w, hex, soft = .25]) => { const c = new THREE.Color(hex); return [new THREE.Vector4(x, y, z, soft), new THREE.Vector3(c.r, c.g, c.b).multiplyScalar(w)]; });
   const room = { use() { if (ROOM.now === room) return; ROOM.now = room; ROOM.uCells.value = T; ROOM.uLow.value.set(...low); ROOM.uSize.value.set(...n).multiplyScalar(cell); ROOM.uStep.value = cell / .06; for (let i = 0; i < MAX; i++) { if (L[i]) { ROOM.uL.value[i].copy(L[i][0]); ROOM.uC.value[i].copy(L[i][1]); } else { ROOM.uL.value[i].set(0, 99, 0, 1); ROOM.uC.value[i].set(0, 0, 0); } } if (panels) { ROOM.uPanel.value.set(...panels.step, ...panels.half); ROOM.uPanelAt.value.set(...panels.at, panels.y, 1); } else ROOM.uPanelAt.value.set(0, 0, 0, 0); } }; return room;
 }

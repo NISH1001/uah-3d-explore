@@ -2,7 +2,7 @@
 // hidden while one is far away. Axes in a room: x along the front from left to right as one looks at it from outside, y up from the floor, z out of the front (inside is z < 0, the back wall at -D).
 import * as THREE from 'three';
 import { lots } from './town.js';
-import { lightRoom, inRoom, ROOM } from './roomlight.js';
+import { lightSteps, inRoom, ROOM } from './roomlight.js';
 import { buildFolk } from './bakeryfolk.js';
 import { hole } from './outlook.js';
 import { Mould, dusk, halos } from './realstuff.js';
@@ -62,11 +62,12 @@ export class Fit {
 const DAY = new Set(['day room', 'day leaf']), ROOMS = [];
 // K: midcitykit.js; a, b, y: ends of the front and the floor, as for Room; furnish(f, M, T, r): f is a Fit. folk: as in bakeryfolk.js, staff first; hello: what the first of them says; till: where one is greeted.
 // open: how much sky comes in at the front (0..1); see: from how far away the room is still drawn; sides: it has windows to the side or the back too.
-export function realRoom(K, { name, a, b, y, D, H, furnish, folk = [], staff = 1, apron = false, tracks = {}, cart, till, hello = ['Hi! Welcome in.'], lamps = [], panels, cell = .08, open = 1, see = 42, sides = false, views = sides, mirrors = false, seed = 1, stand = true }) {
+// Bit by bit: runs as far as the next `yield` with each next(), and what it returns at the end is the room. furnish may pause as well.
+export function* realRoom(K, { name, a, b, y, D, H, furnish, folk = [], staff = 1, apron = false, tracks = {}, cart, till, hello = ['Hi! Welcome in.'], lamps = [], panels, cell = .08, open = 1, see = 42, sides = false, views = sides, mirrors = false, seed = 1, stand = true }) {
   if (K.ask) K.ask({ name, a, b, D, see });      // only wants to know where it is (midcityrooms.js), and goes no further
-  const M = new Mould(), T = new Goods(M), r = lots(seed + 1000), f = new Fit(M, T, r), W = Math.hypot(b[0] - a[0], b[1] - a[1]); M.indoors = 'day'; furnish(f, M, T, r, W); if (stand) for (const [k, x, z] of folk) if (!['walk', 'cart', 'sit', 'read'].includes(k)) M.block(x - .16, x + .16, 0, 1.7, z - .16, z + .16); M.indoors = false;
-  const g = M.build(); T.build(g); g.name = name; g.position.set(a[0], y, a[1]); g.rotation.y = Math.atan2(-(b[1] - a[1]), b[0] - a[0]); g.updateMatrixWorld(true); { const v = new THREE.Vector3(); for (const p of M.hard) { v.copy(p).applyMatrix4(g.matrixWorld); K.T.hard.push(v.x, v.y, v.z); } }
-  const L = [...lamps, ...f.lamps]; if (L.length > 24) console.warn(name, 'has', L.length, 'lamps, only 24 count'); const room = lightRoom(M, [-.2, -.1, -D - .1], [W + .2, H + .1, .3], L, { cell, more: T.boxes, panels }); M.sets.clear(); T.boxes = []; g.userData.room = room; g.userData.open = open;
+  const M = new Mould(), T = new Goods(M), r = lots(seed + 1000), f = new Fit(M, T, r), W = Math.hypot(b[0] - a[0], b[1] - a[1]); M.indoors = 'day'; const work = furnish(f, M, T, r, W); if (work?.next) yield* work; if (stand) for (const [k, x, z] of folk) if (!['walk', 'cart', 'sit', 'read'].includes(k)) M.block(x - .16, x + .16, 0, 1.7, z - .16, z + .16); M.indoors = false; yield 'room shapes';
+  const g = yield* M.steps(); yield* T.steps(g); g.name = name; g.position.set(a[0], y, a[1]); g.rotation.y = Math.atan2(-(b[1] - a[1]), b[0] - a[0]); g.updateMatrixWorld(true); { const v = new THREE.Vector3(); for (const p of M.hard) { v.copy(p).applyMatrix4(g.matrixWorld); K.T.hard.push(v.x, v.y, v.z); } } yield 'room light';
+  const L = [...lamps, ...f.lamps]; if (L.length > 24) console.warn(name, 'has', L.length, 'lamps, only 24 count'); const room = yield* lightSteps(M, [-.2, -.1, -D - .1], [W + .2, H + .1, .3], L, { cell, more: T.boxes, panels }); M.empty(); T.boxes = []; yield 'room rest'; g.userData.room = room; g.userData.open = open;
   const halo = f.glow.length ? halos(f.glow) : null; if (halo) g.add(halo); const own = new Map(), inner = g.children.filter(m => m !== halo);
   // materials of its own: the light is told to the graphics chip anew only when the material changes, and two rooms can be in one picture
   for (const m of inner) { const s = m.material; if (DAY.has(s.customProgramCacheKey?.())) { if (!own.has(s)) { const c = s.clone(); c.onBeforeCompile = s.onBeforeCompile; c.customProgramCacheKey = s.customProgramCacheKey; own.set(s, c); } m.material = own.get(s); } if (m.userData.indoors) inRoom(m, g); m.castShadow = false; }
