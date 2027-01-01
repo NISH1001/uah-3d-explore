@@ -1,0 +1,1 @@
+{let e=(e,t)=>new Response(new Blob([].concat(t)).stream().pipeThrough(new e(`deflate-raw`))).arrayBuffer().then(e=>new Uint8Array(e));onmessage=async({data:[t,n,r]})=>{try{let i=await e(n?CompressionStream:DecompressionStream,r);postMessage([t,i],[i.buffer])}catch(e){postMessage([t,null,String(e)])}}}
