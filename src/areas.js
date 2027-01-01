@@ -4,7 +4,7 @@ import { cells, strips } from './cells.js';
 import { level } from './sight.js';
 import { sets } from './plainer.js';
 import { still } from './still.js';
-import { slim } from './slim.js';
+import { slimmer } from './slim.js';
 import { drop } from './regions.js';
 import { solidStanding } from './standing.js';
 
@@ -30,12 +30,12 @@ export class Areas {
       const work = d.make(); let r = work.next(); while (!r.done) { await job.rest(); r = work.next(); } await job.rest(); const made = r.value;
       for (const [g] of made) {      // what everything goes through that is built before the start (main.js)
         if (!touch) { const l = []; g.traverse(o => { if (o.isMesh && !o.isInstancedMesh && /^(bay lines|Lane paint|street lines)/.test(o.name)) l.push(o); }); strips(300, ...l); }
-        cells(touch ? 60000 : 24000, g); level(g); sets(g); g.updateMatrixWorld(true); if (d.slim) { await job.rest(); slim(() => false, g); } await job.rest();
+        cells(touch ? 60000 : 24000, g); level(g); sets(g); g.updateMatrixWorld(true); if (d.slim) for (const _ of slimmer(() => false, g)) await job.rest(); await job.rest();
       }
       if (hard < Infinity) { const l = []; for (const [g, , , , wall = true] of made) if (wall) g.traverse(o => { if (o.isMesh) l.push(o); }); for (const [g] of made) for (const o of g.userData.solid || []) { o.updateMatrixWorld(true); l.push(o); } while (hard < l.length) { physics.firm(l[hard++]); await job.rest(); } d.solid?.(); hard = Infinity; }
       physics.standing += solidStanding(physics, RAPIER, []); mb = weight(made);
       for (const e of made) await job.draw(() => { groups.push(e[0]); d.on.add(...e); still(e[0]); this.woods?.add(e[0]); });      // one a picture, so that the chip does not get everything at once
-      this.afar.age = 1e9; this.warm?.scan();
+      this.afar.age = 1e9; if (this.warm) for (const _ of this.warm.look()) await job.rest();
     };
     const unload = () => { const G = groups; groups = []; for (const g of G) { this.woods?.forget(g); this.warm?.forget(g); this.afar.forget(g); d.on.take(g); g.traverse(o => { if (shared.has(o.geometry)) o.geometry = new THREE.BufferGeometry(); }); drop(g); } };
     const region = regions.add({ name: d.name, title: d.title, area: true, gap, in: here, at: d.at, busy: d.busy, size: () => mb, load, unload }); this.list.push(region); return region;

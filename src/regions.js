@@ -16,11 +16,11 @@ import { RULES } from './regionrules.js';
 // If it is let go meanwhile, the next of these throws GONE and `unload` tidies up what is there: it has to cope with half a region.
 export const GONE = new Error('let go');
 class Job {
-  constructor(R) { this.R = R; this.gone = false; this.idle = false; this.t = R.now(); this.worked = 0; this.longest = 0; }
+  constructor(R) { this.R = R; this.gone = false; this.idle = false; this.t = R.now(); this.fresh = true; this.worked = 0; this.longest = 0; }
   check() { if (this.gone) throw GONE; }
   stop() { const d = this.R.now() - this.t; this.worked += d; if (d > this.longest) this.longest = d; }
-  go() { this.t = this.R.now(); this.check(); }
-  async rest() { this.check(); if (this.R.now() - this.t < this.R.rules.slice * (this.R.fast ? 3 : 1)) return; this.stop(); await this.R.pause(); this.go(); }
+  go() { this.fresh = false; this.t = this.R.now(); this.check(); }
+  async rest() { this.check(); if (!this.fresh && this.R.now() - this.t < this.R.rules.slice * (this.R.fast ? 3 : 1)) return; this.stop(); await this.R.pause(); this.go(); }      // fresh: it began within a picture, and what that one still has to do is no work of ours
   async draw(f) { this.check(); this.stop(); await new Promise((yes, no) => this.R.draws.push(() => { if (!this.gone) try { f(); } catch (e) { no(e); } yes(); })); this.go(); }
   // f for each of the list: one a picture, or while somebody waits to arrive as many as fit
   async each(list, f) { const l = [...list]; while (l.length) await this.draw(() => { const t = this.R.now(); do f(l.shift()); while (l.length && this.R.fast && this.R.now() - t < this.R.rules.slice * 2); }); }

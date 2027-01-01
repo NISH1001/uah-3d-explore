@@ -42,17 +42,17 @@ const stone = () => { const map = ledge(false), bump = small(ledge(true), 'R8');
 // Damp and brown just over the water, streaks of rain below the coping
 function wet(m) { m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vB;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvB=(modelMatrix*vec4(position,1.)).xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vB;').replace('#include <color_fragment>', `#include <color_fragment>\n{float a=vB.x+vB.z,h=vB.y-${WATER.toFixed(2)},w=.5+.5*sin(a*2.1)*sin(a*.77+1.3);diffuseColor.rgb*=mix(vec3(.5,.46,.38),vec3(1.),smoothstep(.02,.32+.3*w,h));diffuseColor.rgb*=1.-.13*smoothstep(1.4,3.4,h)*pow(.5+.5*sin(a*5.3+sin(a*1.7)*2.),4.);}`); }; m.customProgramCacheKey = () => 'brookstone'; return m; }
 
-function bridge(g, K, G) {
+function* bridge(g, K, G) {
   const face = [], smooth = [], dark = [], X = new THREE.Vector3(ux, 0, uz), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(-uz, 0, ux), arcs = [], A = -7.4, B = 20.6, W = 1.15, UP = 1.05;
   for (const [v0, v1, out, top] of [[SOUTH - .45, SOUTH, -1, 17.92], [NORTH, NORTH + .45, 1, 18.17]]) {
     const put = (o, v) => o.applyMatrix4(new THREE.Matrix4().makeBasis(X, Y, Z).setPosition(P(0, v)[0], 0, P(0, v)[1])), low = s => Math.min(...[-.6, 0, .6].map(e => G(...P(s, (v0 + v1) / 2 + e)))) - .6; let m = 0, y = 1e9; for (let s = 0; s < 13; s += .25) { let t = 0; for (let e = -1; e <= 1; e += .25) t += low(s + e); if (t < y) { y = t; m = s; } }
-    const S = new THREE.Shape(), arc = (r, n = 22) => Array.from({ length: n + 1 }, (_, i) => { const a = Math.PI * (1 - i / n); return [m + Math.cos(a) * r, WATER + UP + Math.sin(a) * r * 1.12]; }); S.moveTo(A, low(A)); for (let s = A + .5; s < m - W; s += .5) S.lineTo(s, low(s)); S.lineTo(m - W, low(m) - .4); for (const p of arc(W)) S.lineTo(...p); S.lineTo(m + W, low(m) - .4); for (let s = m + W + .3; s < B; s += .5) S.lineTo(s, low(s)); S.lineTo(B, low(B)); S.lineTo(B, top); S.lineTo(A, top);
+    const S = new THREE.Shape(), arc = (r, n = 22) => Array.from({ length: n + 1 }, (_, i) => { const a = Math.PI * (1 - i / n); return [m + Math.cos(a) * r, WATER + UP + Math.sin(a) * r * 1.12]; }); S.moveTo(A, low(A)); for (let s = A + .5; s < m - W; s += .5) S.lineTo(s, low(s)); S.lineTo(m - W, low(m) - .4); for (const p of arc(W)) S.lineTo(...p); S.lineTo(m + W, low(m) - .4); for (let s = m + W + .3; s < B; s += .5) S.lineTo(s, low(s)); S.lineTo(B, low(B)); S.lineTo(B, top); S.lineTo(A, top); yield;
     face.push(put(new THREE.ExtrudeGeometry(S, { depth: v1 - v0, bevelEnabled: false }), v0)); const R = new THREE.Shape(), o = arc(W + .3); R.moveTo(m - W - .3, WATER - 1); for (const p of o) R.lineTo(...p); R.lineTo(m + W + .3, WATER - 1); R.lineTo(m + W, WATER - 1); for (const p of arc(W).reverse()) R.lineTo(...p); R.lineTo(m - W, WATER - 1); smooth.push(put(new THREE.ExtrudeGeometry(R, { depth: .07, bevelEnabled: false }), out < 0 ? v0 - .07 : v1));
     for (let s = A - .04; s < B; s += 1.22) { const w = Math.min(1.212, B + .04 - s); smooth.push(put(new THREE.BoxGeometry(w, .13, .57).translate(s + w / 2, top + .065, (v1 - v0) / 2), v0)); } arcs.push([[m - W, WATER - 1.4], ...arc(W), [m + W, WATER - 1.4]].map(([s, y]) => { const q = P(s, out < 0 ? SOUTH : NORTH); return [q[0], y, q[1]]; }));
   }
   for (let i = 1; i < arcs[0].length; i++) { const [a, b, c, d] = [arcs[0][i - 1], arcs[0][i], arcs[1][i], arcs[1][i - 1]]; dark.push(...a, ...b, ...c, ...a, ...c, ...d); }
   const add = (o, mat) => { const m = new THREE.Mesh(o, mat); m.castShadow = m.receiveShadow = true; g.add(m); return m; }, F = mergeGeometries(face.map(o => o.index ? o.toNonIndexed() : o)), M = mergeGeometries(smooth.map(o => o.index ? o.toNonIndexed() : o)), T = new THREE.BufferGeometry(); add(F, stone()); add(M, wet(new THREE.MeshStandardMaterial({ color: 0xcfc9bc, roughness: .86, name: 'nocollide' })));
-  T.setAttribute('position', new THREE.Float32BufferAttribute(dark, 3)); T.computeVertexNormals(); add(T, new THREE.MeshStandardMaterial({ color: 0x77736a, roughness: .95, side: THREE.DoubleSide, name: 'nocollide' })); for (const o of [F, M, T]) K.T.hard.push(...o.attributes.position.array);
+  T.setAttribute('position', new THREE.Float32BufferAttribute(dark, 3)); T.computeVertexNormals(); add(T, new THREE.MeshStandardMaterial({ color: 0x77736a, roughness: .95, side: THREE.DoubleSide, name: 'nocollide' })); for (const o of [F, M, T]) { K.T.hard.push(...o.attributes.position.array); yield; } yield;
 }
 
 // A chair of painted boards with a low seat, a fan of five slats behind and broad arms
@@ -65,18 +65,18 @@ function chair(M, x, y, z, t) {
 }
 
 export const MIDDLE = [-2170, -1580], SIGHT = 700;
-export function build(K, terrain) {
-  const G = (x, z) => terrain.heightAt(x, z), M = new Mould(), r = lots(99), g = new THREE.Group(), out = new THREE.Group(); bridge(out, K, G);
+export function* build(K, terrain) {
+  const G = (x, z) => terrain.heightAt(x, z), M = new Mould(), r = lots(99), g = new THREE.Group(), out = new THREE.Group(); yield* bridge(out, K, G);
   // bark round a tree or before the wall, laid over the slope
   const bark = (x, z, R, S, turn, n = 26) => { const at = (k, i) => { const a = i / n * 6.2832, w = 1 + .1 * Math.sin(a * 3 + x), c = Math.cos(a) * R * k * w, d = Math.sin(a) * S * k * w, X = x + c * Math.cos(turn) - d * Math.sin(turn), Z = z + c * Math.sin(turn) + d * Math.cos(turn); return [X - O[0], G(X, Z) + (k > .95 ? .015 : .07), Z - O[1]]; }; for (let k = 0; k < 4; k++) for (let i = 0; i < n; i++) { const q = [at((k + 1) / 4, i + 1), at((k + 1) / 4, i), at(k / 4, i), at(k / 4, i + 1)]; M.quad('mulch', 0x8f9a94, q, q.map(p => [p[0], p[2]])); } };
   // a young bald cypress in its autumn brown
   const cypress = (x, z, h) => { const X = x - O[0], Z = z - O[1], y = G(x, z); M.rod('felt', 0x7a6a58, [[X, y - .1, Z], [X + .03, y + h * .5, Z], [X, y + h * .97, Z]], .035, 7); for (let i = 0; i < 9; i++) { const t = i / 8; M.bush(r, X, y + h * (.3 + t * .62), Z, h * .25 * (1 - t * .85) + .04, h * .12, RUST, 'leaf', 26, .17); } };
-  { const [x, z] = P(-4.6, SOUTH - 3.3), a = Math.atan2(uz, ux); bark(x, z, 4.4, 2.7, a); cypress(...P(-5.4, SOUTH - 2.9), 3.3); for (let i = 0; i < 17; i++) { const [X, Z] = P(-8 + i * .47 + r() * .4, SOUTH - 1.1 - r() * 2.3 - (i % 3) * .5); M.bush(r, X - O[0], G(X, Z), Z - O[1], .45 + r() * .3, .45 + r() * .5, [JUNIPER, WILD, JUNIPER, RUST][i % 4], 'leaf', 38, .17); } }
+  { const [x, z] = P(-4.6, SOUTH - 3.3), a = Math.atan2(uz, ux); bark(x, z, 4.4, 2.7, a); cypress(...P(-5.4, SOUTH - 2.9), 3.3); for (let i = 0; i < 17; i++) { const [X, Z] = P(-8 + i * .47 + r() * .4, SOUTH - 1.1 - r() * 2.3 - (i % 3) * .5); M.bush(r, X - O[0], G(X, Z), Z - O[1], .45 + r() * .3, .45 + r() * .5, [JUNIPER, WILD, JUNIPER, RUST][i % 4], 'leaf', 38, .17); } } yield;
   for (const [x, z, h] of [[-2181.6, -1577.4, 3.4], [-2190.6, -1563, 3.1], [-2199, -1549.6, 3.3]]) { bark(x, z, 1, 1, 0, 14); cypress(x, z, h); }
   for (const [x, z] of YOUNG) { const X = x - O[0], Z = z - O[1], y = G(x, z), h = 5 + r() * 1.2; M.rod('felt', 0x6e6358, [[X, y - .1, Z], [X + .04, y + h * .4, Z], [X, y + h, Z]], .045, 7); bark(x, z, .9, .9, 0, 12);
     for (let i = 0; i < 26; i++) { const a = i * 2.4, t = .28 + .62 * i / 26, l = h * .3 * (1.15 - t) + .25, b = [X + Math.cos(a) * l, y + h * t + l * 1.15, Z + Math.sin(a) * l]; M.rod('felt', 0x6e6358, [[X, y + h * t, Z], b], .011, 4); M.bush(r, b[0], b[1] - .4, b[2], .34, .7, GOLD, 'leaf', 5, .13); } }
-  for (const c of CHAIRS) chair(M, c[0], G(c[0], c[1]) - .01, c[1], c[2]);
-  const m = M.build(); m.position.set(O[0], 0, O[1]); m.updateMatrixWorld(true); { const v = new THREE.Vector3(); for (const p of M.hard) { v.copy(p).applyMatrix4(m.matrixWorld); K.T.hard.push(v.x, v.y, v.z); } } g.add(out, m);  return g;
+  for (const c of CHAIRS) { chair(M, c[0], G(c[0], c[1]) - .01, c[1], c[2]); yield; } yield;
+  const m = yield* M.steps(); m.position.set(O[0], 0, O[1]); m.updateMatrixWorld(true); { const v = new THREE.Vector3(); for (const p of M.hard) { v.copy(p).applyMatrix4(m.matrixWorld); K.T.hard.push(v.x, v.y, v.z); } } M.empty(); g.add(out, m);  return g;
 }
 
 // For the player: a red chair near by to sit in. Seats as picnic.js has them.

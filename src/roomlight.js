@@ -3,12 +3,13 @@
 // There can be several such rooms, far from each other: the one somebody is near calls use().
 import * as THREE from 'three';
 import { touch } from './lite.js';
+import { atOnce } from './atonce.js';
 const MAX = 24;
 const V = n => Array.from({ length: MAX }, () => new THREE[n]());
 export const ROOM = { uCells: { value: null }, uLow: { value: new THREE.Vector3() }, uSize: { value: new THREE.Vector3(1, 1, 1) }, uStep: { value: 1 }, uTo: { value: new THREE.Matrix4() }, uEye: { value: 1 }, uDay: { value: 1 }, uL: { value: V('Vector4') }, uC: { value: V('Vector3') }, uPanel: { value: new THREE.Vector4() }, uPanelAt: { value: new THREE.Vector4() } };
 const inv = new THREE.Matrix4();
 // Runs a step-by-step builder to its end in one go.
-export const atOnce = w => { let r; do r = w.next(); while (!r.done); return r.value; };
+export { atOnce };
 // Most of a room is air, and along a wall one cell is like the next: until the picture card asks for the block, only how many of each there are in a row is kept, some hundredths of its size.
 function* pack(T, D) {
   const A = new Uint32Array(D.buffer), out = [], n = A.length; for (let i = 0, rest = 5e5; i < n;) { const a = A[i]; let j = i + 1; while (j < n && A[j] === a) j++; out.push(j - i, a); i = j; if (i > rest) { rest = i + 5e5; yield 'light pack'; } } const runs = Uint32Array.from(out);

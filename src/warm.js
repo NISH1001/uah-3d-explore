@@ -8,21 +8,25 @@
 // All of this happens with only those few things in the scene, whether or not they are hidden just now.
 import * as THREE from 'three';
 import { asMirror, bare } from './ready.js';
+import { atOnce } from './atonce.js';
 
 const none = [];
 export class Warm {
   constructor({ renderer, scene, camera, mirror, hide, gate, light = false }) {
-    Object.assign(this, { gate, renderer, scene, camera, mirror, hide, todo: [], ready: [], n: 0, seen: new Set(), some: 4, wiped: false, used: new WeakSet(), light, rest: 0, then: 1e9, asked: -99, hold: 0, last: light ? 2000 : 60, at: new THREE.Vector3(1e9) });
+    Object.assign(this, { gate, renderer, scene, camera, mirror, hide, todo: [], ready: [], n: 0, seen: new Set(), some: 4, wiped: false, used: new WeakSet(), walks: new Set(), light, rest: 0, then: 1e9, asked: -99, hold: 0, last: light ? 2000 : 60, at: new THREE.Vector3(1e9) });
     this.dot = asMirror(new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 2 }));      // like the lakes' mirrors
   }
   get busy() { return this.gate.busy; }
-  scan() {
-    const p = this.camera.position, v = new THREE.Vector3(), key = (o, m) => [m.uuid, o.isInstancedMesh, !!o.instanceColor, o.isSkinnedMesh, o.receiveShadow, o.castShadow, ...Object.keys(o.geometry.attributes)].join();
-    const add = (o, no) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && [o.material].flat().every(m => m?.isMaterial)) for (const m of [o.material].flat()) { const k = key(o, m); if (this.seen.has(k)) continue; this.seen.add(k); const d = v.setFromMatrixPosition(o.matrixWorld).distanceTo(p) - (o.isInstancedMesh ? 0 : o.geometry.boundingSphere?.radius || 0); this.todo.push({ o, m, d }); if (!no) this.todo.push({ o, m, d: d + this.last, mirror: true }); } for (const c of o.children) add(c, no || this.hide.includes(c)); };
-    add(this.scene, false); this.todo.sort((a, b) => b.d - a.d);      // the nearest last, which is taken first
+  scan() { atOnce(this.look()); }
+  // The same with pauses, for what is built while somebody walks about. What is taken away meanwhile is not looked at any more (`forget`).
+  *look() {
+    const p = this.camera.position.clone(), v = new THREE.Vector3(), key = (o, m) => { let k = `${m.uuid},${o.isInstancedMesh},${!!o.instanceColor},${o.isSkinnedMesh},${o.receiveShadow},${o.castShadow}`; for (const a in o.geometry.attributes) k += ',' + a; return k; }, w = { all: [], no: [], i: 0, out: [] }, all = w.all, drawn = m => m?.isMaterial;
+    const add = (o, no) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && (Array.isArray(o.material) ? o.material.every(drawn) : drawn(o.material))) { all.push(o); w.no.push(no); } for (const c of o.children) add(c, no || this.hide.includes(c)); };
+    add(this.scene, false); this.walks.add(w); yield;
+    try { for (; w.i < all.length; w.i++) { if (w.i % 500 === 499) yield; const o = all[w.i], no = w.no[w.i]; if (o) for (const m of Array.isArray(o.material) ? o.material : [o.material]) { const k = key(o, m); if (this.seen.has(k)) continue; this.seen.add(k); const d = v.setFromMatrixPosition(o.matrixWorld).distanceTo(p) - (o.isInstancedMesh ? 0 : o.geometry.boundingSphere?.radius || 0); w.out.push({ o, m, d }); if (!no) w.out.push({ o, m, d: d + this.last, mirror: true }); } } } finally { this.walks.delete(w); this.todo.push(...w.out); this.todo.sort((a, b) => b.d - a.d); }      // the nearest last, which is taken first
   }
   // What is taken away for good is not to be kept alive here.
-  forget(group) { const G = new Set(); group.traverse(o => G.add(o)); this.todo = this.todo.filter(e => !G.has(e.o)); this.ready = this.ready.filter(e => !e.o || !G.has(e.o)); }
+  forget(group) { const G = new Set(); group.traverse(o => G.add(o)); this.todo = this.todo.filter(e => !G.has(e.o)); this.ready = this.ready.filter(e => !e.o || !G.has(e.o)); for (const w of this.walks) { w.all.forEach((o, i) => { if (G.has(o)) w.all[i] = null; }); w.out = w.out.filter(e => !G.has(e.o)); } }
   // Runs `f` with nothing but these things and the lamps in the scene.
   alone(list, mirror, f) {
     const { renderer: R, scene } = this, S = R.shadowMap, kids = scene.children, was = list.map(o => [o.children, o.visible, o.frustumCulled, o.count]), old = [R.getRenderTarget(), S.autoUpdate, S.needsUpdate, scene.matrixWorldAutoUpdate];
