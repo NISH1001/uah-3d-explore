@@ -39,7 +39,7 @@ export class Terrain {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.setAttribute('normal', new THREE.BufferAttribute(leans(pos, idx), 3));
     const mask = paintMask(world, this, surface);
-    this.mask = mask.image; this.drawn = mask;
+    this.mask = mask.image; this.drawn = mask; aerial.userData.soft = 2.5;      // as it is read below; for src/farground.js
     const sc = document.createElement('canvas'); sc.width = sc.height = 1024; const sq = sc.getContext('2d', { willReadFrequently: true }); sq.drawImage(mask.image, 0, 0, 1024, 1024); this.surf = new Surface(sq.getImageData(0, 0, 1024, 1024).data); sc.width = sc.height = 0;      // 4 MB a ground, given back now and not when the browser next cleans up
     const mat = new THREE.MeshStandardMaterial({ roughness: 1 }); mat.plain_ = 0x5c6054;      // between lawn and road: its real colours are all made in the program below
     mat.onBeforeCompile = s => {

@@ -6,7 +6,7 @@ const left = new Map(), wait = new Set(); let ready = [], open = false;
 export const gone = { pictures: 0, mb: 0 };
 const empty = c => { gone.pictures++; gone.mb += c.width * c.height * 4 / 1e6; c.width = c.height = 1; };
 export function letgo(t, least = 200000) {      // least: how many dots make it worth it; signs and plaques, of which there are hundreds, give theirs from the first
-  const c = t.image; if (!c?.getContext || c.width * c.height < least) return t;
+  const c = t.image; if (c?.width) t.userData.dots = [c.width, c.height]; /* for src/farground.js */ if (!c?.getContext || c.width * c.height < least) return t;
   left.set(c, (left.get(c) || 0) + 1); wait.add(t); t.onUpdate = () => { t.onUpdate = null; wait.delete(t); const c = t.image, n = left.get(c) - 1; if (n) { left.set(c, n); return; } left.delete(c); if (open) empty(c); else ready.push(c); };
   return t;
 }
