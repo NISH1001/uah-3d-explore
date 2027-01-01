@@ -124,7 +124,8 @@ export class Guide {
   // Runs before the player's own step, and leaves the direction to walk in player.auto.
   step(h) {
     if (this.left > 0) this.left -= h; if (!this.to || this.player.pushing) return; const P = this.player, c = P.cur, held = this.steered;
-    if (held || P.mode !== 'walk' || P.frozen) return this.stop('Stopped'); const wait = () => { P.auto = { x: 0, z: 0 }; this.still = 0; this.mark = [c.x, c.z]; }; if (this.people.talk) return wait();
+    if (held || P.mode !== 'walk' || P.frozen) return this.stop('Stopped'); const wait = () => { P.auto = { x: 0, z: 0 }; this.still = 0; this.mark = [c.x, c.z]; }; if (this.people.talk || this.pause?.()) return wait();      // pause: whoever one is led by may ask for a moment (src/rocket-center/luna.js)
+   
     let n = this.path[this.i], dx, dz, r; for (;;) { dx = n.x - c.x; dz = n.z - c.z; r = Math.hypot(dx, dz); const last = this.i === this.path.length - 1; if (r > (last ? .3 : n.tight ? .4 : .7) || n.tight && !last && r > .12 && !this.clearTo(c, this.path[this.i + 1])) break; if (n.lift && !this.board(n)) return wait(); if (last) { const t = this.to; this.stop(); this.aim = null; return this.say(`You are at ${t.name}`, 4); } n = this.path[++this.i]; }
     if (n.cross && !this.cross) { if (!n.cross.walk) { n.cross.ask(P); this.why = 'Waiting for the walk signal'; return wait(); } this.cross = true; } if (!n.cross) this.cross = false; this.why = '';
     if (r > .05 && !n.round) { const q = this.I.past(c, n, r); if (q) { n = { x: q[0], z: q[1], tight: true, round: true }; this.path.splice(this.i, 0, n); dx = n.x - c.x; dz = n.z - c.z; r = Math.hypot(dx, dz); } }
