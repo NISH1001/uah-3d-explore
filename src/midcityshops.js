@@ -77,4 +77,5 @@ function metronome(K, F) {
     const u = [.5098, .8603], a = [-2019.06, -1456.92], b = [a[0] + u[0] * 9, a[1] + u[1] * 9], R = new Room(K, { a, b, depth: 10, y: F.maison, h: 4, top: 4.6, out: [RED, 0x9a5238], inn: [PLAIN, 0xf0dfdc], floor: [WOOD, 0xb9966a], ceil: WHITE }); door('Maison Rose', R, 4.65); }      // furnished in roommaison.js
 }
 
-export function buildShops(K, F) { for (const f of [strip, blueOak, rei, highPoint, saltFactory, daves, perseus, metronome]) f(K, F); return DOORS; }
+// Each is a region of its own (midcitysquares.js): f(K, F).
+export const SHOPS = [strip, blueOak, rei, highPoint, saltFactory, daves, perseus, metronome];

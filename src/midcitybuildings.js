@@ -115,4 +115,4 @@ function pavilions(K, y) {
 }
 
 // The houses near University Drive (`shells`) and The Camp are in mceast.js. F: floors by name; y(x, z): height of the ground.
-export function buildBlocks(K, F, shells, y) { homes(K, F, y); topgolf(K, F, y); orion(K, y); pavilions(K, y); return BLOCK_PLACES; }
+export const BLOCKS = [homes, topgolf, (K, F, y) => orion(K, y), (K, F, y) => pavilions(K, y)];

@@ -3,16 +3,13 @@
 import * as THREE from 'three';
 import { letgo } from './letgo.js';
 import { Terrain } from './terrain.js';
-import { treeBlocks } from './outer.js';
 import { unpack } from './eastmap.js';
-import { lots } from './town.js';
 import { worn } from './worn.js';
-import { Kit } from './midcitykit.js';
-import { buildShops, DOORS } from './midcityshops.js';
+import { DOORS } from './midcityshops.js';
 import { STARBUCKS_DOOR, mine } from './starbucks.js';
 import { DRAGON_DOOR } from './dragonalley.js';
 import { OPEN, LAMPS, NEON, dusk } from './realstuff.js';
-import { buildBlocks, BLOCK_PLACES } from './midcitybuildings.js';
+import { BLOCK_PLACES } from './midcitybuildings.js';
 import { BAKERY_DOOR, bakeryTree } from './touslesjours.js';
 import { joesTree, JOES_DOOR } from './traderjoes.js';
 import { sheet, drop, rimOf } from './tidyland.js';
@@ -20,23 +17,17 @@ import { landOf, record } from './midcityland.js';
 import { lotTree } from './midcitylots.js';
 import { golfTree } from './golffield.js';
 import { courtTree } from './fitcourt.js';
-import { openRoadside, buildRoadside, roadsideTree, roadsidePlaces, moreIslands } from './roadside.js';
+import { openRoadside, roadsideTree, roadsidePlaces, moreIslands } from './roadside.js';
 import { partTree } from './midcityparts.js';
 import { SPOTS } from './traffic.js';
-import { openStreets, paintGround, walksBeside, EDGES, joinDecks, buildStreets, keepRows } from './midcitystreets.js';
+import { openStreets, paintGround, walksBeside, EDGES, joinDecks, tick, keepRows } from './midcitystreets.js';
 import { JEFF_DOOR } from './roomjeff.js';
 import { INDIE_DOOR } from './roomindie.js';
-import RAPIER from '@dimforge/rapier3d-compat';
-import { cells } from './cells.js';
-import { level } from './sight.js';
-import { sets } from './plainer.js';
-import { still } from './still.js';
-import { slim } from './slim.js';
-import { solidStanding } from './standing.js';
-import { rests } from './rocket-center/detail.js';
+import { outlines, pieces } from './midcitysquares.js';
 
 const WEST = -1690, EDGE = 745;      // the district lies west of the first; the second is where the ground of Summer Crossing begins
 export const MIDCITY_PLACES = [['MidCity District', -2047, -1716, -2052, -1650], ...BLOCK_PLACES];      // the doors of the shops join them once they are built
+const later = t => !bakeryTree(t) && !joesTree(t);      // those two draw their own
 const middle = p => [p.x0 + p.nx - 1, p.z0 + p.nz - 1];
 
 // Before the ground is made: streets, trees and ponds join the lists of the whole map.
@@ -45,7 +36,7 @@ export async function openMidcity(world, d, touch) {
   for (const r of d.roads) r.lines = true; for (const r of d.roads) if (r.id === 659440056) for (const q of r.pts) if (q[1] < -1575 && q[1] > -1720) q[0] -= 1.5;      // the map has this street a little east of its middle between the parked cars
   world.roads.push(...d.roads);      // their paint is in midcitystreets.js
   openRoadside(d); SPOTS.push(...d.cars || []);
-  d.wood = d.trees.filter(t => !mine(t[0], t[1]) && !roadsideTree(t) && !partTree(t) && !lotTree(t) && !golfTree(t) && !courtTree(t) && !(t[0] > 736 && t[0] < 747 && t[1] > -1329 && t[1] < -1296 || t[0] === 688.5 && t[1] === -1296.5)      /* three in the lanes of University Drive */).map(t => Object.assign([...t], { own: true })); world.trees.push(...d.wood);
+  d.wood = d.trees.filter(t => !mine(t[0], t[1]) && !roadsideTree(t) && !partTree(t) && !lotTree(t) && !golfTree(t) && !courtTree(t) && !(t[0] > 736 && t[0] < 747 && t[1] > -1329 && t[1] < -1296 || t[0] === 688.5 && t[1] === -1296.5)      /* three in the lanes of University Drive */).map(t => Object.assign([...t], { own: true })); for (const t of d.wood) t.later = later(t); world.trees.push(...d.wood);      // later: solid as soon as they are drawn, not from the start
   moreIslands(onTar(d.parts.filter(p => p.x0 < WEST), d.wood).filter(t => !bakeryTree(t) && !joesTree(t)));
   for (const w of d.water) world.water.push({ level: w.y, pts: w.pts, small: true, name: w.id === 1014427446 ? "Joe's Tradin' Pond" : '' });
   openStreets(world, d); d.land = paintAhead(d, touch);
@@ -80,21 +71,13 @@ export async function joinMidcity(terrain, world, d) {
   const L = await d.land; d.land = d.sent = null; terrain.join([...(terrain.more || []), ...d.parts.map((p, i) => ground(world, p, L[i]))]); joinDecks(terrain);
 }
 
-// Rolling land round the new grounds, as high as their edges and grown with trees, so that they do not end at a drop. Nothing real is shown there, and nobody can walk on it.
-function around(terrain, grounds) {
-  const X0 = -2700, X1 = 800, Z0 = -2380, Z1 = -900, S = 10, nx = (X1 - X0) / S + 1, nz = (Z1 - Z0) / S + 1, pos = [], col = [], idx = [], on = [], trees = [], r = lots(77), C = [new THREE.Color(0x56643a), new THREE.Color(0x6b7446)], c = new THREE.Color(), wave = (x, z) => Math.sin(x * .021 + z * .013) + Math.sin(z * .031 - x * .007);
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = X0 + i * S, z = Z0 + j * S; let D = 1e9, h = 0, w = 0; for (const T of grounds) { const g = T.g, u = Math.max(g.x0 + .01, Math.min(g.x0 + T.w - .01, x)), v = Math.max(g.z0 + .01, Math.min(g.z0 + T.d - .01, z)), d = Math.hypot(u - x, v - z); D = Math.min(D, d); const k = 1 / (d * d + .001); h += T.heightAt(u, v) * k; w += k; } h /= w; const deep = terrain.inside(x, z, 1) && terrain.inside(x, z, 9); on.push(deep); pos.push(x, deep ? h - 6 : h - .06 + Math.min(1, D / 60) * (1 + wave(x, z)), z); c.copy(C[0]).lerp(C[1], .5 + .25 * wave(x * 1.7, z * 1.7)).multiplyScalar(.9 + r() * .2); col.push(c.r, c.g, c.b); if (D > 12 && D < 150 && !terrain.inside(x, z) && r() < .13) { const H = 9 + r() * 11; trees.push(Object.assign([x + r() * 8 - 4, z + r() * 8 - 4, H, H * .33], { own: true })); } }
-  for (let j = 0; j + 1 < nz; j++) for (let i = 0; i + 1 < nx; i++) { const k = j * nx + i; if (on[k] && on[k + 1] && on[k + nx] && on[k + nx + 1]) continue; idx.push(k, k + nx, k + 1, k + 1, k + nx, k + nx + 1); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, name: 'nocollide' })); m.receiveShadow = true; m.userData.trees = trees; m.userData.y = (x, z) => { const u = (x - X0) / S, v = (z - Z0) / S, i = Math.max(0, Math.min(nx - 2, Math.floor(u))), j = Math.max(0, Math.min(nz - 2, Math.floor(v))), k = j * nx + i, Y = n => pos[n * 3 + 1]; return Math.min(Y(k), Y(k + 1), Y(k + nx), Y(k + nx + 1)); }; return m;
-}
-
-// The buildings with their rooms, the streets with all that stands on them, and the trees are made when somebody comes near, on foot, by car or on the map, a few milliseconds in each picture, the way
-// the grounds of the Rocket Center are (rocket-center/grounds.js): whoever stays on the campus does not wait for them. The ground, the places on the map and the parked cars are there from the start.
+// The ground, the places on the map and the parked cars are there from the start. Everything else is many regions (src/areas.js), each built when one comes near: streets, houses and trees in
+// midcitysquares.js, the shops and blocks in midcityrooms.js. They are told to the regions when somebody comes near for the first time, on foot, by car or on the map.
 export class Midcity {
   constructor({ terrain, world, data: d, U, touch, grass, physics, scene, say }) {
-    Object.assign(this, { terrain, world, d, U, touch, physics, scene, say, state: 0, then: null, goal: null, fast: false, list: [] }); this.near = touch ? 500 : 800; const g = this.g = new THREE.Group(); g.name = 'MidCity'; scene.add(g);
+    Object.assign(this, { terrain, world, d, U, touch, physics, scene, say, state: 0, then: null, goal: null, walls: 0, list: [], wait_: [] }); this.near = touch ? 500 : 800; const g = this.g = new THREE.Group(); g.name = 'MidCity'; scene.add(g);
     for (const [name, x, z] of [['MidCity District', -2050, -1640], ['Topgolf', -2280, -1637], ['The Orion', -2235, -1205]]) world.buildings.push({ name, pts: [[x, z], [x + .1, z], [x, z + .1], [x, z]] });      // only for the names on the map
-    this.K = new Kit(touch); buildShops(this.K, d.floors); buildBlocks(this.K, d.floors, d.shells, (x, z) => terrain.heightAt(x, z));      /* quick, and golf.js asks for the deck of Topgolf */ Object.assign(DOORS, { "Trader Joe's": JOES_DOOR, 'Tous Les Jours': BAKERY_DOOR, Starbucks: STARBUCKS_DOOR, 'Dragon Alley': DRAGON_DOOR, 'Tesla Supercharger': [-2037.5, -1751, -2043, -1748], 'The Indie': INDIE_DOOR, 'Jeff & Blues': JEFF_DOOR });
+    this.houses = outlines(d.floors, (x, z) => terrain.heightAt(x, z));      /* quick, and golf.js asks for the deck of Topgolf */ Object.assign(DOORS, { "Trader Joe's": JOES_DOOR, 'Tous Les Jours': BAKERY_DOOR, Starbucks: STARBUCKS_DOOR, 'Dragon Alley': DRAGON_DOOR, 'Tesla Supercharger': [-2037.5, -1751, -2043, -1748], 'The Indie': INDIE_DOOR, 'Jeff & Blues': JEFF_DOOR });
     MIDCITY_PLACES.push(...Object.entries(DOORS).map(([n, p]) => [n, ...p]), ...roadsidePlaces()); keepRows(terrain);
     const grounds = this.grounds = terrain.more.filter(T => T.midcity), R = touch ? 420 : 1100; let last = null; this.land = P => { if (last && Math.hypot(P.x - last.x, P.z - last.z) < 5) return; last = { x: P.x, z: P.z }; for (const T of grounds) { const [x, z] = middle(T.g); T.mesh.visible = Math.abs(P.x - x) < T.w / 2 + R && Math.abs(P.z - z) < T.d / 2 + R; } };
     const before = grass.userData.update; grass.userData.update = v => { before(v); this.land(v); this.show?.(v); }; this.land({ x: 0, z: 0 });
@@ -102,54 +85,42 @@ export class Midcity {
   get ready() { return this.state === 2; }
   covers(x, z, r = this.near) { return this.grounds.some(({ g, w, d }) => Math.hypot(Math.max(0, g.x0 - x, x - g.x0 - w), Math.max(0, g.z0 - z, z - g.z0 - d)) < r); }
   // As in rocket-center/grounds.js: is this a place that is not there yet? Then `f` is called as soon as it is.
-  wait(x, z, f) { this.then = this.goal = null; if (this.state >= 2 || !this.covers(x, z, 150)) return false; this.then = f; this.goal = { x, z, to: [x, z] }; this.fast = true; this.say?.('Opening MidCity …'); this.start(); return true; }
-  update(p) { if (this.state === 0 && this.covers(p.x, p.z)) this.start(); else if (this.state === 1 && !this.fast) this.fast = this.covers(p.x, p.z, 250); }
+  wait(x, z, f) { this.then = this.goal = null; if (this.state >= 2 || !this.covers(x, z, 150)) return false; this.then = f; this.goal = { x, z, to: [x, z] }; this.say?.('Opening MidCity …'); this.start(); return true; }
+  update(p) { if (this.state === 0 && this.covers(p.x, p.z)) this.start(); }
   start() { if (this.state === 0) this.done = this.make().catch(e => { console.error('MidCity could not be built', e); this.state = 3; const f = this.then; this.then = this.goal = null; f?.(); }); return this.done; }
   async make() {
-    this.state = 1; const { terrain, touch, physics } = this, rest = rests(4), hurry = rests(30), breathe = () => (this.fast ? hurry : rest)(), T = this.took = [], time = (n, f) => { const t = performance.now(), r = f(); T.push([n, +(performance.now() - t).toFixed(1)]); return r; };
+    this.state = 1; const { terrain, touch, d, U, grounds } = this, on = { add: g => { this.g.add(g); this.list.push(g); if (this.crowd) g.userData.people?.(this.crowd); this.opened?.(g); }, take: g => { this.list = this.list.filter(q => q !== g); } };
+    this.enter(pieces({ terrain, data: d, houses: this.houses, trees: d.wood.filter(later), U, touch, grounds, on })); this.show = P => this.look(P);
     let M; for (let n = 0; !M; n++) try { M = await import('./midcityrooms.js'); } catch (e) { if (n > 4) throw e; await new Promise(f => setTimeout(f, 1000 * 2 ** n)); } /* the insides of the shops are two thirds of a megabyte of code that only this needs: fetched now, not with the game, and asked for again if the connection drops for a moment */
-    this.frame = M.nextFrame; this.places = M.places({ F: this.d.floors, terrain, touch, doors: DOORS, on: { add: g => { this.g.add(g); this.list.push(g); if (this.crowd) g.userData.people?.(this.crowd); this.opened?.(g); }, take: g => { this.list = this.list.filter(q => q !== g); } } }); this.enter(); const work = this.build(); let r = time('first', () => work.next()); while (!r.done) { const n = r.value; await breathe(); r = time(n, () => work.next()); } const { pieces, solid, show } = r.value; await breathe();
-    solid.updateMatrixWorld(true); const L = []; solid.traverse(o => { if (o.isMesh) L.push(o); }); for (const o of L) { time('firm', () => physics.firm(o)); await breathe(); } physics.standing += solidStanding(physics, RAPIER, []); await breathe();
-    for (const g of pieces) { time('ready ' + g.name, () => { if (!touch) cells(24000, g); level(g); sets(g); g.updateMatrixWorld(true); slim(() => false, g); }); await breathe(); }      // what everything goes through at the start of the game as well (main.js)
-    this.show = show; for (const g of pieces) { this.g.add(g); g.updateMatrixWorld(true); still(g); await new Promise(requestAnimationFrame); }      // one after the other, so that the chip never gets all their shapes in one picture
-    this.state = 2; this.K = this.d = null; if (this.lane?.on && this.goal) await this.programs(); const f = this.then; this.then = this.goal = null; f?.();
+    this.frame = M.nextFrame; this.enter(M.places({ F: d.floors, terrain, touch, doors: DOORS, on })); this.state = 2; const f = this.then; this.then = this.goal = null; f?.();
   }
-  // As in rocket-center/grounds.js, where programs are made one after the other (src/onebyone.js): for some seconds those of what one will see on arriving, the largest things first.
-  async programs() {
-    const L = this.lane, at = this.goal, shown = new Set(), end = performance.now() + 8000; this.land(at); this.show(at); this.g.traverseVisible(o => shown.add(o));
+  // As in rocket-center/grounds.js, where programs are made one after the other (src/onebyone.js): for three seconds at most those of what one will see on arriving, the largest things first; the others follow while one walks (src/warm.js). Called when all that stands near `at` is built.
+  async programs(at) {
+    const L = this.lane, shown = new Set(), end = performance.now() + 3000; this.land(at); this.show(at); this.g.traverseVisible(o => shown.add(o));
     const step = L.work(L.from([this.g], at, shown), null, () => performance.now() > end); while (!step()) await new Promise(requestAnimationFrame);
   }
   meet(crowd) { this.crowd = crowd; for (const g of this.list) g.userData.people?.(crowd); }
-  // Every shop and every block is a region of its own (midcityrooms.js), once the regions are there and it is known what stands here.
-  set areas(a) { this.areas_ = a; this.enter(); }
-  enter() { if (!this.areas_ || !this.places) return; const l = this.places; this.places = null; for (const p of l) this.areas_.add(p); }
-
-  // Step by step; what each `yield` gives is the name of the step that comes next.
-  *build() {
-    const { terrain, world, d, U, touch, K, grounds } = this, named = (g, n) => { g.name ||= n; return g; };
-    const roadside = named(yield* buildRoadside(K, terrain), 'Roadside'); yield 'streets';
-    const S = yield* buildStreets(K, terrain, world, d); yield 'kit'; const B = yield* K.build(), solid = new THREE.Group(); solid.add(...B.solid, S.solid); yield 'around'; const land = around(terrain, grounds); yield 'wood'; const wood = treeBlocks(d.wood.filter(t => !bakeryTree(t) && !joesTree(t)), terrain, U, touch); yield 'edge'; const edge = treeBlocks(land.userData.trees, { heightAt: land.userData.y }, U, touch, [180, 180]);
-    const R = touch ? [420, 220, 60] : [1100, 520, 130], far = (o, P) => { const s = o.geometry.boundingSphere || (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere); return Math.hypot(s.center.x + o.position.x - P.x, s.center.z + o.position.z - P.z) - s.radius; }, out = this.g; let last = null;
-    const show = P => {
-      out.visible = P.x < EDGE + R[0] && P.z < -1130 + R[0]; if (!out.visible) return; const e = OPEN.eye, h = innerHeight; S.tick(performance.now() / 1000); LAMPS.dark.value = dusk(e); LAMPS.look(P); NEON.look(P); roadside.userData.show(P); this.frame(); for (const g of this.list) g.userData.show?.(P, e, h);
-      if (last && Math.hypot(P.x - last.x, P.z - last.z) < 5) return; last = { x: P.x, z: P.z };
-      for (const m of B.far) m.visible = far(m, P) < R[0]; for (const m of B.near) m.visible = far(m, P) < R[2]; for (const m of B.signs) m.visible = Math.hypot(m.position.x - P.x, m.position.z - P.z) < (m.geometry.parameters.width > 3 ? R[1] : R[2]); for (const b of wood.children) b.visible = Math.hypot(b.position.x - P.x, b.position.z - P.z) < R[1]; const town = P.x < WEST + R[1]; for (const m of B.always) m.visible = town; };
-    return { solid, show, pieces: [named(land, 'Land around'), named(B.g, 'Shells'), named(S.g, 'Streets'), named(wood, 'Trees'), named(edge, 'Trees around'), roadside] };
+  // The regions themselves may be there later than the first of these.
+  set areas(a) { this.areas_ = a; this.enter([]); }
+  enter(l) { this.wait_.push(...l); if (this.areas_) for (const p of this.wait_.splice(0)) this.areas_.add(Object.assign(p, { solid: () => { this.walls++; } })); }      // ways looked for before their walls were there are looked for again (Both.state)
+  // in every picture
+  look(P) {
+    const R = this.touch ? 420 : 1100, out = this.g; out.visible = P.x < EDGE + R && P.z < -1130 + R; if (!out.visible) return; const e = OPEN.eye, h = innerHeight; tick(performance.now() / 1000); LAMPS.dark.value = dusk(e); LAMPS.look(P); NEON.look(P); this.frame?.(); for (const g of this.list) g.userData.show?.(P, e, h);
   }
 }
 
 // The Rocket Center and MidCity, both made on approach, as one for whoever travels: places on the map, the guide, the start. Regions that are not in memory are asked for by the first (rocket-center/grounds.js).
 export class Both {
-  constructor(center, midcity) { this.center = center; this.midcity = midcity; }
+  constructor(center, midcity) { this.center = center; this.midcity = midcity; center.prepare = p => midcity.covers(p.x, p.z, 150) ? midcity.programs(p) : null; }
   get goal() { return this.midcity.goal || this.center.goal; }
   get what() { return this.midcity.goal ? 'MidCity' : this.center.what; }
   get ready() { return this.center.ready; }
-  get state() { return this.center.state * 4 + this.midcity.state; }
+  get state() { return this.center.state * 4 + this.midcity.state + this.midcity.walls * 16; }
   get parkRides() { return this.center.parkRides; }
   get courtGate() { return this.center.courtGate; }
   set regions(r) { this.center.regions = r; }
   covers(...a) { return this.center.covers(...a); }
   wait(x, z, f, to) { const { center, midcity } = this; if (!midcity.wait(x, z, f)) return center.wait(x, z, f, to); center.then = center.goal = null; center.late = false; return true; }
   update(p, h) { this.center.update(p, h); this.midcity.update(p, h); }
-  async open(x, z) { if (this.center.covers(x, z)) { this.center.fast = true; await this.center.start(); } if (this.midcity.covers(x, z, 150)) { this.midcity.fast = true; await this.midcity.start(); } }
+  async open(x, z) { if (this.center.covers(x, z)) { this.center.fast = true; await this.center.start(); } if (this.midcity.covers(x, z, 150)) await this.midcity.start(); }
 }

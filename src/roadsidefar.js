@@ -1,5 +1,5 @@
 // University Drive from the car dealers to University Plaza: what each building looks like (see roadsidelooks.js for how it is written down), and its tall sign by the road. After street photos of July to September 2026.
-import { SHEET, def, say, loose, board, oval, TAN, BUFF, shop, cars, win } from './roadsidesigns.js';
+import { drawn, def, say, loose, board, oval, TAN, BUFF, shop, cars, win } from './roadsidesigns.js';
 
 // ---- pictures
 const poly = (q, P, fill) => { q.fillStyle = fill; q.beginPath(); P.forEach(p => q.lineTo(...p)); q.closePath(); q.fill(); }, shine = (q, W, H, a, b) => { const g = q.createLinearGradient(0, 0, 0, H); g.addColorStop(0, a); g.addColorStop(1, b); q.fillStyle = g; q.fillRect(0, 0, W, H); };
@@ -35,7 +35,7 @@ def('faTACO', 4.6, 1.9, (q, W, H) => { q.fillStyle = '#4b2a78'; q.fillRect(0, 0,
 board('faNACHO', 3.6, .7, '#d8431f', [['NACHO’S MEXICAN FOOD', .5, .5, '#f6e27a', 'black']]);
 
 // rooms behind tinted glass, as one sees them by day
-for (const [n, of, k] of [['faCARS', 'cars', .62], ['faFOOD', 'food', .45], ['faSHOP', 'shop', .5]]) def(n, n === 'faCARS' ? 8 : 6, n === 'faCARS' ? 4 : 3, (q, W, H) => { SHEET.get(of).draw(q, W, H); q.fillStyle = `rgba(16,20,22,${k})`; q.fillRect(0, 0, W, H); }, false, 50);
+for (const [n, of, k] of [['faCARS', 'cars', .62], ['faFOOD', 'food', .45], ['faSHOP', 'shop', .5]]) def(n, n === 'faCARS' ? 8 : 6, n === 'faCARS' ? 4 : 3, (q, W, H) => { drawn(of)(q, W, H); q.fillStyle = `rgba(16,20,22,${k})`; q.fillRect(0, 0, W, H); }, false, 50);
 
 // ---- pieces that several houses share. A wall is measured from left to right (u), outwards (v) and up (y), in metres.
 // a second skin before a wall, V thick, with holes [u0, u1, y0, y1] in it

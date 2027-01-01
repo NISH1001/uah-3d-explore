@@ -11,6 +11,7 @@ export const RULES = {
   spare: 12,       // over the budget: so long at least, or a step to and fro at a border would fetch it anew each time
   every: .25,      // so often it is asked who needs what
   slice: 4,        // building work in one picture
+  hurried: 24,     // the same while somebody waits to arrive
   patience: 15,    // so long a jump waits for the region it leads to
   again: 20,       // until another try when something could not be fetched
 };

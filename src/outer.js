@@ -33,8 +33,8 @@ export function openOuter(world, old, photo, laser, o) {
 }
 
 // Trees outside the first map, in blocks: one out of sight costs nothing, one far away has fewer and larger leaves and no limbs.
-export function treeBlocks(trees, terrain, U, touch, size = touch ? [115, 120] : [70, 80]) {
-  standing.trees(trees, (x, z) => terrain.heightAt(x, z)); const g = new THREE.Group(), sets = new Map(), kit = woods(U); for (const t of trees) { const k = `${Math.floor(t[0] / size[0])},${Math.floor(t[1] / size[1])}`; if (!sets.has(k)) sets.set(k, []); sets.get(k).push(t); }
+export function treeBlocks(trees, terrain, U, touch, size = touch ? [115, 120] : [70, 80], kit = woods(U)) {
+  standing.trees(trees, (x, z) => terrain.heightAt(x, z)); const g = new THREE.Group(), sets = new Map(); for (const t of trees) { const k = `${Math.floor(t[0] / size[0])},${Math.floor(t[1] / size[1])}`; if (!sets.has(k)) sets.set(k, []); sets.get(k).push(t); }
   let n = 0; for (const s of sets.values()) {
     const x = s.reduce((a, t) => a + t[0], 0) / s.length, z = s.reduce((a, t) => a + t[1], 0) / s.length, L = new THREE.LOD(), first = n++ % 4, V = touch ? 1 : Math.min(2, s.length), add = (o, d, shade) => { const b = buildTrees(s, terrain, U, true, { V, first, kit, ...o }); b.position.set(-x, 0, -z); b.traverse(m => { if (m.isMesh) m.castShadow = shade; }); L.addLevel(b, d); };
     L.position.set(x, 0, z); add(touch ? { cards: 260, size: 1.55 } : {}, 0, true); if (!touch) add({ cards: 190, size: 1.8, bare: true }, 130, true); add({ cards: 90, size: 2.5, bare: true, V: 1 }, touch ? 95 : 230, false); g.add(L);
