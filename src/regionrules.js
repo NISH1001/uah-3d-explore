@@ -4,6 +4,7 @@ export const RULES = {
   fixed: [825, 300, 825],         // of that the campus, which is always there (measured in v0.13.2, less the west); goes down with every part of it that becomes a region
   least: [350, 150, 600],         // so much the regions may always have, however much is fixed: else the campus alone, over the budget as it is, would push out every region at once
   outside: { load: [250, 250], unload: [400, 400] },      // pieces of the map
+  simple: { load: [200, 200], unload: [350, 350] },        // what shows a simple shape of itself from afar (a rocket, plain blocks): the real thing can come later than other pieces of the map
   inside: { load: [110, 70], unload: [260, 220] },        // the insides of buildings: only seen from close by, so whoever drives past on the road does not fetch them. At least 150 m between the two
   asleep: { wake: [200, 160], sleep: [300, 240], seen: [50, 110] },        // hidden shapes and pictures, wherever they are (src/asleep.js): metres from each of them
   ground: { ahead: 60 },      // the pictures of the ground (src/farground.js): so many metres before one could tell they are finer again

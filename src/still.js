@@ -26,7 +26,19 @@ Object3D.prototype.updateMatrixWorld = function (force) {
     if (this.matrixWorldAutoUpdate === true) { if (up === null) this.matrixWorld.copy(this.matrix); else this.matrixWorld.multiplyMatrices(up.matrixWorld, this.matrix); }
     this.matrixWorldNeedsUpdate = false; force = true; this.under_ = up; W[k + 12] = 0; W[k + 10]++; if (up !== null && up.was_ !== undefined) W[k + 11] = W[up.was_ + 10];
   }
-  const c = this.children, only = this.only_ || 0; for (let i = 0, l = c.length; i < l; i++) { const o = c[i]; if (only && !(o.layers.mask & only)) continue; /* a scene of which just some layers are looked at */ if (o.still_ !== true || o.visible || o.was_ === undefined) o.updateMatrixWorld(force); }
+  const c = this.children, only = this.only_ || 0, mine = W[k + 10];
+  for (let i = 0, l = c.length; i < l; i++) {
+    const o = c[i]; if (only && !(o.layers.mask & only)) continue;      // a scene of which just some layers are looked at
+    const j = o.was_; if (j !== undefined) {
+      if (o.still_ === true && !o.visible) continue;
+      // most pieces are single shapes that have not moved: seen right here, without going into each of them. Anything else, and every kind that does more when asked (cameras, bones), goes the long way.
+      if (!force && o.children.length === 0 && o.updateMatrixWorld === world && o.matrixAutoUpdate && o.pivot === null && o.matrixWorldNeedsUpdate === false && o.under_ === this && W[j + 12] === 0 && W[j + 11] === mine) {
+        const p = o.position, q = o.quaternion, s = o.scale; if (W[j] === p.x && W[j + 1] === p.y && W[j + 2] === p.z && W[j + 3] === q._x && W[j + 4] === q._y && W[j + 5] === q._z && W[j + 6] === q._w && W[j + 7] === s.x && W[j + 8] === s.y && W[j + 9] === s.z) continue;
+      }
+    }
+    o.updateMatrixWorld(force);
+  }
 };
+const world = Object3D.prototype.updateMatrixWorld;
 // Of these groups, what is hidden is left alone until it is shown again; it then sees by itself that it or something above it has moved.
 export function still(...groups) { for (const g of groups) { g.updateMatrixWorld(true); g.traverse(o => { o.still_ = true; }); } }
