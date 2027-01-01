@@ -32,6 +32,11 @@ about everything else.
    Word list           tools/words.txt, by the Electronic Frontier Foundation,
                        under its Creative Commons Attribution license:
                        https://www.eff.org/copyright
+   Body of the guide   models/people/luna.glb starts from the base mesh, targets
+   in the Saturn V     and weights of MakeHuman, released under CC0 1.0:
+   hall                https://github.com/makehumancommunity/makehuman
+                       The shape, hair, suit, pictures and patches made from it
+                       (tools/build_luna.py) fall under point 1.
 
 4. Names and marks
 
