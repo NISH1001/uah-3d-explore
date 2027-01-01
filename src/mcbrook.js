@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lots } from './town.js';
-import { soon, later } from './letgo.js';
+import { soon, later, small, dots } from './letgo.js';
+import { touch } from './lite.js';
 import { Mould } from './realstuff.js';
 
 // The bridge's own measure: s metres along the street towards Topgolf, v across it to the north. midcitystreets.js lays the decks in the same measure.
@@ -35,9 +36,9 @@ function ledge(bump) {
     q.fillRect(x + e, y + e, w - e * 2, h - e * 2);
     // the split face: slanting ridges and small breaks
     for (let i = 0, n = w * h / 150; i < n; i++) { const a = x + e + r() * (w - 8), b = y + e + r() * (h - 4), l = Math.min(6 + r() * 34, x + w - a - 2), d = r(); q.strokeStyle = bump ? (d < .5 ? '#0003' : '#fff2') : d < .5 ? 'rgba(120,108,92,.16)' : 'rgba(255,252,242,.22)'; q.lineWidth = .7 + r() * 2; q.beginPath(); q.moveTo(a, b); q.lineTo(a + l, Math.max(y + e, Math.min(y + h - e, b + (r() - .6) * 9))); q.stroke(); }
-    if (!bump && g > .82) { q.fillStyle = 'rgba(150,120,84,.14)'; q.fillRect(x + e, y + e, w - e * 2, h - e * 2); } x += w; } y += h; } }));
+    if (!bump && g > .82) { q.fillStyle = 'rgba(150,120,84,.14)'; q.fillRect(x + e, y + e, w - e * 2, h - e * 2); } x += w; } y += h; } }, touch ? dots(1024, SIDE) : 1));
 }
-const stone = () => { const map = ledge(false), bump = ledge(true); map.colorSpace = THREE.SRGBColorSpace; for (const t of [map, bump]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / SIDE, 1 / SIDE); t.anisotropy = 8; } const m = new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 2.2, roughness: .93, name: 'nocollide' }); return wet(m); };
+const stone = () => { const map = ledge(false), bump = small(ledge(true), 'R8'); map.colorSpace = THREE.SRGBColorSpace; for (const t of [map, bump]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / SIDE, 1 / SIDE); t.anisotropy = 8; } const m = new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 2.2, roughness: .93, name: 'nocollide' }); return wet(m); };
 // Damp and brown just over the water, streaks of rain below the coping
 function wet(m) { m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vB;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvB=(modelMatrix*vec4(position,1.)).xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vB;').replace('#include <color_fragment>', `#include <color_fragment>\n{float a=vB.x+vB.z,h=vB.y-${WATER.toFixed(2)},w=.5+.5*sin(a*2.1)*sin(a*.77+1.3);diffuseColor.rgb*=mix(vec3(.5,.46,.38),vec3(1.),smoothstep(.02,.32+.3*w,h));diffuseColor.rgb*=1.-.13*smoothstep(1.4,3.4,h)*pow(.5+.5*sin(a*5.3+sin(a*1.7)*2.),4.);}`); }; m.customProgramCacheKey = () => 'brookstone'; return m; }
 

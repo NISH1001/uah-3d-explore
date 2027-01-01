@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { lots } from './town.js';
 import { orient } from './midcitykit.js';
 import { Mould, stuff, LAMPS, halos } from './realstuff.js';
-import { letgo } from './letgo.js';
+import { letgo, atlas } from './letgo.js';
 import { indieTree, indiePaint } from './roomindie.js';
 import { jeffTree, jeffPaint } from './roomjeff.js';
 import { perseusFront, GUESTS } from './perseusfront.js';
@@ -295,7 +295,7 @@ export function build(K, terrain) {
   { const pav = tex(pavers()), island = inset(PARK, -.62), road = inset(ROAD, .62); out.add(drapes([[road, 0xdcd4c8, [island]]], pav, 2.4, .02, 1, { tone: blot }), drapes(PALE.map(P => [P, 0xd8cbb4]), flat('plaster'), 2, .024, 2)); near.add(drapes([...PEB, ...CLAY.map(() => null)].filter(Boolean).map(P => [P, 0xf4dcc0]), tex(pebbles()), 1.1, .02, 1), drapes(SLATE.map(P => [P, 0x8f8f92]), pav, 2.4, .024, 2), drapes(BEDS.map(b => [b[0], 0xb9c4b8]), flat('mulch'), 2, .03, 3, { bump: bump('mulch'), scale: 3, rough: 1 })); out.add(drapes(CLAY.map(P => [P, 0xc07a5c]), flat('tar'), 3, .02, 1, { tone: (x, z) => blot(x * .4, z * .4), rough: 1 })); }
 
   // ================= together
-  for (const [m, to] of [[M, out], [S, near]]) { to.add(m.build()); for (const p of m.hard) K.T.hard.push(p.x, p.y, p.z); } let sm; { const o = new THREE.BufferGeometry(), t = letgo(new THREE.CanvasTexture(sheet())); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; for (const [k, l, n] of [['position', signs.pos, 3], ['normal', signs.nor, 3], ['uv', signs.uv, 2]]) o.setAttribute(k, new THREE.Float32BufferAttribute(l, n)); sm = new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: .1, roughness: .6, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .05, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, name: 'nocollide' }); const m = new THREE.Mesh(o, sm); m.renderOrder = 3; out.add(m); }
+  for (const [m, to] of [[M, out], [S, near]]) { to.add(m.build()); for (const p of m.hard) K.T.hard.push(p.x, p.y, p.z); } let sm; { const o = new THREE.BufferGeometry(), t = atlas(sheet()); for (const [k, l, n] of [['position', signs.pos, 3], ['normal', signs.nor, 3], ['uv', signs.uv, 2]]) o.setAttribute(k, new THREE.Float32BufferAttribute(l, n)); sm = new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: .1, roughness: .6, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .05, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, name: 'nocollide' }); const m = new THREE.Mesh(o, sm); m.renderOrder = 3; out.add(m); }
   const shineAll = halos(glow); near.add(shineAll); out.add(near);
   out.userData.people = p => { folk = guests(p, terrain, GUESTS, [-2125, 16.4, -1555]); folk.position.set(-2125, 16.4, -1555); out.add(folk); };
   out.userData.show = (P, e, high) => { const x = Math.max(-2157 - P.x, 0, P.x + 1918), z = Math.max(-1566 - P.z, 0, P.z + 1326); near.visible = Math.hypot(x, z) < 190; sm.emissiveIntensity = .05 + LAMPS.dark.value * .85; perseus.userData.lit(); folk?.userData.show(P); if (near.visible) shineAll.userData.show(high); }; return out;

@@ -3,7 +3,7 @@
 // Guessed: the backs that no photo shows (dock doors of REI, the north wall of High Point behind its garden), what grows in which bed, the words on small signs, the pictures on the banners.
 import * as THREE from 'three';
 import { lots } from './town.js';
-import { letgo } from './letgo.js';
+import { atlas } from './letgo.js';
 import { Room } from './midcitykit.js';
 import { Mould, LAMPS, halos, dusk } from './realstuff.js';
 
@@ -64,7 +64,7 @@ function sheet() {
   on('since', (w, h) => word('REI CO·OP  ⚒  SINCE 1938', w / 2, h / 2, 40, '#dcd8ce', 'Georgia')); on('repair', (w, h) => word('REI CO·OP & BIKE REPAIR', w / 2, h / 2, 30, '#dcd8ce', 'Georgia')); ['Mid City Dr NW', 'Fame Ave NW', 'Stax St NW'].forEach((t, i) => on('st' + i, (w, h) => { q.fillStyle = '#131415'; q.fillRect(0, 0, w, h); q.strokeStyle = '#d9d7d0'; q.lineWidth = 2; q.strokeRect(3, 3, w - 6, h - 6); word(t, w / 2, h / 2 + 1, 29, '#e9e7e0', 'Arial', w - 24); }));
   on('dots', (w, h) => { q.fillStyle = '#8c463c'; q.fillRect(0, 0, w, h); for (let y = 8; y < h; y += 16) for (let x = 8; x < w; x += 16) { q.fillStyle = '#6d342c'; q.beginPath(); q.arc(x + 1, y + 1.4, 5, 0, 7); q.fill(); q.fillStyle = '#a55a4e'; q.beginPath(); q.arc(x, y, 4.2, 0, 7); q.fill(); } });
   on('yard', w => { word('WELCOME TO', w / 2, 44, 30, '#e9e4d6'); word('THE CO·OP', w / 2, 86, 38, '#e9e4d6'); }); on('menu', (w, h) => { q.fillStyle = '#9ea2a3'; q.fillRect(0, 0, w, h); q.fillStyle = '#e6e3da'; q.fillRect(9, 9, w - 18, h - 18); word('MENU', w / 2, 26, 15, '#a8242c', 'Georgia'); q.fillStyle = '#55585a'; for (let y = 42; y < h - 16; y += 8) q.fillRect(18, y, (w - 36) * (.6 + r() * .4), 3); });
-  const t = letgo(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  return atlas(c);
 }
 
 export const MIDDLE = [-2085, -1645], SIGHT = 1000;

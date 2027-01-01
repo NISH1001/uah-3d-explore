@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { touch } from './lite.js';
 // Pictures painted once, such as the ground: as soon as the graphics chip has its copy, the canvas here is emptied, since a large one takes up to 64 MB.
 // Only for pictures that nobody paints on or reads again. A canvas that several pictures share waits for the last of them, and none goes before the town is built,
 // because the map and some neighbours are painted from the ground.
@@ -25,10 +26,26 @@ function near() {
 // It may have to be painted again later, after somebody was far away: with the same dice, so that every star and every speck is where it was.
 function same(seed, paint) { const r = Math.random; let k = seed; Math.random = () => (k = k * 16807 % 2147483647) / 2147483647; try { paint(); } finally { Math.random = r; } }
 const unseen = new Map(); let turn = 0;
-export function later(w, h, draw) {
-  let c = null; const seed = 1 + Math.floor(Math.random() * 2147483645), t = new THREE.CanvasTexture(null); t.userData.later = [w, h]; t.source.wide = w * h; Object.defineProperty(t.source, 'data', { configurable: true, set() {}, get() { if (!c) { c = document.createElement('canvas'); c.width = w; c.height = h; same(seed, () => draw(c.getContext('2d'), c.width, c.height)); } return c; } });
+// How many dots a picture needs: the share of the `px` across that it is worth painting when it is w by h metres. From two metres away a screen shows about 360 dots of a metre, and a phone is so small that half
+// of them tell the same. Small things are read from close by and keep LEAST. Nobody sees more than that, but the chip would pay for it.
+const MOST = touch ? 240 : 400, LEAST = touch ? 256 : 384, EVER = touch ? 1536 : 2560;
+export const dots = (px, w, h = w) => { const long = px * Math.max(1, h / w); return Math.min(1, EVER / long, Math.max(LEAST, MOST * Math.max(w, h)) / long); };
+// Painted smaller, with a pen that still believes in w by h dots. Shadows are the one thing a pen does not make smaller by itself.
+const blur = (q, k) => { const P = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'shadowBlur'); Object.defineProperty(q, 'shadowBlur', { configurable: true, get() { return P.get.call(q) / k; }, set(v) { P.set.call(q, v * k); } }); };
+const pen = (q, w, h) => { const { width: W, height: H } = q.canvas; if (W !== w || H !== h) { q.scale(W / w, H / h); blur(q, W / w); } return q; };
+// k: the share of the dots, as from dots()
+export function later(wide, high, draw, k = 1) {
+  const w = Math.max(1, Math.round(wide * k)), h = Math.max(1, Math.round(high * k)); let c = null; const seed = 1 + Math.floor(Math.random() * 2147483645), t = new THREE.CanvasTexture(null); t.userData.later = [w, h]; t.source.wide = w * h; Object.defineProperty(t.source, 'data', { configurable: true, set() {}, get() { if (!c) { c = document.createElement('canvas'); c.width = w; c.height = h; same(seed, () => draw(pen(c.getContext('2d'), wide, high), wide, high)); } return c; } });
   t.onUpdate = () => { if (!c) return; gone.pictures++; gone.mb += w * h * 4 / 1e6; c.width = c.height = 1; c = null; unseen.delete(t); }; return t;
 }
+// Many signs on one sheet, painted already. It goes to the chip without the empty rows at its foot (`high`: how far down there is something) and with `k` of its dots.
+// Nobody who uses it has to know: the place of a sign on it stays what it was.
+export const LESS = touch ? .7 : 1;
+export function atlas(c, high = c.height, k = LESS) {
+  const { width: W, height: H } = c; high = Math.min(H, Math.ceil(high)); if (k < 1 || high < H) { const d = document.createElement('canvas'); d.width = Math.round(W * k); d.height = Math.round(high * k); const q = d.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(c, 0, 0, W, high, 0, 0, d.width, d.height); c.width = c.height = 1; c = d; }
+  const t = letgo(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return foot(t, H, high);
+}
+export const foot = (t, H, high) => { t.repeat.y = H / high; t.offset.y = 1 - H / high; return t; };
 // Shop signs are large and seen from afar, and around a corner there can be a dozen at once, which holds up the picture. So those are marked with this, and called in every frame, this gets one ready now and then, the largest first.
 export const soon = t => { unseen.set(t, t.source.wide); return t; };
 export function ahead(renderer, every) { if (!unseen.size || ++turn % every) return; let t, most = 0; for (const [q, n] of unseen) if (n > most) { t = q; most = n; } unseen.delete(t); renderer.initTexture(t); }

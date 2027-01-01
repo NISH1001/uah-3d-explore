@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lots } from './town.js';
-import { letgo } from './letgo.js';
+import { atlas } from './letgo.js';
+import { touch } from './lite.js';
 import { roomShader, inRoom, atOnce } from './roomlight.js';
 const NAMES = ['ORGANIC PENNE', 'Jasmine Rice', 'Couscous', 'Mac & Cheese', 'TOMATO BASIL', 'Olive Oil', 'CRISPS', 'Trail Mix', 'Dark Chocolate', 'OAT CEREAL', 'Granola', 'Green Tea', 'COFFEE', 'Almonds', 'Cashews', 'Pretzels', 'Corn Chips', 'SALSA', 'Black Beans', 'Chickpeas', 'Coconut Milk', 'Peanut Butter', 'Honey', 'Fig Spread', 'Flour', 'Cane Sugar', 'Sea Salt', 'Ginger Cookies', 'Maple Syrup', 'PANCAKE MIX', 'Popcorn', 'Dried Mango',
   'BABY SPINACH', 'Spring Mix', 'Shredded Kale', 'ARUGULA', 'Romaine', 'Broccoli', 'Herb Salad', 'Green Beans', 'CHEDDAR', 'Brie', 'Greek Yogurt', 'BUTTER', 'Hummus', 'Whole Milk', 'Oat Drink', 'Eggs', 'Orange Chicken', 'DUMPLINGS', 'Pizza', 'Naan', 'Fried Rice', 'Gnocchi', 'Fish Sticks', 'Samosas', 'RED BLEND', 'Pinot Noir', 'Chardonnay', 'PALE ALE', 'Sparkling Water', 'Lemonade', 'Sourdough', 'Bagels'];
@@ -24,7 +25,7 @@ function* sheet(joe) {
     const ty = style === 3 ? 172 : 60; q.textAlign = 'center'; if (style === 1 || style === 3) { q.fillStyle = hsl(h, s, lite ? 98 : l - 16); q.fillRect(10, ty - 32, S - 20, 62); } q.fillStyle = ink; const T = NAMES[i], font = [`700 {}px Georgia`, `italic 700 {}px Georgia`, `800 {}px "Avenir Next Condensed","Arial Narrow",Arial`][i % 3]; let z = 40; do q.font = font.replace('{}', z--); while (q.measureText(T).width > S - 34); q.fillText(T, S / 2, ty + 12); q.font = '700 13px Georgia'; q.fillText(joe ? "TRADER JOE'S" : MAKER[i * 3 % 7], S / 2, ty - 18); q.font = '10px Arial'; q.fillText('NET WT ' + (6 + i % 11) + ' OZ', S / 2, S - 12);
     q.fillStyle = i >= 56 && i < 60 ? ['#14201a', '#1c0a10', '#5a6030', '#3a1c0a'][i - 56] : hsl(h, s, l - 4); q.fillRect(0, S - 9, S, 9); q.restore();
   }
-  const t = letgo(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  return atlas(c, c.height, touch ? .5 : .75);      // from a metre away a label is some 130 dots wide
 }
 const maps = {};      // two sheets: Trader Joe's own goods, and those of invented makers for all other shops
 const side = (g, keep) => { const n = g.attributes.normal, u = g.attributes.uv; for (let i = 0; i < u.count; i++) if (!keep(n.getX(i), n.getY(i), n.getZ(i))) u.setXY(i, .1 + u.getX(i) * .8, .012); return g; };

@@ -2,10 +2,10 @@
 // cost one draw call. Part of a sheet can shine by itself (screens, neon). Axes and turns as in roomkit.js: a turn of 0 looks to the front.
 import * as THREE from 'three';
 import { roomShader, inRoom } from './roomlight.js';
-import { later, soon } from './letgo.js';
+import { later, soon, foot, LESS } from './letgo.js';
 
 const rgb = new Map(), C = new THREE.Color(), hue = hex => { let c = rgb.get(hex); if (!c) { C.set(hex); rgb.set(hex, c = [C.r, C.g, C.b]); } return c; };
-const picture = (w, h, draw) => { const t = soon(later(w, h, draw)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+const picture = (w, h, draw, k) => { const t = soon(later(w, h, draw, k)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 const lit = (o, key, glow) => { const m = new THREE.MeshStandardMaterial({ envMapIntensity: .15, name: 'nocollide', ...o }); m.onBeforeCompile = s => { if (glow) { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aGlow;varying float vGlow;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvGlow=aGlow;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGlow;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vGlow*uEye*1.6;'); } roomShader(s, true); }; m.customProgramCacheKey = () => key; return m; };
 
 export class Batch {
@@ -41,7 +41,7 @@ export class Batch {
   ball(hex, x, y, z, a, b = a, c = a, { n = 8, g = 0 } = {}) { const m = Math.max(3, n >> 1), h = hue(hex), e = 1 - 2 / this.W, q = (i, j) => { const t = i / n * 6.2832, f = j / m * Math.PI, N = [Math.sin(f) * Math.cos(t), Math.cos(f), Math.sin(f) * Math.sin(t)], l = Math.hypot(N[0] / a, N[1] / b, N[2] / c); return [[x + N[0] * a, y + N[1] * b, z + N[2] * c], [N[0] / a / l, N[1] / b / l, N[2] / c / l]]; }; const row = i => Array.from({ length: m + 1 }, (_, j) => q(i, j)), dot = ([p, N]) => this.put(p, N, e, 1 - e, h, g); let L = row(0); for (let i = 0; i < n; i++) { const R = row(i + 1); for (let j = 0; j < m; j++) { const A = L[j], D = R[j + 1]; if (j) { dot(A); dot(R[j]); dot(D); } if (j < m - 1) { dot(A); dot(D); dot(L[j + 1]); } } L = R; } }
   shape(name) { const o = new THREE.BufferGeometry(); for (const [i, [k, n]] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3], ['aGlow', 1]].entries()) o.setAttribute(k, new THREE.BufferAttribute(this.lists[i].slice(0, this.n * n), n)); this.lists = null; return o; }
   // hang it in the finished room g
-  mesh(g) { const { W, H, cells } = this, map = picture(W, H, q => { q.fillStyle = '#fff'; q.fillRect(0, 0, W, H); for (const [x, y, w, h, draw] of Object.values(cells)) { if (!draw) continue; q.save(); q.beginPath(); q.rect(x, y, w, h); q.clip(); q.translate(x, y); draw(q, w, h); q.restore(); } q.fillStyle = '#fff'; q.fillRect(W - 6, H - 6, 6, 6); }); return hang(g, new THREE.Mesh(this.shape(), lit({ map, vertexColors: true, roughness: this.rough }, 'sheet', true))); }
+  mesh(g) { const { W, H, cells } = this, L = Math.min(H, Math.max(...Object.values(cells).map(c => c[1] + c[3])) + 8) /* what is empty below is left out */, map = picture(W, L, q => { q.fillStyle = '#fff'; q.fillRect(0, 0, W, L); for (const [x, y, w, h, draw] of Object.values(cells)) { if (!draw) continue; q.save(); q.beginPath(); q.rect(x, y, w, h); q.clip(); q.translate(x, y); draw(q, w, h); q.restore(); } q.fillStyle = '#fff'; q.fillRect(W - 6, L - 6, 6, 6); }, LESS); foot(map, H, L); return hang(g, new THREE.Mesh(this.shape(), lit({ map, vertexColors: true, roughness: this.rough }, 'sheet', true))); }
 }
 const hang = (g, m) => { m.receiveShadow = true; m.userData.indoors = 'day'; inRoom(m, g); g.add(m); return m; };
 // one shape many times over: list of [x, y, z, size, turn, tilt, colour], size a number or [w, h, d]; f(b): draws it once into an empty batch

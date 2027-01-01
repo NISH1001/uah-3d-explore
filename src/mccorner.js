@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { lots } from './town.js';
 import { Rig } from './character.js';
 import { sit } from './sit.js';
-import { letgo } from './letgo.js';
+import { atlas } from './letgo.js';
 import { Mould, LAMPS, halos } from './realstuff.js';
 
 const O = [-2039, 16, -1625.3], FL = 16.18, Q = Math.PI / 2, PI = Math.PI, WHITE = 0xffffff, BLACK = 0x1b1c1e, SLATE = 0x3a454a, SKY = 0x9cc4d8, PINK = 0xd97f98, NAVY = 0x1f2c62, WALL = 0xeee6d8, RUSTY = [0xffd4a0, 0xf0c090, 0xffdca8, 0xd8b094, 0xb89c8a], BROWN = [0x9c8a80, 0xa89286, 0x8e7e76, 0xb49a8a];
@@ -48,7 +48,7 @@ function sheet() {
   on('mural', (w, h) => { fill('#4f8fc4', 0, 0, w, h); const C = ['#3f6fb8', '#7a58b0', '#d0609a', '#e08a4a', '#e8b84a', '#58b0c0', '#8a4a9a', '#d85a5a']; for (let i = 0; i < 60; i++) { const x = i / 60 * w, t = i / 60, k = h * (.25 + .5 * t + .2 * Math.sin(i * 1.7)); fill(C[(i * 3 + (t * 5 | 0)) % 8], x, h - k, w / 60 + 1, k); fill(C[(i * 5 + 2) % 8], x, h - k * .45, w / 60 + 1, k * .45); } for (let i = 0; i < 26; i++) fill(['#e8b84a', '#e8863a'][i & 1], w * .84 + i * w * .16 / 26, 0, w * .16 / 26 + 1, h); });
   // trays: ribs, brisket with slaw, a burger with tots, wings
   on('food', () => { for (let i = 0; i < 4; i++) { q.save(); q.translate(i * 256, 0); fill('#b4b7b8', 4, 4, 248, 248); fill('#d9b088', 18, 18, 220, 220); const spot = (x, y, a, b, c, t = 0) => { q.fillStyle = c; q.beginPath(); q.ellipse(x, y, a, b, t, 0, 7); q.fill(); }; if (i === 0) for (let k = 0; k < 5; k++) { spot(60 + k * 26, 110, 11, 62, '#4a2016', .15); spot(57 + k * 26, 100, 4, 44, '#8a4226', .15); } if (i === 1) for (let k = 0; k < 6; k++) { spot(80 + k * 14, 90 + k * 8, 44, 13, k % 2 ? '#7a4a38' : '#3a2018', .5); } if (i === 2) { spot(100, 110, 56, 56, '#c98436'); spot(94, 102, 34, 30, '#e0a45a'); } if (i === 3) for (let k = 0; k < 7; k++) spot(70 + (k % 3) * 42, 70 + (k / 3 | 0) * 44, 24, 14, '#a8481e', k); spot(196, 70, 30, 30, '#f0ece4'); spot(196, 70, 23, 23, ['#d8d6b8', '#e8d8a0', '#e8e4dc', '#6a3420'][i]); for (let k = 0; k < 7; k++) spot(178 + (k % 3) * 20, 170 + (k / 3 | 0) * 20, 13, 9, '#d8a04a', k); q.restore(); } });
-  const t = letgo(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  return atlas(c, 1796);
 }
 
 // lower-case letters of a neon script and the capitals below it, each [strokes, how wide]

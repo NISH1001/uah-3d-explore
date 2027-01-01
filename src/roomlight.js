@@ -2,6 +2,7 @@
 // For this the finished room is put into a coarse block of coloured cells, which the picture card can also read blurred: looking a little way out from a surface tells how much stands around it, and of what colour.
 // There can be several such rooms, far from each other: the one somebody is near calls use().
 import * as THREE from 'three';
+import { touch } from './lite.js';
 const MAX = 24;
 const V = n => Array.from({ length: MAX }, () => new THREE[n]());
 export const ROOM = { uCells: { value: null }, uLow: { value: new THREE.Vector3() }, uSize: { value: new THREE.Vector3(1, 1, 1) }, uStep: { value: 1 }, uTo: { value: new THREE.Matrix4() }, uEye: { value: 1 }, uDay: { value: 1 }, uL: { value: V('Vector4') }, uC: { value: V('Vector3') }, uPanel: { value: new THREE.Vector4() }, uPanelAt: { value: new THREE.Vector4() } };
@@ -40,6 +41,7 @@ function fill(W, n, by, low, cell, O, E, F, a, b, c) {
 export const lightRoom = (...a) => atOnce(lightSteps(...a));
 // The same bit by bit; M must keep its shapes until this is through.
 export function* lightSteps(M, low, high, lamps, { cell = .06, more = [], panels } = {}) {
+  if (touch) cell *= 1.25;      // half the cells
   const n = [0, 1, 2].map(i => Math.ceil((high[i] - low[i]) / cell)); let D = new Uint8Array(n[0] * n[1] * n[2] * 4), done = 0; const ink = (r, g, b, k = .7) => [r, g, b].map(v => Math.sqrt(Math.min(1, v * k)) * 255);
   const W = new Uint32Array(D.buffer), four = new Uint8Array(4), word = new Uint32Array(four.buffer), one = c => { four[0] = c[0]; four[1] = c[1]; four[2] = c[2]; return word[0]; }; four[3] = 255;
   const by = [1, n[0], n[0] * n[1]], O = [0, 0, 0], E = [0, 0, 0], F = [0, 0, 0]; for (const s of M.sets.values()) { if (s.indoors !== 'day' || ['glass', 'clear', 'light', 'neon', 'leaf'].includes(s.name)) continue; const P = s.P, H = s.hues.map(c => one(ink(c.r, c.g, c.b))), m = s.n * 3; for (let t = 0; t < m; t += 9) { for (let i = 0; i < 3; i++) { O[i] = P[t + i]; E[i] = P[t + 3 + i] - P[t + i]; F[i] = P[t + 6 + i] - P[t + i]; } const a = Math.min(600, Math.ceil(Math.hypot(E[0], E[1], E[2]) / cell * 1.5) + 1), b = Math.min(600, Math.ceil(Math.hypot(F[0], F[1], F[2]) / cell * 1.5) + 1); fill(W, n, by, low, cell, O, E, F, a, b, H[s.C[t / 3]]); if ((done += a * b / 3 + 100) > 1.5e5) { done = 0; yield 'light fill'; } } }

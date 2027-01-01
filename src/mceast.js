@@ -3,7 +3,7 @@
 // Guessed: every side no photo shows (courtyards, the east sides, most of Encore), which window has its blind down, the front of Twin Peaks, the colours in shade.
 import * as THREE from 'three';
 import { lots } from './town.js';
-import { letgo } from './letgo.js';
+import { atlas } from './letgo.js';
 import { Mould, LAMPS, halos } from './realstuff.js';
 
 const O = [-1860, -1600], Q = Math.PI / 2, dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -60,11 +60,11 @@ const SHEET = 2048;
 class Cards {      // flat pieces that carry a part of the sheet
   constructor() {
     this.pos = []; this.nor = []; this.uv = []; this.col = []; this.at = {}; const c = document.createElement('canvas'); c.width = c.height = SHEET; const q = c.getContext('2d'); let x = 0, y = 0, row = 0;
-    for (const [k, [w, h, W, f]] of Object.entries(DEF).sort((a, b) => b[1][2] * b[1][1] / b[1][0] - a[1][2] * a[1][1] / a[1][0])) { const H = Math.round(W * h / w); if (x + W + 4 > SHEET) { x = 0; y += row + 4; row = 0; } if (y + H > SHEET) throw Error('the sheet of the east side is full at ' + k); q.save(); q.beginPath(); q.rect(x, y, W, H); q.clip(); q.translate(x, y); f(q, W, H); q.restore(); this.at[k] = [x, y, W, H]; x += W + 4; row = Math.max(row, H); } this.canvas = c;
+    for (const [k, [w, h, W, f]] of Object.entries(DEF).sort((a, b) => b[1][2] * b[1][1] / b[1][0] - a[1][2] * a[1][1] / a[1][0])) { const H = Math.round(W * h / w); if (x + W + 4 > SHEET) { x = 0; y += row + 4; row = 0; } if (y + H > SHEET) throw Error('the sheet of the east side is full at ' + k); q.save(); q.beginPath(); q.rect(x, y, W, H); q.clip(); q.translate(x, y); f(q, W, H); q.restore(); this.at[k] = [x, y, W, H]; x += W + 4; row = Math.max(row, H); } this.canvas = c; this.high = y + row + 2;
   }
   // part [u0, v0, u1, v1] of a picture (from its left top), laid between x0..x1, y0..y1 at z in the axes of the mould; deep: so many metres of edge behind loose letters
   put(M, k, x0, x1, y0, y1, z, { part = [0, 0, 1, 1], deep = 0 } = {}) { const [X, Y, W, H] = this.at[k], [a, b, c, d] = part, U = [(X + .5 + a * (W - 1)) / SHEET, (X + .5 + c * (W - 1)) / SHEET], V = [1 - (Y + .5 + d * (H - 1)) / SHEET, 1 - (Y + .5 + b * (H - 1)) / SHEET], v = new THREE.Vector3(); for (let e = deep; ; e -= .03) { for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { v.set(i ? x1 : x0, j ? y1 : y0, z + Math.max(0, e)); if (M.move) v.applyMatrix4(M.move); this.pos.push(v.x, v.y, v.z); v.set(0, 0, x1 > x0 ? 1 : -1); if (M.move) v.transformDirection(M.move); this.nor.push(v.x, v.y, v.z); this.uv.push(U[i], V[j]); const c = e > .001 && e >= deep - 1e-6 || !deep ? 1 : .3; this.col.push(c, c, c); } if (e <= 0) break; } }
-  build() { const o = new THREE.BufferGeometry(); for (const [k, v, n] of [['position', this.pos, 3], ['normal', this.nor, 3], ['uv', this.uv, 2], ['color', this.col, 3]]) o.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); const t = letgo(new THREE.CanvasTexture(this.canvas)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.Mesh(o, new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: .7, alphaTest: .45, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0, name: 'nocollide' })); m.receiveShadow = true; this.canvas = this.pos = this.nor = this.uv = this.col = null; return m; }
+  build() { const o = new THREE.BufferGeometry(); for (const [k, v, n] of [['position', this.pos, 3], ['normal', this.nor, 3], ['uv', this.uv, 2], ['color', this.col, 3]]) o.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); const t = atlas(this.canvas, this.high); const m = new THREE.Mesh(o, new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: .7, alphaTest: .45, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0, name: 'nocollide' })); m.receiveShadow = true; this.canvas = this.pos = this.nor = this.uv = this.col = null; return m; }
 }
 
 // ================= pieces of a front. x runs along it from left to right as one looks at it, y is the height above the sea of the map, z comes out towards one.

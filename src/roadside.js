@@ -2,9 +2,10 @@
 // (tools/build_roadside.py); walls, colours, windows and signs follow street photos of 2026. Guessed: the sides one does not see from the road, what is behind the glass, where lamps, poles and tall
 // signs stand to the metre, and the pictures on the billboards. Nobody can go in.
 import * as THREE from 'three';
-import { letgo } from './letgo.js';
+import { atlas } from './letgo.js';
 import { lots } from './town.js';
 import { Mould, LAMPS } from './realstuff.js';
+import { touch } from './lite.js';
 import { SHEET } from './roadsidesigns.js';
 import { LOOKS, TALL, BOARDS } from './roadsidelooks.js';
 import { lanes } from './midcitystreets.js';
@@ -167,7 +168,7 @@ export function* buildRoadside(K, terrain) {
       const lows = [8.6, 7.6, 7.35, 6.9].map(v => [q[0] + n * .2, y + v, q[1] + c * .2]); if (last && Math.hypot(q[0] - last.q[0], q[1] - last.q[1]) < 75) { hang.forEach((h, i) => cable(last.hang[i], h, .55, .013, 0x2a2c2e)); lows.forEach((h, i) => cable(last.lows[i], h, .75 + i * .12, i ? .024 : .012, 0x17181a)); } last = { x: p.x, z: p.z, q, hang, lows }; } }
 
   yield 'sheet';
-  const map = letgo(new THREE.CanvasTexture(SHEET.draw())); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; const ink = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: .55, alphaTest: .4, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .06, side: THREE.DoubleSide, name: 'nocollide' }); ink.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance*=vColor.rgb;'); };
+  const map = atlas(SHEET.draw(), SHEET.full[0], touch ? .5 : .8);      /* seen from the street, ten metres away and more */ const ink = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: .55, alphaTest: .4, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .06, side: THREE.DoubleSide, name: 'nocollide' }); ink.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance*=vColor.rgb;'); };
   const all = []; for (const p of parts.values()) { yield 'roadside shape'; const g = p.M.build(); if (p.pos.length) { const o = new THREE.BufferGeometry(); for (const [k, v, n] of [['position', p.pos, 3], ['normal', p.nor, 3], ['uv', p.uv, 2], ['color', p.col, 3]]) o.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); const m = new THREE.Mesh(o, ink); m.receiveShadow = true; g.add(m); } g.position.set(p.x, 0, p.z); for (const v of p.M.hard) K.T.hard.push(v.x + p.x, v.y, v.z + p.z); out.add(g); all.push(g); } parts.clear();      // the lists behind the shapes are not needed any more
   out.userData.show = P => { ink.emissiveIntensity = .06 + LAMPS.dark.value * .95; for (const g of all) g.visible = Math.abs(P.x - g.position.x) < 165 + 560; }; return out;
 }

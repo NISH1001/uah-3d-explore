@@ -4,7 +4,7 @@
 // Guessed: the walls nobody took a picture of (the back of the Stax Street houses), what stands on the roofs, how thick things are. The house on the corner and the white one at the east end are shut.
 import * as THREE from 'three';
 import { lots } from './town.js';
-import { letgo } from './letgo.js';
+import { atlas } from './letgo.js';
 import { Mould, LAMPS, dusk, halos } from './realstuff.js';
 
 const Q = Math.PI / 2, OX = -2020, OZ = -1635, X = -2044.3, ROW = 15.77, STAX = 16.18, WHITE = 0xffffff, BLACK = 0x17181a, DARK = 0x2b2826, IRON = 0x2a3032, GREY = 0xaeb3b4, SMOOTH = 0x9fa4a5, ORANGE = 0xd8401c, GREEN = 0x1f3d34, BLUE = 0x5fb2c4;
@@ -85,7 +85,7 @@ const ART = {
 const AT = {}; let SHEET = null;
 function sheet() {
   if (SHEET) return SHEET; const S = 2048, c = document.createElement('canvas'); c.width = c.height = S; const q = c.getContext('2d'); let x = 0, y = 0, high = 0; for (const [k, [w, h, d, draw]] of Object.entries(ART).sort((a, b) => b[1][1] * b[1][2] - a[1][1] * a[1][2])) { const W = Math.ceil(w * d), H = Math.ceil(h * d); if (x + W > S) { x = 0; y += high + 4; high = 0; } high = Math.max(high, H); if (y + H > S) console.error('mcstrip: the sheet is full at', k); q.save(); q.translate(x, y); q.beginPath(); q.rect(0, 0, W, H); q.clip(); draw(q, W, H); q.restore(); AT[k] = [(x + 1) / S, 1 - (y + H - 1) / S, (x + W - 1) / S, 1 - (y + 1) / S]; x += W + 4; }
-  const t = letgo(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return SHEET = t;
+  return SHEET = atlas(c, y + high + 2);
 }
 
 export const MIDDLE = [-2020, -1635], SIGHT = 480;
