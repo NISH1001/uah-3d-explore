@@ -1,10 +1,12 @@
 // Lighter versions of a model that use its own points: only the list of triangles is new, so colours, bones and everything else that hangs on a point stay as they are.
 
-// The same as `thin` below, but worked out beside the game; resolves to the lists.
+// The same as `thin` and `gather` below and `coarse` (coarse.js), but worked out beside the game; resolves to the lists.
+import { coarse } from './coarse.js';
 let team = null, turn = 0, count = 0, rest = 0; const wait = new Map();
-export function thinLater(P, N, part, ix, goals) {
-  const here = () => new Promise(ok => setTimeout(() => ok(thin(P, N, part, ix, goals)))); if (team === null) { try { team = Array.from({ length: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 2)) }, () => { const w = new Worker(new URL('./thinwork.js', import.meta.url), { type: 'module' }); w.onmessage = ({ data }) => { wait.get(data.id)?.[0](data.out); wait.delete(data.id); clearTimeout(rest); if (!wait.size) rest = setTimeout(() => { if (wait.size || !team) return; team.forEach(w => w.terminate()); team = null; }, 5000); }; w.onerror = () => { team = []; for (const [ok, make] of wait.values()) make().then(ok); wait.clear(); }; return w; }); } catch { team = []; } }
-  if (!team.length) return here(); return new Promise(ok => { const id = count++; wait.set(id, [ok, here]); team[turn++ % team.length].postMessage({ id, P, N, part, ix, goals }); });
+export const thinLater = (...a) => aside('thin', a, () => thin(...a)), gatherLater = (P, N, ix, sizes) => aside('gather', [P, N, ix, sizes], () => sizes.map(s => Uint32Array.from(gather(P, N, ix, s)))), coarseLater = (...a) => aside('coarse', a, () => coarse(...a));
+function aside(sort, args, make) {
+  const here = () => new Promise(ok => setTimeout(() => ok(make()))); if (team === null) { try { team = Array.from({ length: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 2)) }, () => { const w = new Worker(new URL('./thinwork.js', import.meta.url), { type: 'module' }); w.onmessage = ({ data }) => { wait.get(data.id)?.[0](data.out); wait.delete(data.id); clearTimeout(rest); if (!wait.size) rest = setTimeout(() => { if (wait.size || !team) return; team.forEach(w => w.terminate()); team = null; }, 5000); }; w.onerror = () => { team = []; for (const [ok, make] of wait.values()) make().then(ok); wait.clear(); }; return w; }); } catch { team = []; } }
+  if (!team.length) return here(); return new Promise(ok => { const id = count++; wait.set(id, [ok, here]); team[turn++ % team.length].postMessage({ id, sort, args }); });
 }
 
 // Quick and rough: of all points within a box of `s` metres the one nearest to their middle stays. P, N: positions and normals (3 numbers each), ix: triangles.

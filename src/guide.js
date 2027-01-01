@@ -46,7 +46,7 @@ export class Guide {
   plan(...a) { this.world(); return drain(this.plan_(...a)); }
   // Room for a person to stand here: nothing solid at chest height, and no water.
   clear(i, j) {
-    const k = i * 1e5 + j, C = this.cells ||= new Map(); let v = C.get(k); if (v === undefined) { const x = i * .8, z = j * .8, T = this.player.terrain; this.ball ||= new RAPIER.Ball(.42); v = !this.player.physics.lakeAt(x, z) && !T.block?.(x, z) && !this.player.physics.world.intersectionWithShape({ x, y: T.floorAt(x, z) + .95, z }, { x: 0, y: 0, z: 0, w: 1 }, this.ball, RAPIER.QueryFilterFlags.ONLY_FIXED | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS); C.set(k, v); } return v;
+    const k = i * 1e5 + j, C = this.cells ||= new Map(); let v = C.get(k); if (v === undefined) { const x = i * .8, z = j * .8, T = this.player.terrain; this.ball ||= new RAPIER.Ball(.42); const l = this.player.physics.lakeAt(x, z); v = !(l && T.floorAt(x, z) < l.level + .3) /* a bridge over it is no water */ && !T.block?.(x, z) && !this.player.physics.world.intersectionWithShape({ x, y: T.floorAt(x, z) + .95, z }, { x: 0, y: 0, z: 0, w: 1 }, this.ball, RAPIER.QueryFilterFlags.ONLY_FIXED | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS); C.set(k, v); } return v;
   }
   // Round whatever stands in the way, over ground without a mapped path. Looks at real walls, cars and trees; good for a hundred metres or so.
   *round_(a, b, max = 45000) {

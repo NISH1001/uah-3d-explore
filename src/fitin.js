@@ -295,7 +295,7 @@ function* furnish(room, ARCH, SHED, at) {
 
   // ---- all lettering in one picture
   const { mats } = room, group = {}; for (const [n, z] of Object.entries(Z)) { const g = group[n] = yield* baking(z.v, mats); if (gear[n]) { const q = yield* gear[n].pieces(mats); g.add(q); } }
-  yield; lettering(words, Z, group); const solid = yield* solids(H); return { solid, put: () => { fill(PARTS.map(n => [room.group[n], group[n]])); Object.assign(room, { gear, lamps, mirrors }); } };
+  yield; lettering(words, Z, group); const solid = yield* solids(H); return { solid, parts: PARTS.map(n => group[n]), put: () => { fill(PARTS.map(n => [room.group[n], group[n]])); Object.assign(room, { gear, lamps, mirrors }); } };
 }
 const LID = new THREE.MeshBasicMaterial();      // a prism needs a real material to get a top
 

@@ -23,7 +23,7 @@ export function bare(renderer, f) { const e = renderer.toneMappingExposure; rend
 const LATER = { later: true }, LARGE = .8;
 export class Ready {
   constructor(renderer, U) {
-    Object.assign(this, { renderer, U, on: false, n: 0, most: 24, left: 24, last: 0, missing: 0, was: 0, shade: false, where: 0, free: false, small: 0, room: +(/[?&]room=(\d+)/.exec(location.search)?.[1] || 1), slow: false, swift: 0, single: !renderer.extensions.has('KHR_parallel_shader_compile'), rest: 0, then: 0, plains: new WeakMap(), fly: new Set() });
+    Object.assign(this, { renderer, U, on: false, n: 0, most: 24, left: 24, last: 0, missing: 0, was: 0, shade: false, where: 0, free: false, small: 0, room: +(/[?&]room=(\d+)/.exec(location.search)?.[1] || 1), slow: false, swift: 0, single: !renderer.extensions.has('KHR_parallel_shader_compile'), rest: 0, then: 0, plains: new WeakMap(), dressed: new WeakSet(), spent: 0, pace: 5, hurry: () => false, fly: new Set() });
     const me = this, list = renderer.info.programs, draw = renderer.renderBufferDirect;
     list.push = function (p) {
       const get = p.getUniforms; p.there = 0; p.since = performance.now(); let asked = -1; me.fly.add(p); if (me.single) { const there = fence(renderer); p.isReady = () => !p.program || there(); }
@@ -35,12 +35,22 @@ export class Ready {
     };
     renderer.renderBufferDirect = function (camera, scene, geometry, material, object, group) {
       if (!me.on || scene !== null && material.colorWrite === false || me.where || object.whole_) return draw(camera, scene, geometry, material, object, group);
+      if (scene !== null && me.waits(material)) { me.missing++; return; }
       const t = scene === null ? null : renderer.getRenderTarget(); me.where = scene === null ? 4 : t === null ? 1 : t.isXRRenderTarget ? 2 : 0;
       try { if ((me.slow || me.single) && me.where && (me.fly.size >= me.room || me.last < me.then) && !renderer.properties.get(material).programs) throw LATER; me.free = !material.isMeshStandardMaterial && scene !== null; draw(camera, scene, geometry, material, object, group); } catch (e) {
         if (e !== LATER) throw e; if (scene === null) { me.shade = true; return; } me.missing++;
         const q = me.plain(material, object, geometry); if (q) try { me.free = true; draw(camera, scene, geometry, q, object, group); } catch (e) { if (e !== LATER) throw e; const l = me.last_(material, q); if (l) try { draw(camera, scene, geometry, l, object, group); } catch (e) { if (e !== LATER) throw e; } } finally { me.free = false; }
       } finally { me.where = 0; me.free = false; }
     };
+  }
+  // Several large pictures handed to the chip in one frame stop the game for a tenth of a second. So what is seen for the first time comes into sight once its pictures are there, and they take `pace` ms of a frame. One that takes longer is paid for by the next frames (`spent`). Everybody who hands over pictures ahead of time keeps to the same account (`full`, `send`: src/warm.js, src/letgo.js).
+  // Whoever waits to arrive sees nothing yet, and gets them all at once (`hurry`). What has been seen once never waits again.
+  get full() { return this.spent >= this.pace && !this.hurry(); }
+  send(t) { const t0 = performance.now(); this.renderer.initTexture(t); this.spent += performance.now() - t0; }
+  waits(m) {
+    if (this.dressed.has(m)) return false; const { renderer } = this;
+    for (const k in m) { const t = m[k]; if (!t?.isTexture || t.isRenderTargetTexture || t.isVideoTexture || !t.version || renderer.properties.get(t).__webglTexture) continue; if (this.full) return true; if (t.image && t.image.complete !== false) this.send(t); }
+    this.dressed.add(m); return false;
   }
   // Is the first picture still being dressed, or was something missing in the last one?
   get busy() { return !this.on || this.was > 0; }
@@ -52,7 +62,7 @@ export class Ready {
     for (const p of this.fly) { if (!p.program) { this.fly.delete(p); continue; } const old = t - p.since; if (p.done ||= p.isReady()) { this.fly.delete(p); if (this.single && old > 60) this.then = t + Math.max(60, old * this.rest); if (old < 60) this.swift++; else this.swift = 0; } else if (old > 100 + d) { this.slow = true; this.swift = 0; } } if (this.swift > 12) this.slow = false;      // not known, or known again
     if (this.single) this.room = this.slow ? 1 : 3;      // `rest`: how long the pictures go on undisturbed between two, in times of what the last one took
     this.left = this.slow ? +!(this.n % 3) : this.most; this.small = this.slow ? 3 : this.most;      // small: the plain and the cheap ones
-    this.was = this.missing; this.missing = 0;
+    this.was = this.missing; this.missing = 0; this.spent = Math.max(0, Math.min(this.spent, 8 * this.pace) - this.pace);
   }
   // The plain dress of a large thing: its colour or picture in the light of the sun and the sky. `plain_`: the colour for those that have none of their own, such as water; the sky, far beyond the haze, takes the colour of that.
   // `key_`: the picture is no picture but says which ground lies where; this turns it into colours.
