@@ -12,6 +12,7 @@ import { patchPicture } from './lunapatches.js';
 import { Tour, pages } from './lunatour.js';
 import { TOUR, SAY, ASK } from './lunalines.js';
 
+const HEARD = 14, CLOSE = .8, BESIDE = .6;      // metres: who is silent while she speaks; how near she comes to the one she leads. Radians: how far beside one's own figure she is seen
 const TALL = 1.5, SIZE = TALL / 1.75, PACE = 1.4, turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), ease = (r, dt) => 1 - Math.exp(-r * dt), lim = (x, a, b) => Math.max(a, Math.min(b, x)), face = (x, z, a, b) => Math.atan2(x - a, z - b), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), rnd = (a, b) => a + Math.random() * (b - a);
 const inHall = p => { const [s, t] = back(p.x, p.z); return s > .3 && s < LEN - .2 && t > T0 && t < T1 && Math.abs(p.y - FLOOR) < 1.8; };
 
@@ -27,7 +28,7 @@ export class Luna {
   constructor(hub, home, look) {
     Object.assign(this, { hub, on: true, hidden: true, v: 0, phase: 0, lookY: 0, lookX: 0, wave: 0, talk: 0, smile: .2, blink: 0, wink: 2, seed: rnd(0, 9), waved: false, met: false, path: [], k: 0, side: 0, pts: [], ride: 0 });
     this.home = { x: home[0], z: home[1], w: .5 }; this.pos = new THREE.Vector3(home[0], FLOOR, home[1]); this.h = this.rest = face(...home, ...look); this.g = new THREE.Group(); this.g.visible = false;
-    this.tour = new Tour(TOUR, SAY, { say: (t, s) => this.say(t, s), go: i => this.goTo(i), lead: i => this.take(i), loose: () => this.loose(), home: () => this.goHome(), turn: i => { this.show = { i, left: 2.6, yaw: null }; } }); this.touched = () => { if (this.led && this.hub.touch) this.tour.took(); };
+    this.tour = new Tour(TOUR, SAY, { say: (t, s) => this.say(t, s), go: i => this.goTo(i), lead: i => this.take(i), loose: () => this.loose(), home: () => this.goHome(), turn: i => { this.show = { i, left: 2.6, yaw: null }; } }); this.touched = e => { const s = this.finger; if (e.type === 'pointerdown') this.finger = { x: e.clientX, y: e.clientY, t: e.timeStamp }; else if (s && this.led && this.hub.touch && e.timeStamp - s.t < 350 && Math.hypot(e.clientX - s.x, e.clientY - s.y) < 12) this.tour.took(); }; /* a tap on the ground, not looking round */
   }
   // ---- coming and going
   async load(job) {
@@ -39,7 +40,7 @@ export class Luna {
     this.meshes = []; const ball = new THREE.Sphere(new THREE.Vector3(0, TALL / 2, 0), 1.1); root.traverse(o => { if (!o.isMesh) return; const m = mats[o.name.split(/[._]/)[0]]; if (!m) return; o.material = m; o.castShadow = o.receiveShadow = false; o.boundingSphere = ball.clone(); o.geometry.boundingSphere = ball.clone(); o.userData.whole = true; this.meshes.push(o); }); await job.rest(); if (less) this.thin(this.meshes.find(o => o.name === 'Hair')); await job.rest();
     this.faces = this.meshes.filter(o => o.morphTargetDictionary); this.rig = new Rig(root); this.g.add(root); this.tag = card('Luna J.'); this.tag.position.y = TALL + .14; this.shade = contact([[0, 0, .42, .38, 0, .34], [0, -.03, .22, .23, 0, .42]], .012); this.g.add(this.tag, this.shade); this.put(); hub.scene.add(this.g); this.pose(0, 0);
     await job.draw(() => R.initTexture(this.tag.material.map)); await hub.settle(job, this.meshes); await job.each([...this.meshes, this.tag], o => hub.dot(o));
-    const P = hub.physics, w = P.world; this.body = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(this.pos.x, this.pos.y, this.pos.z)); this.col = w.createCollider(RAPIER.ColliderDesc.capsule(.52 * SIZE, .22).setTranslation(0, .85 * SIZE, 0), this.body).handle; P.folk.set(this.col, this); this.guard = () => this.slow(); hub.guide.pause = this.guard; hub.guide.touring = this.touring = () => this.tour.state === 'lead' || this.tour.state === 'tell' && !this.tour.off; /* hands off, but there: src/idle.js */ R.domElement.addEventListener('pointerdown', this.touched, true); this.ready = true;
+    const P = hub.physics, w = P.world; this.body = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(this.pos.x, this.pos.y, this.pos.z)); this.col = w.createCollider(RAPIER.ColliderDesc.capsule(.52 * SIZE, .22).setTranslation(0, .85 * SIZE, 0), this.body).handle; P.folk.set(this.col, this); this.guard = () => this.slow(); hub.guide.pause = this.guard; hub.guide.touring = this.touring = () => this.tour.state === 'lead' || this.tour.state === 'tell' && !this.tour.off; /* hands off, but there: src/idle.js */ for (const k of ['pointerdown', 'pointerup']) R.domElement.addEventListener(k, this.touched, true); (hub.people.guests ||= new Set()).add(this); this.ready = true;
   }
   // phones: three strips of hair in five
   thin(o) {
@@ -47,27 +48,37 @@ export class Luna {
     const L = []; for (let t = 0; t < I.length; t += 3) if ((top(I[t]) * 2654435761 >>> 0) % 5 < 3) L.push(I[t], I[t + 1], I[t + 2]); g.setIndex(L);
   }
   free() {
-    const { hub } = this; this.ready = false; if (this.led) { const G = hub.guide, t = this.led; this.led = null; if (G.to === t) G.stop(); } if (hub.guide.pause === this.guard) hub.guide.pause = hub.guide.touring = null; hub.renderer.domElement.removeEventListener('pointerdown', this.touched, true); if (hub.acts.on && hub.acts.now?.luna) hub.acts.close();
+    const { hub } = this; this.ready = false; this.calm(false); if (this.led) { const G = hub.guide, t = this.led; this.led = null; if (G.to === t) G.stop(); } if (hub.guide.pause === this.guard) hub.guide.pause = hub.guide.touring = null; for (const k of ['pointerdown', 'pointerup']) hub.renderer.domElement.removeEventListener(k, this.touched, true); hub.people.guests?.delete(this); if (hub.acts.on && hub.acts.now?.luna) hub.acts.close();
     if (this.body) { hub.physics.folk.delete(this.col); hub.physics.world.removeRigidBody(this.body); this.body = null; } this.hush(); if (this.tag) { this.g.remove(this.tag); this.tag.material.map.dispose(); this.tag.material.dispose(); } /* all name tags of the game share one shape: it stays */ hub.drop(this.g); if (this.root && !this.g.children.length) hub.drop(this.root); for (const o of this.meshes || []) o.skeleton?.dispose(); for (const m of Object.values(this.mats || {})) m.dispose(); for (const t of this.tex || []) { t.dispose(); t.version = 0; /* src/asleep.js may still know it: it is not to be sent again */ t.image?.close?.(); }
   }
   // ---- words
+  // a tour goes on, and she is the one to ask, not the plaques
+  get leads() { return this.tour.on && dist(this.hub.player.pos, this.pos) < 9; }
   hush() { const b = this.bubble; if (!b) return; this.g.remove(b); b.material.map.dispose(); b.material.dispose(); this.bubble = null; }
   say(text, s) { this.hush(); this.bubble = card(text, true); this.bubble.position.y = TALL + .32; this.g.add(this.bubble); this.talk = Math.max(.8, s - .7); this.left = s; }
   tell(list) { this.own = pages(list); this.t = 0; }
+  // While she speaks, and on the way between two stops, nobody near her talks over her (`still_`: src/people.js).
+  calm(on) { const near = new Set(on ? this.others().filter(p => dist(p.pos, this.pos) < HEARD) : []); for (const p of this.silent || []) if (!near.has(p)) p.still_ = false; for (const p of near) p.still_ = true; this.silent = near; }
   // What O offers close to her. Nothing of it opens by itself.
   offer(p) {
-    if (!this.ready || this.hidden || Math.abs(p.y - this.pos.y) > 1.5 || this.hub.player.mode !== 'walk') return null; const d = dist(p, this.pos); if (d > (this.tour.state === 'paused' ? 5.5 : 2.7) || this.hub.acts.off(this.pos) > 1.15 || this.tour.state === 'lead' && this.led) return null;
+    if (!this.ready || this.hidden || Math.abs(p.y - this.pos.y) > 1.5 || this.hub.player.mode !== 'walk') return null; const d = dist(p, this.pos); if (d > (this.tour.state === 'paused' ? 5.5 : 2.7) || this.hub.acts.off(this.pos) > (this.tour.on ? 2.2 : 1.15) || this.tour.state === 'lead' && this.led) return null;
     return { who: true, luna: true, title: 'Luna J.', hint: 'talk to Luna J.', at: { x: this.pos.x, y: this.pos.y + 1.15, z: this.pos.z }, r: .35, actions: [{ label: 'Talk to Luna J.', run: () => this.greet() }] };
   }
   greet() {
     const T = this.tour, A = this.hub.acts, ask = { label: 'Ask something', more: () => ({ title: 'Ask Luna', actions: ASK.map(([q, a]) => ({ label: q, run: () => this.tell(a) })) }) }, menu = actions => A.open({ luna: true, who: true, title: 'Luna J.', at: { x: this.pos.x, y: this.pos.y + 1.15, z: this.pos.z }, r: .35, actions });
-    if (T.on) { const last = T.told && T.i + 1 >= TOUR.length; return menu([{ label: T.told ? last ? 'That was the last stop' : `Go on to ${TOUR[T.i + 1].name}` : `Go on with ${TOUR[T.i].name}`, run: () => T.next() }, ask, { label: 'End the tour', run: () => T.end() }]); }
-    this.wave = 0; this.say(this.met ? SAY.again[0] : SAY.hello[0], 5); this.met = true; menu([{ label: 'Take the tour', run: () => { this.own = null; T.start(); } }, ask, { label: 'Just looking around', run: () => this.tell(SAY.free) }]);
+    if (T.on) { const here = T.told || T.state === 'tell', last = here && T.i + 1 >= TOUR.length; return menu([{ label: here ? last ? 'That was the last stop' : `Go on to ${TOUR[T.i + 1].name}` : `Go on with ${TOUR[T.i].name}`, run: () => T.next() }, ask, { label: 'End the tour', run: () => T.end() }]); }
+    if (this.hub.player.third) this.show = { i: -1, left: 2, yaw: null }; /* else one's own figure stands before her */ this.wave = 0; this.say(this.met ? SAY.again[0] : SAY.hello[0], 5); this.met = true; menu([{ label: 'Take the tour', run: () => { this.own = null; T.start(); } }, ask, { label: 'Just looking around', run: () => this.tell(SAY.free) }]);
   }
   // ---- where to
   // A way from where she stands: straight to the furthest corner nothing stands before, and on from there.
   route(to, end) {
-    const L = way(this.node(), to); L.unshift(spot(this.node())); let i = Math.min(L.length - 1, 3); while (i > 0 && !this.straight(this.pos, L[i])) i--; this.path = [...L.slice(i), ...(end ? [end] : [])]; this.goal = to; this.k = 0; this.side = 0; this.stood = 0; this.there = false;
+    const L = way(this.node(), to); L.unshift(spot(this.node())); let i = Math.min(L.length - 1, 3); while (i > 0 && !this.straight(this.pos, L[i])) i--; this.path = this.round([...L.slice(i), ...(end ? [end] : [])]); this.goal = to; this.k = 0; this.side = 0; this.stood = 0; this.there = false;
+  }
+  // Whoever she leads stands right on the way she takes from a stop: she goes round them, where there is room.
+  round(L) {
+    const P = this.hub.player.pos, off = (a, b) => { const x = b.x - a.x, z = b.z - a.z, k = lim(((P.x - a.x) * x + (P.z - a.z) * z) / (x * x + z * z || 1), 0, 1); return Math.hypot(a.x + x * k - P.x, a.z + z * k - P.z); }; if (dist(P, this.pos) > 4 || L.length < 2) return L;
+    const from = { x: this.pos.x, z: this.pos.z }, j = dist(L[0], P) < 1 ? 1 : 0, to = L[j]; if (this.straight(from, to, .27) && off(from, to) > .8) return L.slice(j); let best = null, m = 1e9;
+    for (const r of [1, 1.3, 1.7]) for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, q = { x: P.x + Math.cos(a) * r, z: P.z + Math.sin(a) * r, w: .35 }, d = dist(from, q) + dist(q, to); if (d >= m || off(from, q) < Math.min(.8, dist(from, P) - .02) || off(q, to) < .8 || !this.straight(from, q, .27) || !this.straight(q, to, .27)) continue; m = d; best = q; } return best ? [best, ...L.slice(j)] : L;
   }
   node() { let b = 'pass', m = 1e9; for (const n in N.nodes) { const p = spot(n), d = dist(p, this.pos); if (d < m && inHall({ ...p, y: FLOOR })) { m = d; b = n; } } return b; }
   // nothing solid on the straight line, half a metre free on both sides
@@ -75,7 +86,7 @@ export class Luna {
   // At a stop she stands beside the one she leads, nearer to what it is about, where nobody is.
   beside(i) {
     const s = TOUR[i], p = spot(s.node), a = Math.atan2(s.look[1] - p.z, s.look[0] - p.x), who = this.others(); let best = null, m = 1e9;
-    for (const r of [1.7, 1.45, 2]) for (const k of [.55, -.55, .9, -.9, 1.3, -1.3, .2, 1.8, -1.8]) { const q = { x: p.x + Math.cos(a + k) * r, z: p.z + Math.sin(a + k) * r, w: .3 }; if (!this.straight(p, q, .27)) continue; const c = Math.abs(Math.abs(k) - .7) + Math.abs(r - 1.7) * 2 + (who.some(o => dist(o.pos, q) < .8) ? 4 : 0); if (c < m) { m = c; best = q; } } return best || { x: p.x + .5, z: p.z, w: .3 };
+    for (const r of [1.7, 1.45, 2]) for (const k of [.55, -.55, .9, -.9, 1.3, -1.3, .2, 1.8, -1.8]) { const q = { x: p.x + Math.cos(a + k) * r, z: p.z + Math.sin(a + k) * r, w: .3 }; if (!this.straight(p, q, .27)) continue; const c = Math.abs(Math.abs(k) - .7) + Math.abs(r - 1.7) * 2 + (who.some(o => dist(o.pos, q) < .8) ? 4 : 0) + (who.some(o => dist(o.pos, { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2 }) < .6) ? 3 : 0); if (c < m) { m = c; best = q; } } return best || { x: p.x + .5, z: p.z, w: .3 };
   }
   others() { return [...(this.hub.visitors?.life?.on || []), ...(this.hub.people?.list || [])].filter(p => p.on && !p.hidden); }
   goTo(i) { this.own = null; this.route(TOUR[i].node, this.beside(i)); }
@@ -95,14 +106,19 @@ export class Luna {
     if (this.led && hub.guide.to !== this.led) { const was = this.led; this.led = null; if (dist(P.cur, was) > 1.8) this.tour.took(); } else if (this.tour.state === 'tell' && !this.tour.off && hub.guide.steered && !A.on) this.tour.took();
     if (!(held && A.idle?.())) { this.walk(dt); if (this.left > 0 && (this.left -= dt) <= 0) this.hush(); if (this.talk > 0) this.talk -= dt; if (this.own && (this.t -= dt) <= 0) { const q = this.own.shift(); if (q) { this.t = q.s; this.say(q.t, q.s); } else this.own = null; } } else this.v *= 1 - ease(8, dt);
     this.tour.step(dt, { near: d, here, she: this.there || !this.path.length, they: !this.led && !!this.seek, held }); if (!this.body) return;
-    this.face_(dt);
+    this.calm(!!this.bubble || this.tour.state === 'lead' || this.tour.state === 'tell'); if (here && (this.tour.on || this.path.length)) this.apart(dt); this.face_(dt);
     // at the door: a look, and once in a visit a small wave
     if (this.tour.state === 'home' && here && !this.waved && d < 7.5 && Math.abs(turn(this.h, face(this.pos.x, this.pos.z, P.pos.x, P.pos.z))) < 1.3) { this.waved = true; this.wave = 2; }
     this.put(); if (seen && hub.camera.position.distanceToSquared(this.pos) < 4900) this.pose(dt, time);
   }
   // Whoever she has led to a stop is turned towards it, and her, until they look round by themselves.
   face_(dt) {
-    const f = this.show; if (!f) return; const P = this.hub.player, l = TOUR[f.i].look, a = face(P.pos.x, P.pos.z, this.pos.x, this.pos.z), b = face(P.pos.x, P.pos.z, l[0], l[1]), d = turn(P.yaw, a + lim(turn(a, b), -.55, .55)); if ((f.left -= dt) < 0 || this.tour.state !== 'tell' || this.tour.off || f.yaw !== null && Math.abs(turn(P.yaw, f.yaw)) > .002 || Math.abs(d) < .02) { this.show = null; return; } P.yaw += d * (1 - Math.exp(-3 * dt)); f.yaw = P.yaw;
+    const f = this.show; if (this.up != null && this.tour.state !== 'tell') { const P = this.hub.player; if (Math.abs(P.pitch - this.up) > .002 || Math.abs(P.pitch + .06) < .004) this.up = null; else this.up = P.pitch += (-.06 - P.pitch) * (1 - Math.exp(-2 * dt)); } /* eyes down again on the way */ if (!f) return; const P = this.hub.player, l = f.i < 0 ? [this.pos.x, this.pos.z] : TOUR[f.i].look, a = face(P.pos.x, P.pos.z, this.pos.x, this.pos.z), b = face(P.pos.x, P.pos.z, l[0], l[1]), to = lim(turn(a, b), -BESIDE, BESIDE), side = f.side ||= Math.abs(to) > .05 ? Math.sign(to) : Math.sign(turn(a, P.yaw)) || 1, d = turn(P.yaw, a + (P.third ? side * BESIDE : to)); if ((f.left -= dt) < 0 || f.i >= 0 && (this.tour.state !== 'tell' || this.tour.off) || f.yaw !== null && Math.abs(turn(P.yaw, f.yaw)) > .002 || f.i < 0 && Math.abs(d) < .02) { this.show = null; return; } P.yaw += d * (1 - Math.exp(-3 * dt)); f.yaw = P.yaw; if (f.i >= 0) { const up = lim(Math.atan2(l[2] - 1.6, Math.hypot(l[0] - P.pos.x, l[1] - P.pos.z)) - .28, -.06, .3); P.pitch += (up - P.pitch) * (1 - Math.exp(-2.5 * dt)); this.up = P.pitch; }
+  }
+  // She never walks through the one she leads: too near, and she gives way, backwards or to the side where there is room.
+  apart(dt) {
+    const P = this.hub.player.pos, x = this.pos.x - P.x, z = this.pos.z - P.z, d = Math.hypot(x, z); if (d >= CLOSE) { this.tightly = 0; return; } this.tightly = (this.tightly || 0) + dt; if (d > (this.tightly > 5 ? .45 : this.tightly > 2 ? .58 : CLOSE)) return; /* no room here: then closer, rather than not at all */ const a = d > .01 ? Math.atan2(z, x) : this.h, m = Math.min(CLOSE - d, 2.2 * dt);
+    for (const k of [0, .7, -.7, 1.3, -1.3]) { const q = { x: this.pos.x + Math.cos(a + k) * m, z: this.pos.z + Math.sin(a + k) * m }; if (!this.straight(this.pos, { x: this.pos.x + Math.cos(a + k) * .3, z: this.pos.z + Math.sin(a + k) * .3 }, .22)) continue; this.pos.x = q.x; this.pos.z = q.z; return; }
   }
   // the floor under her: the capsule stands on a low deck
   ground() { const h = this.hub.physics.world.castRay(new RAPIER.Ray({ x: this.pos.x, y: this.pos.y + .9, z: this.pos.z }, { x: 0, y: -1, z: 0 }), 1.6, true, RAPIER.QueryFilterFlags.ONLY_FIXED | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS); return h ? lim(this.pos.y + .9 - h.timeOfImpact, FLOOR, FLOOR + .8) : FLOOR; }
