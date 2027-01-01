@@ -33,9 +33,12 @@ const middle = p => [p.x0 + p.nx - 1, p.z0 + p.nz - 1];
 // Before the ground is made: streets, trees and ponds join the lists of the whole map.
 export async function openMidcity(world, d, touch) {
   await Promise.all(d.parts.map(async p => { p.h = await unpack(p.z, p.nx, p.nz); const i = new Image(); i.src = 'data:image/png;base64,' + p.ground; await i.decode(); p.image = i; }));
-  for (const r of d.roads) r.lines = true; for (const r of d.roads) if (r.id === 659440056) for (const q of r.pts) if (q[1] < -1575 && q[1] > -1720) q[0] -= 1.5;      // the map has this street a little east of its middle between the parked cars
+  for (const r of d.roads) { r.lines = true; if (r.id === 7805502) r.off = 5.5; /* a striped wedge lies between its two ways: see midcitystreets.js */ } for (const r of d.roads) if (r.id === 659440056) for (const q of r.pts) if (q[1] < -1575 && q[1] > -1720) q[0] -= 1.5;      // the map has this street a little east of its middle between the parked cars
   world.roads.push(...d.roads);      // their paint is in midcitystreets.js
-  openRoadside(d); SPOTS.push(...d.cars || []);
+  openRoadside(d);
+  // A car the scan found in a lane of a street with a name, standing along it, was waiting at the lights that day: it is not parked there.
+  const lanes = d.roads.filter(r => r.name && r.w >= 7), waiting = ([x, z, h]) => lanes.some(r => r.pts.some((b, i) => { if (!i) return false; const a = r.pts[i - 1], X = b[0] - a[0], Z = b[1] - a[1], L = X * X + Z * Z || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * X + (z - a[1]) * Z) / L)); return Math.hypot(x - a[0] - X * t, z - a[1] - Z * t) < r.w / 2 + 1.5 && Math.abs(Math.sin(Math.atan2(X, Z) - h)) < .3; }));
+  SPOTS.push(...(d.cars || []).filter(c => !waiting(c)));
   d.wood = d.trees.filter(t => !mine(t[0], t[1]) && !roadsideTree(t) && !partTree(t) && !lotTree(t) && !golfTree(t) && !courtTree(t) && !(t[0] > 736 && t[0] < 747 && t[1] > -1329 && t[1] < -1296 || t[0] === 688.5 && t[1] === -1296.5)      /* three in the lanes of University Drive */).map(t => Object.assign([...t], { own: true })); for (const t of d.wood) t.later = later(t); world.trees.push(...d.wood);      // later: solid as soon as they are drawn, not from the start
   moreIslands(onTar(d.parts.filter(p => p.x0 < WEST), d.wood).filter(t => !bakeryTree(t) && !joesTree(t)));
   for (const w of d.water) world.water.push({ level: w.y, pts: w.pts, small: true, name: w.id === 1014427446 ? "Joe's Tradin' Pond" : '' });
