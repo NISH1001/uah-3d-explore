@@ -5,8 +5,11 @@ import { Deck, Q, T } from './bridge.js';
 import noise from './noise.glsl.js';
 import { garage } from './garage.js';
 
-// Of a picture that only says what lies where, just the red and the green are read: half the memory.
-export function redGreen(d) { const o = new Uint8Array(d.length / 2); for (let i = 0, k = 0; i < d.length; i += 4) { o[k++] = d[i]; o[k++] = d[i + 1]; } return o; }
+// Of a picture that only says what lies where, two bits a dot are kept: 1 is black top (red), 2 a path (green), 3 both. `least`: how strong the colour has to be.
+export class Marks {
+  constructor(d, least = 120) { const n = d.length / 4, b = this.b = new Uint8Array(Math.ceil(n / 4)); for (let i = 0, k = 0; i < n; i++, k += 4) b[i >> 2] |= ((d[k] > least ? 1 : 0) | (d[k + 1] > least ? 2 : 0)) << (i & 3) * 2; }
+  at(i) { return this.b[i >> 2] >> (i & 3) * 2 & 3; }
+}
 // What lies where on a piece of ground, to be asked again and again: of 1024 x 1024 dots only the answers are kept, one bit for each, 0.4 MB instead of 2. `k`: row * 1024 + column.
 export class Surface {
   constructor(d) { const n = d.length / 4, A = this.tar_ = new Uint8Array(n / 8), P = this.paved_ = new Uint8Array(n / 8), H = this.hard_ = new Uint8Array(n / 8); for (let k = 0, i = 0; k < n; k++, i += 4) { const r = d[i], g = d[i + 1]; if (r < 91 && g < 91) continue; const m = r > g ? r : g, j = k >> 3, b = 1 << (k & 7); if (r > 120) A[j] |= b; if (m > 120) P[j] |= b; if (m > 90) H[j] |= b; } }
@@ -36,9 +39,9 @@ export class Terrain {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.setAttribute('normal', new THREE.BufferAttribute(leans(pos, idx), 3));
     const mask = paintMask(world, this, surface);
-    this.mask = mask.image; this.drawn = mask;
-    const sc = document.createElement('canvas'); sc.width = sc.height = 1024; const sq = sc.getContext('2d', { willReadFrequently: true }); sq.drawImage(mask.image, 0, 0, 1024, 1024); this.surf = new Surface(sq.getImageData(0, 0, 1024, 1024).data);
-    const mat = new THREE.MeshStandardMaterial({ roughness: 1 }); mat.plain_ = 0x8b8a70;
+    this.mask = mask.image; this.drawn = mask; aerial.userData.soft = 2.5;      // as it is read below; for src/farground.js
+    const sc = document.createElement('canvas'); sc.width = sc.height = 1024; const sq = sc.getContext('2d', { willReadFrequently: true }); sq.drawImage(mask.image, 0, 0, 1024, 1024); this.surf = new Surface(sq.getImageData(0, 0, 1024, 1024).data); sc.width = sc.height = 0;      // 4 MB a ground, given back now and not when the browser next cleans up
+    const mat = new THREE.MeshStandardMaterial({ roughness: 1 }); mat.plain_ = 0x5c6054;      // between lawn and road: its real colours are all made in the program below
     mat.onBeforeCompile = s => {
       s.uniforms.uMask = { value: mask }; s.uniforms.uAerial = { value: aerial };
       s.uniforms.uRect = { value: new THREE.Vector4(x0, z0, this.w, this.d) };
@@ -67,12 +70,16 @@ c=mix(c,vec3(.72),smoothstep(.4,.6,m.b)*smoothstep(.3,.6,max(m.r,m.g))*(.75+.25*
   join(parts) {
     this.more = parts; const G = this.g, x1 = Math.max(G.x0 + this.w, ...parts.map(p => p.g.x0 + p.w)), z1 = Math.max(G.z0 + this.d, ...parts.map(p => p.g.z0 + p.d)), x0 = Math.min(G.x0, ...parts.map(p => p.g.x0)), z0 = Math.min(G.z0, ...parts.map(p => p.g.z0)); this.all = { x0, z0, w: x1 - x0, d: z1 - z0 };
     for (const p of parts) this.mesh.add(p.mesh);
+    // which parts reach into each square of 64 m, in their order: `part` is asked for every height off the old ground, and looking through forty parts each time took a tenth of a second of the start
+    const C = 64, nx = Math.floor((x1 - x0) / C) + 1, nz = Math.floor((z1 - z0) / C) + 1, cells = new Array(nx * nz).fill(null); for (const p of parts) { const i0 = Math.floor((p.g.x0 - x0) / C), i1 = Math.floor((p.g.x0 + p.w - x0) / C), j0 = Math.floor((p.g.z0 - z0) / C), j1 = Math.floor((p.g.z0 + p.d - z0) / C); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) (cells[j * nx + i] ||= []).push(p); } this.cells = { C, nx, nz, x0, z0, l: cells };
   }
   on(x, z, m = 0) { const g = this.g; return x >= g.x0 + m && z >= g.z0 + m && x <= g.x0 + this.w - m && z <= g.z0 + this.d - m; }
   // Is this on any of the ground, at least m from where all of it ends?
-  inside(x, z, m = 0) { if (this.on(x, z, m)) return true; if (!this.more) return false; const any = (a, b) => this.on(a, b) || this.more.some(p => p.on(a, b)); return any(x, z) && (!m || any(x - m, z) && any(x + m, z) && any(x, z - m) && any(x, z + m) && any(x - m, z - m) && any(x + m, z - m) && any(x - m, z + m) && any(x + m, z + m)); }
+  inside(x, z, m = 0) { if (this.on(x, z, m)) return true; if (!this.more) return false; const l = this.near(x, z); if (l) for (let k = 0; k < l.length; k++) if (l[k].on(x, z, m)) return true; const any = (a, b) => this.on(a, b) || this.part(a, b) !== this; return any(x, z) && (!m || any(x - m, z) && any(x + m, z) && any(x, z - m) && any(x, z + m) && any(x - m, z - m) && any(x + m, z - m) && any(x - m, z + m) && any(x + m, z + m)); }
   // The part a spot is on.
-  part(x, z) { return this.more && !this.on(x, z) && this.more.find(p => p.on(x, z)) || this; }
+  part(x, z) { if (!this.more || this.on(x, z)) return this; const l = this.near(x, z); if (l) for (let k = 0; k < l.length; k++) if (l[k].on(x, z)) return l[k]; return this; }
+  // The parts that reach into the square of a spot, or nothing.
+  near(x, z) { const c = this.cells, i = Math.floor((x - c.x0) / c.C), j = Math.floor((z - c.z0) / c.C); return i >= 0 && j >= 0 && i < c.nx && j < c.nz ? c.l[j * c.nx + i] : null; }
   // Black top, not a footpath and not grass.
   tar(x, z) { const p = this.part(x, z), i = Math.floor((x - p.g.x0) / p.w * 1024), j = Math.floor((z - p.g.z0) / p.d * 1024); return i >= 0 && j >= 0 && i < 1024 && j < 1024 && p.surf.tar(j * 1024 + i); }
   paved(x, z) { const q = this.part(x, z); if (q !== this) return q.paved(x, z); const i = Math.floor((x - this.g.x0) / this.w * 1024), j = Math.floor((z - this.g.z0) / this.d * 1024), k = j * 1024 + i; return i >= 0 && j >= 0 && i < 1024 && j < 1024 && this.surf.paved(k); }

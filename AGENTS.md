@@ -103,6 +103,7 @@ regions.add({ name: 'My place', gap: p => metres, load: async job => {}, unload:
 - Shapes that several areas use, such as the model of a tree, are told to `lasting()` in `src/areas.js`. Without it they lose their points everywhere as soon as one of the areas goes.
 - What other files read from an area (paths, names, trunks of trees, the ground under it) is made at the start, not inside the generator.
 - The inside of a building only has to be hidden while nobody is near (`group.visible = false`). `src/asleep.js` does the rest for every building: shapes and pictures that are hidden and far away leave the graphics chip after a minute and are back before they are seen. It knows no building by name or place, and it has to stay that way (`node tools/asleep_test.mjs`). Signs made with `later()` in `src/letgo.js` can be painted again and look the same each time.
+- Pictures that are painted once (`later()`, `letgo()`, `atlas()` in `src/letgo.js`) go into the graphics chip's own formats by themselves a few seconds later and take a quarter of the room (`src/squeeze.js`, `node tools/squeeze_test.mjs`). So use these for every painted picture that is not changed again, with a width and height that 4 goes into, and don't use them for one that is.
 - All numbers are in `src/regionrules.js`. Change them only with measurements.
 - After a change to either file run `node tools/regions_test.mjs`. In the browser `c.regions()` of `tools/check.js` shows what is there and why.
 

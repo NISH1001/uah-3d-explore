@@ -7,6 +7,7 @@ import { RULES } from './regionrules.js';
 //   within: 'name'                  a part of another region: is only there when that one is, and goes with it
 //   at: { load: [..], unload: [..] }  distances of its own
 //   in: p => true                   is p in it? Else: where the distance is 0
+//   middle: p => metres             how far it really is, where many have the distance 0 because one sees them from afar: the nearest of them comes first
 //   next: ['name']                  is needed as soon as one is in this region
 //   wants: (p, seen) => {...}       its own answer instead of the distances: { need: 0 may go, 1 may stay, 2 has to be there, seen: can one see it from there, far: metres }
 //   busy: () => true                somebody is in it, or it is being seen: never taken away
@@ -16,12 +17,12 @@ import { RULES } from './regionrules.js';
 // If it is let go meanwhile, the next of these throws GONE and `unload` tidies up what is there: it has to cope with half a region.
 export const GONE = new Error('let go');
 class Job {
-  constructor(R) { this.R = R; this.gone = false; this.idle = false; this.t = R.now(); this.worked = 0; this.longest = 0; }
+  constructor(R) { this.R = R; this.gone = false; this.idle = false; this.t = R.now(); this.fresh = true; this.worked = 0; this.longest = 0; }
   check() { if (this.gone) throw GONE; }
   stop() { const d = this.R.now() - this.t; this.worked += d; if (d > this.longest) this.longest = d; }
-  go() { this.t = this.R.now(); this.check(); }
-  async rest() { this.check(); if (this.R.now() - this.t < this.R.rules.slice * (this.R.fast ? 3 : 1)) return; this.stop(); await this.R.pause(); this.go(); }
-  async draw(f) { this.check(); this.stop(); await new Promise((yes, no) => this.R.draws.push(() => { if (!this.gone) try { f(); } catch (e) { no(e); } yes(); })); this.go(); }
+  go() { this.fresh = false; this.t = this.R.now(); this.check(); }
+  async rest() { this.check(); if ((!this.fresh || this.R.fast) && this.R.now() - this.t < this.R.slice) return; this.stop(); await this.R.pause(); this.go(); }      // fresh: it began within a picture, and what that one still has to do is no work of ours; whoever waits to arrive does not mind
+  async draw(f) { this.check(); if (this.R.fast && this.R.now() - this.t < this.R.slice) { f(); return; } /* whoever waits to arrive would only wait longer */ this.stop(); await new Promise((yes, no) => this.R.draws.push(() => { if (!this.gone) try { f(); } catch (e) { no(e); } yes(); })); this.go(); }
   // f for each of the list: one a picture, or while somebody waits to arrive as many as fit
   async each(list, f) { const l = [...list]; while (l.length) await this.draw(() => { const t = this.R.now(); do f(l.shift()); while (l.length && this.R.fast && this.R.now() - t < this.R.rules.slice * 2); }); }
   async wait(p) { this.check(); this.stop(); this.idle = true; let v; try { v = await p; } finally { this.idle = false; } this.go(); return v; }
@@ -30,25 +31,27 @@ class Job {
 const frame = () => new Promise(r => { const c = new MessageChannel(); requestAnimationFrame(() => { c.port1.onmessage = r; c.port2.postMessage(0); }); });
 export class Regions {
   // eyes: () => places from which things are seen or soon will be; keep: () => other places near which everything stays. hurry: () => does somebody wait to arrive? Then more is done in each picture. kind: 0 computer, 1 phone, 2 strong computer
-  constructor({ eyes, keep = () => [], hurry = () => false, kind = 0, rules = RULES, now = () => performance.now(), pause = frame, warn = console.warn }) { Object.assign(this, { eyes, keep, hurry, fast: false, kind, rules, now, pause, warn, list: [], names: new Map(), draws: [], t: 0, clock: 0, log: [], loads: 0, unloads: 0 }); }
+  constructor({ eyes, keep = () => [], hurry = () => false, kind = 0, rules = RULES, now = () => performance.now(), pause = frame, warn = console.warn }) { Object.assign(this, { eyes, keep, hurry, fast: false, kind, rules, now, pause, warn, list: [], names: new Map(), draws: [], t: 0, clock: 0, still: 0, log: [], loads: 0, unloads: 0 }); }
+  get slice() { return this.rules[this.fast ? 'hurried' : 'slice']; }
   of(v) { return v[Math.min(this.kind, v.length - 1)]; }
   add(def) { const r = { ...def, def, state: 0, idle: 0, last: -1e9, wait: 0, need: 0, seen: false, hold: false, away: Infinity, job: null }; if (r.within && !this.names.has(r.within)) throw new Error(`${r.name}: ${r.within} comes first`); this.list.push(r); this.names.set(r.name, r); r.far?.(true); return r; }
   get(name) { return this.names.get(name); }
   dist(r, k) { const v = r.at?.[k] || (r.inside ? this.rules.inside : this.rules.outside)[k]; return v[Math.min(this.kind === 1 ? 1 : 0, v.length - 1)]; }
   // What somebody at p needs of it.
   look(r, p) { if (r.wants) return r.within && this.get(r.within).state !== 2 ? { need: 0, seen: false, far: Infinity } : r.wants(p); const d = r.gap(p); return { need: d < this.dist(r, 'load') ? 2 : d < this.dist(r, 'unload') ? 1 : 0, seen: r.in ? r.in(p) : d === 0, far: d }; }
+  // `still`: seconds since anything was built
   // ---- every picture. `paused`: nothing is drawn then, so nothing is made, but what is due still goes.
-  step(dt, paused = false) { this.fast = !!this.hurry(); const f = !paused && this.draws.shift(); if (f) f(); this.clock += dt; if ((this.t += dt) < (this.fast ? 0 : this.rules.every)) return; const gone = this.t; this.t = 0; this.think(gone, paused); }
+  step(dt, paused = false) { this.paused = paused; this.fast = !!this.hurry(); this.still = this.list.some(r => r.job && !r.job.idle) ? 0 : this.still + dt; const f = !paused && this.draws.shift(); if (f) f(); this.clock += dt; if ((this.t += dt) < (this.fast ? 0 : this.rules.every)) return; const gone = this.t; this.t = 0; this.think(gone, paused); }
   think(dt, paused = false) {
     const E = this.eyes(), K = this.keep(), next = new Set();
     for (const r of this.list) {
-      let need = 0, seen = false, away = Infinity; for (const p of E) { const w = this.look(r, p); need = Math.max(need, w.need); seen ||= w.seen; away = Math.min(away, w.far); }
-      const hold = r.state > 0 && (!!r.busy?.() || !r.wants && K.some(p => r.gap(p) < this.dist(r, 'unload'))); Object.assign(r, { need, seen, hold, away }); if (r.wait > 0) r.wait -= dt; if (r.next && r.state === 2 && away === 0) for (const n of r.next) next.add(n);
+      let need = 0, seen = false, away = Infinity, close = Infinity; for (const p of E) { if (r.middle) close = Math.min(close, r.middle(p)); const w = this.look(r, p); need = Math.max(need, w.need); seen ||= w.seen; away = Math.min(away, w.far); }
+      const hold = r.state > 0 && (!!r.busy?.() || !r.wants && K.some(p => r.gap(p) < this.dist(r, 'unload'))); Object.assign(r, { need, seen, hold, away, close: r.middle ? close : away }); if (r.wait > 0) r.wait -= dt; if (r.next && r.state === 2 && away === 0) for (const n of r.next) next.add(n);
     }
     for (const n of next) { const r = this.get(n); if (r) r.need = 2; }
     for (const r of this.list) { if (r.need === 2 || r.hold) r.last = this.clock; r.idle = r.need || r.hold ? 0 : r.idle + dt; }
     const out = this.over() || this.list.find(r => r.state && !r.job?.gone && r.idle > this.rules.away); if (out) this.unload(out);
-    if (paused || this.list.some(r => r.job && !r.job.idle)) return; const l = this.list.filter(r => r.need === 2 && !r.state && !(r.wait > 0) && (!r.within || this.get(r.within).state === 2)).sort((a, b) => b.seen - a.seen || a.away - b.away); if (l[0]) this.load(l[0]);
+    if (paused || this.list.some(r => r.job && !r.job.idle)) return; const l = this.list.filter(r => r.need === 2 && !r.state && !(r.wait > 0) && (!r.within || this.get(r.within).state === 2)).sort((a, b) => b.seen - a.seen || a.away - b.away || a.close - b.close); if (l[0]) this.load(l[0]);
   }
   // ---- the budget
   get used() { return this.list.reduce((s, r) => s + (r.state === 2 ? r.size() : 0), 0); }
@@ -58,7 +61,7 @@ export class Regions {
   // ---- coming and going
   async load(r) {
     const job = r.job = new Job(this), t = this.now(); r.state = 1; r.idle = 0; this.loads++;
-    try { await r.load(job); job.stop(); job.check(); r.state = 2; r.far?.(false); this.log.push({ name: r.name, ms: Math.round(this.now() - t), worked: Math.round(job.worked), longest: Math.round(job.longest) }); if (this.log.length > 60) this.log.shift(); } catch (e) { r.state = 0; try { r.unload(); } catch (q) { this.warn('A region was not tidied up', r.name, q); } if (e !== GONE) { r.wait = this.rules.again; this.warn('A region did not load', r.name, e); } } finally { r.job = null; }
+    try { await r.load(job); job.stop(); job.check(); r.state = 2; r.far?.(false); this.log.push({ name: r.name, ms: Math.round(this.now() - t), worked: Math.round(job.worked), longest: Math.round(job.longest) }); if (this.log.length > 60) this.log.shift(); } catch (e) { r.state = 0; try { r.unload(); } catch (q) { this.warn('A region was not tidied up', r.name, q); } if (e !== GONE) { r.wait = this.rules.again; this.warn('A region did not load', r.name, e); } } finally { r.job = null; this.t = this.rules.every; /* who is next is asked in the next picture, or at once */ if (this.hurry() && !this.paused) this.think(0); }
   }
   unload(r) {
     for (const q of this.list) if (q.within === r.name && q.state) this.unload(q);
@@ -79,5 +82,5 @@ export class Regions {
 const none = new Float32Array(0);
 export function drop(group, gone) {
   group.removeFromParent();
-  group.traverse(o => { const g = o.geometry; if (!g) return; for (const a of [...Object.values(g.attributes), g.index]) if (a) a.array = none; /* emptied first: else the lists would be read back from the chip (spare.js) */ g.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material].flat()) for (const v of [...Object.values(m || {}), ...Object.values(m?.uniforms || {}).map(u => u?.value)].flat()) if (v?.isTexture) { gone?.(v); v.dispose(); } });
+  group.traverse(o => { const g = o.geometry; if (!g) return; for (const a of [...Object.values(g.attributes), g.index]) if (a) (a.data || a).array = none; /* emptied first: else the lists would be read back from the chip (spare.js) */ g.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material].flat()) for (const v of [...Object.values(m || {}), ...Object.values(m?.uniforms || {}).map(u => u?.value)].flat()) if (v?.isTexture) { gone?.(v); v.dispose(); } });
 }

@@ -32,7 +32,7 @@ export function dress(T, wear, { mix_ = '1.', edge = 0 } = {}) {
   const none = !wear && new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); if (none) none.needsUpdate = true;
   once(T, s => { s.uniforms.uDet = { value: asphalt() }; s.uniforms.uWear = { value: wear || none }; s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform sampler2D uWear;${ROAD}\nvoid main() {`)
     .replace('vec3 conc=', `{float k=${mix_};if(k>0.&&m.r>.2)asphalt=mix(asphalt,road(vW.xz,far,texture2D(uWear,g).r),k);}\nvec3 conc=`)
-    .replace('vec2 slab=', edge ? 'conc*=vec3(.8,.755,.7)*(.8+.4*fbm(vW.xz*.23));vec2 slab=' : 'vec2 slab=').replace('vec3 c=mix(grass,asphalt,smoothstep(.35,.65,m.r));', edge ? `m.r+=(vn(vW.xz*3.1)+vn(vW.xz*11.)-1.)*${edge.toFixed(2)}*step(.02,m.r)*step(m.r,.98);vec3 c=mix(grass,asphalt,smoothstep(.35,.65,m.r));` : 'vec3 c=mix(grass,asphalt,smoothstep(.35,.65,m.r));'); }, `road${mix_}${edge}`);
+    .replace('vec2 slab=', edge ? 'conc*=vec3(.89,.785,.635)*(.8+.4*fbm(vW.xz*.23));vec2 slab=' : 'vec2 slab=').replace('vec3 c=mix(grass,asphalt,smoothstep(.35,.65,m.r));', edge ? `m.r+=(vn(vW.xz*3.1)+vn(vW.xz*11.)-1.)*${edge.toFixed(2)}*step(.02,m.r)*step(m.r,.98);vec3 c=mix(grass,asphalt,smoothstep(.35,.65,m.r));` : 'vec3 c=mix(grass,asphalt,smoothstep(.35,.65,m.r));'); }, `road${mix_}${edge}`);
 }
 // The picture for it. `lanes`: lines along the middle of each lane; two pale tracks, oil between them, seams along the edges, some patches.
 export function wearOf({ x0, z0, w, d }, lanes, px, seed = 5) {

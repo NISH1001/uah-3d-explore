@@ -5,13 +5,14 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import noise from './noise.glsl.js';
 
 // Lawn: one patch of blades that wraps around the walker, rooted on the terrain in the vertex shader.
+const seed = new Map();      // where the blades stand is made up once: nobody sees two lawns at the same time at the same spot
 export function buildGrass(terrain, U, count = 70000, size = 34) {
   const g = new THREE.InstancedBufferGeometry(), p = [], S = 3;
   for (let i = 0; i < S; i++) { const a = i / S, b = (i + 1) / S; p.push(-1 + a, a, 0, 1 - a, a, 0, 1 - b, b, 0, -1 + a, a, 0, 1 - b, b, 0, -1 + b, b, 0); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.map((_, i) => i % 3 === 1 ? 1 : 0), 3));
   // The blades lie in squares: those out of sight are left out, and from a few metres on a blade is one triangle.
   // They are only thought up when the lawn is first in sight: there are several, a few MB each.
-  let r = null; const Q = 6, first = Array.from({ length: Q * Q + 1 }, (_, i) => Math.floor(i * count / Q / Q)), grow = () => { r = new Float32Array(count * 4); for (let i = 0, q = 0; i < count; i++) { while (i >= first[q + 1]) q++; r.set([(q % Q + Math.random()) / Q, (Math.floor(q / Q) + Math.random()) / Q, Math.random(), Math.random()], i * 4); } };
+  let r = null; const Q = 6, first = Array.from({ length: Q * Q + 1 }, (_, i) => Math.floor(i * count / Q / Q)), grow = () => { r = seed.get(count); if (r) return; seed.set(count, r = new Float32Array(count * 4)); for (let i = 0, q = 0; i < count; i++) { while (i >= first[q + 1]) q++; r.set([(q % Q + Math.random()) / Q, (Math.floor(q / Q) + Math.random()) / Q, Math.random(), Math.random()], i * 4); } };
   const far = new THREE.InstancedBufferGeometry(); far.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 0, 1, 0], 3)); far.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); for (const o of [g, far]) { o.setAttribute('r', new THREE.InstancedBufferAttribute(new Float32Array(4), 4)); o.instanceCount = 0; o.boundingSphere = new THREE.Sphere(); }
   const { x0, z0, nx, nz, cell } = terrain.g, h = new THREE.DataTexture(terrain.h, nx, nz, THREE.RedFormat, THREE.FloatType); h.minFilter = h.magFilter = THREE.LinearFilter; h.needsUpdate = true;
   // The ground's own picture: some lawns are planted much later, when its canvas is long empty.
