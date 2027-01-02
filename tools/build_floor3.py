@@ -9,7 +9,7 @@ import numpy as np
 R = Path(__file__).resolve().parent.parent; L = json.loads(Path(sys.argv[1]).read_text())
 F, C = 10.2, 12.95                 # floor and ceiling, metres above the building's zero
 HEAD = round(F+2.15, 3)            # top of a doorway
-WELL = [(1, 278.5), (0, 826), (0, 686.5), (0, 467)]      # the edge of each stairwell its doorway is on: axis, line (src/upper.js has the wells)
+WELL = [(1, 278.5), (0, 826), (0, 686.5), (0, 467)]      # the edge of each stairwell its doorway is on: axis, line (src/places/campus/upper.js has the wells)
 box = lambda a: (a['x0'], a['y0'], a['x1'], a['y1'])
 hall = [(*box(a), a['floor']) for a in L['areas']]; rooms = [(*box(a), a['floor']) for a in L['open_rooms']]; blocks = [box(b) for b in L['blocks']]
 # drawn as a door on the plan, but in the building the hallway simply runs on: x0, y0, x1, y1, full width and height

@@ -1,4 +1,4 @@
-# Writes src/firm.js: solid parts for hard things that can be seen but were walked through. Reads what a run of the game found hollow (solid.json: cells of 25 cm) and the materials that are hard.
+# Writes src/world/firm.js: solid parts for hard things that can be seen but were walked through. Reads what a run of the game found hollow (solid.json: cells of 25 cm) and the materials that are hard.
 import json,sys
 from collections import defaultdict
 R=json.load(open(sys.argv[1])); HARD=json.load(open(sys.argv[2])); q=.25; N=R['names']; cells=defaultdict(list)

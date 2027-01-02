@@ -1,4 +1,4 @@
-# How bright it is in every cubic metre of the fitness center (src/fitlight.js): daylight and lamplight, from above and from below.
+# How bright it is in every cubic metre of the fitness center (src/places/campus/fitlight.js): daylight and lamplight, from above and from below.
 # Input: a folder with S.bin (solid triangles), M.bin (bright panes) and L.json (lamps: x, y, z, power), written from the running game. Output: a grey PNG.
 # python3 -I tools/light_ufc.py folder public/data/ufc_light.png
 import sys, json

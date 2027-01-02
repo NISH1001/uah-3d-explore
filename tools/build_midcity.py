@@ -24,7 +24,7 @@ RECTS = [(380, 740, -1460, -1210), (20, 380, -1460, -1210), (-380, 20, -1500, -1
 P = np.load(sys.argv[3], mmap_mode='r')
 xy = lambda a: ((a['lon'] - o['lon']) * MLON + SHIFT[0], -(a['lat'] - o['lat']) * MLAT + SHIFT[1])
 
-# Floors one walks on: outline and the spot whose height the floor takes (before the front door). src/midcityshops.js stands on these.
+# Floors one walks on: outline and the spot whose height the floor takes (before the front door). src/places/midcity/midcityshops.js stands on these.
 FLOORS = json.loads((ROOT / 'tools/midcity_floors.json').read_text())
 WIDTH = dict(trunk=12.4, trunk_link=5.5, primary=11, secondary=11, tertiary=9, unclassified=8.6, residential=7.4, service=5.6, footway=1.8, path=1.8)
 known = {q['id'] for m in (w, u, so, uf, ea, we) for q in m.get('roads', [])}; REGION = unary_union([box(a, c, b, d) for a, b, c, d in RECTS]); out = dict(roads=[], trees=[], water=[], parts=[], floors={}, lots=[])

@@ -21,7 +21,7 @@ export async function speed(ms = 5000) {
 export function memory() { const i = game.renderer.info; return { heapMB: performance.memory ? MB(performance.memory.usedJSHeapSize) : null, geometries: i.memory.geometries, textures: i.memory.textures, shaders: i.programs.length, solids: game.physics.world.colliders.len(), footprint: 'not visible from inside the page: node tools/footprint.mjs, or tools/benchmark.mjs' }; }
 
 // Goes to a place and away again a few times. What is let go must not add up: after the second round the numbers should stay about the same.
-// Regions go a minute after one has left (src/regions.js), so it takes a while.
+// Regions go a minute after one has left (src/core/regions.js), so it takes a while.
 export async function leak(x, z, away = [-92, -116], rounds = 3, stay = 8000, gone = 75000) {
   const P = game.player, out = []; for (let i = 0; i < rounds; i++) { P.place(x, z, 0); await wait(stay); const there = memory(); P.place(...away, 0); await wait(gone); out.push({ there, away: memory() }); } return out;
 }

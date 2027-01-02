@@ -1,7 +1,7 @@
 // Luna's tour, played through without a browser: node tools/luna_test.mjs
-import { Tour } from '../src/rocket-center/lunatour.js';
-import { TOUR, SAY, ASK } from '../src/rocket-center/lunalines.js';
-import { NETS } from '../src/rocket-center/visitornets.js';
+import { Tour } from '../src/places/rocket-center/lunatour.js';
+import { TOUR, SAY, ASK } from '../src/places/rocket-center/lunalines.js';
+import { NETS } from '../src/places/rocket-center/visitornets.js';
 let good = 0, all = 0; const ok = (what, yes) => { all++; if (yes) good++; else console.log('WRONG:', what); };
 const make = () => { const log = [], w = { near: 2, here: true, she: true, they: true, held: false }, does = Object.fromEntries(['say', 'go', 'lead', 'loose', 'home', 'turn'].map(n => [n, (...a) => log.push([n, ...a])])), T = new Tour(TOUR, SAY, does); return { T, log, w, run: (s, f = {}) => { for (let t = 0; t < s; t += .1) T.step(.1, { ...w, ...f }); }, last: n => log.filter(l => l[0] === n).at(-1) }; };
 { const q = make(); q.run(600); ok('nobody asked: she says and does nothing', !q.log.length && q.T.state === 'home'); }

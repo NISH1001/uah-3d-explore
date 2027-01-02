@@ -1,11 +1,11 @@
-// Locks a room file so that only a passphrase opens it (src/sealed.js). Run it yourself, in a Terminal window of your own:
+// Locks a room file so that only a passphrase opens it (src/core/sealed.js). Run it yourself, in a Terminal window of your own:
 //   node tools/lock.mjs new room.local.json      makes ten random words, shows them once, and locks the room with them
 //   node tools/lock.mjs again room.local.json    locks a changed room with the words you already have
 //   node tools/lock.mjs test [room.local.json]   the made-up room of tools/testroom.json, or your own file, with words that everybody knows: for local test versions only, never published
 // The words are never written to a file. A new salt and nonce are drawn every time.
 import { readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { randomInt } from 'node:crypto';
-import { HEAD, VERSION, keyFrom, tidy, unseal } from '../src/sealed.js';
+import { HEAD, VERSION, keyFrom, tidy, unseal } from '../src/core/sealed.js';
 const LIST = readFileSync(new URL('./words.txt', import.meta.url), 'utf8').trim().split('\n'), COUNT = 10, STEP = 4 * 1024 * 1024;      // the word list of the EFF, 7776 words: ten of them are 129 bits
 const TEST = 'test test test test test test test test test test', PLACE = n => new URL(`../public/data/${n}`, import.meta.url), die = m => { console.error(m); process.exit(1); };
 export async function seal(text, words) {

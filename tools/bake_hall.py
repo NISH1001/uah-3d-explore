@@ -1,5 +1,5 @@
 # Follows the light in the long hall of the Saturn V and in its lobby with Blender's Cycles. Started by tools/bake_hall.mjs: folder with the shapes, folder public, rays for each dot.
-# What the pictures are and how they are laid out stands in src/rocket-center/halllight.js. Everything is in the hall's own measure; in here z is up and y runs to the north.
+# What the pictures are and how they are laid out stands in src/places/rocket-center/halllight.js. Everything is in the hall's own measure; in here z is up and y runs to the north.
 import bpy, sys, json, os, time
 import numpy as np
 from mathutils import Vector

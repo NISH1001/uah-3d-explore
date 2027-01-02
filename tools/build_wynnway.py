@@ -1,6 +1,6 @@
 """The roads from Huntsville Landing to MidCity: Wynn Drive between Technology Drive and University Drive (wynnway), and Old Madison Pike with Research Park Boulevard, Highway 255 (parkway): ground, paving, side streets, houses and trees. Grounds with a point every 2 m.
 They share their edges with the grounds of tools/build_west.py (z 300) and tools/build_midcity.py (z -1440 and x -820), which are only read.
-Ground, paving, heights and trees from the USGS 2024 lidar (public domain), streets and outlines from OpenStreetMap (ODbL). The lanes are in src/wynnway.js and src/parkway.js.
+Ground, paving, heights and trees from the USGS 2024 lidar (public domain), streets and outlines from OpenStreetMap (ODbL). The lanes are in src/places/highway/wynnway.js and src/places/highway/parkway.js.
 
   uv run --with numpy --with scipy --with pillow --with shapely python3 -I tools/build_wynnway.py osm.json points.npy [wynnway or parkway]
       # osm: Overpass answer (ways, out geom); points: x, z, y above baseElevation, class, returns, intensity (AL_19Co_1_B24)
@@ -42,8 +42,8 @@ for e in json.loads(Path(sys.argv[1]).read_text())['elements']:
     for i, g in enumerate(getattr(q, 'geoms', [q])):
         if g.geom_type != 'LineString' or g.length < 2: continue
         W = WIDTH[k] if t.get('name') != 'Wynn Drive Northwest' else 10; drawn.append(dict(kind=kind, w=W, pts=list(g.coords), deck=bool(t.get('bridge'))))
-        if (e['id'] in known and k != 'trunk') or wynn: continue      # those one drives on come from src/wynnway.js and src/parkway.js
-        # University Drive (trunk), which MidCity has up to its edge, goes on here under a number of its own: its lanes are in src/midcitystreets.js
+        if (e['id'] in known and k != 'trunk') or wynn: continue      # those one drives on come from src/places/highway/wynnway.js and src/places/highway/parkway.js
+        # University Drive (trunk), which MidCity has up to its edge, goes on here under a number of its own: its lanes are in src/places/midcity/midcitystreets.js
         out['roads'].append(dict(id=-e['id'] * 10 - i - 5 if e['id'] in known else e['id'] if not i else -e['id'] * 10 - i, kind=kind, w=W, pts=[[round(a, 2), round(b, 2)] for a, b in g.coords]) | ({'name': t['name']} if t.get('name') else {}) | ({'one': True} if t.get('oneway') == 'yes' and k != 'footway' else {}) | ({'lanes': int(t.get('lanes', 3))} if k == 'trunk' else {}))
 
 # heights of the neighbours

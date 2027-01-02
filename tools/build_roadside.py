@@ -1,5 +1,5 @@
 """The buildings along University Drive, the cars parked beside them and the lines of their bays, added to public/data/midcity.json. Run it after tools/build_midcity.py, which writes that file anew.
-Roofs and cars from the USGS 2024 lidar (public domain). The numbers of the houses are piece.roof; src/roadsidelooks.js says what each looks like.
+Roofs and cars from the USGS 2024 lidar (public domain). The numbers of the houses are piece.roof; src/places/midcity/roadsidelooks.js says what each looks like.
 
   uv run --with numpy --with scipy --with shapely python3 -I tools/build_roadside.py points.npy      # x, z, y above baseElevation, class, returns, intensity
 """
@@ -65,7 +65,7 @@ for n, piece in enumerate(PIECES[:7]):
         r = MultiPoint(np.column_stack([a + (uu[q] + .5) * e, c + (jj[q] + .5) * e])).minimum_rotated_rectangle
         if r.geom_type != 'Polygon': continue
         p = list(r.exterior.coords); l1, l2 = math.dist(p[0], p[1]) + e, math.dist(p[1], p[2]) + e; lg, wd = max(l1, l2), min(l1, l2); cx, cz = r.centroid.x, r.centroid.y
-        if not (3.3 < lg < 6.6 and 1.45 < wd < 2.7) or len(q) * e * e / (lg * wd) < .62 or contains_xy(lane, cx, cz) or cx < -1690 and cz > -1900: continue      # those of the district are in src/midcitystreets.js
+        if not (3.3 < lg < 6.6 and 1.45 < wd < 2.7) or len(q) * e * e / (lg * wd) < .62 or contains_xy(lane, cx, cz) or cx < -1690 and cz > -1900: continue      # those of the district are in src/places/midcity/midcitystreets.js
         u, v = (p[0], p[1]) if l1 >= l2 else (p[1], p[2]); cars.append([cx, cz, math.atan2(v[0] - u[0], v[1] - u[1]) % math.pi, lg, float(hi[jj[q], uu[q]].max())])
 # Chick-fil-A was closed on the day of the scan: its rows as they stand on the picture from the air
 rows = [((-790.2, -1508.6), (-768.6, -1502.4), 9, 0), ((-800.2, -1488.6), (-810.2, -1460.5), 11, 0)]

@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { HEAD, VERSION, unseal } from '../src/sealed.js';
+import { HEAD, VERSION, unseal } from '../src/core/sealed.js';
 
 export const LOCK = 'data/locked.bin', PAGES = 'refs/remotes/origin/gh-pages', STEP = 4 * 1024 * 1024;      // tools/lock.mjs fills every file up to whole steps
 const ENV = { ...process.env };

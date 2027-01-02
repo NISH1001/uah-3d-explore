@@ -1,5 +1,5 @@
 """Charger Park and the ground round it, from John Wright Drive's strip (x 690) to the houses at Arthur Street: public/data/park.json.
-Ground, trees and heights from the USGS 2024 lidar (public domain), outlines of houses, roads and light towers from OpenStreetMap (ODbL). Read off the scan by eye and kept in src/chargerpark.js: fences, bases, dugouts, stands.
+Ground, trees and heights from the USGS 2024 lidar (public domain), outlines of houses, roads and light towers from OpenStreetMap (ODbL). Read off the scan by eye and kept in src/places/campus/chargerpark.js: fences, bases, dugouts, stands.
 
   python -I tools/build_park.py osm.json aerial.jpg points.npy [more.npy] out.json     # points: x, z, height, class, returns, intensity in the game's metres; the picture (x 640..980, z -60..440) only tells pines from bare trees
 """

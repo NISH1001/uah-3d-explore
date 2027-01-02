@@ -1,6 +1,6 @@
 // Points and normals that sit on a grid are stored as whole numbers with one shared power of two instead of as plain numbers: about half the size. The unpacker that comes with Three.js turns
 // them back into exactly the same plain numbers, so nothing changes for the game. The normals of people and animals (SOFT) go further: a direction needs two numbers, not three, and ten bits each
-// are right to about a tenth of a degree; src/models.js makes plain numbers of them. By itself: node tools/tighter.mjs FILE.glb … rewrites files that are packed already; a second time changes nothing.
+// are right to about a tenth of a degree; src/core/models.js makes plain numbers of them. By itself: node tools/tighter.mjs FILE.glb … rewrites files that are packed already; a second time changes nothing.
 import fs from 'node:fs'; import { MeshoptEncoder as E, MeshoptDecoder as D } from 'meshoptimizer';
 await E.ready; await D.ready;
 const X = 'EXT_meshopt_compression', pad = n => (n + 3) & ~3;

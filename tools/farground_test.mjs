@@ -1,7 +1,7 @@
-// Pieces of ground that src/farground.js has never heard of, at random places: do their pictures get smaller when one is far away, never so small that one could tell, and are they whole again in time? Without a browser: node tools/farground_test.mjs
+// Pieces of ground that src/render/farground.js has never heard of, at random places: do their pictures get smaller when one is far away, never so small that one could tell, and are they whole again in time? Without a browser: node tools/farground_test.mjs
 import * as THREE from 'three';
-import { FarGround, differ, same } from '../src/farground.js';
-import { RULES } from '../src/regionrules.js';
+import { FarGround, differ, same } from '../src/render/farground.js';
+import { RULES } from '../src/core/regionrules.js';
 
 let good = 0, all = 0; const ok = (what, yes) => { all++; if (yes) good++; else console.log('WRONG:', what); };
 const X = Math.random() * 4000 - 2000, Z = Math.random() * 4000 - 2000, W = 400, DOTS = 750, uniforms = new WeakMap(), eye = { x: X + 200, z: Z + 200 };
@@ -24,5 +24,5 @@ chip.fail = 2; hurry = true; { const P = { x: X + 10, z: Z + 10 }; ok('a jump ha
 land.version++; eye.x = X - 2000; run(RULES.away + 20); ok('painted anew, it is read anew', chip.reads === 5);
 terrain.more = []; eye.x = X; run(20); ok('a piece that is gone is forgotten', !q(late) && !!q(shared));
 { const a = Uint8Array.from({ length: 12 * 7 * 4 }, () => Math.random() * 256), b = same(differ(a.slice(), 4, 12), 4, 12); ok('pressed and back', b.every((v, i) => v === a[i])); }
-{ const src = await (await import('node:fs/promises')).readFile(new URL('../src/farground.js', import.meta.url), 'utf8'); ok('no place by name', !/mid ?city|campus|NSSTC|Rocket|Sparkman|\bwest\b|\beast\b/i.test(src)); }
+{ const src = await (await import('node:fs/promises')).readFile(new URL('../src/render/farground.js', import.meta.url), 'utf8'); ok('no place by name', !/mid ?city|campus|NSSTC|Rocket|Sparkman|\bwest\b|\beast\b/i.test(src)); }
 console.log(good, 'of', all); process.exit(good === all ? 0 : 1);

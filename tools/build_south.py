@@ -1,6 +1,6 @@
 """The part of campus south of the first two maps, down to z 600 (King Technology Hall, Shelbie King Hall).
 Ground, roof heights and trees from the USGS 2024 lidar (public domain), outlines from OpenStreetMap (ODbL). Paving, bays and the walls of
-King Technology Hall were read off the lidar's brightness by hand: they are in src/south.js and src/okt.js.
+King Technology Hall were read off the lidar's brightness by hand: they are in src/places/town/south.js and src/places/campus/okt.js.
 world.json, height.bin and outer.json are only read: every point already in the game keeps its place and height.
 
   python -I tools/build_south.py southwest.laz southeast.laz     # tiles 16S_ED_3241 and 16S_ED_3341 of AL_19County_B24

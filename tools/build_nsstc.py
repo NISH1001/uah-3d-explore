@@ -276,12 +276,12 @@ for x0, y0, x1, y1, f, c, s_ in IN['flat']:
 for x0, y0, x1, y1, f, c, s_ in json.loads((R/'public/data/nsstc_floor2.json').read_text())['flat']+[[278.5, 83.6, 285.5, 92.8, 6.1, 8.3, '']]:
     a0 = x0-(0 if x0 < 215 and y0 < 125 or x0 < -275 else 2.2); a1 = x1+(0 if 500 < (y0+y1)/2 < 616 and x1 > 435 else 2.2); b0 = y0-(0 if 828 < y0 < 834 else 2.2)
     carve([plan(a0, b0), plan(a1, b0), plan(a1, y1+2.2), plan(a0, y1+2.2)], f-.12, c+.12)
-# the second floor's windows: the glass goes, the bars stay (src/inside.js draws clear panes); and the porch at its north entrance
+# the second floor's windows: the glass goes, the bars stay (src/places/campus/inside.js draws clear panes); and the porch at its north entrance
 PORCH = (101, 183, 829.4, 5.2, 6.04, 8.6)      # from, to, back wall, underside, floor, ceiling
 for x, ya, yb, lo, hi, out_, along, n_bars in json.loads((R/'public/data/nsstc_floor2.json').read_text())['wins']:
     if x < -300: carve([plan(out_-4, ya), plan(x+.5, ya), plan(x+.5, yb), plan(out_-4, yb)], lo, hi, only=('Glass', 'GlassDark'))
 carve([plan(PORCH[0], 796), plan(PORCH[1], 796), plan(PORCH[1], 831), plan(PORCH[0], 831)], PORCH[3], PORCH[5])
-# the elevator shafts (src/lift.js)
+# the elevator shafts (src/world/lift.js)
 for x0, y0, x1, y1, f in ((41.5, 902, 90.5, 925, 2.47), (386.5, 567.5, 410.5, 590.5, 1.15), (368, 532.5, 410.5, 561.5, 1.15)): carve([plan(x0, y0), plan(x1, y0), plan(x1, y1), plan(x0, y1)], f-.4, 9.1)
 for x, ya, yb, lo, hi, out_, *flat_ in IN['wins']:
     if flat_: carve([plan(ya, out_-3), plan(yb, out_-3), plan(yb, x+3), plan(ya, x+3)], lo, hi)
