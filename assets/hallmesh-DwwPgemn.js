@@ -170,7 +170,7 @@ vec3 seenFront(vec3 o,vec3 d,float w){
   if(o.x<-.8&&o.x>-37.2&&o.z>38.2&&o.z<76.){if(d.y>0.){float t=(10.9-o.y)/max(d.y,1e-3),v=.15+w*t;vec2 q=o.xz+d.xz*t;if(q.x<-.8&&q.x>-37.2&&q.y>38.2&&q.y<76.){vec2 e=abs(fract(q/6.)-.5)*6.;return uLamp*(.3+.1*sin(q.y*5.46)*clamp(1.-w*4.,0.,1.)+1.5*(1.-smoothstep(.5-v,.6+v,e.x))*(1.-smoothstep(.3-v,.4+v,e.y)));}}return uLamp*mix(.16,.42,smoothstep(-.12-w,.12+w,d.y));}
   bool way=o.z>24.3;float t=((way?4.2:4.16)-o.y)/max(d.y,1e-3),v=.12+w*t;vec2 h=o.xz+d.xz*t,e=way?vec2(abs(fract((h.x+49.4)/4.-.5)-.5)*4.,abs(h.y-36.6)):abs(fract((h-vec2(-28.,5.6))/vec2(3.2,3.6))-.5)*vec2(3.2,3.6);return uLamp*(.1+(d.y>0.?(1.-smoothstep(.3-v,.4+v,e.x))*(1.-smoothstep(.3-v,.4+v,e.y))*.9:0.));}
 #endif
-// ---- the lobby of the Davidson Center (src/rocket-center/lobbyplan.js): a round room above, windows along a bow below; the sun comes in only through the skylight
+// ---- the lobby of the Davidson Center (src/places/rocket-center/lobbyplan.js): a round room above, windows along a bow below; the sun comes in only through the skylight
 const vec2 RO=vec2(152.41,36.55),BO=vec2(193.19,-6.72),WD=vec2(.844,-.536);
 // floor and ceiling of the capsule's case are mirrors: what a ray meets there is worked out from the capsule's plain form (a cone, its rim, the round top), and the lamps
 #if H20
