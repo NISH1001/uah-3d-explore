@@ -22,12 +22,13 @@ p = math.radians(o['lat']); MLAT = 111132.92 - 559.82 * math.cos(2 * p) + 1.175 
 xy = lambda a: ((a['lon'] - o['lon']) * MLON + .9, -(a['lat'] - o['lat']) * MLAT + 1.1)
 AREA = sys.argv[3] if len(sys.argv) > 3 else 'wynnway'
 RECTS = dict(wynnway=[(-1200, -840, 0, 300), (-1240, -940, -400, 0), (-1240, -940, -700, -400), (-1180, -880, -1060, -700), (-1080, -820, -1440, -1060)],
-    parkway=[(-1900, -1558, 980, 1240), (-2260, -1900, 980, 1240), (-2560, -2260, 880, 1240), (-2540, -2300, 600, 880), (-2520, -2320, 250, 600), (-2500, -2300, -100, 250), (-2490, -2280, -450, -100), (-2480, -2170, -800, -450), (-2480, -2140, -1130, -800), (-2480, -2350, -1580, -1130), (-2480, -2350, -2030, -1580)])[AREA]
+    parkway=[(-1900, -1558, 980, 1240), (-2260, -1900, 980, 1240), (-2560, -2260, 880, 1240), (-2540, -2300, 600, 880), (-2520, -2320, 250, 600), (-2500, -2300, -100, 250), (-2490, -2280, -450, -100), (-2480, -2170, -800, -450), (-2480, -2140, -1130, -800), (-2480, -2350, -1580, -1130), (-2480, -2350, -2030, -1580),
+        (-2680, -2480, -2030, -1880), (-2680, -2350, -2210, -2030), (-2350, -2020, -2190, -2030), (-2660, -2560, 1080, 1240), (-2660, -2440, 1240, 1300)])[AREA]      # the last five: where University Drive passes beneath 255, and the loop by which one leaves 255 for the Pike)[AREA]
 # which edges of which grounds lie beside one that is there already: side, and where
-SEAMS = dict(wynnway=dict(z0=-1440, z1=300, x1=-820), parkway=dict(z0=-1130, x1=(-1558, -2350)))[AREA]
+SEAMS = dict(wynnway=dict(z0=-1440, z1=300, x1=-820), parkway=dict(z0=-1130, z1=-2030, x1=(-1558, -2350, -2020)))[AREA]
 SEAMS = {k: v if isinstance(v, tuple) else (v,) for k, v in SEAMS.items()}
 REGION = unary_union([box(a, c, b, d) for a, b, c, d in RECTS]); P = np.load(sys.argv[2], mmap_mode='r')
-WIDTH = dict(motorway=11.6, motorway_link=6.6, trunk_link=6.6, secondary_link=6, secondary=14, tertiary=18, unclassified=8.6, residential=7.4, service=5.6, footway=1.8, path=1.8)
+WIDTH = dict(motorway=11.6, trunk=12.3, motorway_link=6.6, trunk_link=6.6, secondary_link=6, secondary=14, tertiary=18, unclassified=8.6, residential=7.4, service=5.6, footway=1.8, path=1.8)
 MINE = {7803072, 1059385546, 399500130, 399500132, 399500129, 399500128, 56221711}; known = {q['id'] for m in maps.values() for q in m.get('roads', [])}; out = dict(roads=[], trees=[], parts=[], buildings=[]); drawn, lots, houses = [], [], []
 for e in json.loads(Path(sys.argv[1]).read_text())['elements']:
     if e['type'] != 'way' or len(e.get('geometry', [])) < 2: continue
@@ -37,12 +38,13 @@ for e in json.loads(Path(sys.argv[1]).read_text())['elements']:
     if t.get('amenity') == 'parking' and len(r) > 3: lots.append(r); continue
     k = t.get('highway')
     if k not in WIDTH: continue
-    kind = {'path': 'footway', 'tertiary': 'unclassified'}.get(k, k); wynn = t.get('name') == 'Wynn Drive Northwest' or k == 'motorway' or e['id'] in MINE; q = L.intersection(REGION)
+    kind = {'path': 'footway', 'tertiary': 'unclassified', 'trunk': 'secondary'}.get(k, k); wynn = t.get('name') == 'Wynn Drive Northwest' or k == 'motorway' or e['id'] in MINE; q = L.intersection(REGION)
     for i, g in enumerate(getattr(q, 'geoms', [q])):
         if g.geom_type != 'LineString' or g.length < 2: continue
         W = WIDTH[k] if t.get('name') != 'Wynn Drive Northwest' else 10; drawn.append(dict(kind=kind, w=W, pts=list(g.coords), deck=bool(t.get('bridge'))))
-        if e['id'] in known or wynn: continue      # those one drives on come from src/wynnway.js and src/parkway.js
-        out['roads'].append(dict(id=e['id'] if not i else -e['id'] * 10 - i, kind=kind, w=W, pts=[[round(a, 2), round(b, 2)] for a, b in g.coords]) | ({'name': t['name']} if t.get('name') else {}) | ({'one': True} if t.get('oneway') == 'yes' and k != 'footway' else {}))
+        if (e['id'] in known and k != 'trunk') or wynn: continue      # those one drives on come from src/wynnway.js and src/parkway.js
+        # University Drive (trunk), which MidCity has up to its edge, goes on here under a number of its own: its lanes are in src/midcitystreets.js
+        out['roads'].append(dict(id=-e['id'] * 10 - i - 5 if e['id'] in known else e['id'] if not i else -e['id'] * 10 - i, kind=kind, w=W, pts=[[round(a, 2), round(b, 2)] for a, b in g.coords]) | ({'name': t['name']} if t.get('name') else {}) | ({'one': True} if t.get('oneway') == 'yes' and k != 'footway' else {}) | ({'lanes': int(t.get('lanes', 3))} if k == 'trunk' else {}))
 
 # heights of the neighbours
 def west(q): b = zlib.decompress(base64.b64decode(q['h'])); n = q['nx'] * q['nz']; b = np.frombuffer(b, 'u1').astype('i4'); v = b[:n] | b[n:2 * n] << 8; d = (v >> 1) ^ -(v & 1); return np.cumsum(np.cumsum(d.reshape(q['nz'], q['nx']), 1), 0) / 50

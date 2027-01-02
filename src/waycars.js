@@ -2,7 +2,7 @@
 // its lights, and there are none of them, neither shapes nor bodies, until somebody comes near one of those roads for the first time. A lane with nobody near it stands still.
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Traffic, Fleet, make, specOf } from './traffic.js';
-import { parkLanes } from './parkway.js';
+import { parkLanes, rides } from './parkway.js';
 import { wayLanes } from './wynnway.js';
 
 const NEAR = 750, SOLID = 130, DRAWN = 650, LONG = 60;
@@ -16,7 +16,7 @@ export class WayCars {
     Object.assign(this, { terrain, physics, scene, traffic, touch, drive, cars: [], awake: [], seen: [], look: 0 });
     this.lanes = [...parkLanes(world), ...wayLanes()].map(l => { const pts = track(l.pts); return { ...l, pts, len: pts.length - 1, high: l.level, cars: [], marks: pts.filter((_, i) => i % 40 === 0), sig: (l.stops || []).map(([name, way, at]) => { const k = l.axis, i = pts.findIndex((p, i) => i && (p[k] - at) * (pts[i - 1][k] - at) <= 0); return { s: i, at: traffic[name + 'Light'], way }; }).filter(g => g.s > 0) }; });
   }
-  pose(x, z, h, kind, high) { return this.traffic.pose(x, z, h, kind, high === true, high === 'low'); }
+  pose(x, z, h, kind, high) { if (high === 'low' && rides(x, z, h)) high = true; return this.traffic.pose(x, z, h, kind, high === true, high === 'low'); }      // a lane that passes beneath bridges may lead over one as well
   // The first time somebody is near
   fill() {
     const W = this.physics.world, R = RAPIER; for (const l of this.lanes) { const N = Math.max(2, Math.round(l.n * (this.touch ? .6 : 1))); for (let i = 0; i < N; i++) { const S = l.len * (1 - (i + .2 + Math.random() * .6) / N), c = { ...make(), s: S, p: S, v: l.v * .9, v0: l.v * (.92 + Math.random() * .16), spin: 0, lane: l, stops: [], on: true }; if (c.kind === 'police' || c.kind === 'parking') Object.assign(c, make('rav4')); l.cars.push(c); this.cars.push(c); const g = this.at(l, S); Object.assign(c, { x: g.x, z: g.z, h: g.h, y: this.pose(g.x, g.z, g.h, c.kind, l.high).y }); } }
