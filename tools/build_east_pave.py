@@ -61,7 +61,7 @@ for i, r in WAYS.items():
         if k > k0: Q += list(LineString(P[k0:k + 1]).simplify(.12).coords)[:-1]; k0 = k
     ways[i] = [[round(a, 2), round(b, 2)] for a, b in Q + [P[-1]]]
 print('streets', len(ways), 'biggest shift', max(float(np.hypot(*m)) for m in move.values()))
-HOLMES = Polygon([[806, -489.5], [830, -489.4], [900, -489.3], [1010, -488.6], [1120, -488], [1240, -487.3], [1240, -475.9], [1120, -476.6], [1010, -477.2], [900, -477.7], [830, -477.9], [798, -478.2]])      # src/holmes.js
+HOLMES = Polygon([[806, -489.5], [830, -489.4], [900, -489.3], [1010, -488.6], [1120, -488], [1240, -487.3], [1240, -475.9], [1120, -476.6], [1010, -477.2], [900, -477.7], [830, -477.9], [798, -478.2]])      # src/places/campus/holmes.js
 REST = unary_union([LineString(r['pts']).buffer(4.8 if r['kind'] == 'secondary' else {'unclassified': 2.7, 'service': 2.5}[r['kind']], cap_style=2) for r in e['roads'] if r['kind'] in ('secondary', 'unclassified') or r['kind'] == 'service' and not r['pts'][0][1] < -1295])
 def curved(p): return LineString(p) if len(p) < 3 else LineString(chaikin(p))
 def chaikin(p, n=2):
@@ -69,7 +69,7 @@ def chaikin(p, n=2):
     return p
 lines = {i: LineString(p) for i, p in ways.items()}; STREET = unary_union([l.buffer(WIDE.get(i, KERB) / 2, cap_style=2, join_style=1) for i, l in lines.items()] + [Point(p[k]).buffer(KERB / 2 - .02) for p in ways.values() for k in (0, -1) if sum(tuple(p[k]) in map(tuple, q) for q in ways.values()) > 1])
 area = box(744, Z0, X1 + 8, -120); ROAD = unary_union([STREET, HOLMES]).buffer(4.6, join_style=1).buffer(-4.6, join_style=1)
-MOUTH = box(700, -512, 805.9, -400); ROAD = ROAD.difference(MOUTH).intersection(area); ROAD = unary_union([q for q in getattr(ROAD, 'geoms', [ROAD]) if q.area > 40]); prepare(ROAD)      # the corner at Nexus on Holmes is drawn in src/holmes.js
+MOUTH = box(700, -512, 805.9, -400); ROAD = ROAD.difference(MOUTH).intersection(area); ROAD = unary_union([q for q in getattr(ROAD, 'geoms', [ROAD]) if q.area > 40]); prepare(ROAD)      # the corner at Nexus on Holmes is drawn in src/places/campus/holmes.js
 
 # ---- everything else that is paved: patches of the scan with straight edges, run on to the kerb
 def outline(m):      # the outlines of a mask, along the edges of its dots

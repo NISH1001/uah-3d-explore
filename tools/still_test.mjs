@@ -1,6 +1,6 @@
-// node tools/still_test.mjs : what src/still.js works out is what three works out, to the last digit, whatever moves
+// node tools/still_test.mjs : what src/render/still.js works out is what three works out, to the last digit, whatever moves
 import * as THREE from 'three';
-const plain = THREE.Object3D.prototype.updateMatrixWorld; const { still } = await import('../src/still.js'); const stillWorld = THREE.Object3D.prototype.updateMatrixWorld;
+const plain = THREE.Object3D.prototype.updateMatrixWorld; const { still } = await import('../src/render/still.js'); const stillWorld = THREE.Object3D.prototype.updateMatrixWorld;
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = l => l[Math.floor(rnd() * l.length)];
 const make = () => { const root = new THREE.Scene(), all = [root]; for (let i = 0; i < 600; i++) { const o = rnd() < .08 ? new THREE.PerspectiveCamera() : rnd() < .5 ? new THREE.Group() : new THREE.Mesh(); o.position.set(rnd() * 9, rnd() * 9, rnd() * 9); o.rotation.set(rnd(), rnd(), rnd()); o.scale.setScalar(.5 + rnd()); pick(all).add(o); all.push(o); } return [root, all]; };
 seed = 7; const [A, a] = make(); seed = 7; const [B, b] = make(); still(...A.children.filter((_, i) => i % 2));

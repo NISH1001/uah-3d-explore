@@ -86,7 +86,7 @@ def roof(q, pts, base):
     return out
 
 WIDTH = dict(trunk=11.5, trunk_link=5, secondary=12, secondary_link=5, tertiary=9, unclassified=7.5, residential=7, service=5.5, footway=2.2, path=1.8, cycleway=2.5, steps=2.2); SHIFT = (.9, 1.1)      # as in build_ufc.py
-APART = range(1272116990, 1272117006)      # Summer Crossing has a file of its own: src/summercrossing.js
+APART = range(1272116990, 1272117006)      # Summer Crossing has a file of its own: src/places/town/summercrossing.js
 known = {q['id'] for m in (w, u, so, uf) for k in ('buildings', 'roads', 'parking') for q in m.get(k, [])}; out = dict(buildings=[], roads=[], parking=[], poles=[]); inb = np.zeros(len(x), bool); shapes = []
 for a, b, c1, d in ((794, -470, 884, -332), (850, -400, 884, -330)): inb |= (x > a) & (x < c1) & (z > b) & (z < d) & (hag > 5)
 for e in json.loads(Path(sys.argv[1]).read_text())['elements']:

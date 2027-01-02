@@ -16,7 +16,7 @@ def clean(a, w):
     m = Image.new('L', (N, N)); d = ImageDraw.Draw(m)      # streets, paths and parking lots: what touches them stays
     for r in w['roads']: d.line([at(p) for p in r['pts']], fill=255, width=round((r.get('w') or 3) * sx) + 2)
     for p in w['parking']: d.polygon([at(q) for q in p['pts']], fill=255)
-    trees = np.array([at(t) for t in w['trees'] if not (-231 < t[0] < -200 and -246 < t[1] < -218)])      # those beside SWIRLL are not planted, see src/swirll.js
+    trees = np.array([at(t) for t in w['trees'] if not (-231 < t[0] < -200 and -246 < t[1] < -218)])      # those beside SWIRLL are not planted, see src/places/campus/swirll.js
     known = np.asarray(m) > 0; a = a.copy(); red = a[..., 0].copy(); marks, _ = label(red > 100); left = brown = 0
     for i, box in enumerate(find_objects(marks), 1):
         spot = marks[box] == i

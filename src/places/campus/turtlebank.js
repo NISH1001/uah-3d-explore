@@ -1,0 +1,63 @@
+// The north end of the Duck Pond, where the turtles lie in the sun, after photos taken there: a low wall of rough blocks, and below it a slope of cast concrete, stained orange along the water,
+// with the mouths of four corrugated pipes in it. Through them comes the water from the pool across the road. Where it all stands is from the 2024 lidar.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import noise from '../../render/noise.glsl.js';
+
+const L = -5.22, CORNERS = [[42.7, -54.8], [43.3, -57.4], [44.3, -59.5], [45.7, -61.1], [47.6, -62], [50, -62.2], [53, -62.1], [56, -61.75], [59, -61.4], [61.2, -60.8], [62.9, -59.6], [64, -58], [64.5, -56.2], [64.6, -54.4]];
+const OUT = 5.1, FOOT = 1.12, PIPES = [49.3, 52.6, 55.8, 59.2], R = .56, AXIS = -.14;
+const mix = (a, b, k) => a + (b - a) * k, sm = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }, dice = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+// the line of the wall, a point every quarter of a metre: [x, z, towards the water x, z, how far along]
+const LINE = (() => { const P = [], C = CORNERS; for (let i = 0; i + 1 < C.length; i++) { const a = C[Math.max(0, i - 1)], b = C[i], c = C[i + 1], d = C[Math.min(C.length - 1, i + 2)], n = Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) / .25); for (let k = 0; k < n; k++) { const t = k / n; P.push([0, 1].map(j => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3))); } } P.push(C.at(-1));
+  let s = 0; return P.map((p, i) => { const a = P[Math.max(0, i - 3)], b = P[Math.min(P.length - 1, i + 3)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (i) s += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]); return [...p, -(b[1] - a[1]) / l, (b[0] - a[0]) / l, s]; }); })(), LEN = LINE.at(-1)[4];
+const wide = s => 1.7 + .75 * sm(s / 7) * sm((LEN - s) / 7), PROFILE = [[0, FOOT], [.5, .47], [1, 0], [2.2, -1.1]], slope = t => { for (let i = 1; i < PROFILE.length; i++) if (t <= PROFILE[i][0]) { const [a, b] = [PROFILE[i - 1], PROFILE[i]]; return mix(a[1], b[1], (t - a[0]) / (b[0] - a[0])); } return -1.1; };
+const MOUTHS = PIPES.map(x => LINE.reduce((m, p) => Math.abs(p[0] - x) < Math.abs(m[0] - x) && p[1] < -60 ? p : m));
+// Where a place lies: how far along the wall, and how far from it towards the water.
+function find(x, z) { if (x < 37 || x > 70 || z < -67.5 || z > -51) return; let m = 1e9, i = 0; LINE.forEach((p, k) => { const d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d < m) { m = d; i = k; } }); const p = LINE[i], d = (x - p[0]) * p[2] + (z - p[1]) * p[3], along = (x - p[0]) * p[3] - (z - p[1]) * p[2]; return (i === 0 || i === LINE.length - 1) && Math.abs(along) > .2 ? undefined : { s: p[4], d }; }
+let tops;      // the height of the lawn behind the wall
+const top = s => tops[Math.min(tops.length - 1, Math.round(s / LEN * (tops.length - 1)))];
+const mouth = (x, z, y) => MOUTHS.some(p => { const u = (x - p[0]) * p[3] - (z - p[1]) * p[2], v = y - L - AXIS; return Math.abs(u) < R && v < Math.sqrt(R * R - u * u); });
+export function bankAt(x, z, holes) { if (!tops) return; const q = find(x, z); if (!q || q.d < -OUT) return; if (q.d < 0) return top(q.s); const t = q.d / wide(q.s); if (t > 2) return; const y = L + slope(t); return holes && mouth(x, z, y) ? L - .6 : y; }
+export const onBank = (x, z) => { const q = find(x, z); return !!q && q.d > -OUT && q.d < 4.5; };
+// The ground as the water, the turtles and the railing should know it.
+export const withBank = (terrain, holes) => Object.create(terrain, { heightAt: { value: (x, z) => bankAt(x, z, holes) ?? terrain.heightAt(x, z) } });
+
+// Before the ground is made. H: the heights.
+export function newTurtlebank(world, H) {
+  const P = world.water.find(w => w.name === 'Duck Pond').pts, i = P.findIndex(p => Math.hypot(p[0] - 42.1, p[1] + 58.1) < .5), j = P.findIndex(p => Math.hypot(p[0] - 62.4, p[1] + 57.3) < .5); if (i < 0 || j < 0) return;
+  const edge = LINE.filter((_, k) => k % 8 === 0).map(p => [p[0] + p[2] * wide(p[4]), p[1] + p[3] * wide(p[4])]); if (i < j) P.splice(i, j - i + 1, ...edge); else P.splice(j, i - j + 1, ...edge.reverse());
+  const g = world.grid, at = (x, z) => { const u = (x - g.x0) / g.cell, v = (z - g.z0) / g.cell, i = Math.floor(u), j = Math.floor(v), h = (i, j) => H[j * g.nx + i]; return mix(mix(h(i, j), h(i + 1, j), u - i), mix(h(i, j + 1), h(i + 1, j + 1), u - i), v - j); };
+  const raw = LINE.map(p => Math.max(L + FOOT + .5, at(p[0] - p[2] * OUT, p[1] - p[3] * OUT))); tops = raw.map((_, k) => { const a = raw.slice(Math.max(0, k - 8), k + 9); return a.reduce((m, v) => m + v, 0) / a.length; });
+  for (let j = 0; j < g.nz; j++) for (let i = 0; i < g.nx; i++) { const x = g.x0 + i * g.cell, z = g.z0 + j * g.cell, q = find(x, z); if (!q || q.d < -2.2 || q.d > 9) continue; const o = j * g.nx + i; H[o] = Math.min(H[o], L - 1.2); }
+}
+
+export function buildTurtlebank(terrain) {
+  const group = new THREE.Group(), tris = []; group.name = 'Turtle bank'; group.userData.tris = tris; if (!tops) return group;
+  const sheet = (D, y) => { const p = [], uv = [], ix = [], w = D.length; LINE.forEach((q, i) => { D.forEach((d, k) => { d = typeof d === 'function' ? d(q[4]) : d; const h = y(q[4], d); p.push(q[0] + q[2] * d, h, q[1] + q[3] * d); uv.push(q[4], h - L); const n = i * w + k; if (i && k) ix.push(n - w - 1, n, n - w, n - w - 1, n - 1, n); }); }); const a = ix.slice(0, 3).map(k => p.slice(k * 3, k * 3 + 3)), up = (a[1][2] - a[0][2]) * (a[2][0] - a[0][0]) - (a[1][0] - a[0][0]) * (a[2][2] - a[0][2]); if (up < 0) for (let k = 0; k < ix.length; k += 3) [ix[k + 1], ix[k + 2]] = [ix[k + 2], ix[k + 1]];
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); tris.push([p, ix]); return g; }, show = (g, m, name) => { const o = new THREE.Mesh(g, m); o.name = name; o.castShadow = o.receiveShadow = true; group.add(o); return o; };
+  // the lawn right up to the wall
+  { const g = sheet([-OUT, -3.3, -2.2, -1.1, 0], s => top(s) + .012); show(g, terrain.mesh.material, 'Lawn above the turtles').castShadow = false; }
+  // ---- the slope
+  const conc = new THREE.MeshStandardMaterial({ color: 0xb5a58c, roughness: .95, side: THREE.DoubleSide }); conc.onBeforeCompile = s => { s.uniforms.uPipe = { value: MOUTHS.map(p => new THREE.Vector4(p[0], p[1], p[3], -p[2])) }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;varying vec2 vH;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position;vH=uv;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vP;varying vec2 vH;uniform vec4 uPipe[${MOUTHS.length}];${noise}`).replace('#include <color_fragment>', `float lip=9.;for(int i=0;i<${MOUTHS.length};i++){float u=dot(vP.xz-uPipe[i].xy,uPipe[i].zw),v=vH.y-(${AXIS.toFixed(2)});float e=(v>0.?length(vec2(u,v)):abs(u))-${R.toFixed(2)}-.03*(vn(vP.xz*9.)-.5);lip=min(lip,e);}if(lip<0.)discard;
+float f=clamp(1.-fwidth(vP.x+vP.z)*12.,0.,1.),h=vH.y,big=fbm(vP.xz*.8),run=fbm(vec2(vH.x*5.,h*1.6)),grit=vn(vP.xz*70.);vec3 k=diffuseColor.rgb*(.72+.5*big);k=mix(k,k*vec3(.55,.54,.53),smoothstep(.5,.72,run)*smoothstep(.12,.5,h)*.8);
+float rust=smoothstep(.62,.05,h+.35*(fbm(vP.xz*1.4+7.)-.5));k=mix(k,vec3(.60,.31,.13)*(.75+.5*big),rust*.82);k*=1.+.22*(grit-.5)*f;k=mix(k,vec3(.07,.06,.045),smoothstep(.06,.0,h));
+float c1=abs(h-.5-.05*(vn(vec2(vH.x*3.,1.))-.5)),c2=abs(fract(vH.x/3.4+.06*vn(vec2(h*9.,3.)))-.5)*3.4;k*=1.-.7*smoothstep(.007,.002,c1)-.45*smoothstep(1.685,1.695,c2);k*=.45+.55*smoothstep(0.,.05,lip);diffuseColor.rgb=k;`); }; conc.customProgramCacheKey = () => 'turtle bank';
+  show(sheet([0, ...[.12, .25, .5, .75, 1, 1.35, 1.7, 2].map(t => s => wide(s) * t)], (s, d) => L + slope(d / wide(s))), conc, 'Turtle slope');
+  // ---- the pipes, ribbed, running back into the dark
+  { const dark = new THREE.MeshStandardMaterial({ color: 0x1b1916, roughness: .9, side: THREE.DoubleSide }), rib = Array.from({ length: 49 }, (_, i) => new THREE.Vector2(R + .012 + .016 * Math.cos(i * 1.57), i * .055)), all = MOUTHS.flatMap(p => { const h = Math.atan2(-p[2], -p[3]); const W = wide(p[4]), tube = new THREE.LatheGeometry(rib, 22).rotateX(Math.PI / 2), v = tube.attributes.position; for (let i = 0; i < v.count; i++) { const y = v.getY(i) + AXIS, t = y > .47 ? .5 * (FOOT - y) / (FOOT - .47) : y > 0 ? .5 + .5 * (.47 - y) / .47 : 1 + 1.2 * -y / 1.1, k = v.getZ(i) / (48 * .055); v.setZ(i, mix(-t * W + .03, .45, k)); }      // it ends where the slope cuts it
+      return [tube, new THREE.CircleGeometry(R + .02, 20).translate(0, 0, .45)].map(g => { g = g.index ? g.toNonIndexed() : g; return g.rotateY(h).translate(p[0], L + AXIS, p[1]); }); }); show(mergeGeometries(all), dark, 'Turtle pipes').castShadow = false; }
+  // ---- the cap under the railing, and the dark behind the joints
+  show(sheet([-.42, .13, .14, .15], (s, d) => top(s) + (d > .145 ? -.12 : .075)), new THREE.MeshStandardMaterial({ color: 0xa39d90, roughness: .95, side: THREE.DoubleSide }), 'Turtle cap');
+  show(sheet([-.03, -.029], (s, d) => d > -.0295 ? L + FOOT - .1 : top(s)), new THREE.MeshStandardMaterial({ color: 0x24221f, roughness: 1, side: THREE.DoubleSide }), 'Turtle joints').castShadow = false;
+  // rough split faces
+  const split = () => { const m = new THREE.MeshStandardMaterial({ roughness: .96, name: 'nocollide' }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vS;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS=vec2(position.x*1.3,position.y*.5)+instanceMatrix[3].xz*3.7;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vS;${noise}`)
+    .replace('#include <color_fragment>', '#include <color_fragment>\nfloat sf=clamp(1.-fwidth(vS.x+vS.y)*8.,0.,1.),sh=fbm(vS*vec2(4.,3.)+vn(vS*2.)*1.5);diffuseColor.rgb*=.78+.42*fbm(vS*1.7+3.)+.16*(vn(vS*38.)-.5)*sf;sh*=.05*sf;')
+    .replace('#include <normal_fragment_maps>', '{vec3 X=dFdx(-vViewPosition),Y=dFdy(-vViewPosition);vec3 r1=cross(Y,normal),r2=cross(normal,X);float D=dot(X,r1)*faceDirection;normal=normalize(abs(D)*normal-sign(D)*(dFdx(sh)*r1+dFdy(sh)*r2));}'); }; m.customProgramCacheKey = () => 'split block'; return m; };
+  // ---- two courses of rough blocks
+  { const r = dice(311), rr = (a, b) => a + r() * (b - a), g = new THREE.BoxGeometry(1, 1, 1, 4, 2, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = [x, y, z].filter(v => Math.abs(v) > .49).length, q = Math.sin(x * 9 + y * 5) * Math.cos(z * 8 + x * 4) * .05, s = 1 - .035 * (n - 1); p.setXYZ(i, x * s, y * s, z * s + (Math.abs(z) > .49 ? q * Math.sign(z) : 0)); } g.computeVertexNormals();
+    const list = [], at = s => LINE[Math.min(LINE.length - 1, Math.round(s / LEN * (LINE.length - 1)))]; for (const [k, out] of [[0, .06], [1, -.1]]) for (let s = rr(-.3, 0); s < LEN;) { const w = rr(1.15, 1.45), q = at(Math.max(0, Math.min(LEN, s + w / 2))), full = top(q[4]) + .05 - (L + FOOT - .08), low = full * .42; list.push([q[0] + q[2] * out, L + FOOT - .08 + (k ? low + (full - low) / 2 : low / 2), q[1] + q[3] * out, w * .985, (k ? full - low : low) * .975, .42, Math.atan2(q[2], q[3])]); s += w; }
+    const m = new THREE.InstancedMesh(g, split(), list.length), o = new THREE.Object3D(), c = new THREE.Color(); list.forEach(([x, y, z, w, h, d, a], i) => { o.position.set(x, y, z); o.rotation.set(0, a, 0); o.scale.set(w, h, d); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.setHSL(.1, rr(.12, .18), rr(.27, .34))); }); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); m.name = 'Turtle wall'; group.add(m); }
+  const old = terrain.padAt; terrain.padAt = (x, z) => bankAt(x, z) ?? old?.(x, z); return group;
+}
+export function solidTurtlebank(group, W, C) { for (const [p, ix] of group.userData.tris) W.createCollider(C.ColliderDesc.trimesh(new Float32Array(p), new Uint32Array(ix)).setFriction(.9)); const h = .9; for (let i = 6; i < LINE.length; i += 6) { const a = LINE[i - 6], b = LINE[i], y = top(b[4]); W.createCollider(C.ColliderDesc.cuboid(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2 + .02, h / 2, .18).setTranslation((a[0] + b[0]) / 2, y - h / 2, (a[1] + b[1]) / 2).setRotation({ x: 0, y: Math.sin(Math.atan2(-(b[1] - a[1]), b[0] - a[0]) / 2), z: 0, w: Math.cos(Math.atan2(-(b[1] - a[1]), b[0] - a[0]) / 2) })); } }

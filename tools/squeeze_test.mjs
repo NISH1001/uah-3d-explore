@@ -1,7 +1,7 @@
-// node tools/squeeze_test.mjs: which pictures are turned into the chip's own formats (src/squeeze.js), when, and what happens if something comes between. With a chip that is only pretended.
+// node tools/squeeze_test.mjs: which pictures are turned into the chip's own formats (src/render/squeeze.js), when, and what happens if something comes between. With a chip that is only pretended.
 globalThis.matchMedia = () => ({ matches: false }); globalThis.location = { search: '' };
 import * as THREE from 'three';
-const { Squeeze, sheets, five, fives, step192, near192 } = await import('../src/squeeze.js'), { RULES } = await import('../src/regionrules.js');
+const { Squeeze, sheets, five, fives, step192, near192 } = await import('../src/render/squeeze.js'), { RULES } = await import('../src/core/regionrules.js');
 let n = 0, good = 0; const ok = (a, what) => { n++; if (a) good++; else console.log('WRONG', what); };
 
 // how ASTC writes its numbers

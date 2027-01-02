@@ -1,7 +1,7 @@
-// node tools/readback_test.mjs: pictures whose canvas is empty go to sleep and come back (src/asleep.js with src/readback.js), with a chip that is only pretended.
+// node tools/readback_test.mjs: pictures whose canvas is empty go to sleep and come back (src/render/asleep.js with src/render/readback.js), with a chip that is only pretended.
 import * as THREE from 'three';
-import { Asleep } from '../src/asleep.js';
-import { Readback, readable } from '../src/readback.js';
+import { Asleep } from '../src/render/asleep.js';
+import { Readback, readable } from '../src/render/readback.js';
 let n = 0, good = 0; const ok = (a, what) => { n++; if (a) good++; else console.log('WRONG', what); };
 const props = new Map(), renderer = { properties: { get: t => props.get(t) || {} }, initTexture() { throw new Error('an empty canvas was sent'); } }; let id = 1;
 const chip = { can: true, reads: 0, at: q => props.get(q.t)?.__webglTexture, *read() { this.reads++; yield 'wait'; return new Uint8Array(1000); }, cut(q, k) { props.get(q.t).__webglTexture = q.x = { id: ++id }; q.k = k; }, *full(q) { yield 'sent'; if (this.broken) throw new Error('on purpose'); props.get(q.t).__webglTexture = q.x = { id: ++id }; q.k = 0; } };

@@ -1,7 +1,7 @@
-// The rules of src/regions.js without a browser: node tools/regions_test.mjs
+// The rules of src/core/regions.js without a browser: node tools/regions_test.mjs
 import assert from 'node:assert/strict';
-import { Regions, GONE } from '../src/regions.js';
-import { RULES } from '../src/regionrules.js';
+import { Regions, GONE } from '../src/core/regions.js';
+import { RULES } from '../src/core/regionrules.js';
 const tick = () => new Promise(setImmediate), world = (o = {}) => {
   const W = { p: { x: 1000 }, more: [], keep: [], log: [], steps: 0, hold: null }, R = W.R = new Regions({ eyes: () => [W.p, ...W.more], keep: () => W.keep, pause: tick, warn: () => {}, ...o });
   W.add = (name, x, size = 100, more = {}) => R.add({ name, gap: p => Math.abs(p.x - x), size: () => size, load: async job => { W.log.push('+' + name); for (let i = 0; i < 3; i++) { await tick(); await job.rest(); } if (W.hold) await job.until(() => !W.hold); W.log.push('=' + name); }, unload: () => W.log.push('-' + name), ...more });

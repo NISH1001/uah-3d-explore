@@ -1,7 +1,7 @@
 """The engine end of the lying Saturn V in the Davidson Center: one F-1 engine in three finenesses (used five times), and what stands round the engines:
 heat shield, ribbed skirt, engine covers with fins, the blue stand. Then the soft shadows: worked into the corners' colours, and one small picture for the floor.
   nice -n 19 blender -b --factory-startup -t 4 -P tools/build_saturn_tail.py [-- quick]      then: npm run models saturn_tail
-Measures are the hall's own (src/rocket-center/hallmesh.js): x along it, y up from its floor, z across it, metres. The engine stands at its joint and looks along x.
+Measures are the hall's own (src/places/rocket-center/hallmesh.js): x along it, y up from its floor, z across it, metres. The engine stands at its joint and looks along x.
 Every material's name is what the hall's shader needs to know: kind, gloss, metal, ribs. Colours are written as they are shown; their fourth part is the soft shadow.
 Shapes from published measures of the F-1 and the S-IC stage; the course of the thin pipes is made up."""
 import sys
@@ -108,7 +108,7 @@ def tail():
                     for o in (1, -1): K.rod((PLATE-2.6+t*2, 6.5+t*2.1, o*(.125-.08*t)), (PLATE+.9, 6.5+t*2.1, o*(.125-.08*t)), .008, 0x2a2b2f, PAINT, 4)
             K.at(roll(a), cover)
     K.at(C, shield)
-    # the stand: measured where it could be, see cradles in src/rocket-center/hallrocket.js
+    # the stand: measured where it could be, see cradles in src/places/rocket-center/hallrocket.js
     P1, D, UP, OUT, H = 134.06, 2.44, 4.23, 4.94, AX[0]
     def side(e):
         z = AX[1]+e*OUT; O = lambda x, y, o: (x, y, AX[1]+e*o)

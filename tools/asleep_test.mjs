@@ -1,8 +1,8 @@
-// A building that src/asleep.js has never heard of, at a random place: does its inside go when one is far away, and does it come back the same? Without a browser: node tools/asleep_test.mjs
+// A building that src/render/asleep.js has never heard of, at a random place: does its inside go when one is far away, and does it come back the same? Without a browser: node tools/asleep_test.mjs
 import { deflateRawSync } from 'node:zlib';
 import * as THREE from 'three';
-import { Asleep, sort, unsort } from '../src/asleep.js';
-import { RULES } from '../src/regionrules.js';
+import { Asleep, sort, unsort } from '../src/render/asleep.js';
+import { RULES } from '../src/core/regionrules.js';
 
 let good = 0, all = 0; const ok = (what, yes) => { all++; if (yes) good++; else console.log('WRONG:', what); };
 const X = Math.random() * 4000 - 2000, Z = Math.random() * 4000 - 2000, eye = new THREE.Vector3(X, 2, Z), chip = new Set();
@@ -29,5 +29,5 @@ for (const kind of [0, 1]) {
   ok('nothing was late', A.stat.late === 0); ok('the same shape as before', sofa.geometry.attributes.position.array.every((v, i) => v === was[i]) && sofa.geometry.index.array.every((v, i) => v === ix[i]) && sofa.geometry.index.array.constructor === ix.constructor);
 }
 for (const Kind of [Float32Array, Uint16Array, Uint8Array, Uint32Array]) { const a = Kind.from({ length: 999 }, () => Math.random() * 250); ok('sorted and back ' + Kind.name, unsort(sort(a), Kind, a.length).every((v, i) => v === a[i])); }
-{ const src = await (await import('node:fs/promises')).readFile(new URL('../src/asleep.js', import.meta.url), 'utf8'); ok('no building by name or place', !/NSSTC|Cramer|Fitness|gym\b|caf[eé]\b|SWIRLL|Rocket/i.test(src)); }
+{ const src = await (await import('node:fs/promises')).readFile(new URL('../src/render/asleep.js', import.meta.url), 'utf8'); ok('no building by name or place', !/NSSTC|Cramer|Fitness|gym\b|caf[eé]\b|SWIRLL|Rocket/i.test(src)); }
 console.log(good, 'of', all); process.exit(good === all ? 0 : 1);

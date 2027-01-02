@@ -1,8 +1,8 @@
-// What is let go (drop() in src/regions.js) has empty lists: whoever still holds such a shape must not reckon with it. node tools/gone_test.mjs
+// What is let go (drop() in src/core/regions.js) has empty lists: whoever still holds such a shape must not reckon with it. node tools/gone_test.mjs
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { drop } from '../src/regions.js';
-import { Hidden } from '../src/hidden.js';
+import { drop } from '../src/core/regions.js';
+import { Hidden } from '../src/render/hidden.js';
 const said = [], error = console.error; console.error = (...a) => said.push(String(a[0])); THREE.setConsoleFunction?.((type, ...a) => { if (type === 'error') said.push(String(a[0])); });
 const box = () => new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()), scene = new THREE.Scene(), gone = box(), stays = box(); scene.add(gone, stays);
 // the queue of shapes whose box is worked out in spare time, with the first of them let go before its turn

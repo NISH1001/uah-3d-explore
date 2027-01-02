@@ -94,7 +94,7 @@ for d in L['doors']:
     axes = {'x': (0,), 'y': (1,)}.get(d['orient'], (0, 1)); s = snap(d['x'], d['y'], min(d['width'], 18.5), axes, 6 if len(axes) == 1 else 9)
     if not s: inner += 1; continue
     if any(o[0] == s[0] and o[1] == s[1] and abs(o[2]-s[2]) < (o[3]+s[3])/2 for o in doors): print('two doors in one place, left out:', what(d['name']), d['x'], d['y']); continue
-    if s[1] == 83 and s[0] == 0 and s[2] < 300 or what(d['name']) == 'Stairs' and s[0] == 1: continue      # the stair beside the Cave has a real way through (src/upper.js)
+    if s[1] == 83 and s[0] == 0 and s[2] < 300 or what(d['name']) == 'Stairs' and s[0] == 1: continue      # the stair beside the Cave has a real way through (src/places/campus/upper.js)
     x, y = (s[2], s[1]) if s[0] == 0 else (s[1], s[2]); t = what(d['name']); k = key(x, y)
     if not t: print('no sign for the door at', k); 
     else: signs[k] = [t]
