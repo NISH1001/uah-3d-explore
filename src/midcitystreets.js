@@ -24,12 +24,13 @@ import { paintPark, planPark, parkDecks, rural } from './parkway.js';
 
 // University Drive, first the half going east, then the one going west: OpenStreetMap way, whether driven against the order of its points, then metres right of its line: yellow edge, line of the
 // lane for turning left (the same as the edge where there is none), two broken lines, white edge; and whether both halves share one road with a turning lane between them.
-const EAST = [[56182123, 0, -7, -7, -3.3, .5, 3.7], [595223359, 0, -11, -7.3, -3.8, 0, 3.7], [260867831, 0, -8.6, -8.6, -4.8, -1.3, 2.5], [333094411, 0, -6.8, -6.8, -3, .7, 4], [794497365, 0, -6.6, -6.6, -3, .7, 4.2], [260867835, 0, -6.5, -6.5, -3, .7, 4.2],
+// The first four of EAST and the last four of WEST: on through the junction with 255, on the grounds of parkway.json (tools/build_wynnway.py), with the lanes for turning left on their left.
+const EAST = [[86223246, 0, -6.8, -5.8, -2.1, 1.5, 5.2], [260867812, 0, -5.9, -5.9, -2.2, 1.5, 5.2], [56182122, 0, -10, -6.2, -2.5, 1.3, 5.1], [-561821235, 0, -15.2, -6.5, -2.7, 1.2, 5], [56182123, 0, -7, -7, -3.3, .5, 3.7], [595223359, 0, -11, -7.3, -3.8, 0, 3.7], [260867831, 0, -8.6, -8.6, -4.8, -1.3, 2.5], [333094411, 0, -6.8, -6.8, -3, .7, 4], [794497365, 0, -6.6, -6.6, -3, .7, 4.2], [260867835, 0, -6.5, -6.5, -3, .7, 4.2],
   [260867833, 0, 3.7, 3.7, 7.4, 10.9, 13.9, 1], [1366194361, 0, 3.2, 3.2, 6.7, 10.4, 14, 1], [570018749, 0, -6, -6, -2.5, 1, 4.6], [595223360, 0, -6, -6, -2.4, 1.1, 4.8], [77770192, 0, -4.5, -4.5, -1, 2.2, 5.2], [77770193, 0, -5.8, -5.8, -2.3, 1.5, 5],
   [815089583, 0, .9, .9, 4.3, 7.9, 11.4, 1], [794497364, 0, .7, .7, 4.4, 7.7, 11.4, 1], [936752929, 0, .7, .7, 4.4, 7.9, 11.4, 1], [1459073881, 1, 1.2, 1.2, 4.8, 8, 11.6, 1], [1459073885, 1, 8.6, 8.6, 12, 15.5, 19], [1459073886, 1, 9, 9, 12.5, 16, 19.5]],
 WEST = [[1459073886, 0, -3.8, -3.8, -.5, 3, 6.5], [1459073885, 0, -3.6, -3.6, .1, 3.5, 7.2], [1459073881, 0, 3.7, 3.7, 7.2, 11, 14.6, 1], [936752929, 1, 4.1, 4.1, 7.6, 11.1, 14.6, 1], [794497364, 1, 4.3, 4.3, 7.6, 11.1, 14.6, 1], [815089583, 1, 4.1, 4.1, 7.6, 11.1, 14.6, 1],
   [7826396, 0, -7.1, -7.1, -3.2, .4, 4.4], [77770189, 0, -6.6, -6.6, -3.1, .4, 4.4], [77770190, 0, -5.2, -5.2, -1.5, 2.2, 5.7], [794497370, 0, -6.6, -6.6, -3, .5, 4.2], [794497368, 0, -5.8, -5.8, -2, 2, 5.6], [1366194361, 1, 1.3, 1.3, 5.1, 8.6, 12.2, 1], [260867833, 1, 3.3, 3.3, 7.2, 10.6, 14, 1],
-  [52254235, 0, -5, -5, -.5, 3.2, 6.9], [599013561, 0, -7.8, -4.3, -.8, 3, 6.7], [56182117, 0, -8, -4.3, -.8, 3, 6.7], [260867830, 0, -5.4, -5.4, -1.8, 2, 5.7], [260867832, 0, -5, -5, -1.5, 2, 5.7], [860861550, 0, -4.5, -4.5, -.8, 2.7, 6.5]];
+  [52254235, 0, -5, -5, -.5, 3.2, 6.9], [599013561, 0, -7.8, -4.3, -.8, 3, 6.7], [56182117, 0, -8, -4.3, -.8, 3, 6.7], [260867830, 0, -5.4, -5.4, -1.8, 2, 5.7], [260867832, 0, -5, -5, -1.5, 2, 5.7], [860861550, 0, -4.5, -4.5, -.8, 2.7, 6.5], [-8608615505, 0, -4.5, -4.5, -.8, 2.7, 6.5], [260867814, 0, -4.7, -4.7, -1, 2.6, 6.3], [56182124, 0, -12.1, -2.8, .8, 4.5, 8.1], [7826426, 0, -12.2, -5, -1.3, 2.5, 6.2]];
 // Junctions with lights: where, how far before it cars stop, and the plate on the arm.
 const LIGHTS = [[-1985, -1957, 29, 'Mid City Dr'], [-1664, -1846, 22, 'Old Monrovia Rd'], [-1124, -1651, 18], [-811, -1546, 20], [-192, -1359, 14], [636, -1308, 17]];
 // Crosswalks with bars, in the district.
@@ -80,7 +81,7 @@ export function openStreets(world, data) {
 }
 
 // The middle of the sidewalk on either side of University Drive.
-export const walksBeside = () => [S.E, S.W].flatMap(P => { const out = []; let run = []; for (const p of P) { if (p.x > -75 && p.x < 75 || p.x > 735) { if (run.length > 1) out.push(run); run = []; } else run.push(at(p, p.o[4] + 3.1)); } return [...out, run]; });
+export const walksBeside = () => [S.E, S.W].flatMap(P => { const out = []; let run = []; for (const p of P) { if (p.x > -75 && p.x < 75 || p.x > 735 || p.x < -2237 /* none through the junction with 255 */) { if (run.length > 1) out.push(run); run = []; } else run.push(at(p, p.o[4] + 3.1)); } return [...out, run]; });
 
 // On the picture of the ground: red is black top, green is concrete.
 export function paintGround(q) {
@@ -95,7 +96,7 @@ const deck = (a, b, l, r, slope, H, kind = 'road') => { const L = Math.hypot(b[0
 const DECKS = [deck([-34.36, -1330.46], [44.03, -1323.64], -7.6, 7, .02, [[-37, 15.08], [-30, 15.28], [-18, 15.6], [0, 16], [18, 16.35], [36, 16.6], [48, 16.76]]), deck([-28.32, -1312.04], [43.09, -1303.43], -5.9, 6, .025, [[-35, 15.49], [-30, 15.64], [-18, 15.93], [0, 16.37], [18, 16.7], [36, 16.94], [48, 17.06]]),
   // over the brook by Topgolf: the street and a walk on either side, one filled block between the stone walls of mcbrook.js, and the long footbridge further south
   deck(FROM, TO, -4.7, 4.7, 0, [[-1.5, 17.4], [.6, 17.48], [3.4, 17.49], [7, 17.45], [13.5, 17.38]], 'street'), deck(FROM, TO, SOUTH, -4.7, v => .52 * Math.min(1, Math.max(0, (v + 6.8) / 1.9)), [[-3.5, 16.98], [14.8, 17]], 'foot'), deck(FROM, TO, 4.7, NORTH, v => .27 * Math.min(1, Math.max(0, (6.6 - v) / 1.8)), [[-1.5, 17.24], [14.3, 17.25]], 'foot'), deck([-2256.22, -1535.17], [-2232.52, -1514.45], -1.4, 1.4, 0, [[-1, 15.3], [33.5, 15.56]], 'foot')];
-const deckOf = (x, z) => { if (x < -2290 && z > -870) { for (const d of parkDecks()) if (d.at(x, z) !== undefined) return d; return undefined; } if (z > -1290 || !(x > -40 && x < 52 && z < -1290 && z > -1342 || x > -2262 && x < -2170 && z > -1616 && z < -1508)) return undefined; for (const d of DECKS) if (d.at(x, z) !== undefined) return d; }, deckAt = (x, z) => deckOf(x, z)?.at(x, z);
+const deckOf = (x, z) => { if (x < -2290 && (z > -870 || z < -2030)) { for (const d of parkDecks()) if (d.at(x, z) !== undefined) return d; return undefined; } if (z > -1290 || !(x > -40 && x < 52 && z < -1290 && z > -1342 || x > -2262 && x < -2170 && z > -1616 && z < -1508)) return undefined; for (const d of DECKS) if (d.at(x, z) !== undefined) return d; }, deckAt = (x, z) => deckOf(x, z)?.at(x, z);
 let bare = null;
 export function joinDecks(terrain) {
   const D = terrain.deck, old = D.heightAt.bind(D), over = terrain.over; bare = terrain.tar.bind(terrain); D.heightAt = (x, z) => deckAt(x, z) ?? old(x, z); terrain.over = (x, z) => deckAt(x, z) !== undefined || !!over?.(x, z);

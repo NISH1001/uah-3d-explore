@@ -2,7 +2,7 @@
 // its lights, and there are none of them, neither shapes nor bodies, until somebody comes near one of those roads for the first time. A lane with nobody near it stands still.
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Traffic, Fleet, make, specOf } from './traffic.js';
-import { parkLanes } from './parkway.js';
+import { parkLanes, rides } from './parkway.js';
 import { wayLanes } from './wynnway.js';
 
 const NEAR = 750, SOLID = 130, DRAWN = 650, LONG = 60;
@@ -16,7 +16,7 @@ export class WayCars {
     Object.assign(this, { terrain, physics, scene, traffic, touch, drive, cars: [], awake: [], seen: [], look: 0 });
     this.lanes = [...parkLanes(world), ...wayLanes()].map(l => { const pts = track(l.pts); return { ...l, pts, len: pts.length - 1, high: l.level, cars: [], marks: pts.filter((_, i) => i % 40 === 0), sig: (l.stops || []).map(([name, way, at]) => { const k = l.axis, i = pts.findIndex((p, i) => i && (p[k] - at) * (pts[i - 1][k] - at) <= 0); return { s: i, at: traffic[name + 'Light'], way }; }).filter(g => g.s > 0) }; });
   }
-  pose(x, z, h, kind, high) { return this.traffic.pose(x, z, h, kind, high === true, high === 'low'); }
+  pose(x, z, h, kind, high) { if (high === 'low' && rides(x, z, h)) high = true; return this.traffic.pose(x, z, h, kind, high === true, high === 'low'); }      // a lane that passes beneath bridges may lead over one as well
   // The first time somebody is near
   fill() {
     const W = this.physics.world, R = RAPIER; for (const l of this.lanes) { const N = Math.max(2, Math.round(l.n * (this.touch ? .6 : 1))); for (let i = 0; i < N; i++) { const S = l.len * (1 - (i + .2 + Math.random() * .6) / N), c = { ...make(), s: S, p: S, v: l.v * .9, v0: l.v * (.92 + Math.random() * .16), spin: 0, lane: l, stops: [], on: true }; if (c.kind === 'police' || c.kind === 'parking') Object.assign(c, make('rav4')); l.cars.push(c); this.cars.push(c); const g = this.at(l, S); Object.assign(c, { x: g.x, z: g.z, h: g.h, y: this.pose(g.x, g.z, g.h, c.kind, l.high).y }); } }
@@ -39,7 +39,7 @@ export class WayCars {
         if (!l.open && this.plain(l, l.len)) ahead(l.len - c.s - nose, 0);      // at a lane that ends at lights one waits for as long as somebody looks
         if (near < 120) {
           const fx = -Math.sin(c.h), fz = -Math.cos(c.h), see = (x, y, z, w, far, v, more) => { const a = x - c.x, b = z - c.z, f = a * fx + b * fz; if (f > 0 && f < far && Math.abs(a * fz - b * fx) < w && Math.abs(y - c.y) < 2.5 && ahead(f - nose - more, v)) urgent = true; return f; };
-          if (!player.wheel) see(P.x, P.y, P.z, 1.75, 110, 0, 1.2); for (const q of folk) see(q.pos.x, q.pos.y, q.pos.z, s.W / 2 + .35, 60, 0, 1.2); for (const q of T.others || []) see(q.x, q.y, q.z, s.W / 2 + .4, 110, own ? Math.max(0, own.v * Math.cos(own.h - c.h)) : 0, 1.5);
+          if (!player.wheel) see(P.x, P.y, P.z, 1.75, 110, 0, 1.2); for (const q of folk) see(q.pos.x, q.pos.y, q.pos.z, s.W / 2 + .35, 60, 0, 1.2); for (const q of T.others || []) see(q.x, q.y, q.z, s.W / 2 + .4 + (own ? Math.min(3, Math.max(0, -Math.sign((q.x - c.x) * fz - (q.z - c.z) * fx) * own.v * (Math.cos(own.h) * fx - Math.sin(own.h) * fz)) * 1.5) : 0), 110, own ? Math.max(0, own.v * Math.cos(own.h - c.h)) : 0, 1.5);      // wider for a car that draws near from the side, by where it will be in a second and a half: one that came over from the lane beside, as at the end of a ramp, was only seen when the two all but touched
           const rx = P.x - c.x, rz = P.z - c.z, f = rx * fx + rz * fz, o = rx * fz - rz * fx; if (!player.wheel && f > -nose && f < nose + .35 && Math.abs(o) < s.W / 2 + .3 && c.v > 1 && Math.abs(P.y - c.y) < 1.4) { const e = -Math.sign(o) || 1; player.vel.set(-fz * e * 4 + fx * c.v * .4, 2.6, fx * e * 4 + fz * c.v * .4); player.speed *= .3; player.grounded = false; P.x += -fz * e * .12; P.z += fx * e * .12; c.v *= .8; }      // stepped out too late: shoved clear
         }
         const want = 2.6 + Math.max(0, c.v * 1.3 + c.v * dv / (2 * Math.sqrt(1.7 * 2.6))); c.a = Math.max(urgent ? -9 : -6.5, 1.7 * (1 - (c.v / c.v0) ** 4 - (want / Math.max(gap, .1)) ** 2)); c.v = Math.max(0, c.v + c.a * h); c.s += c.v * h; c.spin += c.v * h;
