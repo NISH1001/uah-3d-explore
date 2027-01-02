@@ -7,7 +7,7 @@
 // It never touches what is not hidden, what moves in sets, and what cannot be had again in any of these ways.
 // Only the drawing sleeps. What is solid, where people walk and what they do is kept elsewhere and goes on.
 import * as THREE from 'three';
-import { pack } from './pack.js';
+import { pack, unpack as beside, sort, packList } from './pack.js';
 import { inflateSync } from 'three/addons/libs/fflate.module.js';
 import { RULES } from './regionrules.js';
 import { packed, afresh } from './spare.js';
@@ -23,14 +23,14 @@ const room = t => { const [w, h] = t.userData.later || [t.image?.width || 0, t.i
 const lists = g => [...new Set([...Object.values(g.attributes), g.index].map(a => a?.isInterleavedBufferAttribute ? a.data : a))].filter(Boolean);      // small numbers (src/slim.js) lie in lists of their own kind
 
 // Lists of numbers press far better when the first bytes of all numbers stand together, then the second ones, and so on.
-export const sort = a => { const n = a.BYTES_PER_ELEMENT, b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength), c = new Uint8Array(b.length), l = a.length; for (let k = 0; k < n; k++) for (let i = 0, j = k, o = k * l; i < l; i++, j += n) c[o + i] = b[j]; return c; };
+export { sort };
 export const unsort = (c, Kind, l) => { const a = new Kind(l), n = a.BYTES_PER_ELEMENT, b = new Uint8Array(a.buffer); for (let k = 0; k < n; k++) for (let i = 0, j = k, o = k * l; i < l; i++, j += n) b[j] = c[o + i]; return a; };
-const press = b => pack([b]);
+const pause = () => new Promise(r => setTimeout(r)), press = b => pack([b]), pressed = new WeakMap();      // pressed: what a packed list is made of, for whoever unpacks it beside the game
 
 export class Asleep {
   // eyes: () => places from which things are seen or soon will be; hurry: () => does somebody wait to arrive?; kind: 0 computer, 1 phone
-  constructor({ scene, renderer, eyes, hurry = () => false, kind = 0, rules = RULES, pack = press, now = () => performance.now(), others = () => false, readback = null }) {      // others: t => does somebody else look after this picture?
-    Object.assign(this, { scene, renderer, eyes, hurry, rules, pack, now, others, readback, k: kind === 1 ? 1 : 0, clock: 0, things: new Map(), mats: new WeakMap(), work: [], sweep: null, busy: 0, stat: { slept: 0, woke: 0, late: 0, chip: 0, here: 0 } });
+  constructor({ scene, renderer, eyes, hurry = () => false, kind = 0, rules = RULES, pack = press, unpack = pack === press ? beside : null, now = () => performance.now(), others = () => false, readback = null }) {      // others: t => does somebody else look after this picture?
+    Object.assign(this, { scene, renderer, eyes, hurry, rules, pack, unpack, now, others, readback, k: kind === 1 ? 1 : 0, clock: 0, things: new Map(), mats: new WeakMap(), work: [], sweep: null, busy: 0, stat: { slept: 0, woke: 0, late: 0, chip: 0, here: 0 } });
     this.can = pack !== press || typeof CompressionStream !== 'undefined';
   }
   thing(key, kind) { let q = this.things.get(key); if (!q) this.things.set(key, q = { key, kind, asleep: false, last: this.clock, need: true, round: 0 }); else return q; if (kind === 'picture' && this.readback?.tiny(key)) { q.asleep = q.small = true; q.mb = this.readback.mb(this.readback.facts(q)); this.stat.chip += q.mb; } return q; }
@@ -54,7 +54,7 @@ export class Asleep {
   step(dt) {
     this.clock += dt; const fast = this.hurry(), end = this.now() + (fast ? 5 : 1.5); if (!this.work.length && !fast && (this.sweep || this.due())) { this.sweep ||= this.look(); while (this.now() < end) if (this.sweep.next().done) { this.sweep = null; this.rested = this.clock; this.from = this.eyes().map(p => [p.x, p.z]); break; } }
     this.readback?.step(end, fast ? 10 : 2);
-    while (this.work.length && this.now() < end) { const q = this.work.shift(); if (!this.things.has(q.key)) continue; if (q.up) this.wake(q); else if (q.kind === 'picture') this.away(q); else { if (this.busy < 4) this.put(q); else { this.work.push(q); break; } } }
+    while (this.work.length && this.now() < end) { const q = this.work.shift(); if (!this.things.has(q.key)) continue; if (q.up) this.wake(q, !fast); else if (q.kind === 'picture') this.away(q); else { if (this.busy < 4) this.put(q); else { this.work.push(q); break; } } }
   }
   // Nothing changes quickly for whoever stands still: then it looks round once a second, and at once when one has gone a few steps. It used to begin again in every picture, a tenth of all script time.
   due() { return this.from === undefined || this.clock - this.rested > 1 || this.eyes().some((p, i) => { const f = this.from[i]; return !f || Math.abs(p.x - f[0]) + Math.abs(p.z - f[1]) > 6; }); }
@@ -67,9 +67,10 @@ export class Asleep {
   }
   // A shape: pressed beside the game, then given up here and on the chip.
   async put(q) {
-    const g = q.key; if (q.busy || q.asleep) return; if (!this.can) { q.never = true; return; } if (lists(g).some(a => a.array.length < a.count * (a.itemSize || a.stride) || !a.array.length)) { this.things.delete(g); return; } /* its region has gone since */ if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); q.busy = true; this.busy++;
+    const g = q.key; if (q.busy || q.asleep) return; if (!this.can) { q.never = true; return; } if (lists(g).some(a => !packed.has(a) && (a.array.length < a.count * (a.itemSize || a.stride) || !a.array.length)))      /* a packed list is whole, and asking for its length would unpack it: lists that two shapes share did that, some tens of milliseconds in one picture */ { this.things.delete(g); return; } /* its region has gone since */ q.busy = true; this.busy++;
     try {
-      const L = []; for (const a of lists(g)) { if (packed.has(a) || a.usage !== THREE.StaticDrawUsage) continue; const list = a.array; if (list.byteLength < SMALL) continue; const v = a.version, b = await this.pack(sort(list)); L.push([a, list.constructor, list.length, v, b]); }
+      const big = (g.attributes.position?.count || 0) > 20000; if (!g.boundingSphere) { g.computeBoundingSphere(); if (big) await pause(); } if (!g.boundingBox) { g.computeBoundingBox(); if (big) await pause(); }      // each in a picture of its own: for a large shape the two together were a visible halt on a slow machine
+      const L = []; for (const a of lists(g)) { if (packed.has(a) || a.usage !== THREE.StaticDrawUsage) continue; const list = a.array; if (list.byteLength < SMALL) continue; const v = a.version, b = await (this.pack === press ? packList(list) : this.pack(sort(list))); L.push([a, list.constructor, list.length, v, b]); }
       if (q.up || L.some(([a, , , v]) => a.version !== v)) return;
       let mb = 0; for (const [a, Kind, n, , b] of L) { mb += n * Kind.BYTES_PER_ELEMENT / 1e6; this.stat.here += b.length / 1e6; packed.add(a); afresh(a); this.lay(a, Kind, n, b); }
       g.dispose(); q.asleep = true; q.mb = mb; this.stat.slept++; this.stat.chip += mb;
@@ -77,12 +78,17 @@ export class Asleep {
   }
   // From now on whoever asks for the list gets it unpacked. It is held as long as somebody needs it, and until the chip has it again.
   lay(a, Kind, n, b) {
-    let ref = null; const S = this.stat; Object.defineProperty(a, 'array', { configurable: true, enumerable: true, set(v) { packed.delete(a); Object.defineProperty(a, 'array', { value: v, writable: true, configurable: true, enumerable: true }); },
+    pressed.set(a, [Kind, n, b]); let ref = null; const S = this.stat; Object.defineProperty(a, 'array', { configurable: true, enumerable: true, set(v) { packed.delete(a); Object.defineProperty(a, 'array', { value: v, writable: true, configurable: true, enumerable: true }); },
       get() { const old = ref?.deref(); if (old) return old; const v = unsort(inflateSync(b, { out: new Uint8Array(n * Kind.BYTES_PER_ELEMENT) }), Kind, n); if (packed.has(a)) S.late++; ref = new WeakRef(v); return v; } });
   }
-  wake(q) {
+  // soft: nobody waits for it. Then its lists are unpacked beside the game, one after the other: here that stopped the game for up to a tenth of a second on a slow machine. Whoever needs one before it is back gets it at once, as ever.
+  wake(q, soft) {
     if (!q.asleep || q.busy) return; if (q.small) { this.readback.back(q, ok => { if (!ok) return; q.asleep = q.small = false; q.last = this.clock; this.stat.woke++; this.stat.chip -= q.mb; }); return; } q.asleep = false; this.stat.woke++; this.stat.chip -= q.mb; if (q.kind === 'picture') { if (!this.sent(q.key)) this.renderer.initTexture(q.key); return; }
+    if (soft && this.unpack) { this.rise(q); return; }
     for (const a of lists(q.key)) if (packed.has(a)) { const late = this.stat.late, v = a.array; this.stat.late = late; a.array = v; }
+  }
+  async rise(q) {
+    for (const a of lists(q.key)) { const f = pressed.get(a); if (!f || !packed.has(a)) continue; try { const c = await this.unpack(f[2]); if (q.asleep) return; if (packed.has(a) && pressed.get(a) === f) a.array = unsort(c, f[0], f[1]); } catch { return; } }      // it went to sleep again meanwhile, or the helper is gone: then it is unpacked when somebody needs it
   }
   // Is everything awake that one would see from p? Asked again and again before somebody arrives there. The first time, whatever sleeps near p is woken: only that is looked at, not the whole world.
   ready(p) {
