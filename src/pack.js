@@ -11,7 +11,11 @@ function start() {
     helper.onerror = () => { helper = null; for (const q of asked.values()) q.no(new Error('the helper that packs is gone')); asked.clear(); };
   } catch { helper = null; } return helper;
 }
-const ask = (press, parts, give) => { const w = start(); return w ? new Promise((yes, no) => { asked.set(++n, { yes, no }); w.postMessage([n, press, parts], give); }) : here(press, parts); };
+// Lists of numbers press far better when the first bytes of all numbers stand together, then the second ones, and so on.
+export const sort = a => { const n = a.BYTES_PER_ELEMENT, b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength), c = new Uint8Array(b.length), l = a.length; for (let k = 0; k < n; k++) for (let i = 0, j = k, o = k * l; i < l; i++, j += n) c[o + i] = b[j]; return c; };
+const ask = (press, parts, give, sorted) => { const w = start(); return w ? new Promise((yes, no) => { asked.set(++n, { yes, no }); w.postMessage([n, press, parts, sorted], give); }) : here(press, sorted ? parts.map(sort) : parts); };
 // Packs the parts, one behind the other. They are given away: nobody may use them after that.
 export const pack = parts => { const l = [].concat(parts); return ask(true, l, [...new Set(l.map(p => p.buffer))]); };
 export const unpack = b => ask(false, [b], []);
+// A list of numbers, sorted (see `sort`) and packed. The list stays as it is: a copy goes to the helper, which also does the sorting, some milliseconds for a large shape.
+export const packList = a => { const c = a.slice(); return ask(true, [c], [c.buffer], true); };

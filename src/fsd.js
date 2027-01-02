@@ -52,7 +52,9 @@ export class Fsd {
   // Wide berths and easy bends first; closer and tighter only when nothing else leads there.
   // In small steps (`input` gives them a few milliseconds of each picture), so that the picture does not stop while it thinks.
   *plan() { const skip = [...this.skip || []]; this.loose = false; let why = yield* this.way(); if (why) { this.loose = true; this.skip = skip; this.end = null; why = yield* this.way(); this.loose = false; } return why; }
-  net() { return this.roads ||= new Roads(this.world, this.terrain, this.traffic); }
+  net() { return (this.roads ||= new Roads(this.world, this.terrain, this.traffic)).finish(); }
+  // The roads, laid out ahead a little in each picture: true when they are there.
+  warm(ms = 1) { return (this.roads ||= new Roads(this.world, this.terrain, this.traffic, true)).step(ms); }
   *way() {
     const R = this.net(), D = this.drive, me = { x: D.x, z: D.z, h: D.h }, kind = D.car.kind, hits = this.hits(kind), t = this.to, G = R.edges; this.stat.plans++; const t0 = performance.now();
     R.run = (R.run || 0) + 1; R.ban = new Set(); R.no = []; for (const e of G) e.shut = false; const near = [...R.around(me.x, me.z, 38)]; if (!near.length) return 'There is no road here'; let again = false, old = null;
