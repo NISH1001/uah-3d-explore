@@ -19,6 +19,13 @@ const _ = undefined, WIDE = [...TURN, ...TURNS, ...SOUTH_TURNS, ...PIKE_RIGHT, [
 class Heap { constructor() { this.a = []; } get size() { return this.a.length; } push(k, v) { const a = this.a; let i = a.push([k, v]) - 1; while (i) { const p = (i - 1) >> 1; if (a[p][0] <= a[i][0]) break; [a[p], a[i]] = [a[i], a[p]]; i = p; } } pop() { const a = this.a, t = a[0], l = a.pop(); if (a.length) { a[0] = l; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= a.length) break; if (c + 1 < a.length && a[c + 1][0] < a[c][0]) c++; if (a[i][0] <= a[c][0]) break; [a[i], a[c]] = [a[c], a[i]]; i = c; } } return t; } }
 const foot = (p, a, b) => { const x = b[0] - a[0], z = b[1] - a[1], t = clamp(((p[0] - a[0]) * x + (p[1] - a[1]) * z) / (x * x + z * z || 1), 0, 1), q = [a[0] + x * t, a[1] + z * t]; return { t, q, d: Math.hypot(p[0] - q[0], p[1] - q[1]) }; };
 
+// True on a street or a highway, and not on the aisle of a parking lot or a driveway: where cruise control works.
+// On a road of any kind but those; and where no road is drawn at all (a wide highway, far from its middle line), as long as no aisle is near.
+const CELL = 40, SEEN = new WeakMap(), FOOT = /^(?:footway|steps|path|cycleway|pedestrian)$/;
+export function onStreet(world, x, z) {
+  let G = SEEN.get(world); if (!G || G.n !== world.roads.length) { G = { n: world.roads.length, at: new Map() }; SEEN.set(world, G); for (const r of world.roads) { if (FOOT.test(r.kind)) continue; const lot = r.kind === 'service', half = lot ? 12 : (r.w || 7) / 2 + 1.5; for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i]; for (let cx = Math.floor((Math.min(a[0], b[0]) - half) / CELL); cx <= Math.floor((Math.max(a[0], b[0]) + half) / CELL); cx++) for (let cz = Math.floor((Math.min(a[1], b[1]) - half) / CELL); cz <= Math.floor((Math.max(a[1], b[1]) + half) / CELL); cz++) { const k = cx * 4096 + cz; (G.at.get(k) || G.at.set(k, []).get(k)).push([a, b, half, lot]); } } } }
+  let aisle = false; for (const [a, b, half, lot] of G.at.get(Math.floor(x / CELL) * 4096 + Math.floor(z / CELL)) || []) { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z) < half) { if (!lot) return true; aisle = true; } } return !aisle;
+}
 export class Roads {
   // later: nobody needs it yet. Then it is laid out a little in each picture (`step`), for all at once stops the game for a tenth of a second, and several on a phone; whoever needs it calls `finish`.
   constructor(world, terrain, traffic, later) { this.job = this.build(world, terrain, traffic); if (!later) this.finish(); }
